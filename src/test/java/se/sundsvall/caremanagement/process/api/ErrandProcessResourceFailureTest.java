@@ -75,6 +75,24 @@ class ErrandProcessResourceFailureTest {
 	}
 
 	@Test
+	void retryWithInvalidPath() {
+		final var response = webTestClient.post()
+			.uri(uri -> uri.path("/{municipalityId}/{namespace}/errands/{errandId}/processes/retry").build(Map.of("municipalityId", "x", "namespace", NAMESPACE, "errandId",
+				"not-a-uuid")))
+			.header(Identifier.HEADER_NAME, "joe01doe; type=adAccount")
+			.exchange()
+			.expectStatus().isBadRequest()
+			.expectBody(ConstraintViolationProblem.class)
+			.returnResult()
+			.getResponseBody();
+
+		assertConstraintViolation(response,
+			tuple("retryProcess.municipalityId", "not a valid municipality ID"),
+			tuple("retryProcess.errandId", "not a valid UUID"));
+		verifyNoInteractions(processServiceMock);
+	}
+
+	@Test
 	void reportWithInvalidPath() {
 		assertConstraintViolation(putReport("x", "not-a-uuid", "a".repeat(65), report()),
 			tuple("reportProcess.municipalityId", "not a valid municipality ID"),

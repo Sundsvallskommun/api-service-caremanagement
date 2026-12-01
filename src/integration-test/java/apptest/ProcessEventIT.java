@@ -28,6 +28,7 @@ import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.PATCH;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
+import static org.springframework.http.HttpStatus.ACCEPTED;
 import static org.springframework.http.HttpStatus.CREATED;
 import static org.springframework.http.HttpStatus.NO_CONTENT;
 import static org.springframework.http.HttpStatus.OK;
@@ -236,6 +237,34 @@ class ProcessEventIT extends AbstractAppTest {
 
 		verifyStubs();
 		assertThat(outboxRepository.findAll()).allSatisfy(row -> assertThat(row.getDeliveredAt()).isNotNull());
+	}
+
+	@Test
+	void test07_retryReachesPwDrakel() {
+		setupCall()
+			.withServicePath(FA_ERRAND_PATH + "/processes/" + PROCESS_INSTANCE_ID)
+			.withHttpMethod(PUT)
+			.withHeader(SENT_BY, PROCESS_ENGINE)
+			.withRequest("report.json")
+			.withExpectedResponseStatus(CREATED)
+			.sendRequest();
+
+		setupCall()
+			.withServicePath(FA_ERRAND_PATH + "/processes/retry")
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY, CASEWORKER)
+			.withExpectedResponseStatus(ACCEPTED)
+			.sendRequest()
+			.andVerifyThat(() -> outboxRepository.count() == 1);
+
+		relayWaitingRows();
+
+		verifyStubs();
+		assertThat(outboxRepository.findAll()).singleElement().satisfies(row -> {
+			assertThat(row.getEventType()).isEqualTo("UPDATE");
+			assertThat(row.getEventSubType()).isEqualTo("ERRAND");
+			assertThat(row.getDeliveredAt()).isNotNull();
+		});
 	}
 
 	/** The relay leaves rows younger than its transaction buffer alone, so the rows are made older first. */

@@ -43,4 +43,7 @@ accepted but not checked, since errands have no optimistic lock.
   delivered rows are kept 8 days, longer than the retry's 7.
 - pw-drakel drops a report it cannot deliver and never sends it again, so careM can show a stale process status
   until the next report.
+- A caseworker can ask pw-drakel to retry a stuck step. careM allows it while the errand has a process that has not
+  completed, as far as the reports say. A stale report can therefore let a retry through that pw-drakel ignores, or
+  refuse one with `409` that would have worked.
 

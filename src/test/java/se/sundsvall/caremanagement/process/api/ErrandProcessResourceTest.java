@@ -58,6 +58,18 @@ class ErrandProcessResourceTest {
 	}
 
 	@Test
+	void retryIsAccepted() {
+		webTestClient.post()
+			.uri(uri -> uri.path(BASE_PATH + "/processes/retry").build(PATH_VARIABLES))
+			.header(Identifier.HEADER_NAME, "joe01doe; type=adAccount")
+			.exchange()
+			.expectStatus().isAccepted()
+			.expectBody().isEmpty();
+
+		verify(processServiceMock).retryProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
+	}
+
+	@Test
 	void firstReportIsCreatedWithALocation() {
 		final var process = ErrandProcess.create().withId("row-1").withProcessInstanceId(INSTANCE_ID).withProcessStatus("WAITING");
 		when(processServiceMock.reportProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, INSTANCE_ID, report())).thenReturn(new ErrandProcessResult(process, true));

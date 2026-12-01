@@ -39,6 +39,7 @@ import static java.util.Objects.nonNull;
 import static java.util.Optional.ofNullable;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static se.sundsvall.caremanagement.process.integration.db.model.ActivitySeverity.WARN;
 import static se.sundsvall.caremanagement.process.integration.db.model.ProcessStatus.COMPLETED;
@@ -73,6 +74,8 @@ public class ErrandProcessService {
 	private static final String OTHER_PROCESS_KEY = "The errand '%s' already runs a process other than '%s', and every instance of an errand runs the same process";
 	private static final String PROCESS_LIFE_OVER = "The errand '%s' has a process that ran to its end, and a completed process is never started again";
 	private static final String UNSORTABLE_ACTIVITY_PROPERTY = "The activity log cannot be sorted by '%s'. It can be sorted by: %s";
+	private static final String RETRY_NOT_BY_A_PERSON = "A process step is retried only on a caseworker's request, from an ad account";
+	private static final String NO_PROCESS_TO_RETRY = "The errand '%s' has no process that can be retried";
 	private static final String CONCURRENT_TASKS_DETECTED = """
 		concurrent external tasks detected: task '%s' reported RUNNING while task '%s' was still working. Two branches of \
 		the process instance are changing the errand at once - take the parallel gateway out of the model, or leave the \
@@ -89,17 +92,19 @@ public class ErrandProcessService {
 	private final ErrandQueryService errandQueryService;
 	private final ErrandService errandService;
 	private final ErrandAccessGuard errandAccessGuard;
+	private final ProcessEventPublisher processEventPublisher;
 	private final TransactionTemplate transactionTemplate;
 	private final Clock clock;
 
 	ErrandProcessService(final ErrandProcessRepository processRepository, final ErrandProcessActivityRepository activityRepository,
 		final ErrandQueryService errandQueryService, final ErrandService errandService,
-		final ErrandAccessGuard errandAccessGuard, final PlatformTransactionManager transactionManager, final Clock clock) {
+		final ErrandAccessGuard errandAccessGuard, final ProcessEventPublisher processEventPublisher, final PlatformTransactionManager transactionManager, final Clock clock) {
 		this.processRepository = processRepository;
 		this.activityRepository = activityRepository;
 		this.errandQueryService = errandQueryService;
 		this.errandService = errandService;
 		this.errandAccessGuard = errandAccessGuard;
+		this.processEventPublisher = processEventPublisher;
 		this.transactionTemplate = new TransactionTemplate(transactionManager);
 		this.clock = clock;
 	}
@@ -121,6 +126,21 @@ public class ErrandProcessService {
 			errandService.linkProcessInstanceIfUnlinked(municipalityId, namespace, errandId, processInstanceId);
 			return result;
 		});
+	}
+
+	/**
+	 * Asks pw-drakel to retry the step the errand's process stands on. Only a caseworker may ask, and only while the
+	 * errand has a process that has not completed.
+	 */
+	@Transactional
+	public void retryProcess(final String municipalityId, final String namespace, final String errandId) {
+		verifySenderIsAPerson();
+		errandAccessGuard.verifyExistingErrand(municipalityId, namespace, errandId);
+		final var instances = processRepository.findByErrandIdOrderByCreatedDesc(errandId);
+		if (instances.isEmpty() || hasCompletedProcess(instances)) {
+			throw Problem.valueOf(CONFLICT, NO_PROCESS_TO_RETRY.formatted(errandId));
+		}
+		processEventPublisher.publishErrandUpdate(municipalityId, namespace, errandId);
 	}
 
 	@Transactional(readOnly = true)
@@ -225,6 +245,13 @@ public class ErrandProcessService {
 	private void lockErrand(final String municipalityId, final String namespace, final String errandId) {
 		if (!errandQueryService.existsWithLock(municipalityId, namespace, errandId)) {
 			throw Problem.valueOf(NOT_FOUND, ERRAND_NOT_FOUND.formatted(errandId, namespace, municipalityId));
+		}
+	}
+
+	private static void verifySenderIsAPerson() {
+		final var sender = Identifier.get();
+		if (isNull(sender) || sender.getType() != AD_ACCOUNT) {
+			throw Problem.valueOf(FORBIDDEN, RETRY_NOT_BY_A_PERSON);
 		}
 	}
 

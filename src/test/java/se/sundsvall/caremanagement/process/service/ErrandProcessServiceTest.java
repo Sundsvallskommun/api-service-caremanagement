@@ -12,6 +12,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
@@ -33,6 +36,7 @@ import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessAct
 import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessEntity;
 import se.sundsvall.caremanagement.process.integration.db.model.ProcessStatus;
 import se.sundsvall.caremanagement.shared.ErrandAccessGuard;
+import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 import se.sundsvall.dept44.support.Identifier;
 
@@ -40,6 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -48,6 +53,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static se.sundsvall.caremanagement.process.integration.db.model.ActivitySeverity.WARN;
 import static se.sundsvall.caremanagement.process.integration.db.model.ProcessStatus.COMPLETED;
@@ -82,6 +88,9 @@ class ErrandProcessServiceTest {
 	private ErrandAccessGuard errandAccessGuardMock;
 
 	@Mock
+	private ProcessEventPublisher processEventPublisherMock;
+
+	@Mock
 	private PlatformTransactionManager transactionManagerMock;
 
 	@Captor
@@ -98,7 +107,7 @@ class ErrandProcessServiceTest {
 	@BeforeEach
 	void setUp() {
 		service = new ErrandProcessService(processRepositoryMock, activityRepositoryMock, errandQueryServiceMock, errandServiceMock,
-			errandAccessGuardMock, transactionManagerMock, CLOCK);
+			errandAccessGuardMock, processEventPublisherMock, transactionManagerMock, CLOCK);
 		Identifier.set(Identifier.parse("pw-drakel; type=processEngine"));
 	}
 
@@ -617,6 +626,74 @@ class ErrandProcessServiceTest {
 			}
 			return entity;
 		});
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = ProcessStatus.class, names = {
+		"RUNNING", "WAITING", "RETRYING", "FAILED"
+	})
+	void retryAsksPwDrakelForAProcessThatHasNotCompleted(final ProcessStatus status) {
+		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
+		when(processRepositoryMock.findByErrandIdOrderByCreatedDesc(ERRAND_ID)).thenReturn(List.of(instance(INSTANCE_ID, status)));
+
+		service.retryProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
+
+		verify(errandAccessGuardMock).verifyExistingErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
+		verify(processEventPublisherMock).publishErrandUpdate(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"pw-drakel; type=processEngine", ""
+	})
+	void retryRefusesASenderThatIsNotAPerson(final String sender) {
+		if (sender.isEmpty()) {
+			Identifier.remove();
+		} else {
+			Identifier.set(Identifier.parse(sender));
+		}
+
+		assertThatThrownBy(() -> service.retryProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
+			.isInstanceOf(ThrowableProblem.class)
+			.hasFieldOrPropertyWithValue("status", FORBIDDEN);
+
+		verifyNoInteractions(errandAccessGuardMock, processRepositoryMock, processEventPublisherMock);
+	}
+
+	@Test
+	void retryOnAnUnknownErrandIsNotFound() {
+		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
+		doThrow(Problem.valueOf(NOT_FOUND, "No errand")).when(errandAccessGuardMock).verifyExistingErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
+
+		assertThatThrownBy(() -> service.retryProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
+			.isInstanceOf(ThrowableProblem.class)
+			.hasFieldOrPropertyWithValue("status", NOT_FOUND);
+
+		verifyNoInteractions(processRepositoryMock, processEventPublisherMock);
+	}
+
+	@Test
+	void retryRefusesAnErrandWithoutAProcess() {
+		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
+		when(processRepositoryMock.findByErrandIdOrderByCreatedDesc(ERRAND_ID)).thenReturn(List.of());
+
+		assertThatThrownBy(() -> service.retryProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
+			.isInstanceOf(ThrowableProblem.class)
+			.hasFieldOrPropertyWithValue("status", CONFLICT);
+
+		verifyNoInteractions(processEventPublisherMock);
+	}
+
+	@Test
+	void retryRefusesAnErrandWhoseProcessCompleted() {
+		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
+		when(processRepositoryMock.findByErrandIdOrderByCreatedDesc(ERRAND_ID)).thenReturn(List.of(instance(INSTANCE_ID, COMPLETED)));
+
+		assertThatThrownBy(() -> service.retryProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
+			.isInstanceOf(ThrowableProblem.class)
+			.hasFieldOrPropertyWithValue("status", CONFLICT);
+
+		verifyNoInteractions(processEventPublisherMock);
 	}
 
 	private static ErrandProcessEntity instance(final String processInstanceId, final ProcessStatus status) {

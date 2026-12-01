@@ -69,6 +69,12 @@ public class ProcessEventPublisher {
 		publish(toRow(municipalityId, namespace, errandId, EVENT_TYPE_UPDATE, SUB_TYPE_WITHDRAWN));
 	}
 
+	/** Asks the running process to retry the step it stands on. */
+	@Transactional(propagation = SUPPORTS)
+	public void publishErrandUpdate(final String municipalityId, final String namespace, final String errandId) {
+		publish(toRow(municipalityId, namespace, errandId, EVENT_TYPE_UPDATE, SUB_TYPE_ERRAND));
+	}
+
 	/** The errand was deleted. */
 	@Transactional(propagation = SUPPORTS)
 	public void publishDeletion(final String municipalityId, final String namespace, final String errandId) {

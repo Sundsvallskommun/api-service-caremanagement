@@ -21,6 +21,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -35,9 +36,12 @@ import se.sundsvall.dept44.common.validators.annotation.ValidUuid;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.violations.ConstraintViolationProblem;
 
+import static org.springframework.http.HttpHeaders.CONTENT_TYPE;
 import static org.springframework.http.HttpHeaders.LOCATION;
+import static org.springframework.http.MediaType.ALL_VALUE;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
+import static org.springframework.http.ResponseEntity.accepted;
 import static org.springframework.http.ResponseEntity.created;
 import static org.springframework.http.ResponseEntity.ok;
 import static org.springframework.web.util.UriComponentsBuilder.fromPath;
@@ -88,6 +92,28 @@ class ErrandProcessResource {
 		return created(fromPath("/{municipalityId}/{namespace}/errands/{errandId}/processes/{processInstanceId}")
 			.buildAndExpand(municipalityId, namespace, errandId, processInstanceId).toUri())
 			.body(result.process());
+	}
+
+	@PostMapping(path = "/processes/retry", produces = ALL_VALUE)
+	@Operation(summary = "Retry the process step", description = """
+		Called by a caseworker: asks pw-drakel to retry the step the errand's process stands on, for instance after an \
+		incident has been fixed. The sender (X-Sent-By) must be an ad account. The request is written to the process event \
+		outbox and delivered to pw-drakel after the answer.""", responses = {
+		@ApiResponse(responseCode = "202", description = "Accepted", useReturnTypeSchema = true),
+		@ApiResponse(responseCode = "403",
+			description = "Forbidden - the sender is not an ad account",
+			content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
+		@ApiResponse(responseCode = "409",
+			description = "Conflict - the errand has no process, or its process has completed",
+			content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
+	})
+	ResponseEntity<Void> retryProcess(
+		@Parameter(name = "municipalityId", description = "Municipality id", example = "2281") @ValidMunicipalityId @PathVariable final String municipalityId,
+		@Parameter(name = "namespace", description = "Namespace", example = "MY_NAMESPACE") @Pattern(regexp = NAMESPACE_REGEXP, message = NAMESPACE_VALIDATION_MESSAGE) @PathVariable final String namespace,
+		@Parameter(name = "errandId", description = "Errand id", example = "b82bd8ac-1507-4d9a-958d-369261eecc15") @ValidUuid @PathVariable final String errandId) {
+
+		processService.retryProcess(municipalityId, namespace, errandId);
+		return accepted().header(CONTENT_TYPE, ALL_VALUE).build();
 	}
 
 	@GetMapping(path = "/processes", produces = APPLICATION_JSON_VALUE)

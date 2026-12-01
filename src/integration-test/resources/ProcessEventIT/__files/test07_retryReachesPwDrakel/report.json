@@ -1,0 +1,10 @@
+{
+	"processService": "pw-drakel",
+	"processKey": "rakel-ekonomiskt-bistand",
+	"processStatus": "FAILED",
+	"currentActivityId": "create_actualisation",
+	"error": {
+		"code": "INCIDENT",
+		"message": "ServerProblem 502 from care-management"
+	}
+}
