@@ -1,0 +1,22 @@
+{
+	"request": {
+		"method": "POST",
+		"urlPath": "/api-pw-drakel/2281/MY_NAMESPACE/process/errand-events",
+		"bodyPatterns": [
+			{
+				"equalToJson": {
+					"eventType": "DELETE",
+					"eventSubType": "ERRAND",
+					"errandId": "77777777-7777-7777-7777-777777777777"
+				},
+				"ignoreExtraElements": true
+			},
+			{
+				"matchesJsonPath": "$.eventId"
+			}
+		]
+	},
+	"response": {
+		"status": 202
+	}
+}
