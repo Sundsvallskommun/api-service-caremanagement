@@ -39,7 +39,6 @@ TRUNCATE TABLE message_attachment;
 TRUNCATE TABLE message_attachment_data;
 TRUNCATE TABLE message_read_receipt;
 TRUNCATE TABLE notification;
-TRUNCATE TABLE process_message_retry;
 TRUNCATE TABLE stakeholder;
 TRUNCATE TABLE errand;
 TRUNCATE TABLE errand_number_sequence;

@@ -11,10 +11,9 @@ import static se.sundsvall.caremanagement.types.financialassistance.configuratio
 
 /**
  * Tells whether an errand has ended — withdrawn, rejected or closed — so that what the process does daily for an
- * errand in progress is not done for it. A withdrawn errand's process is ended by message
- * ({@link se.sundsvall.caremanagement.operaton.service.ProcessService#MESSAGE_ERRAND_WITHDRAWN}), but that takes a
- * moment, and a run that is already on its way, or a process the message could not reach yet, must not read Lifecare
- * for the errand, write to it or move its status.
+ * errand in progress is not done for it. A withdrawn errand's process is ended by the withdrawal event sent to
+ * pw-drakel, but that takes a moment, and a run that is already on its way, or a process the event has not reached
+ * yet, must not read Lifecare for the errand, write to it or move its status.
  *
  * <p>
  * Read outside the caller's transaction, and before it has read anything: the daily preparation resolves the

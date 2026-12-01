@@ -84,10 +84,6 @@ Tables and migrations: [data-model.md](data-model.md).
    next flow. `FinancialAssistanceProcessStartRetryScheduler` writes it later if the intake failed before it did.
 5. A caseworker releases a frozen errand, which starts its process then (`FinancialAssistanceReleaseListener`).
 
-The process calls back through `POST …/errands/{errandId}/process-messages`. A message that cannot be delivered is
-queued in `process_message_retry` and retried by `ProcessMessageRetryScheduler` until it is delivered or too old, see
-`operaton/service/scheduler/processmessageretry/ProcessMessageRetryWorker.java`.
-
 ### Process events reach pw-drakel
 
 The financial assistance type publishes three events: a process start at intake or release, the caseworker's
@@ -146,7 +142,6 @@ upload is tried again the next night. See `types/financialassistance/archive/Mes
 |-------------------------|----------------------------------------------------------------------------------------------|--------------------------------------------------------------|
 | `process-event-relay`   | `process/service/scheduler/ProcessEventScheduler.java`                                       | Delivers the process event outbox to pw-drakel               |
 | `process-event-cleanup` | `process/service/scheduler/ProcessEventScheduler.java`                                       | Removes delivered process events and old process activities  |
-| `process-message-retry` | `operaton/service/scheduler/processmessageretry/ProcessMessageRetryScheduler.java`           | Delivers queued process messages                             |
 | `process-start-retry`   | `types/financialassistance/service/event/FinancialAssistanceProcessStartRetryScheduler.java` | Writes the process start of errands the intake did not start |
 | `notification-cleanup`  | `notifications/service/scheduler/NotificationCleanupScheduler.java`                          | Removes expired notifications                                |
 | `message-archive`       | `types/financialassistance/archive/MessageArchiveScheduler.java`                             | Archives closed errands' conversations to Lifecare           |
@@ -173,7 +168,6 @@ module's own tables.
 | `/errands/{errandId}/stakeholders/**`                                                        | `stakeholders/api/StakeholderResource.java`                                               | Database                                                                                                |
 | `/errands/{errandId}/status-history`                                                         | `statushistory/api/StatusHistoryResource.java`                                            | Database                                                                                                |
 | `/errands/{errandId}/events/**`, `/events`                                                   | `eventlog/api/ErrandEventResource.java`, `ActorEventResource.java`                        | Database                                                                                                |
-| `/errands/{errandId}/process-messages`                                                       | `operaton/api/ProcessMessageResource.java`                                                | [Operaton](integrations/operaton.md) message correlation                                                |
 | `PUT /errands/{errandId}/processes/{processInstanceId}`, `GET /errands/{errandId}/processes` | `process/api/ErrandProcessResource.java`                                                  | Database                                                                                                |
 | `GET /errands/{errandId}/process-activities`                                                 | `process/api/ErrandProcessResource.java`                                                  | Database                                                                                                |
 | `POST /errands/{errandId}/processes/{processInstanceId}/signals`                             | `process/api/ErrandProcessResource.java`                                                  | Database; signals go to pw-drakel through the outbox                                                    |

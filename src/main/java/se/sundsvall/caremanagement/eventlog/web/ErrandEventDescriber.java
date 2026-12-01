@@ -37,9 +37,6 @@ final class ErrandEventDescriber {
 		Map.entry("messages", new String[] {
 			"meddelande", "meddelanden"
 		}),
-		Map.entry("process-messages", new String[] {
-			"processmeddelande", "processmeddelanden"
-		}),
 		Map.entry("parameters", new String[] {
 			"parameter", "parametrar"
 		}),

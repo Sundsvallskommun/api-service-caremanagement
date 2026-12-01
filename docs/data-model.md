@@ -44,7 +44,6 @@ Each table belongs to the module whose package holds its entity. Paths are relat
 | `lookup`                                                                                                                                                                                                                                                          | `metadata/integration/db/model/LookupEntity.java`                                     | `metadata`                  | Named reference values per namespace and municipality, told apart by `kind`                                   |
 | `namespace_config`                                                                                                                                                                                                                                                | `namespaceconfig/integration/db/model/NamespaceConfigEntity.java`                     | `namespaceconfig`           | Settings per namespace and municipality, the errand number short code among them                              |
 | `user_settings`                                                                                                                                                                                                                                                   | `usersettings/integration/db/model/UserSettingsEntity.java`                           | `usersettings`              | Settings per user and municipality                                                                            |
-| `process_message_retry`                                                                                                                                                                                                                                           | `operaton/integration/db/model/ProcessMessageRetryEntity.java`                        | `operaton`                  | Process messages that did not reach Operaton, kept for another attempt                                        |
 | `process_event_outbox`                                                                                                                                                                                                                                            | `process/integration/db/model/ProcessEventOutboxEntity.java`                          | `process`                   | Errand events on their way to pw-drakel, and those delivered lately                                           |
 | `errand_process`                                                                                                                                                                                                                                                  | `process/integration/db/model/ErrandProcessEntity.java`                               | `process`                   | The process instances of an errand and their state, as pw-drakel last reported it                             |
 | `errand_process_activity`                                                                                                                                                                                                                                         | `process/integration/db/model/ErrandProcessActivityEntity.java`                       | `process`                   | The activity log of an errand's processes                                                                     |
@@ -64,8 +63,8 @@ Each table belongs to the module whose package holds its entity. Paths are relat
   `errand_id` column and is read through its own module's repository.
 - Deleting an errand removes its rows in two ways. Tables with a foreign key to `errand` (or to
   `errand_financial_assistance` or the calculation draft) go with it through `ON DELETE CASCADE`: the financial
-  assistance tables, conversation, notes, status history, form snapshot, notifications, co-caseworkers, process
-  message retries and the process tables (`errand_process`, `errand_process_activity`, `errand_process_signal`). Tables
+  assistance tables, conversation, notes, status history, form snapshot, notifications, co-caseworkers and the
+  process tables (`errand_process`, `errand_process_activity`, `errand_process_signal`). Tables
   with only an index on `errand_id` are cleaned up by a listener on `ErrandDeleted`, which
   `ErrandService.deleteErrand` publishes after the delete: `stakeholder` (`StakeholderErrandDeletedListener`),
   `decision` (`DecisionErrandDeletedListener`), `attachment` (`AttachmentErrandDeletedListener`), `permit`
@@ -80,7 +79,7 @@ Each table belongs to the module whose package holds its entity. Paths are relat
 
 ## Changing the schema
 
-1. Add a new file with the next number, `V1_39__<what_it_does>.sql` after `V1_38`. Never edit a file that has been
+1. Add a new file with the next number, `V1_40__<what_it_does>.sql` after `V1_39`. Never edit a file that has been
    applied: Flyway checks the checksum of every applied migration and refuses to start when one has changed.
 2. Change the entity in the same commit. Run the integration tests, since only the `it` profile checks the entities
    against the migrations.

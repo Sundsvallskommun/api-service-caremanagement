@@ -24,19 +24,10 @@ Done when each comment states the fact it relies on, or the fact moves into `doc
   60 s and `application.yml` sets 90 s.
 - `core/integration/db/model/ErrandEntity.java` says each module has "a plain `errand_id` FK". `stakeholder`,
   `decision`, `attachment`, `permit`, `referral` and `errand_event` have an index on `errand_id` but no foreign key.
-- `operaton/package-info.java` says type modules "terminate a BPMN flow" through it. There is no terminate call; a
-  flow ends on the `ErrandWithdrawn` message.
 - `messaging/package-info.java` and `templating/package-info.java` say type modules use them. None do, see
   [decisions-needed.md](decisions-needed.md).
 
 Done when each comment says what the code does.
-
-## Unused client operations
-
-`operaton/integration/OperatonClient.java` has `getProcessInstance` and `modifyProcessInstanceVariables`. Nothing in
-`src/main` calls them.
-
-Done when they are removed, or a caller uses them.
 
 ## The root README is the dept44 template
 

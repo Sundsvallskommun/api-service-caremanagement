@@ -1,34 +1,24 @@
 # Operaton
 
-The Operaton BPMN engine (api-operaton). Runs each errand type's process and evaluates the DMN tables that hold the
-financial assistance rules.
+The Operaton engine (api-operaton). careM only evaluates the DMN tables that hold the financial assistance rules.
+Processes run in pw-drakel, see [pw-drakel.md](pw-drakel.md).
 
 ## Used by
 
-All calls go through `ProcessService`, which any module may use (`operaton` is a Modulith shared module). See
-[architecture.md](../architecture.md).
+All calls go through `ProcessService.evaluateDecision`, which any module may use (`operaton` is a Modulith shared
+module). See [architecture.md](../architecture.md).
 
-|                                                      Flow                                                      |                                                                    Caller                                                                     |
-|----------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
-| Send a message on a client's request, `POST /{municipalityId}/{namespace}/errands/{errandId}/process-messages` | `ProcessMessageResource`                                                                                                                      |
-| Resend queued messages                                                                                         | `ProcessMessageRetryWorker`                                                                                                                   |
-| Evaluate rule tables                                                                                           | `ApplicationRulesService`, `ExpenseRulesService`, `PeriodRulesService`, `IncomeChangeFeeder`, `RenewalDeltaService`, `DefaultAssigneeService` |
+|         Flow         |                                                                    Caller                                                                     |
+|----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| Evaluate rule tables | `ApplicationRulesService`, `ExpenseRulesService`, `PeriodRulesService`, `IncomeChangeFeeder`, `RenewalDeltaService`, `DefaultAssigneeService` |
 
 ## Calls
 
-|                            Call                             |                                Purpose                                 |
-|-------------------------------------------------------------|------------------------------------------------------------------------|
-| `GET /{municipalityId}/process-definitions?name=`           | Resolve a definition name to its key before a start or a running check |
-| `POST /{municipalityId}/process-instances`                  | Start a process, business key = errandId                               |
-| `GET /{municipalityId}/process-instances`                   | List active instances, to see whether an errand already has one        |
-| `POST /{municipalityId}/message`                            | Correlate a message by business key                                    |
-| `POST /{municipalityId}/decision-definitions/evaluate?key=` | Evaluate a DMN decision, keys `Decision_*` in the rule services        |
+|                            Call                             |                             Purpose                             |
+|-------------------------------------------------------------|-----------------------------------------------------------------|
+| `POST /{municipalityId}/decision-definitions/evaluate?key=` | Evaluate a DMN decision, keys `Decision_*` in the rule services |
 
-`ProcessService.startProcess` and `activeBusinessKeys`, the callers of `GET /{municipalityId}/process-definitions` and
-`POST /{municipalityId}/process-instances`, have no callers left: pw-drakel starts the processes. `OperatonClient` also declares `GET /process-instances/{id}` and `POST /process-instances/{id}/variables`. Nothing
-calls them.
-
-The BPMN and DMN files are not in this repository. TODO: link to where they are kept and deployed.
+The DMN files are not in this repository. TODO: link to where they are kept and deployed.
 
 ## Authentication
 
@@ -37,22 +27,13 @@ token URI for this registration, and no `integration.operaton.url`. Find out how
 
 ## Code and configuration
 
-- Client: `src/main/java/se/sundsvall/caremanagement/operaton/integration/`, models generated from
-  `src/main/resources/integrations/api-operaton.yaml`.
+- Client: `src/main/java/se/sundsvall/caremanagement/operaton/integration/`. The request and response models of the
+  evaluate call are hand-written in `operaton/integration/model/`. `src/main/resources/integrations/api-operaton.yaml`
+  still generates models, but none of them is used.
 - Service: `src/main/java/se/sundsvall/caremanagement/operaton/service/ProcessService.java`.
-- Configuration: `integration.operaton`, the `operaton` circuit breaker and `scheduler.process-message-retry` in
-  `application.yml`.
+- Configuration: `integration.operaton` and the `operaton` circuit breaker in `application.yml`.
 
 ## Behaviour worth knowing
 
-- The engine's 404 stays a 404. Every other error becomes a 502 (`OperatonConfiguration`). A 404 on a correlation
-  means no instance waits for the message. `OperatonCircuitBreakerFailures` keeps it from counting against the circuit
-  breaker.
-- A correlation checks that the errand exists in the caller's municipality and namespace first (`ErrandAccessGuard`).
-- Messages queued in `process_message_retry` before process events went through the outbox are still sent:
-  `ProcessMessageRetryWorker` resends due rows with backoff of 1, 2, 4 minutes up to an hour, drops a row when
-  the errand has no running process, and gives up after 3 days with an error log.
-- For `ErrandWithdrawn` a 404 counts as done, since the process has already ended (`ProcessService.isNothingToEnd`).
-- The active-instance list has no business-key filter. `ProcessService` filters the whole list itself, and suspended
-  or ended instances do not count as running.
+- Every error answer becomes a 502 (`OperatonConfiguration`), and every failure counts against the circuit breaker.
 

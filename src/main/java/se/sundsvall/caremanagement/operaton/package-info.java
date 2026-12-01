@@ -1,10 +1,7 @@
 /**
- * Operaton (BPMN) integration module. Generic glue around the Operaton REST client and the
- * {@code /process-message} correlation endpoint.
- *
- * Type modules kick off, correlate, and seed variables on their own BPMN processes via
- * {@link se.sundsvall.caremanagement.operaton.service.ProcessService} (D6: BPMN is per-type,
- * deploy-time — the envelope service does NOT start processes).
+ * Operaton integration module. Evaluates the deployed DMN decisions that hold the modeler-editable rules, through
+ * {@link se.sundsvall.caremanagement.operaton.service.ProcessService#evaluateDecision}. Processes run in pw-drakel,
+ * not here.
  *
  * Declared as a Modulith shared module (via {@code @Modulithic(sharedModules = "operaton")} on
  * {@link se.sundsvall.caremanagement.Application}) so any module can depend on {@code ProcessService}
