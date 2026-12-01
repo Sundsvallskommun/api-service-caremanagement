@@ -71,6 +71,11 @@ spring:
             client-secret: ${INTEGRATION_LIFECARE_INTEGRATOR_CLIENT_SECRET}
             authorization-grant-type: client_credentials
             provider: lifecare-integrator
+          pw-drakel:
+            client-id: ${INTEGRATION_PW_DRAKEL_CLIENT_ID}
+            client-secret: ${INTEGRATION_PW_DRAKEL_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+            provider: pw-drakel
         provider:
           messaging:
             token-uri: ${INTEGRATION_MESSAGING_TOKEN_URI}
@@ -82,6 +87,8 @@ spring:
             token-uri: ${INTEGRATION_FINANCIAL_AID_TOKEN_URI}
           lifecare-integrator:
             token-uri: ${INTEGRATION_LIFECARE_INTEGRATOR_TOKEN_URI}
+          pw-drakel:
+            token-uri: ${INTEGRATION_PW_DRAKEL_TOKEN_URI}
 #========================================
 # Circuit breakers
 #========================================
@@ -96,6 +103,16 @@ resilience4j:
         base-config: default
         # Lifecare's answers careM passes on (400, 403, 404, 422), a refused write among them, are not a failing integrator.
         record-failure-predicate: se.sundsvall.caremanagement.lifecare.professionalweb.integrator.ProfessionalWebCircuitBreakerFailures
+      pw-drakel:
+        # An answer about a single event, a 5xx included, says pw-drakel is there and is not counted: counting it would let
+        # a few events pw-drakel never takes hold the breaker open for every errand. A timeout, a failed connection and a
+        # token that cannot be fetched are counted.
+        ignoreExceptions:
+          - se.sundsvall.dept44.exception.ClientProblem
+          - se.sundsvall.dept44.exception.ServerProblem
+        slidingWindowSize: 5
+        minimumNumberOfCalls: 3
+        waitDurationInOpenState: PT30S
 
 #========================================
 # Integration settings
@@ -104,6 +121,11 @@ integration:
   operaton:
     connect-timeout: 5
     read-timeout: 30
+  # pw-drakel runs the financial assistance processes; careM hands it errand events from the process event outbox.
+  pw-drakel:
+    url: ${INTEGRATION_PW_DRAKEL_URL}
+    connect-timeout: 5
+    read-timeout: 10
   # lifecare-integrator, careM's only way to Lifecare: FamilyCare reads and writes, and the ProfessionalWeb resources.
   # OAuth2 client credentials via the lifecare-integrator Spring security registration above.
   # read-timeout 90: an attachment upload onto a Lifecare actualisation measured 41.5 s against the live API on

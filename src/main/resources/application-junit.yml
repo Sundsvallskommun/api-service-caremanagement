@@ -16,6 +16,8 @@ integration:
     url: http://lifecareintegrator.url
   operaton:
     url: http://operaton.url
+  pw-drakel:
+    url: http://pwdrakel.url
   financial-aid:
     url: http://financialaid.url
   messaging:
@@ -67,6 +69,8 @@ spring:
         provider:
           operaton:
             token-uri: http://token.url
+          pw-drakel:
+            token-uri: http://token.url
           messaging:
             token-uri: http://token.url
           templating:
@@ -79,6 +83,9 @@ spring:
             token-uri: http://token.url
         registration:
           operaton:
+            client-id: the-client-id
+            client-secret: the-client-secret
+          pw-drakel:
             client-id: the-client-id
             client-secret: the-client-secret
           messaging:

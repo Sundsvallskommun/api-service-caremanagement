@@ -1,5 +1,12 @@
 # Deployment
 
+## Every environment needs the pw-drakel variables
+
+The application does not start without `INTEGRATION_PW_DRAKEL_URL`, `INTEGRATION_PW_DRAKEL_CLIENT_ID`,
+`INTEGRATION_PW_DRAKEL_CLIENT_SECRET` and `INTEGRATION_PW_DRAKEL_TOKEN_URI`.
+
+Done when every environment sets the four variables before this version is deployed there.
+
 ## Every environment needs the lifecare-integrator variables
 
 careM reaches Lifecare only through api-service-lifecare-integrator, and the application does not start without

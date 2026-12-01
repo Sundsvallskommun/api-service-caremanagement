@@ -9,6 +9,7 @@ Getting started and configuration are in the [root README](../README.md). The AP
 | [architecture.md](architecture.md)                                                   | Modules, flows, scheduled jobs, cross-cutting rules, and which endpoint reads which source |
 | [data-model.md](data-model.md)                                                       | Tables, the entities that map them, and how the schema is changed                          |
 | [integrations/operaton.md](integrations/operaton.md)                                 | The BPMN engine that runs each errand's process and the rule tables                        |
+| [integrations/pw-drakel.md](integrations/pw-drakel.md)                               | The process worker that runs the financial assistance processes                            |
 | [integrations/lifecare-familycare.md](integrations/lifecare-familycare.md)           | Lifecare's public API: case history, actualisations, calculations, payments                |
 | [integrations/lifecare-professionalweb.md](integrations/lifecare-professionalweb.md) | Lifecare's internal api2: normberäkning, decisions, payments, records, reminders           |
 | [integrations/lifecare-integrator.md](integrations/lifecare-integrator.md)           | careM's only way to Lifecare, for both FamilyCare and ProfessionalWeb                      |

@@ -27,6 +27,8 @@ financial-assistance:
 integration:
   operaton:
     url: http://localhost:${wiremock.server.port:}/api-operaton
+  pw-drakel:
+    url: http://localhost:${wiremock.server.port:}/api-pw-drakel
   financial-aid:
     url: http://localhost:${wiremock.server.port:}/api-financial-aid
   messaging:
@@ -56,6 +58,8 @@ spring:
         provider:
           operaton:
             token-uri: http://localhost:${wiremock.server.port:}/api-gateway/token
+          pw-drakel:
+            token-uri: http://localhost:${wiremock.server.port:}/api-gateway/token
           messaging:
             token-uri: http://localhost:${wiremock.server.port:}/api-gateway/token
           templating:
@@ -68,6 +72,9 @@ spring:
             token-uri: http://localhost:${wiremock.server.port:}/api-gateway/token
         registration:
           operaton:
+            client-id: the-client-id
+            client-secret: the-client-secret
+          pw-drakel:
             client-id: the-client-id
             client-secret: the-client-secret
           messaging:

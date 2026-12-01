@@ -2,6 +2,10 @@
 
 Every change to the service, newest date first. One short line per change.
 
+## 2026-12-01
+
+- Add a pw-drakel client that hands errand events to the process worker and tells refusals for good from failures worth retrying.
+
 ## 2026-11-25
 
 - Use Month constants for the dates in the Lifecare settings binding test.

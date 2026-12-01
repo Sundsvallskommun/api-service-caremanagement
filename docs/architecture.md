@@ -11,8 +11,9 @@ citizen portal as the place outbound messages are shown, but neither is named as
 ## Modules
 
 careM is a Spring Modulith application. Each top-level package under `src/main/java/se/sundsvall/caremanagement/` is a
-module with its own `api`, `service` and `integration` layers, described in its `package-info.java`. `core`, `shared`
-and `operaton` are shared modules that every module may use, see `Application.java`. Type modules live under `types/`.
+module with its own `api`, `service` and `integration` layers, described in its `package-info.java`. `core`, `shared`,
+`operaton` and `process` are shared modules that every module may use, see `Application.java`. Type modules live under
+`types/`.
 
 |                                    Module                                    |                                                                          Role                                                                          |
 |------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -34,6 +35,7 @@ and `operaton` are shared modules that every module may use, see `Application.ja
 | `statistics`                                                                 | Errand counts per status and assignee                                                                                                                  |
 | `usersettings`                                                               | Per-user preferences for the caseworker interface                                                                                                      |
 | `operaton`, `citizen`, `messaging`, `templating`, `financialaid`, `lifecare` | Integrations, see [integrations/](integrations/)                                                                                                       |
+| `process`                                                                    | The link to pw-drakel, which runs the financial assistance processes                                                                                   |
 | `shared`                                                                     | Auditing, the errand access guard and other types any module uses                                                                                      |
 
 Tables and migrations: [data-model.md](data-model.md).
