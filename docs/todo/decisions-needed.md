@@ -31,3 +31,11 @@ The `junit` profile sets Hibernate's schema action to `update` with Flyway off, 
 change is caught only by the integration tests (`it` validates against Flyway). See [data-model.md](../data-model.md).
 
 Done when the unit tests run the migrations, or the team accepts that only the integration tests check them.
+
+## The errand version in process reports is not checked
+
+`process/service/ErrandProcessService.java` accepts `errandVersion` in a process report but never compares it,
+because `ErrandEntity` has no `@Version`. A report from a work step that read a stale errand is taken as current.
+
+Done when errands get optimistic locking and a report with a stale version is answered `412`, or when it is decided
+never to check it.

@@ -55,5 +55,6 @@ class ProcessEventSchedulerTest {
 		scheduler.cleanUp();
 
 		verify(cleanupMock).removeDelivered();
+		verify(cleanupMock).removeExpiredActivities();
 	}
 }

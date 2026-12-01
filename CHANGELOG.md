@@ -4,6 +4,7 @@ Every change to the service, newest date first. One short line per change.
 
 ## 2026-12-01
 
+- Add process report, process read and signal endpoints for pw-drakel, and clean up process activities after a year.
 - Send financial assistance process starts, decisions and withdrawals to pw-drakel through the outbox instead of Operaton, and drop processMessageCorrelated from the finalize response.
 - Deliver the process event outbox to pw-drakel right after each commit and every minute, and clean delivered rows nightly.
 - Add a process event outbox that writes events for pw-drakel in the transaction of the change they report.

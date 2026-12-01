@@ -337,6 +337,16 @@ class ErrandServiceTest {
 	}
 
 	@Test
+	void linkProcessInstanceIfUnlinkedLeavesALinkedErrandWithoutComplaint() {
+		when(repositoryMock.updateProcessInstanceIdWhereUnset(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "proc-1")).thenReturn(0);
+
+		service.linkProcessInstanceIfUnlinked(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "proc-1");
+
+		verify(repositoryMock).updateProcessInstanceIdWhereUnset(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "proc-1");
+		verify(eventPublisherMock, never()).publishEvent(any());
+	}
+
+	@Test
 	void updateApplicantNameDelegatesTargetedUpdateAndPublishesNothing() {
 		service.updateApplicantName(ERRAND_ID, "Anna Andersson");
 

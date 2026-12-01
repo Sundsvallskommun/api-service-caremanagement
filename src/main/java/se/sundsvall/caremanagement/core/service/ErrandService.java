@@ -203,6 +203,14 @@ public class ErrandService implements ErrandAccessGuard {
 	}
 
 	/**
+	 * Records the process instance on an errand that has none linked yet, and leaves one already linked as it is. Joins
+	 * the caller's transaction and flushes it first, since the update clears the persistence context.
+	 */
+	public void linkProcessInstanceIfUnlinked(final String municipalityId, final String namespace, final String errandId, final String processInstanceId) {
+		errandRepository.updateProcessInstanceIdWhereUnset(municipalityId, namespace, errandId, processInstanceId);
+	}
+
+	/**
 	 * Refreshes the denormalized {@code applicantName} read-model field on the errand envelope. A targeted bulk update on
 	 * purpose: it bypasses the {@code @PreUpdate} lifecycle callback so refreshing the applicant name does <b>not</b> bump
 	 * {@code touched} (the default errand-list sort) — a stakeholder edit must not resurface an errand as recently

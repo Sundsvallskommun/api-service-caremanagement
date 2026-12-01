@@ -43,5 +43,6 @@ class ProcessEventScheduler {
 		maximumExecutionTime = "${scheduler.process-cleanup.maximum-execution-time}")
 	void cleanUp() {
 		LOG.info("The process event cleanup removed {} delivered events", cleanup.removeDelivered());
+		LOG.info("The process event cleanup removed {} expired process activities", cleanup.removeExpiredActivities());
 	}
 }

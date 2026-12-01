@@ -69,4 +69,10 @@ public interface ErrandRepository extends JpaRepository<ErrandEntity, String>, J
 	@Modifying(clearAutomatically = true)
 	@Query("update ErrandEntity e set e.processInstanceId = :processInstanceId where e.id = :errandId and e.namespace = :namespace and e.municipalityId = :municipalityId")
 	int updateProcessInstanceId(@Param("municipalityId") String municipalityId, @Param("namespace") String namespace, @Param("errandId") String errandId, @Param("processInstanceId") String processInstanceId);
+
+	/** Sets the process instance only on an errand that has none yet; 0 rows when it has one or does not exist. */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("update ErrandEntity e set e.processInstanceId = :processInstanceId where e.id = :errandId and e.namespace = :namespace and e.municipalityId = :municipalityId and e.processInstanceId is null")
+	int updateProcessInstanceIdWhereUnset(@Param("municipalityId") String municipalityId, @Param("namespace") String namespace, @Param("errandId") String errandId,
+		@Param("processInstanceId") String processInstanceId);
 }
