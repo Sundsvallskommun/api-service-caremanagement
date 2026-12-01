@@ -4,6 +4,7 @@ Every change to the service, newest date first. One short line per change.
 
 ## 2026-12-01
 
+- Tell pw-drakel when an errand it runs a process for is deleted, and drop the errand's undelivered process events.
 - Write no second process start for an errand, take process reports only from pw-drakel, keep a PATCH from clearing the errand's process instance, and disallow a new start once a process has completed.
 - Give up an outbox row pw-drakel has answered 409 for longer than a day, so it no longer holds back the errand's later events.
 - Hand the process event direct run to the executor from an after-commit hook instead of a Spring event, and keep Boot's task executor for the module listeners.

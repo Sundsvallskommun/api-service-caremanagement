@@ -8,12 +8,13 @@ in Operaton (tenant DRAKEL), and runs the external tasks those processes call.
 Every call goes through the process event outbox: `ProcessEventPublisher` writes a row in the caller's transaction,
 and `ProcessEventRelay` delivers it. See [architecture.md](../architecture.md).
 
-|                                Event                                |                                     Written by                                      |
-|---------------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| `CREATE`/`ERRAND`, a process start with its key and start variables | `FinancialAssistanceProcessStarter`, at intake, at release and from the start retry |
-| `UPDATE`/`DECISION`, `APPROVED` or `REJECTED`                       | `FinancialAssistanceFinalizeService`                                                |
-| `UPDATE`/`WITHDRAWN`                                                | `FinancialAssistanceWithdrawalListener`                                             |
-| `UPDATE`/`SIGNAL`, with the signal's name                           | `ProcessSignalService`, from `POST …/processes/{processInstanceId}/signals`         |
+|                                Event                                |                                      Written by                                      |
+|---------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| `CREATE`/`ERRAND`, a process start with its key and start variables | `FinancialAssistanceProcessStarter`, at intake, at release and from the start retry  |
+| `UPDATE`/`DECISION`, `APPROVED` or `REJECTED`                       | `FinancialAssistanceFinalizeService`                                                 |
+| `UPDATE`/`WITHDRAWN`                                                | `FinancialAssistanceWithdrawalListener`                                              |
+| `DELETE`/`ERRAND`                                                   | `ProcessErrandDeletedListener`, when an errand pw-drakel took a start for is deleted |
+| `UPDATE`/`SIGNAL`, with the signal's name                           | `ProcessSignalService`, from `POST …/processes/{processInstanceId}/signals`          |
 
 ## Calls
 

@@ -73,7 +73,9 @@ Each table belongs to the module whose package holds its entity. Paths are relat
   moment the rows outlive the errand.
 - `errand_financial_assistance` and `errand_financial_assistance_calculation_draft` share their primary key with
   `errand.id`. The service sets `errand_id` from the envelope; nothing generates it.
-- `process_event_outbox` has no foreign key to `errand`: a row stays when its errand is deleted.
+- `process_event_outbox` has no foreign key to `errand`. When an errand is deleted, `ProcessErrandDeletedListener`
+  removes its undelivered rows and, if pw-drakel took a process start for it, writes a `DELETE` row. Delivered rows stay
+  until `process-event-cleanup` removes them.
 - `lookup`, `namespace_config`, `user_settings` and `errand_number_sequence` are keyed by namespace and municipality,
   not by errand.
 

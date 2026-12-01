@@ -24,6 +24,8 @@ careM copies support-management's pattern.
   the only way careM learns the instance id, so the errand's `processInstanceId` comes from the first report.
 - Clients signal a process through `POST …/processes/{processInstanceId}/signals`, which checks the signals the
   latest report says the process waits for. `process-messages` is gone.
+- Deleting an errand drops its undelivered rows. When pw-drakel took a process start for the errand, careM writes a
+  `DELETE` event so the process does not outlive the errand.
 - careM still evaluates its DMN tables in Operaton directly.
 
 Left out on purpose: support-management's namespace process consumer, labels that pick the process key, the loop

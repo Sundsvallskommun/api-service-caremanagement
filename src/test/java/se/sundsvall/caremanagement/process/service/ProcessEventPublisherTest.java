@@ -137,6 +137,19 @@ class ProcessEventPublisherTest {
 	}
 
 	@Test
+	void publishDeletion() {
+		publisher.publishDeletion(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
+
+		verify(outboxRepositoryMock).save(rowCaptor.capture());
+		assertThat(rowCaptor.getValue()).satisfies(row -> {
+			assertBase(row, "DELETE", "ERRAND");
+			assertThat(row.getStartAllowed()).isFalse();
+			assertThat(row.getProcessKey()).isNull();
+		});
+		verify(directRunMock).relayAfterCommit(ERRAND_ID);
+	}
+
+	@Test
 	void publishSignal() {
 		publisher.publishSignal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "PaymentDecisionReceived");
 

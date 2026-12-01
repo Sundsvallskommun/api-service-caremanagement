@@ -90,7 +90,9 @@ in the outbox. A start says `startAllowed: false` once a process of the errand h
 ### Process events reach pw-drakel
 
 The financial assistance type publishes three events: a process start at intake or release, the caseworker's
-decision from finalize, and a withdrawal when the errand is withdrawn.
+decision from finalize, and a withdrawal when the errand is withdrawn. When any errand is deleted,
+`process/service/event/ProcessErrandDeletedListener.java` drops its undelivered rows and, if pw-drakel took a process
+start for it, writes a `DELETE`/`ERRAND` event.
 
 1. A change the process must hear about writes a row to `process_event_outbox` in its own transaction, through
    `process/service/ProcessEventPublisher.java`. A row that cannot be written rolls the change back.

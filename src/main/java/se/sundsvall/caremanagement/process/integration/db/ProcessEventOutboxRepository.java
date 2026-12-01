@@ -38,4 +38,8 @@ public interface ProcessEventOutboxRepository extends JpaRepository<ProcessEvent
 	Optional<ProcessEventOutboxEntity> findFirstByDeliveredAtIsNullOrderByCreatedAsc();
 
 	boolean existsByErrandIdAndEventType(String errandId, String eventType);
+
+	boolean existsByErrandIdAndEventTypeAndDeliveredAtIsNotNull(String errandId, String eventType);
+
+	void deleteByErrandIdAndDeliveredAtIsNull(String errandId);
 }

@@ -75,6 +75,19 @@ class ProcessEventMapperTest {
 	}
 
 	@Test
+	void toErrandEventForDeletion() {
+		final var row = ProcessEventOutboxEntity.create()
+			.withEventType("DELETE")
+			.withEventSubType("ERRAND")
+			.withStartAllowed(false);
+
+		final var event = ProcessEventMapper.toErrandEvent(row);
+
+		assertThat(event.getEventType()).isEqualTo(ErrandEvent.EventTypeEnum.DELETE);
+		assertThat(event.getEventSubType()).isEqualTo("ERRAND");
+	}
+
+	@Test
 	void toErrandEventForSignal() {
 		final var row = ProcessEventOutboxEntity.create()
 			.withEventType("UPDATE")

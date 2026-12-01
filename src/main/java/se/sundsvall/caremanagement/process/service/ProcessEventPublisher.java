@@ -23,6 +23,7 @@ public class ProcessEventPublisher {
 
 	public static final String EVENT_TYPE_CREATE = "CREATE";
 	public static final String EVENT_TYPE_UPDATE = "UPDATE";
+	static final String EVENT_TYPE_DELETE = "DELETE";
 	static final String SUB_TYPE_ERRAND = "ERRAND";
 	static final String SUB_TYPE_DECISION = "DECISION";
 	static final String SUB_TYPE_WITHDRAWN = "WITHDRAWN";
@@ -67,6 +68,12 @@ public class ProcessEventPublisher {
 	@Transactional(propagation = SUPPORTS)
 	public void publishWithdrawal(final String municipalityId, final String namespace, final String errandId) {
 		publish(toRow(municipalityId, namespace, errandId, EVENT_TYPE_UPDATE, SUB_TYPE_WITHDRAWN));
+	}
+
+	/** The errand was deleted. */
+	@Transactional(propagation = SUPPORTS)
+	public void publishDeletion(final String municipalityId, final String namespace, final String errandId) {
+		publish(toRow(municipalityId, namespace, errandId, EVENT_TYPE_DELETE, SUB_TYPE_ERRAND));
 	}
 
 	@Transactional(propagation = SUPPORTS)
