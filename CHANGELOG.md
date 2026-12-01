@@ -4,6 +4,7 @@ Every change to the service, newest date first. One short line per change.
 
 ## 2026-12-01
 
+- Record why careM talks to pw-drakel through an outbox, and what must be in place before it is deployed.
 - Cover the pw-drakel process events and reports with integration tests.
 - Remove the process-messages endpoint and Operaton's process calls, and move queued process messages to the outbox.
 - Add process report, process read and signal endpoints for pw-drakel, and clean up process activities after a year.

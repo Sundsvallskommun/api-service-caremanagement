@@ -14,7 +14,7 @@ logging:
 caremanagement:
   identifier:
     required: false
-# The retry of a failed process start would call the engine (WireMock here) between the calls a test stubs.
+# The retry of a failed process start would write process events between the calls a test makes.
 scheduler:
   process-start-retry:
     cron: '-'

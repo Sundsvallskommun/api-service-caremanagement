@@ -7,6 +7,16 @@ The application does not start without `INTEGRATION_PW_DRAKEL_URL`, `INTEGRATION
 
 Done when every environment sets the four variables before this version is deployed there.
 
+## pw-drakel and the engine must be ready first
+
+careM no longer starts or correlates processes in Operaton. Before this version reaches an environment, pw-drakel must
+run there with its process reports to careM. The financial assistance process definitions deployed without a tenant
+must also be removed from the engine, so a key exists only in tenant DRAKEL. Messages still queued in
+`process_message_retry` move to the outbox when V1_39 runs and go to pw-drakel from then on.
+
+Done when pw-drakel runs and the engine holds the three definitions only under DRAKEL in every environment this
+version is deployed to.
+
 ## Every environment needs the lifecare-integrator variables
 
 careM reaches Lifecare only through api-service-lifecare-integrator, and the application does not start without

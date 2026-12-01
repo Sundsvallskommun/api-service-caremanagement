@@ -1,0 +1,42 @@
+# 0001 pw-drakel runs the processes, careM talks to it through an outbox
+
+## Status
+
+Accepted.
+
+## Context
+
+careM used to start, correlate and end the financial assistance processes by calling Operaton itself. It kept its
+own retry queue (`process_message_retry`), and a start retry asked the engine which instances ran. pw-drakel now owns
+those processes in Operaton tenant DRAKEL and takes errand events on one endpoint, which answers `202` without a body.
+api-service-support-management already talks to pw-alkt this way, and the two services should work alike.
+
+## Decision
+
+careM copies support-management's pattern.
+
+- Every event goes to `process_event_outbox` in the transaction of the change it reports. A relay delivers it right
+  after the commit and every minute after that. A `202`, `400` or `422` marks a row delivered. Anything else keeps it
+  for 30 days. support-management treats only `422` as final; careM adds `400` because pw-drakel answers it for an
+  event that can never be right.
+- pw-drakel reports each process back through `PUT …/errands/{errandId}/processes/{processInstanceId}`. That report is
+  the only way careM learns the instance id, so the errand's `processInstanceId` comes from the first report.
+- Clients signal a process through `POST …/processes/{processInstanceId}/signals`, which checks the signals the
+  latest report says the process waits for. `process-messages` is gone.
+- careM still evaluates its DMN tables in Operaton directly.
+
+Left out on purpose: support-management's namespace process consumer, labels that pick the process key, the loop
+guard and manual start. careM has three fixed processes chosen by the errand type. `errandVersion` in a report is
+accepted but not checked, since errands have no optimistic lock.
+
+## Consequences
+
+- A start, decision or withdrawal can no longer be lost when pw-drakel is down, and finalize no longer reports
+  whether the process heard of it. `processMessageCorrelated` left the finalize response.
+- The start retry stays as a safety net for an intake that failed before it wrote its start. It reads the outbox, so
+  delivered rows are kept 8 days, longer than the retry's 7.
+- pw-drakel drops a report it cannot deliver and never sends it again, so careM can show a stale process status
+  until the next report.
+- The signal endpoint answers `409` until a process model has a signal step, since pw-drakel reports no awaited
+  signals today.
+
