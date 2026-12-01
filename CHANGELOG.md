@@ -4,6 +4,7 @@ Every change to the service, newest date first. One short line per change.
 
 ## 2026-12-01
 
+- Treat a 404 from Citizen as an unknown personnummer, so household-identifiers answers null for that person instead of failing.
 - Document how process events are written and delivered, and add the cutover and process event follow-ups to the todo list.
 - Cover the finalized decision, the release start and the errand deletion reaching pw-drakel with integration tests, and update the OpenAPI baseline.
 - Keep a missing DMN table from opening the Operaton circuit breaker, stop generating unused Operaton models, leave pw-drakel's process reports out of the event log, and correct texts that still describe Operaton process calls.

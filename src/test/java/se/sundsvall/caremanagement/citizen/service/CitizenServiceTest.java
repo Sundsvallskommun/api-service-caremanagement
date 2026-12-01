@@ -9,9 +9,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import se.sundsvall.caremanagement.citizen.integration.CitizenClient;
+import se.sundsvall.dept44.problem.Problem;
+import se.sundsvall.dept44.problem.ThrowableProblem;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
+import static org.springframework.http.HttpStatus.BAD_GATEWAY;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @ExtendWith(MockitoExtension.class)
 class CitizenServiceTest {
@@ -45,6 +50,22 @@ class CitizenServiceTest {
 		when(citizenClientMock.getPersonNumber(MUNICIPALITY_ID, PARTY_ID)).thenReturn("   ");
 
 		assertThat(service.getPersonalNumber(MUNICIPALITY_ID, PARTY_ID)).isEmpty();
+	}
+
+	@Test
+	void emptyWhenNotFound() {
+		when(citizenClientMock.getPersonNumber(MUNICIPALITY_ID, PARTY_ID)).thenThrow(Problem.valueOf(NOT_FOUND, "citizen error"));
+
+		assertThat(service.getPersonalNumber(MUNICIPALITY_ID, PARTY_ID)).isEmpty();
+	}
+
+	@Test
+	void failsWhenUpstreamFails() {
+		when(citizenClientMock.getPersonNumber(MUNICIPALITY_ID, PARTY_ID)).thenThrow(Problem.valueOf(BAD_GATEWAY, "citizen error"));
+
+		assertThatThrownBy(() -> service.getPersonalNumber(MUNICIPALITY_ID, PARTY_ID))
+			.isInstanceOf(ThrowableProblem.class)
+			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY);
 	}
 
 	@ParameterizedTest
