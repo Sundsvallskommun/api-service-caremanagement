@@ -56,11 +56,13 @@ class FinancialAssistanceProcessStarter {
 	}
 
 	/**
-	 * Ask for the process belonging to {@code typeSlug} on {@code errandId}. A slug outside the three financial assistance
-	 * types has no process and is a no-op. Runs in the caller's transaction; a start that cannot be written fails it.
+	 * Ask for the process belonging to {@code typeSlug} on {@code errandId}, unless a start was written for it before. A
+	 * slug outside the three financial assistance types has no process. Runs in the caller's transaction; a start that
+	 * cannot be written fails it.
 	 */
 	void startFor(final String typeSlug, final String municipalityId, final String namespace, final String errandId, final FinancialAssistanceEntity entity) {
 		processKey(typeSlug)
+			.filter(_ -> !processEventPublisher.hasStartEvent(errandId))
 			.ifPresent(processKey -> processEventPublisher.publishStart(municipalityId, namespace, errandId, processKey, toStartVariables(entity)));
 	}
 

@@ -317,26 +317,6 @@ class ErrandServiceTest {
 	}
 
 	@Test
-	void linkProcessInstanceStoresIdAndPublishesNothing() {
-		when(repositoryMock.updateProcessInstanceId(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "proc-1")).thenReturn(1);
-
-		service.linkProcessInstance(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "proc-1");
-
-		verify(repositoryMock).updateProcessInstanceId(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "proc-1");
-		verify(eventPublisherMock, never()).publishEvent(any());
-	}
-
-	@Test
-	void linkProcessInstanceMissingThrows() {
-		when(repositoryMock.updateProcessInstanceId(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "proc-1")).thenReturn(0);
-
-		assertThatThrownBy(() -> service.linkProcessInstance(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "proc-1"))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
-			.hasMessage("Not Found: No errand with id '11111111-1111-1111-1111-111111111111' found in namespace 'MY_NAMESPACE' for municipality id '2281'");
-	}
-
-	@Test
 	void linkProcessInstanceIfUnlinkedLeavesALinkedErrandWithoutComplaint() {
 		when(repositoryMock.updateProcessInstanceIdWhereUnset(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "proc-1")).thenReturn(0);
 

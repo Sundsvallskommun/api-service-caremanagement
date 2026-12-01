@@ -154,6 +154,18 @@ class ErrandProcessServiceTest {
 	}
 
 	@Test
+	void reportRefusesAnotherSender() {
+		Identifier.set(Identifier.parse("pw-alkt; type=processEngine"));
+
+		assertThatThrownBy(() -> service.reportProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, INSTANCE_ID, report(WAITING)))
+			.isInstanceOf(ThrowableProblem.class)
+			.hasFieldOrPropertyWithValue("status", BAD_REQUEST)
+			.hasMessageContaining("only from 'pw-drakel', not from 'pw-alkt'");
+
+		verifyNoInteractions(processRepositoryMock, errandQueryServiceMock);
+	}
+
+	@Test
 	void reportRefusesAnotherProcessService() {
 		final var report = report(WAITING).withProcessService("pw-alkt");
 

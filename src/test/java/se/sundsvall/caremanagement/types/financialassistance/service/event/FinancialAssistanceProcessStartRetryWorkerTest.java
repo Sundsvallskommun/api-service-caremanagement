@@ -83,7 +83,7 @@ class FinancialAssistanceProcessStartRetryWorkerTest {
 		final var errand = errand("e1", SLUG_RENEWAL, Duration.ofHours(1)).withAssignedUserId("jane01doe");
 		whenSelected(errand);
 		whenStillUnstarted(errand);
-		when(processEventPublisherMock.hasStartEvent("e1")).thenReturn(false, true);
+		when(processEventPublisherMock.hasStartEvent("e1")).thenReturn(false);
 		when(processorMock.assignAndClassify(any())).thenReturn(Outcome.PROCEED);
 
 		final var result = worker.retryUnstarted();
@@ -151,17 +151,6 @@ class FinancialAssistanceProcessStartRetryWorkerTest {
 	}
 
 	@Test
-	void countsAStartThatWasNotWrittenAsFailed() {
-		final var errand = errand("e1", SLUG_RENEWAL, Duration.ofHours(1));
-		whenSelected(errand);
-		whenStillUnstarted(errand);
-		when(processEventPublisherMock.hasStartEvent("e1")).thenReturn(false);
-		when(processorMock.assignAndClassify(any())).thenReturn(Outcome.PROCEED);
-
-		assertThat(worker.retryUnstarted()).isEqualTo(new FinancialAssistanceProcessStartRetryWorker.Result(1, 0, 0, 0, 1, 0));
-	}
-
-	@Test
 	void keepsAFailureToItsErrand() {
 		final var failing = errand("e1", SLUG_RENEWAL, Duration.ofHours(1));
 		final var fine = errand("e2", SLUG_RENEWAL, Duration.ofHours(1));
@@ -169,7 +158,7 @@ class FinancialAssistanceProcessStartRetryWorkerTest {
 		whenStillUnstarted(failing);
 		whenStillUnstarted(fine);
 		when(processEventPublisherMock.hasStartEvent("e1")).thenReturn(false);
-		when(processEventPublisherMock.hasStartEvent("e2")).thenReturn(false, true);
+		when(processEventPublisherMock.hasStartEvent("e2")).thenReturn(false);
 		when(processorMock.assignAndClassify(any())).thenReturn(Outcome.PROCEED);
 		doThrow(new IllegalStateException("database down")).when(processorMock).startProcess(eventFor("e1"));
 

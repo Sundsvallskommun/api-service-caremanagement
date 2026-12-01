@@ -69,6 +69,7 @@ public class ErrandProcessService {
 	private static final String INSTANCE_ID_MISMATCH = "The process instance id '%s' in the body differs from '%s' in the path";
 	private static final String MISSING_IDENTIFIER = "A report must name its sender in the '%s' header";
 	private static final String SENDER_IS_A_PERSON = "A report is taken only from a process service, not from an ad account";
+	private static final String WRONG_SENDER = "A report is taken only from '%s', not from '%s'";
 	private static final String WRONG_PROCESS_SERVICE = "The process service '%s' is not '%s', the only one reporting to this service";
 	private static final String ERRAND_NOT_FOUND = "An errand with id '%s' could not be found in namespace '%s' for municipality with id '%s'";
 	private static final String INSTANCE_ON_OTHER_ERRAND = "The process instance '%s' belongs to another errand and cannot be reported on errand '%s'";
@@ -233,6 +234,9 @@ public class ErrandProcessService {
 		}
 		if (sender.getType() == AD_ACCOUNT) {
 			throw Problem.valueOf(BAD_REQUEST, SENDER_IS_A_PERSON);
+		}
+		if (!CLIENT_ID.equals(sender.getValue())) {
+			throw Problem.valueOf(BAD_REQUEST, WRONG_SENDER.formatted(CLIENT_ID, sender.getValue()));
 		}
 		if (!CLIENT_ID.equals(report.getProcessService())) {
 			throw Problem.valueOf(BAD_REQUEST, WRONG_PROCESS_SERVICE.formatted(report.getProcessService(), CLIENT_ID));

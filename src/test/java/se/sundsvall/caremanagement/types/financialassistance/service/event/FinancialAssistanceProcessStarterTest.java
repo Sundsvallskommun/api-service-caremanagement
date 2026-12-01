@@ -17,8 +17,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.SLUG_RENEWAL;
 
 @ExtendWith(MockitoExtension.class)
@@ -77,6 +79,15 @@ class FinancialAssistanceProcessStarterTest {
 
 		verify(processEventPublisherMock).publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "rakel-ekonomiskt-bistand",
 			new ProcessStartVariables(null, null, null, null, null));
+	}
+
+	@Test
+	void startForAnErrandWithAStartAlreadyWritten() {
+		when(processEventPublisherMock.hasStartEvent(ERRAND_ID)).thenReturn(true);
+
+		starter.startFor(SLUG_RENEWAL, MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, household(2026, 6));
+
+		verify(processEventPublisherMock, never()).publishStart(any(), any(), any(), any(), any());
 	}
 
 	@Test

@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import se.sundsvall.caremanagement.process.integration.db.ErrandProcessRepository;
 import se.sundsvall.caremanagement.process.integration.db.ProcessEventOutboxRepository;
 import se.sundsvall.caremanagement.process.integration.db.model.ProcessEventOutboxEntity;
 import se.sundsvall.caremanagement.process.service.scheduler.ProcessEventDirectRun;
@@ -11,6 +12,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import static org.springframework.transaction.annotation.Propagation.SUPPORTS;
 import static org.springframework.util.StringUtils.hasText;
+import static se.sundsvall.caremanagement.process.integration.db.model.ProcessStatus.COMPLETED;
 
 /**
  * Writes errand events for pw-drakel to the outbox, in the caller's transaction. A row that cannot be written takes
@@ -31,20 +33,25 @@ public class ProcessEventPublisher {
 	private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
 
 	private final ProcessEventOutboxRepository outboxRepository;
+	private final ErrandProcessRepository processRepository;
 	private final ProcessEventDirectRun directRun;
 
-	ProcessEventPublisher(final ProcessEventOutboxRepository outboxRepository, final ProcessEventDirectRun directRun) {
+	ProcessEventPublisher(final ProcessEventOutboxRepository outboxRepository, final ErrandProcessRepository processRepository, final ProcessEventDirectRun directRun) {
 		this.outboxRepository = outboxRepository;
+		this.processRepository = processRepository;
 		this.directRun = directRun;
 	}
 
-	/** A process start for the errand; pw-drakel starts nothing when one already runs. */
+	/**
+	 * A process start for the errand; pw-drakel starts nothing when one already runs. A start is not allowed once a
+	 * process of the errand has completed.
+	 */
 	@Transactional(propagation = SUPPORTS)
 	public void publishStart(final String municipalityId, final String namespace, final String errandId, final String processKey, final ProcessStartVariables startVariables) {
 		requireText(processKey, "processKey");
 		publish(toRow(municipalityId, namespace, errandId, EVENT_TYPE_CREATE, SUB_TYPE_ERRAND)
 			.withProcessKey(processKey)
-			.withStartAllowed(true)
+			.withStartAllowed(!processRepository.existsByErrandIdAndProcessStatus(errandId, COMPLETED))
 			.withStartVariables(JSON_MAPPER.writeValueAsString(startVariables)));
 	}
 

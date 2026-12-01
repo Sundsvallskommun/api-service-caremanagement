@@ -84,6 +84,9 @@ Tables and migrations: [data-model.md](data-model.md).
    next flow. `FinancialAssistanceProcessStartRetryScheduler` writes it later if the intake failed before it did.
 5. A caseworker releases a frozen errand, which starts its process then (`FinancialAssistanceReleaseListener`).
 
+Every start goes through `FinancialAssistanceProcessStarter`, which writes none for an errand that already has a start
+in the outbox. A start says `startAllowed: false` once a process of the errand has completed.
+
 ### Process events reach pw-drakel
 
 The financial assistance type publishes three events: a process start at intake or release, the caseworker's
@@ -113,7 +116,8 @@ in one transaction. See `process/service/ProcessSignalService.java`.
 pw-drakel reports the state of each process instance back with `PUT …/errands/{errandId}/processes/{processInstanceId}`,
 handled by `process/service/ErrandProcessService.java`.
 
-1. The sender (`X-Sent-By`) must not be an ad account and `processService` must be `pw-drakel`, otherwise `400`. A
+1. The sender (`X-Sent-By`) must be `pw-drakel` and not an ad account, and `processService` must be `pw-drakel`,
+   otherwise `400`. A
    process instance id in the body that differs from the path is `400` as well; normally the body carries none.
 2. The errand row is locked for the rest of the transaction, so reports on one errand run one at a time. An unknown
    errand is `404`.

@@ -154,13 +154,8 @@ class FinancialAssistanceProcessStartRetryWorker {
 
 	private Attempt start(final ErrandCreated event) {
 		processor.startProcess(event);
-		if (processEventPublisher.hasStartEvent(event.errandId())) {
-			LOG.info("Asked for the process of errand {} on retry", sanitizeForLogging(event.errandId()));
-			return Attempt.STARTED;
-		}
-		LOG.warn("The retried process start for errand {} was not written; the next run tries again until the errand is {} old",
-			sanitizeForLogging(event.errandId()), properties.maxAge());
-		return Attempt.FAILED;
+		LOG.info("Asked for the process of errand {} on retry", sanitizeForLogging(event.errandId()));
+		return Attempt.STARTED;
 	}
 
 	/** One error per errand that has run out of retries — it is what tells someone the errand needs a hand. */

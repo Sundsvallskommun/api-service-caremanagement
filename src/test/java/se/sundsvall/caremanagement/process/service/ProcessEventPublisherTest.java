@@ -13,8 +13,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import se.sundsvall.caremanagement.process.integration.db.ErrandProcessRepository;
 import se.sundsvall.caremanagement.process.integration.db.ProcessEventOutboxRepository;
 import se.sundsvall.caremanagement.process.integration.db.model.ProcessEventOutboxEntity;
+import se.sundsvall.caremanagement.process.integration.db.model.ProcessStatus;
 import se.sundsvall.caremanagement.process.service.scheduler.ProcessEventDirectRun;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +38,9 @@ class ProcessEventPublisherTest {
 
 	@Mock
 	private ProcessEventOutboxRepository outboxRepositoryMock;
+
+	@Mock
+	private ErrandProcessRepository processRepositoryMock;
 
 	@Mock
 	private ProcessEventDirectRun directRunMock;
@@ -69,6 +74,16 @@ class ProcessEventPublisherTest {
 			assertThat(row.getDecision()).isNull();
 			assertThat(row.getSignalName()).isNull();
 		});
+	}
+
+	@Test
+	void publishStartAfterACompletedProcess() {
+		when(processRepositoryMock.existsByErrandIdAndProcessStatus(ERRAND_ID, ProcessStatus.COMPLETED)).thenReturn(true);
+
+		publisher.publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "rakel-ekonomiskt-bistand", new ProcessStartVariables("applicant", null, null, null, null));
+
+		verify(outboxRepositoryMock).save(rowCaptor.capture());
+		assertThat(rowCaptor.getValue().getStartAllowed()).isFalse();
 	}
 
 	@ParameterizedTest
