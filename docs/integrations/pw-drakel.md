@@ -9,8 +9,8 @@ Nothing yet. `PwDrakelIntegration` has no callers in `src/main`. See [architectu
 
 ## Calls
 
-|                          Call                           |                                Purpose                                |
-|---------------------------------------------------------|-----------------------------------------------------------------------|
+|                            Call                            |                               Purpose                                |
+|------------------------------------------------------------|----------------------------------------------------------------------|
 | `POST /{municipalityId}/{namespace}/process/errand-events` | Hand pw-drakel an errand event: start, move along or end the process |
 
 ## Authentication
@@ -32,3 +32,4 @@ OAuth2 client credentials, registration `pw-drakel`, through the API gateway.
   (`PwDrakelIntegration`).
 - The circuit breaker counts only timeouts, failed connections and tokens that cannot be fetched. An answer about one
   event, a `5xx` included, does not open it for every errand.
+

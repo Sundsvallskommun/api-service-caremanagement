@@ -4,6 +4,7 @@ Every change to the service, newest date first. One short line per change.
 
 ## 2026-12-01
 
+- Add a process event outbox that writes events for pw-drakel in the transaction of the change they report.
 - Add a pw-drakel client that hands errand events to the process worker and tells refusals for good from failures worth retrying.
 
 ## 2026-11-25
