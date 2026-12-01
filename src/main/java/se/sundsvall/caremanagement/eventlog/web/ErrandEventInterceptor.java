@@ -46,6 +46,7 @@ class ErrandEventInterceptor implements HandlerInterceptor {
 	private static final Pattern NUMERIC_SEGMENT = Pattern.compile("^\\d+$");
 
 	private static final String ERRANDS_SEGMENT = "errands";
+	private static final String PROCESSES_SEGMENT = "processes";
 	private static final String DEFAULT_TARGET = "errand";
 	/** Target on the rows a search leaves behind, so a follow-up can tell a list sighting from an opened case. */
 	private static final String SEARCH_TARGET = "errands/search";
@@ -60,6 +61,14 @@ class ErrandEventInterceptor implements HandlerInterceptor {
 
 	private static boolean isNonAudited(final String target) {
 		return NON_AUDITED_TARGETS.contains(target) || target.endsWith("/count");
+	}
+
+	/**
+	 * pw-drakel's process report (PUT .../processes/{processInstanceId}) is system traffic, not someone acting on the
+	 * errand.
+	 */
+	private static boolean isProcessReport(final String method, final String[] parts, final int errandIdIndex) {
+		return "PUT".equals(method) && parts.length > errandIdIndex + 2 && PROCESSES_SEGMENT.equals(parts[errandIdIndex + 1]);
 	}
 
 	private final ErrandEventService service;
@@ -99,8 +108,8 @@ class ErrandEventInterceptor implements HandlerInterceptor {
 		}
 
 		final var target = deriveTarget(parts, errandIdIndex);
-		if (isNonAudited(target)) {
-			return; // event-log reads, conversation read-state calls, and badge counts are never audited
+		if (isNonAudited(target) || isProcessReport(request.getMethod(), parts, errandIdIndex)) {
+			return; // event-log reads, conversation read-state calls, badge counts and process reports are never audited
 		}
 
 		final var identifier = Optional.ofNullable(Identifier.get());

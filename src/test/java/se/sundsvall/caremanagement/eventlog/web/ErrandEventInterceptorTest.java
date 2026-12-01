@@ -166,7 +166,8 @@ class ErrandEventInterceptorTest {
 			arguments("GET", "/2281/FINANCIAL_ASSISTANCE/errands/" + ERRAND_ID + "/messages/unread-count"),
 			arguments("POST", "/2281/FINANCIAL_ASSISTANCE/errands/" + ERRAND_ID + "/messages/read"),
 			arguments("GET", "/2281/FINANCIAL_ASSISTANCE/errands/" + ERRAND_ID + "/notes/count"),
-			arguments("GET", "/2281/FINANCIAL_ASSISTANCE/errands/financial-assistance/" + ERRAND_ID + "/warnings/count"));
+			arguments("GET", "/2281/FINANCIAL_ASSISTANCE/errands/financial-assistance/" + ERRAND_ID + "/warnings/count"),
+			arguments("PUT", "/2281/FINANCIAL_ASSISTANCE/errands/" + ERRAND_ID + "/processes/8f1c2b6e-1f4a-4d61-9a0e-2b7c1f0a5e33"));
 	}
 
 	@Test
@@ -176,6 +177,15 @@ class ErrandEventInterceptorTest {
 		interceptor().afterCompletion(requestMock, responseMock, new Object(), null);
 
 		assertThat(capture().getTarget()).isEqualTo("messages");
+	}
+
+	@Test
+	void stillRecordsProcessReads() {
+		stub("GET", "/2281/FINANCIAL_ASSISTANCE/errands/" + ERRAND_ID + "/processes", 200);
+
+		interceptor().afterCompletion(requestMock, responseMock, new Object(), null);
+
+		assertThat(capture().getTarget()).isEqualTo("processes");
 	}
 
 	@Test

@@ -19,8 +19,8 @@ Done when it is configuration, or an ADR records why it stays in code.
 ## Circuit breaker settings for the Lifecare clients
 
 `application.yml` configures the `lifecare-integrator-professionalweb` breaker only with which failures count, on
-`base-config: default`, and the `operaton` breaker only with `base-config: default`. Their thresholds, and all of the
-`lifecare-integrator` breaker, are whatever dept44 gives them by default. Not checked what that is.
+`base-config: default`, and the `operaton` breaker with `base-config: default` and client problems ignored. Their
+thresholds, and all of the `lifecare-integrator` breaker, are whatever dept44 gives them by default. Not checked what that is.
 
 Done when the defaults are known and either accepted in [the integration files](../integrations/) or overridden in
 `application.yml`.

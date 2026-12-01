@@ -55,8 +55,8 @@ class FinancialAssistanceFinalizeResource {
 	@Operation(summary = "Besluta och utbetala — finalize the errand (caseworker)",
 		description = """
 			Records the caseworker's decision as a PAYMENT decision on the errand, stores the chosen communication channels and \
-			household-size flag, and correlates PaymentDecisionReceived to the process (paymentDecision APPROVED for \
-			BIFALL/DELAVSLAG, REJECTED otherwise) — which sets GRANTED/REJECTED and, for a bifall, reads the payments from \
+			household-size flag, and writes the decision (APPROVED for BIFALL/DELAVSLAG, REJECTED otherwise) for pw-drakel, \
+			whose process sets GRANTED/REJECTED and, for a bifall, reads the payments from \
 			Lifecare until they are paid out. Leave out decision to have careM read the beslut the errand is linked to in \
 			Lifecare (lifecareDecisionId) and record that: its outcome from the beslutstyp's category, orsak, period, amount \
 			and beslutsmeddelande; 400 when no beslut is saved or its beslutstyp cannot be finalized, 422 when the beslut breaks \
@@ -69,7 +69,8 @@ class FinancialAssistanceFinalizeResource {
 			purges careM's calculation draft: the decided calculation is Lifecare's, and the draft read answers 404 from then \
 			on. Does not send anything to the applicant: the response echoes the communication channels for the frontend to \
 			act on. Requires the errand in AWAITING_DECISION or SUPPLEMENT_REQUESTED and an identified caller (X-Sent-By); a second finalize is \
-			rejected with 409. A process that could not be reached is reported in the response, not as an error.""",
+			rejected with 409. pw-drakel hears of the decision after the call has committed, so the response does not say whether \
+			the process has moved on.""",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "409",

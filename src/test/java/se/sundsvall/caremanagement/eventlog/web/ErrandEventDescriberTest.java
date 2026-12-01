@@ -63,6 +63,13 @@ class ErrandEventDescriberTest {
 	}
 
 	@Test
+	void processes() {
+		assertThat(ErrandEventDescriber.describe("GET", List.of("processes"), false)).isEqualTo("Visade processer");
+		assertThat(ErrandEventDescriber.describe("GET", List.of("process-activities"), false)).isEqualTo("Visade processaktiviteter");
+		assertThat(ErrandEventDescriber.describe("PUT", List.of("processes"), true)).isEqualTo("Uppdaterade process");
+	}
+
+	@Test
 	void unknownLeafFallsBackToHumanizedName() {
 		assertThat(ErrandEventDescriber.describe("GET", List.of("widgets"), false)).isEqualTo("Visade widgets");
 		assertThat(ErrandEventDescriber.describe("POST", List.of("widgets"), false)).isEqualTo("Lade till widget");

@@ -157,7 +157,7 @@ class FinancialAssistanceFinalizeServiceTest {
 	}
 
 	@Test
-	void grantingFinalizeRecordsTheDecisionAndCorrelatesApproved() {
+	void grantingFinalizeRecordsTheDecisionAndPublishesApproved() {
 		readyErrand(grantable());
 
 		final var request = grantingRequest();
@@ -213,7 +213,7 @@ class FinancialAssistanceFinalizeServiceTest {
 	}
 
 	@Test
-	void rejectingFinalizeNeedsNoCalculationNorPaymentsAndCorrelatesRejected() {
+	void rejectingFinalizeNeedsNoCalculationNorPaymentsAndPublishesRejected() {
 		readyErrand(rejectable());
 
 		final var response = service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, rejectingRequest(), DECIDED_BY);

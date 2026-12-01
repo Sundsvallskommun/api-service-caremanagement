@@ -4,6 +4,7 @@ Every change to the service, newest date first. One short line per change.
 
 ## 2026-12-01
 
+- Keep a missing DMN table from opening the Operaton circuit breaker, stop generating unused Operaton models, leave pw-drakel's process reports out of the event log, and correct texts that still describe Operaton process calls.
 - Remove the process signal endpoint and the signals a process waits for, and retry a process report only when it lost the race for its instance id.
 - Tell pw-drakel when an errand it runs a process for is deleted, and drop the errand's undelivered process events.
 - Write no second process start for an errand, take process reports only from pw-drakel, keep a PATCH from clearing the errand's process instance, and disallow a new start once a process has completed.

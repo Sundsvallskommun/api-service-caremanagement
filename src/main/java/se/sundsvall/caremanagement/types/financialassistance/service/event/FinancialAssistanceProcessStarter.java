@@ -24,10 +24,9 @@ import static se.sundsvall.caremanagement.types.financialassistance.configuratio
  * {@code rakel-ekonomiskt-bistand-nyansokan}.
  *
  * <p>
- * Both callers — the intake ({@link FinancialAssistanceErrandCreatedListener}) and the manual-review release
- * ({@link FinancialAssistanceReleaseListener}) — go through {@link #startFor}, so a frozen errand resumes in the flow
- * of
- * the type the citizen actually applied for.
+ * Every caller — the intake ({@link FinancialAssistanceErrandCreatedListener}), the manual-review release
+ * ({@link FinancialAssistanceReleaseListener}) and the start retry — goes through {@link #startFor}, so a frozen errand
+ * resumes in the flow of the type the citizen actually applied for.
  *
  * <p>
  * The start carries the applicant and optional co-applicant partyIds, the application month and the SSBTEK fetch window

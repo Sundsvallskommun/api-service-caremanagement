@@ -13,7 +13,7 @@ import se.sundsvall.caremanagement.types.financialassistance.service.event.Finan
 /**
  * Reacts to a created financial assistance errand. Runs once the create transaction has committed
  * ({@link ApplicationModuleListener} = after-commit, async, new transaction) so the errand and its typed data are
- * persisted and visible both to the re-read below and to any Operaton workers that call back the moment the flow
+ * persisted and visible both to the re-read below and to pw-drakel's workers, which call back once the process
  * starts.
  *
  * <p>

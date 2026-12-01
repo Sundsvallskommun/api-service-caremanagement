@@ -78,6 +78,12 @@ final class ErrandEventDescriber {
 		}),
 		Map.entry("household-identifiers", new String[] {
 			"hushållets personnummer", "hushållets personnummer"
+		}),
+		Map.entry("processes", new String[] {
+			"process", "processer"
+		}),
+		Map.entry("process-activities", new String[] {
+			"processaktivitet", "processaktiviteter"
 		}));
 
 	private ErrandEventDescriber() {}

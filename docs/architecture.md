@@ -48,7 +48,8 @@ Tables and migrations: [data-model.md](data-model.md).
 - **Every errand-scoped request is logged.** `eventlog/web/ErrandEventInterceptor.java` writes one row per request
   under `/{municipalityId}/{namespace}/errands/{errandId}/…` and `…/errands/financial-assistance/{errandId}/…`, reads
   included. A search writes one row per errand on the returned page. Counts, the unread count, mark-as-read and reads
-  of the event log itself are not logged. A failed log write never fails the request.
+  of the event log itself are not logged, nor are pw-drakel's process reports. A failed log write never fails the
+  request.
 - **Lifecare accesses are logged on the errand.** A Lifecare read that cannot be logged is not served. A Lifecare
   write that cannot be logged stands, and the failure is logged. See
   `types/financialassistance/service/lifecare/LifecareAccessRecorder.java`.

@@ -28,12 +28,13 @@ token URI for this registration, and no `integration.operaton.url`. Find out how
 ## Code and configuration
 
 - Client: `src/main/java/se/sundsvall/caremanagement/operaton/integration/`. The request and response models of the
-  evaluate call are hand-written in `operaton/integration/model/`. `src/main/resources/integrations/api-operaton.yaml`
-  still generates models, but none of them is used.
+  evaluate call are hand-written in `operaton/integration/model/`.
 - Service: `src/main/java/se/sundsvall/caremanagement/operaton/service/ProcessService.java`.
 - Configuration: `integration.operaton` and the `operaton` circuit breaker in `application.yml`.
 
 ## Behaviour worth knowing
 
-- Every error answer becomes a 502 (`OperatonConfiguration`), and every failure counts against the circuit breaker.
+- A `404`, a rule table that is not deployed, stays a `404` client problem; every other error answer becomes a 502
+  (`OperatonConfiguration`). No `4xx` answer counts against the circuit breaker, so one missing table does not open it
+  for all the others.
 

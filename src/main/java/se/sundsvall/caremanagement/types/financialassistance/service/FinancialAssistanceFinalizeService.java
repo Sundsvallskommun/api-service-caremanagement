@@ -50,8 +50,7 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
  * avslag decided without a saved calculation) the draft is the only trace of the proposal and stays for the errand's
  * own disposal.</li>
  * <li>writes the decision to the process event outbox for the waiting process, which then sets the status and, for a
- * bifall,
- * checks the linked Lifecare payments until they are paid out. pw-drakel hears of it once the transaction has
+ * bifall, checks the linked Lifecare payments until they are paid out. pw-drakel hears of it once the transaction has
  * committed.</li>
  * </ol>
  *
@@ -66,12 +65,11 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
  * payments.
  *
  * <p>
- * Step 3 is best-effort and reported in the response rather than failing the call: the decision is recorded either
- * way, and an uncorrelated message is queued, in this transaction, for the scheduled process-message retry. The
- * Lifecare writes — decision, utbetalningar, bevakningar, journal, documents — are careM's, made through
- * ProfessionalWeb by the errand's /lifecare routes on the caseworker's action in Draken, never by this call. Sending
- * the decision to the applicant (step 6 of the verksamhet's flow) is Draken's job; this service only records and echoes
- * the chosen channels.
+ * The decision and its outbox row are written in one transaction, so a saved decision never leaves its process
+ * without the event. The Lifecare writes — decision, utbetalningar, bevakningar, journal, documents — are careM's,
+ * made through ProfessionalWeb by the errand's /lifecare routes on the caseworker's action in Draken, never by this
+ * call. Sending the decision to the applicant (step 6 of the verksamhet's flow) is Draken's job; this service only
+ * records and echoes the chosen channels.
  */
 @Service
 @Transactional
@@ -129,7 +127,7 @@ public class FinancialAssistanceFinalizeService {
 		requireLifecareReferences(entity, errandId, outcome);
 
 		// 1. The audit fields first (communication channels, household-size flag), so they are on the errand before the
-		// process is resumed in step 3.
+		// process hears of the decision in step 4.
 		financialAssistanceRepository.save(updateEntity(entity, request));
 
 		// 2. The decision row, receipted against the beslut already in Lifecare.
@@ -138,8 +136,7 @@ public class FinancialAssistanceFinalizeService {
 		final var lifecareId = String.valueOf(entity.getLifecareDecisionId());
 		decisionService.markSyncedInLifecare(municipalityId, namespace, errandId, decisionId, lifecareId);
 
-		// 3. The decided normberäkning is Lifecare's; careM's frozen proposal is disposed of. Before the correlation, so
-		// nothing that can fail runs after the process has moved on.
+		// 3. The decided normberäkning is Lifecare's; careM's frozen proposal is disposed of.
 		purgeCalculationDraft(entity, errandId);
 
 		// 4. Tell the process.
@@ -186,7 +183,7 @@ public class FinancialAssistanceFinalizeService {
 		}
 	}
 
-	/** A second finalize would record a second decision and re-correlate a process that already moved on. */
+	/** A second finalize would record a second decision and send the process a decision it has already had. */
 	private void requireNotFinalized(final String municipalityId, final String namespace, final String errandId) {
 		final var alreadyDecided = decisionService.readAll(municipalityId, namespace, errandId).stream()
 			.anyMatch(decision -> DECISION_TYPE_PAYMENT.equals(decision.getDecisionType()));

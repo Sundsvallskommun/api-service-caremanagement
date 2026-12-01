@@ -38,7 +38,7 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
  * silent last-writer-wins. Running in a fresh transaction lets the listener simply retry: the next attempt reads the
  * row
  * after the sibling write committed and proceeds cleanly. The process start lives in its own method so a retry of the
- * racy writes can never start the Operaton process twice.
+ * racy writes can never write the process start twice.
  */
 @Component
 class FinancialAssistanceErrandCreatedProcessor {
@@ -126,7 +126,7 @@ class FinancialAssistanceErrandCreatedProcessor {
 
 	/**
 	 * Start the type's process exactly once. Kept out of {@link #assignAndClassify} so retrying the racy errand writes can
-	 * never double-start the Operaton process (businessKey = errandId).
+	 * never write a second process start.
 	 */
 	@Transactional(propagation = REQUIRES_NEW)
 	void startProcess(final ErrandCreated event) {
