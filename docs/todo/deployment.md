@@ -47,3 +47,21 @@ integrator: careM no longer reads `INTEGRATION_LIFECARE_PROFESSIONALWEB_DECISION
 
 Done when every environment runs an integrator with the resources and its print templates before this version is
 deployed there, and the three unused variables are removed from careM's configuration.
+
+## Financial assistance errands with a process in Operaton at cutover
+
+An errand whose process started in Operaton before this version has an instance without a tenant, which pw-drakel
+does not know. careM keeps its `processInstanceId`, so neither the start retry nor a caseworker release starts it
+again, and its decision and withdrawal go to pw-drakel for a process that does not exist there. For each environment:
+list the financial assistance errands that are not closed and have a `processInstanceId`, end their old instances in
+the engine, and set `processInstanceId` back to null in the database. The column cannot be changed through the API.
+The start retry, or the caseworker's release, then starts them again in DRAKEL.
+
+Done when no open financial assistance errand points at an instance outside DRAKEL in any environment.
+
+## Keep the process messages that gave up
+
+V1_39 drops `process_message_retry`. Its rows with status `GAVE_UP` are the messages Operaton never took, and they are
+not moved to the outbox. Export them before the migration runs, so someone can check which errands they concern.
+
+Done when the `GAVE_UP` rows of every environment are exported before V1_39 runs there.

@@ -35,3 +35,10 @@ Done when each comment says what the code does.
 describes no real configuration. `AGENTS.md` sends configuration changes there.
 
 Done when the README names the service, its dependencies and the environment variables `application.yml` requires.
+
+## The DMN service is named as if it ran processes
+
+`operaton/service/ProcessService.java` only evaluates DMN decisions. Processes run in pw-drakel, and the name sends a
+reader looking for process calls that are gone.
+
+Done when the class has a name that says it evaluates decisions, such as `DecisionService`.

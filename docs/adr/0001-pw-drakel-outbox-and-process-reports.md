@@ -15,11 +15,12 @@ api-service-support-management already talks to pw-alkt this way, and the two se
 
 careM copies support-management's pattern.
 
-- Every event goes to `process_event_outbox` in the transaction of the change it reports. A relay delivers it right
-  after the commit and every minute after that. Any `2xx`, `400` or `422` marks a row delivered. A `409` keeps it
-  for 24 hours, after which it is given up so it no longer holds back the errand's later events. Anything else keeps it
-  for 30 days. support-management treats only `422` as final; careM adds `400` because pw-drakel answers it for an
-  event that can never be right.
+- Every event goes to `process_event_outbox`. A decision is written in the transaction of the finalize that makes
+  it. A start, a withdrawal or a deletion is written by a module listener right after its change has committed. A relay
+  delivers each row right after the commit that wrote it and every minute after that. Any `2xx`, `400` or `422` marks
+  a row delivered. A `409` keeps it for 24 hours, after which careM gives it up so it no longer holds back the errand's
+  later events. Anything else keeps it for 30 days. support-management treats only `422` as final; careM adds `400`
+  because pw-drakel answers it for an event that can never be right.
 - pw-drakel reports each process back through `PUT …/errands/{errandId}/processes/{processInstanceId}`. That report is
   the only way careM learns the instance id, so the errand's `processInstanceId` comes from the first report.
 - careM takes a report only from `X-Sent-By: pw-drakel` with `processService: pw-drakel`.
@@ -36,7 +37,8 @@ accepted but not checked, since errands have no optimistic lock.
 ## Consequences
 
 - A start, decision or withdrawal can no longer be lost when pw-drakel is down, and finalize no longer reports
-  whether the process heard of it. `processMessageCorrelated` left the finalize response.
+  whether the process heard of it. A withdrawal is still lost if its listener fails, since nothing runs a failed
+  module listener again. `processMessageCorrelated` left the finalize response.
 - The start retry stays as a safety net for an intake that failed before it wrote its start. It reads the outbox, so
   delivered rows are kept 8 days, longer than the retry's 7.
 - pw-drakel drops a report it cannot deliver and never sends it again, so careM can show a stale process status

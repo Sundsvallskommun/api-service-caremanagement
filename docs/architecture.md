@@ -95,9 +95,12 @@ decision from finalize, and a withdrawal when the errand is withdrawn. When any 
 `process/service/event/ProcessErrandDeletedListener.java` drops its undelivered rows and, if pw-drakel took a process
 start for it, writes a `DELETE`/`ERRAND` event.
 
-1. A change the process must hear about writes a row to `process_event_outbox` in its own transaction, through
-   `process/service/ProcessEventPublisher.java`. A row that cannot be written rolls the change back.
-2. After the commit, `ProcessEventDirectRun` delivers the errand's waiting rows to
+1. A row goes to `process_event_outbox` through `process/service/ProcessEventPublisher.java`. Only finalize writes
+   it in the transaction of the change itself, so a decision that cannot be written to the outbox is not saved either.
+   The start and the withdrawal are written by module listeners after the change has committed, in a transaction of
+   their own. A start the listener failed to write is written later by the start retry. A failed withdrawal is lost, see
+   [todo/process-events.md](todo/process-events.md).
+2. After the commit that wrote a row, `ProcessEventDirectRun` delivers the errand's waiting rows to
    [pw-drakel](integrations/pw-drakel.md) on a small thread pool. `process-event-relay` delivers whatever is left,
    every minute.
 3. An errand's rows go in the order they were written. Any `2xx`, and a `400` or `422` refusal (logged as an error),
@@ -105,7 +108,7 @@ start for it, writes a `DELETE`/`ERRAND` event.
    row older than `scheduler.process-event.conflict-max-age`: that row is logged as an error, marked delivered, and the
    errand's later rows go on. An open circuit breaker ends the run. See `process/service/scheduler/ProcessEventRelay.java`.
 4. A row still waiting after `scheduler.process-event.max-age` is dropped and logged as an error. The relay's health
-   indicator goes down while the oldest waiting row is older than `scheduler.process-event.unhealthy-after`.
+   indicator goes `RESTRICTED` while the oldest waiting row is older than `scheduler.process-event.unhealthy-after`.
 5. `process-event-cleanup` removes delivered rows nightly, once they are older than
    `scheduler.process-cleanup.delivered-retention`.
 

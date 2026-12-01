@@ -20,6 +20,7 @@ Getting started and configuration are in the [root README](../README.md). The AP
 | [integrations/templating.md](integrations/templating.md)                                             | PDF rendering, client without callers                                                      |
 | [todo/cleanup.md](todo/cleanup.md)                                                                   | Comments, references and code to correct or remove                                         |
 | [todo/decisions-needed.md](todo/decisions-needed.md)                                                 | Behaviour that needs a decision before it changes                                          |
+| [todo/process-events.md](todo/process-events.md)                                                     | Gaps in how process events reach pw-drakel                                                 |
 | [todo/deployment.md](todo/deployment.md)                                                             | Configuration each environment needs before a deploy                                       |
 
 Ownership, environments and contacts: Confluence. TODO: link to the service page.
