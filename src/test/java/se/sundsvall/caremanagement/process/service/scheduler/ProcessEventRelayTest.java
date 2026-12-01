@@ -30,6 +30,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -39,8 +41,10 @@ import static org.mockito.Mockito.when;
 class ProcessEventRelayTest {
 
 	private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-12-01T10:00:00+01:00");
+	private static final OffsetDateTime BUFFERED_BEFORE = NOW.minusSeconds(5);
+	private static final OffsetDateTime AGED_OUT_BEFORE = NOW.minusDays(30);
 	private static final Clock CLOCK = Clock.fixed(Instant.from(NOW), ZoneId.of("Europe/Stockholm"));
-	private static final ProcessEventRelayProperties PROPERTIES = new ProcessEventRelayProperties(10, Duration.ofSeconds(5), Duration.ofDays(30), Duration.ofMinutes(15));
+	private static final ProcessEventRelayProperties PROPERTIES = properties(10);
 
 	@Mock
 	private ProcessEventOutboxRepository outboxRepositoryMock;
@@ -63,11 +67,9 @@ class ProcessEventRelayTest {
 		final var a1 = row("a1", "errand-a", 1);
 		final var a2 = row("a2", "errand-a", 2);
 		final var b1 = row("b1", "errand-b", 3);
-		when(outboxRepositoryMock.findByDeliveredAtIsNullAndCreatedBefore(eq(NOW.minusSeconds(5)), any(Pageable.class)))
-			.thenReturn(List.of(a1, a2, b1));
+		stubWaitingRows(a1, a2, b1);
 		when(outboxRepositoryMock.findByIdInAndDeliveredAtIsNull(List.of("a1", "a2"))).thenReturn(List.of(a2, a1));
 		when(outboxRepositoryMock.findByIdInAndDeliveredAtIsNull(List.of("b1"))).thenReturn(List.of(b1));
-		when(pwDrakelIntegrationMock.sendErrandEvent(eq("2281"), eq("FINANCIAL_ASSISTANCE"), any())).thenReturn(true);
 
 		relay.relay();
 
@@ -78,33 +80,18 @@ class ProcessEventRelayTest {
 	}
 
 	@Test
-	void relayMarksARefusalForGoodAsDelivered() {
-		final var a1 = row("a1", "errand-a", 1);
-		final var a2 = row("a2", "errand-a", 2);
-		when(outboxRepositoryMock.findByDeliveredAtIsNullAndCreatedBefore(any(), any(Pageable.class))).thenReturn(List.of(a1, a2));
-		when(outboxRepositoryMock.findByIdInAndDeliveredAtIsNull(List.of("a1", "a2"))).thenReturn(List.of(a1, a2));
-		when(pwDrakelIntegrationMock.sendErrandEvent(any(), any(), any())).thenReturn(false, true);
-
-		relay.relay();
-
-		assertThat(a1.getDeliveredAt()).isNotNull();
-		assertThat(a2.getDeliveredAt()).isNotNull();
-	}
-
-	@Test
 	void relayLeavesAFailedErrandForTheNextRunAndGoesOn() {
 		final var a1 = row("a1", "errand-a", 1);
 		final var a2 = row("a2", "errand-a", 2);
 		final var b1 = row("b1", "errand-b", 3);
-		final var properties = new ProcessEventRelayProperties(3, Duration.ofSeconds(5), Duration.ofDays(30), Duration.ofMinutes(15));
-		relay = new ProcessEventRelay(outboxRepositoryMock, pwDrakelIntegrationMock, properties, transactionManagerMock, CLOCK);
-		when(outboxRepositoryMock.findByDeliveredAtIsNullAndCreatedBefore(any(), any(Pageable.class))).thenReturn(List.of(a1, a2, b1));
+		relay = new ProcessEventRelay(outboxRepositoryMock, pwDrakelIntegrationMock, properties(3), transactionManagerMock, CLOCK);
+		stubWaitingRows(a1, a2, b1);
 		when(outboxRepositoryMock.findByIdInAndDeliveredAtIsNull(List.of("a1", "a2"))).thenReturn(List.of(a1, a2));
 		when(outboxRepositoryMock.findByIdInAndDeliveredAtIsNull(List.of("b1"))).thenReturn(List.of(b1));
-		when(pwDrakelIntegrationMock.sendErrandEvent(any(), any(), any()))
-			.thenReturn(true)
-			.thenThrow(new PwDrakelUnavailableException(false, new IllegalStateException("409")))
-			.thenReturn(true);
+		doNothing()
+			.doThrow(new PwDrakelUnavailableException(false, new IllegalStateException("502")))
+			.doNothing()
+			.when(pwDrakelIntegrationMock).sendErrandEvent(any(), any(), any());
 
 		relay.relay();
 
@@ -114,19 +101,62 @@ class ProcessEventRelayTest {
 	}
 
 	@Test
+	void relayLeavesARecentConflictAndTheErrandsLaterRowsForTheNextRun() {
+		final var a1 = row("a1", "errand-a", 1);
+		final var a2 = row("a2", "errand-a", 2);
+		stubWaitingRows(a1, a2);
+		when(outboxRepositoryMock.findByIdInAndDeliveredAtIsNull(List.of("a1", "a2"))).thenReturn(List.of(a1, a2));
+		doThrow(conflict()).when(pwDrakelIntegrationMock).sendErrandEvent(any(), any(), any());
+
+		relay.relay();
+
+		verify(pwDrakelIntegrationMock).sendErrandEvent(any(), any(), any());
+		assertThat(a1.getDeliveredAt()).isNull();
+		assertThat(a2.getDeliveredAt()).isNull();
+	}
+
+	@Test
+	void relayGivesUpAConflictOlderThanTheConflictMaxAgeAndGoesOn() {
+		final var a1 = row("a1", "errand-a", 1).withCreated(NOW.minusHours(25));
+		final var a2 = row("a2", "errand-a", 2);
+		stubWaitingRows(a1, a2);
+		when(outboxRepositoryMock.findByIdInAndDeliveredAtIsNull(List.of("a1", "a2"))).thenReturn(List.of(a1, a2));
+		doThrow(conflict())
+			.doNothing()
+			.when(pwDrakelIntegrationMock).sendErrandEvent(any(), any(), any());
+
+		relay.relay();
+
+		verify(pwDrakelIntegrationMock, times(2)).sendErrandEvent(any(), any(), any());
+		assertThat(a1.getDeliveredAt()).isNotNull();
+		assertThat(a2.getDeliveredAt()).isNotNull();
+	}
+
+	@Test
+	void relayKeepsAnOldRowThatFailedOtherwiseThanByConflict() {
+		final var a1 = row("a1", "errand-a", 1).withCreated(NOW.minusHours(25));
+		stubWaitingRows(a1);
+		when(outboxRepositoryMock.findByIdInAndDeliveredAtIsNull(List.of("a1"))).thenReturn(List.of(a1));
+		doThrow(new PwDrakelUnavailableException(false, new IllegalStateException("502"))).when(pwDrakelIntegrationMock).sendErrandEvent(any(), any(), any());
+
+		relay.relay();
+
+		assertThat(a1.getDeliveredAt()).isNull();
+	}
+
+	@Test
 	void relayLooksAgainWithoutTheFailedErrandsWhileTheBatchIsFull() {
 		final var a1 = row("a1", "errand-a", 1);
 		final var a2 = row("a2", "errand-a", 2);
 		final var b1 = row("b1", "errand-b", 3);
-		final var properties = new ProcessEventRelayProperties(2, Duration.ofSeconds(5), Duration.ofDays(30), Duration.ofMinutes(15));
-		relay = new ProcessEventRelay(outboxRepositoryMock, pwDrakelIntegrationMock, properties, transactionManagerMock, CLOCK);
-		when(outboxRepositoryMock.findByDeliveredAtIsNullAndCreatedBefore(any(), any(Pageable.class))).thenReturn(List.of(a1, a2));
+		relay = new ProcessEventRelay(outboxRepositoryMock, pwDrakelIntegrationMock, properties(2), transactionManagerMock, CLOCK);
+		stubWaitingRows(a1, a2);
 		when(outboxRepositoryMock.findByIdInAndDeliveredAtIsNull(List.of("a1", "a2"))).thenReturn(List.of(a1, a2));
 		when(outboxRepositoryMock.findByDeliveredAtIsNullAndCreatedBeforeAndErrandIdNotIn(any(), eq(Set.of("errand-a")), any(Pageable.class))).thenReturn(List.of(b1));
 		when(outboxRepositoryMock.findByIdInAndDeliveredAtIsNull(List.of("b1"))).thenReturn(List.of(b1));
-		when(pwDrakelIntegrationMock.sendErrandEvent(any(), any(), any()))
-			.thenThrow(new PwDrakelUnavailableException(false, new IllegalStateException("502")))
-			.thenReturn(true);
+		doThrow(new PwDrakelUnavailableException(false, new IllegalStateException("502")))
+			.doNothing()
+			.when(pwDrakelIntegrationMock).sendErrandEvent(any(), any(), any());
 
 		relay.relay();
 
@@ -139,10 +169,10 @@ class ProcessEventRelayTest {
 	void relayStopsWhenTheCircuitBreakerIsOpen() {
 		final var a1 = row("a1", "errand-a", 1);
 		final var b1 = row("b1", "errand-b", 2);
-		when(outboxRepositoryMock.findByDeliveredAtIsNullAndCreatedBefore(any(), any(Pageable.class))).thenReturn(List.of(a1, b1));
+		stubWaitingRows(a1, b1);
 		when(outboxRepositoryMock.findByIdInAndDeliveredAtIsNull(List.of("a1"))).thenReturn(List.of(a1));
-		when(pwDrakelIntegrationMock.sendErrandEvent(any(), any(), any()))
-			.thenThrow(new PwDrakelUnavailableException(true, CallNotPermittedException.createCallNotPermittedException(CircuitBreaker.ofDefaults("pw-drakel"))));
+		doThrow(new PwDrakelUnavailableException(true, CallNotPermittedException.createCallNotPermittedException(CircuitBreaker.ofDefaults("pw-drakel"))))
+			.when(pwDrakelIntegrationMock).sendErrandEvent(any(), any(), any());
 
 		relay.relay();
 
@@ -154,10 +184,9 @@ class ProcessEventRelayTest {
 	void relayLeavesAnErrandWhoseDeliveryCannotBeReadForTheNextRun() {
 		final var a1 = row("a1", "errand-a", 1);
 		final var b1 = row("b1", "errand-b", 2);
-		when(outboxRepositoryMock.findByDeliveredAtIsNullAndCreatedBefore(any(), any(Pageable.class))).thenReturn(List.of(a1, b1));
+		stubWaitingRows(a1, b1);
 		when(outboxRepositoryMock.findByIdInAndDeliveredAtIsNull(List.of("a1"))).thenThrow(new IllegalStateException("lock wait timeout"));
 		when(outboxRepositoryMock.findByIdInAndDeliveredAtIsNull(List.of("b1"))).thenReturn(List.of(b1));
-		when(pwDrakelIntegrationMock.sendErrandEvent(any(), any(), any())).thenReturn(true);
 
 		relay.relay();
 
@@ -167,7 +196,9 @@ class ProcessEventRelayTest {
 	@Test
 	void relayDropsRowsOlderThanTheMaxAge() {
 		final var old = row("old", "errand-a", 1);
-		when(outboxRepositoryMock.findByDeliveredAtIsNullAndCreatedBeforeOrderByCreatedAscIdAsc(any(), any(Pageable.class))).thenReturn(List.of(old));
+		when(outboxRepositoryMock.findByDeliveredAtIsNullAndCreatedBefore(eq(AGED_OUT_BEFORE), argThat(page -> page.getPageSize() == 10 && page.getSort().isSorted())))
+			.thenReturn(List.of(old));
+		when(outboxRepositoryMock.findByDeliveredAtIsNullAndCreatedBefore(eq(BUFFERED_BEFORE), any(Pageable.class))).thenReturn(List.of());
 		when(outboxRepositoryMock.findByIdInAndDeliveredAtIsNull(List.of("old"))).thenReturn(List.of(old));
 
 		relay.relay();
@@ -181,10 +212,10 @@ class ProcessEventRelayTest {
 		final var a1 = row("a1", "errand-a", 1);
 		when(outboxRepositoryMock.findByErrandIdAndDeliveredAtIsNullAndCreatedAfterOrderByCreatedAscIdAsc(eq("errand-a"), any(), any(Pageable.class))).thenReturn(List.of(a1));
 		when(outboxRepositoryMock.findByIdInAndDeliveredAtIsNull(List.of("a1"))).thenReturn(List.of(a1));
-		when(pwDrakelIntegrationMock.sendErrandEvent(any(), any(), any())).thenReturn(true);
 
 		relay.relayErrand("errand-a");
 
+		verify(pwDrakelIntegrationMock).sendErrandEvent(any(), any(), any());
 		assertThat(a1.getDeliveredAt()).isNotNull();
 	}
 
@@ -203,7 +234,7 @@ class ProcessEventRelayTest {
 		final var failure = new PwDrakelUnavailableException(false, new IllegalStateException("timeout"));
 		when(outboxRepositoryMock.findByErrandIdAndDeliveredAtIsNullAndCreatedAfterOrderByCreatedAscIdAsc(eq("errand-a"), any(), any(Pageable.class))).thenReturn(List.of(a1));
 		when(outboxRepositoryMock.findByIdInAndDeliveredAtIsNull(List.of("a1"))).thenReturn(List.of(a1));
-		when(pwDrakelIntegrationMock.sendErrandEvent(any(), any(), any())).thenThrow(failure);
+		doThrow(failure).when(pwDrakelIntegrationMock).sendErrandEvent(any(), any(), any());
 
 		assertThatThrownBy(() -> relay.relayErrand("errand-a")).isSameAs(failure);
 		assertThat(a1.getDeliveredAt()).isNull();
@@ -227,11 +258,24 @@ class ProcessEventRelayTest {
 
 	@Test
 	void relayAsksForTheBatchSizeOldestFirst() {
-		when(outboxRepositoryMock.findByDeliveredAtIsNullAndCreatedBefore(any(), any(Pageable.class))).thenReturn(List.of());
+		stubWaitingRows();
 
 		relay.relay();
 
-		verify(outboxRepositoryMock).findByDeliveredAtIsNullAndCreatedBefore(any(), argThat(page -> page.getPageSize() == 10 && page.getSort().isSorted()));
+		verify(outboxRepositoryMock).findByDeliveredAtIsNullAndCreatedBefore(eq(BUFFERED_BEFORE), argThat(page -> page.getPageSize() == 10 && page.getSort().isSorted()));
+	}
+
+	private void stubWaitingRows(final ProcessEventOutboxEntity... rows) {
+		when(outboxRepositoryMock.findByDeliveredAtIsNullAndCreatedBefore(eq(AGED_OUT_BEFORE), any(Pageable.class))).thenReturn(List.of());
+		when(outboxRepositoryMock.findByDeliveredAtIsNullAndCreatedBefore(eq(BUFFERED_BEFORE), any(Pageable.class))).thenReturn(List.of(rows));
+	}
+
+	private static PwDrakelUnavailableException conflict() {
+		return new PwDrakelUnavailableException(false, true, new IllegalStateException("409"));
+	}
+
+	private static ProcessEventRelayProperties properties(final int batchSize) {
+		return new ProcessEventRelayProperties(batchSize, Duration.ofSeconds(5), Duration.ofDays(30), Duration.ofMinutes(15), Duration.ofHours(24));
 	}
 
 	private static ProcessEventOutboxEntity row(final String id, final String errandId, final int minutesAfter) {

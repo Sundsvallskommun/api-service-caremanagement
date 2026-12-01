@@ -54,7 +54,8 @@ OAuth2 client credentials, registration `pw-drakel`, through the API gateway.
 - The outbox row's id is the event's `eventId`, so a row sent twice is recognisable as one event.
 - A `400` or `422` refuses the event for good: it is logged as an error and not sent again. A `409` (no step of the
   running process waits for the event), any other answer, a timeout or a failed connection is worth sending again
-  (`PwDrakelIntegration`).
+  (`PwDrakelIntegration`). A row answered `409` for longer than `scheduler.process-event.conflict-max-age` (24 hours)
+  is given up, logged as an error and marked delivered, so it stops holding back the errand's later events.
 - The circuit breaker counts only timeouts, failed connections and tokens that cannot be fetched. An answer about one
   event, a `5xx` included, does not open it for every errand.
 

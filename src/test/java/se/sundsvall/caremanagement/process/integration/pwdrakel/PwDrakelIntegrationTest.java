@@ -27,6 +27,8 @@ import se.sundsvall.dept44.problem.Problem;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatNoException;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.CONFLICT;
@@ -50,7 +52,6 @@ class PwDrakelIntegrationTest {
 
 	private static Stream<RuntimeException> failuresWorthTryingAgain() {
 		return Stream.of(
-			new ClientProblem(CONFLICT, "no step waits for the message"),
 			new ServerProblem(BAD_GATEWAY, "pw-drakel error: {status=503 Service Unavailable}"),
 			new ClientProblem(BAD_GATEWAY, "pw-drakel error: {status=401 Unauthorized}"),
 			Problem.valueOf(BAD_GATEWAY, "pw-drakel error: {status=500 Internal Server Error}"),
@@ -72,7 +73,9 @@ class PwDrakelIntegrationTest {
 	void sendErrandEventAccepted() {
 		when(clientMock.handleErrandEvent(MUNICIPALITY_ID, NAMESPACE, errandEvent)).thenReturn(ResponseEntity.accepted().build());
 
-		assertThat(integration.sendErrandEvent(MUNICIPALITY_ID, NAMESPACE, errandEvent)).isTrue();
+		integration.sendErrandEvent(MUNICIPALITY_ID, NAMESPACE, errandEvent);
+
+		verify(clientMock).handleErrandEvent(MUNICIPALITY_ID, NAMESPACE, errandEvent);
 		assertThat(logAppender.list).isEmpty();
 	}
 
@@ -83,7 +86,7 @@ class PwDrakelIntegrationTest {
 	void sendErrandEventRefusedForGood(final int status) {
 		when(clientMock.handleErrandEvent(MUNICIPALITY_ID, NAMESPACE, errandEvent)).thenThrow(new ClientProblem(HttpStatus.valueOf(status), REFUSAL));
 
-		assertThat(integration.sendErrandEvent(MUNICIPALITY_ID, NAMESPACE, errandEvent)).isFalse();
+		assertThatNoException().isThrownBy(() -> integration.sendErrandEvent(MUNICIPALITY_ID, NAMESPACE, errandEvent));
 		assertThat(logAppender.list)
 			.singleElement()
 			.satisfies(event -> {
@@ -101,9 +104,25 @@ class PwDrakelIntegrationTest {
 			.isThrownBy(() -> integration.sendErrandEvent(MUNICIPALITY_ID, NAMESPACE, errandEvent))
 			.satisfies(exception -> {
 				assertThat(exception.isCircuitOpen()).isFalse();
+				assertThat(exception.isConflict()).isFalse();
 				assertThat(exception.getCause()).isSameAs(failure);
 				assertThat(exception.getMessage()).isEqualTo("pw-drakel did not take the event: " + failure.getMessage());
 			});
+	}
+
+	@Test
+	void sendErrandEventConflict() {
+		final var conflict = new ClientProblem(CONFLICT, "no step waits for the event");
+		when(clientMock.handleErrandEvent(MUNICIPALITY_ID, NAMESPACE, errandEvent)).thenThrow(conflict);
+
+		assertThatExceptionOfType(PwDrakelUnavailableException.class)
+			.isThrownBy(() -> integration.sendErrandEvent(MUNICIPALITY_ID, NAMESPACE, errandEvent))
+			.satisfies(exception -> {
+				assertThat(exception.isConflict()).isTrue();
+				assertThat(exception.isCircuitOpen()).isFalse();
+				assertThat(exception.getCause()).isSameAs(conflict);
+			});
+		assertThat(logAppender.list).isEmpty();
 	}
 
 	@Test
@@ -114,7 +133,10 @@ class PwDrakelIntegrationTest {
 		assertThatExceptionOfType(PwDrakelUnavailableException.class)
 			.isThrownBy(() -> integration.sendErrandEvent(MUNICIPALITY_ID, NAMESPACE, errandEvent))
 			.withMessage("The circuit breaker of pw-drakel is open")
-			.satisfies(exception -> assertThat(exception.isCircuitOpen()).isTrue());
+			.satisfies(exception -> {
+				assertThat(exception.isCircuitOpen()).isTrue();
+				assertThat(exception.isConflict()).isFalse();
+			});
 	}
 
 	private static Logger logger() {

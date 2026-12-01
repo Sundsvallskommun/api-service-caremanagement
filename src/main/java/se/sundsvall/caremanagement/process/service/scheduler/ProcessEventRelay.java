@@ -34,7 +34,8 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 /**
  * Delivers the outbox to pw-drakel. An errand's rows go in the order they were written, each errand in its own
  * transaction; the first row that does not go through stops that errand until the next run, and an open circuit
- * breaker stops the run. A row taken or refused for good is marked delivered. Rows older than the max age are dropped.
+ * breaker stops the run. A row taken, refused for good, or answered 409 for longer than the conflict max age is marked
+ * delivered. Rows older than the max age are dropped.
  */
 @Component
 public class ProcessEventRelay {
@@ -157,6 +158,12 @@ public class ProcessEventRelay {
 				tried++;
 				try {
 					pwDrakelIntegration.sendErrandEvent(row.getMunicipalityId(), row.getNamespace(), toErrandEvent(row));
+				} catch (final PwDrakelUnavailableException e) {
+					if (!isConflictPastMaxAge(e, row)) {
+						return new GroupDelivery(tried, e);
+					}
+					LOG.error("Giving up process event {} {} {} for errand {}: pw-drakel has answered 409 since it was written at {}, more than {} ago",
+						row.getId(), row.getEventType(), row.getEventSubType(), row.getErrandId(), row.getCreated(), properties.conflictMaxAge());
 				} catch (final RuntimeException e) {
 					return new GroupDelivery(tried, e);
 				}
@@ -176,7 +183,7 @@ public class ProcessEventRelay {
 
 	private int dropAgedOut(final OffsetDateTime createdBefore) {
 		return ofNullable(transactionTemplate.execute(_ -> {
-			final var agedOut = outboxRepository.findByDeliveredAtIsNullAndCreatedBeforeOrderByCreatedAscIdAsc(createdBefore, PageRequest.of(0, properties.batchSize()));
+			final var agedOut = outboxRepository.findByDeliveredAtIsNullAndCreatedBefore(createdBefore, PageRequest.of(0, properties.batchSize(), OLDEST_FIRST));
 			if (agedOut.isEmpty()) {
 				return 0;
 			}
@@ -186,6 +193,10 @@ public class ProcessEventRelay {
 			outboxRepository.deleteAllByIdInBatch(rows.stream().map(ProcessEventOutboxEntity::getId).toList());
 			return rows.size();
 		})).orElse(0);
+	}
+
+	private boolean isConflictPastMaxAge(final PwDrakelUnavailableException failure, final ProcessEventOutboxEntity row) {
+		return failure.isConflict() && row.getCreated().isBefore(OffsetDateTime.now(clock).minus(properties.conflictMaxAge()));
 	}
 
 	/** Ordered here rather than in the locking query, which would otherwise lock the gap new rows are written into. */

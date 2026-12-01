@@ -4,6 +4,7 @@ Every change to the service, newest date first. One short line per change.
 
 ## 2026-12-01
 
+- Give up an outbox row pw-drakel has answered 409 for longer than a day, so it no longer holds back the errand's later events.
 - Hand the process event direct run to the executor from an after-commit hook instead of a Spring event, and keep Boot's task executor for the module listeners.
 - Generate the pw-drakel client models from pw-drakel's own OpenAPI baseline.
 - Record why careM talks to pw-drakel through an outbox, and what must be in place before it is deployed.

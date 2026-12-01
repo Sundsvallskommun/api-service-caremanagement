@@ -94,9 +94,10 @@ decision from finalize, and a withdrawal when the errand is withdrawn.
 2. After the commit, `ProcessEventDirectRun` delivers the errand's waiting rows to
    [pw-drakel](integrations/pw-drakel.md) on a small thread pool. `process-event-relay` delivers whatever is left,
    every minute.
-3. An errand's rows go in the order they were written. A `202`, and a `400` or `422` refusal (logged as an error),
-   mark a row delivered. Anything else leaves it, and the errand's later rows, for the next run. An open circuit
-   breaker ends the run. See `process/service/scheduler/ProcessEventRelay.java`.
+3. An errand's rows go in the order they were written. Any `2xx`, and a `400` or `422` refusal (logged as an error),
+   mark a row delivered. Anything else leaves it, and the errand's later rows, for the next run, except a `409` on a
+   row older than `scheduler.process-event.conflict-max-age`: that row is logged as an error, marked delivered, and the
+   errand's later rows go on. An open circuit breaker ends the run. See `process/service/scheduler/ProcessEventRelay.java`.
 4. A row still waiting after `scheduler.process-event.max-age` is dropped and logged as an error. The relay's health
    indicator goes down while the oldest waiting row is older than `scheduler.process-event.unhealthy-after`.
 5. `process-event-cleanup` removes delivered rows nightly, once they are older than

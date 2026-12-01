@@ -10,6 +10,7 @@ import se.sundsvall.dept44.problem.ThrowableProblem;
 
 import static java.util.Optional.ofNullable;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
@@ -31,27 +32,30 @@ public class PwDrakelIntegration {
 	}
 
 	/**
-	 * Hands an event to pw-drakel.
+	 * Hands an event to pw-drakel. An event refused for good is logged and counts as handed over.
 	 *
-	 * @return                              true when pw-drakel took the event, false when it refused it for good
 	 * @throws PwDrakelUnavailableException when the event did not go through and is worth trying again
 	 */
-	public boolean sendErrandEvent(final String municipalityId, final String namespace, final ErrandEvent errandEvent) {
+	public void sendErrandEvent(final String municipalityId, final String namespace, final ErrandEvent errandEvent) {
 		try {
 			client.handleErrandEvent(municipalityId, namespace, errandEvent);
-			return true;
 		} catch (final CallNotPermittedException e) {
 			throw new PwDrakelUnavailableException(true, e);
 		} catch (final ThrowableProblem problem) {
 			if (!isRefusedForGood(problem)) {
-				throw new PwDrakelUnavailableException(false, problem);
+				throw new PwDrakelUnavailableException(false, isConflict(problem), problem);
 			}
 			LOG.error("pw-drakel refused {} event {} for errand {} for good ({}), and it is not delivered again: {}",
 				errandEvent.getEventSubType(), errandEvent.getEventId(), errandEvent.getErrandId(), problem.getStatus(), sanitizeForLogging(problem.getDetail()));
-			return false;
 		} catch (final RuntimeException e) {
 			throw new PwDrakelUnavailableException(false, e);
 		}
+	}
+
+	private static boolean isConflict(final ThrowableProblem problem) {
+		return ofNullable(problem.getStatus())
+			.map(status -> CONFLICT.value() == status.value())
+			.orElse(false);
 	}
 
 	private static boolean isRefusedForGood(final ThrowableProblem problem) {

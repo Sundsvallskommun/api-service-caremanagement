@@ -10,11 +10,14 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *                          committing alone
  * @param maxAge            how long a row is tried before it is dropped
  * @param unhealthyAfter    how old the oldest waiting row may be before the relay reports itself unhealthy
+ * @param conflictMaxAge    how long a row pw-drakel answers 409 is tried before it is given up and the errand's later
+ *                          rows go on
  */
 @ConfigurationProperties(prefix = "scheduler.process-event")
 public record ProcessEventRelayProperties(
 	@DefaultValue("200") int batchSize,
 	@DefaultValue("PT5S") Duration transactionBuffer,
 	@DefaultValue("P30D") Duration maxAge,
-	@DefaultValue("PT15M") Duration unhealthyAfter) {
+	@DefaultValue("PT15M") Duration unhealthyAfter,
+	@DefaultValue("PT24H") Duration conflictMaxAge) {
 }

@@ -192,6 +192,9 @@ scheduler:
     transaction-buffer: PT5S
     max-age: P30D
     unhealthy-after: PT15M
+    # How long a row pw-drakel answers 409 for, its process not ready for the event, is tried. After that the row is
+    # given up and logged as an error, so it no longer holds back the errand's later rows.
+    conflict-max-age: PT24H
   # Removes delivered outbox rows once they are older than delivered-retention. Keep that above
   # financial-assistance.process-start-retry.max-age: the retry reads a start still in the outbox as asked for, and
   # would ask again for one already cleaned away. Process activities are removed once older than activity-retention.

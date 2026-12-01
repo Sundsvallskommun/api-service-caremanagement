@@ -33,9 +33,6 @@ public interface ProcessEventOutboxRepository extends JpaRepository<ProcessEvent
 	@Lock(PESSIMISTIC_WRITE)
 	List<ProcessEventOutboxEntity> findByIdInAndDeliveredAtIsNull(Collection<String> ids);
 
-	/** Waiting rows written before {@code createdBefore}: the rows that have aged out. */
-	List<ProcessEventOutboxEntity> findByDeliveredAtIsNullAndCreatedBeforeOrderByCreatedAscIdAsc(OffsetDateTime createdBefore, Pageable pageable);
-
 	List<ProcessEventOutboxEntity> findByDeliveredAtBefore(OffsetDateTime deliveredBefore, Pageable pageable);
 
 	Optional<ProcessEventOutboxEntity> findFirstByDeliveredAtIsNullOrderByCreatedAsc();

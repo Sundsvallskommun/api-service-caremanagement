@@ -16,7 +16,8 @@ api-service-support-management already talks to pw-alkt this way, and the two se
 careM copies support-management's pattern.
 
 - Every event goes to `process_event_outbox` in the transaction of the change it reports. A relay delivers it right
-  after the commit and every minute after that. A `202`, `400` or `422` marks a row delivered. Anything else keeps it
+  after the commit and every minute after that. Any `2xx`, `400` or `422` marks a row delivered. A `409` keeps it
+  for 24 hours, after which it is given up so it no longer holds back the errand's later events. Anything else keeps it
   for 30 days. support-management treats only `422` as final; careM adds `400` because pw-drakel answers it for an
   event that can never be right.
 - pw-drakel reports each process back through `PUT …/errands/{errandId}/processes/{processInstanceId}`. That report is
