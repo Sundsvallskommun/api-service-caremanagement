@@ -12375,15 +12375,6 @@ components:
           description: Id of the PAYMENT decision recorded on the errand
           examples:
           - cb20c51f-fcf3-42c0-b613-de563634a8ec
-        processMessageCorrelated:
-          type: boolean
-          description: "Whether the PaymentDecisionReceived message reached the process.\
-            \ False means it did not reach it now — the errand stays AWAITING_DECISION\
-            \ and the message is queued and re-sent automatically (at most an hour\
-            \ apart, for three days). Draken should say so; correlating by hand through\
-            \ the process-messages endpoint is only needed if the retry gives up."
-          examples:
-          - true
         communication:
           $ref: "#/components/schemas/CommunicationChannels"
           description: The communication channels chosen — the frontend sends the

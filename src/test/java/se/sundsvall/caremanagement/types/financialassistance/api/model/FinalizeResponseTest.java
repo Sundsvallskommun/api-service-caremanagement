@@ -39,13 +39,11 @@ class FinalizeResponseTest {
 
 		final var response = FinalizeResponse.create()
 			.withDecisionId("decision-1")
-			.withProcessMessageCorrelated(true)
 			.withCommunication(communication)
 			.withLifecareDecision(registration);
 
 		assertThat(response.getLifecareDecision()).isEqualTo(registration);
 		assertThat(response.getDecisionId()).isEqualTo("decision-1");
-		assertThat(response.getProcessMessageCorrelated()).isTrue();
 		assertThat(response.getCommunication()).isEqualTo(communication);
 		assertThat(response).hasNoNullFieldsOrProperties();
 	}

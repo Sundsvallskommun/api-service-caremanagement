@@ -5,7 +5,6 @@ import java.time.LocalDate;
 import java.time.Month;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,7 +20,7 @@ import se.sundsvall.caremanagement.core.api.model.Errand;
 import se.sundsvall.caremanagement.core.service.ErrandService;
 import se.sundsvall.caremanagement.decisions.api.model.Decision;
 import se.sundsvall.caremanagement.decisions.service.DecisionService;
-import se.sundsvall.caremanagement.operaton.service.ProcessService;
+import se.sundsvall.caremanagement.process.service.ProcessEventPublisher;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.CommunicationChannels;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.FinalizeDecision;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.FinalizeRequest;
@@ -35,7 +34,6 @@ import se.sundsvall.dept44.problem.ThrowableProblem;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -69,7 +67,7 @@ class FinancialAssistanceFinalizeServiceTest {
 	private DecisionService decisionServiceMock;
 
 	@Mock
-	private ProcessService processServiceMock;
+	private ProcessEventPublisher processEventPublisherMock;
 
 	@Mock
 	private FaCalculationDraftRepository calculationDraftRepositoryMock;
@@ -81,7 +79,7 @@ class FinancialAssistanceFinalizeServiceTest {
 	private ArgumentCaptor<FinancialAssistanceEntity> entityCaptor;
 
 	@Captor
-	private ArgumentCaptor<Map<String, Object>> variablesCaptor;
+	private ArgumentCaptor<String> decisionValueCaptor;
 
 	@InjectMocks
 	private FinancialAssistanceFinalizeService service;
@@ -140,7 +138,7 @@ class FinancialAssistanceFinalizeServiceTest {
 
 		verify(repositoryMock, never()).save(any());
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
-		verifyNoInteractions(processServiceMock, calculationDraftRepositoryMock);
+		verifyNoInteractions(processEventPublisherMock, calculationDraftRepositoryMock);
 	}
 
 	@Test
@@ -167,17 +165,16 @@ class FinancialAssistanceFinalizeServiceTest {
 
 		// The receipt
 		assertThat(response.getDecisionId()).isEqualTo(DECISION_ID);
-		assertThat(response.getProcessMessageCorrelated()).isTrue();
 		assertThat(response.getCommunication()).isEqualTo(request.getCommunication());
 		assertThat(response.getLifecareDecision()).isEqualTo(new LifecareDecisionRegistration(DECISION_ID, "REGISTERED", "815", null));
 
 		// 1. The audit fields land on the entity before the decision is recorded, 2. the decision and its receipt against
 		// the Lifecare beslut, 3. the process
-		final var inOrder = inOrder(repositoryMock, decisionServiceMock, processServiceMock);
+		final var inOrder = inOrder(repositoryMock, decisionServiceMock, processEventPublisherMock);
 		inOrder.verify(repositoryMock).save(entityCaptor.capture());
 		inOrder.verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionCaptor.capture());
 		inOrder.verify(decisionServiceMock).markSyncedInLifecare(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, DECISION_ID, "815");
-		inOrder.verify(processServiceMock).correlateMessage(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq("PaymentDecisionReceived"), eq(ERRAND_ID), variablesCaptor.capture());
+		inOrder.verify(processEventPublisherMock).publishDecision(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionValueCaptor.capture());
 
 		assertThat(entityCaptor.getValue())
 			.returns(true, FinancialAssistanceEntity::getHouseholdSizeChanged)
@@ -199,7 +196,7 @@ class FinancialAssistanceFinalizeServiceTest {
 		assertThat(decisionCaptor.getValue().getAmount()).isEqualByComparingTo("7900.00");
 
 		// The process resumes on the approved path; the status is left to the process
-		assertThat(variablesCaptor.getValue()).containsExactly(Map.entry("paymentDecision", "APPROVED"));
+		assertThat(decisionValueCaptor.getValue()).isEqualTo("APPROVED");
 		verify(errandServiceMock, never()).updateErrand(any(), any(), any(), any());
 	}
 
@@ -211,8 +208,8 @@ class FinancialAssistanceFinalizeServiceTest {
 
 		service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request, DECIDED_BY);
 
-		verify(processServiceMock).correlateMessage(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq("PaymentDecisionReceived"), eq(ERRAND_ID), variablesCaptor.capture());
-		assertThat(variablesCaptor.getValue()).containsExactly(Map.entry("paymentDecision", "APPROVED"));
+		verify(processEventPublisherMock).publishDecision(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionValueCaptor.capture());
+		assertThat(decisionValueCaptor.getValue()).isEqualTo("APPROVED");
 	}
 
 	@Test
@@ -220,8 +217,6 @@ class FinancialAssistanceFinalizeServiceTest {
 		readyErrand(rejectable());
 
 		final var response = service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, rejectingRequest(), DECIDED_BY);
-
-		assertThat(response.getProcessMessageCorrelated()).isTrue();
 
 		verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionCaptor.capture());
 		assertThat(decisionCaptor.getValue().getValue()).isEqualTo("AVSLAG");
@@ -233,8 +228,8 @@ class FinancialAssistanceFinalizeServiceTest {
 			.returns(false, FinancialAssistanceEntity::getNotifyMinaSidor)
 			.returns(true, FinancialAssistanceEntity::getNotifyDigitalMailbox)
 			.returns(false, FinancialAssistanceEntity::getNotifyLetter);
-		verify(processServiceMock).correlateMessage(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq("PaymentDecisionReceived"), eq(ERRAND_ID), variablesCaptor.capture());
-		assertThat(variablesCaptor.getValue()).containsExactly(Map.entry("paymentDecision", "REJECTED"));
+		verify(processEventPublisherMock).publishDecision(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionValueCaptor.capture());
+		assertThat(decisionValueCaptor.getValue()).isEqualTo("REJECTED");
 	}
 
 	@Test
@@ -247,25 +242,9 @@ class FinancialAssistanceFinalizeServiceTest {
 	}
 
 	@Test
-	void correlationFailureIsReportedNotThrown() {
+	void aDecisionThatCannotBeWrittenFailsTheFinalize() {
 		readyErrand(rejectable());
-		doThrow(new IllegalStateException("engine down")).when(processServiceMock).correlateMessage(any(), any(), any(), any(), anyMap());
-
-		final var response = service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, rejectingRequest(), DECIDED_BY);
-
-		assertThat(response.getDecisionId()).isEqualTo(DECISION_ID);
-		assertThat(response.getProcessMessageCorrelated()).isFalse();
-		verify(processServiceMock).correlateMessage(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq("PaymentDecisionReceived"), eq(ERRAND_ID), variablesCaptor.capture());
-		assertThat(variablesCaptor.getValue()).containsExactly(Map.entry("paymentDecision", "REJECTED"));
-		// The decision is saved, so the message must not be lost: it is queued, same variables, with the reason.
-		verify(processServiceMock).queueMessageRetry(MUNICIPALITY_ID, NAMESPACE, "PaymentDecisionReceived", ERRAND_ID, Map.of("paymentDecision", "REJECTED"), "engine down");
-	}
-
-	@Test
-	void aFailedQueueFailsTheFinalizeRatherThanLosingTheMessage() {
-		readyErrand(rejectable());
-		doThrow(new IllegalStateException("engine down")).when(processServiceMock).correlateMessage(any(), any(), any(), any(), anyMap());
-		doThrow(new IllegalStateException("database down")).when(processServiceMock).queueMessageRetry(any(), any(), any(), any(), anyMap(), any());
+		doThrow(new IllegalStateException("database down")).when(processEventPublisherMock).publishDecision(any(), any(), any(), any());
 		final var request = rejectingRequest();
 
 		assertThatThrownBy(() -> service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request, DECIDED_BY))
@@ -285,7 +264,7 @@ class FinancialAssistanceFinalizeServiceTest {
 
 		// Only the lock was taken: nothing is written, no decision recorded, no process resumed.
 		verify(repositoryMock, never()).save(any());
-		verifyNoInteractions(decisionServiceMock, processServiceMock);
+		verifyNoInteractions(decisionServiceMock, processEventPublisherMock);
 	}
 
 	@Test
@@ -301,7 +280,7 @@ class FinancialAssistanceFinalizeServiceTest {
 
 		// Only the lock was taken: nothing is written, no decision recorded, no process resumed.
 		verify(repositoryMock, never()).save(any());
-		verifyNoInteractions(decisionServiceMock, processServiceMock);
+		verifyNoInteractions(decisionServiceMock, processEventPublisherMock);
 	}
 
 	@Test
@@ -317,7 +296,7 @@ class FinancialAssistanceFinalizeServiceTest {
 
 		// Only the lock was taken: nothing is written, no decision recorded, no process resumed.
 		verify(repositoryMock, never()).save(any());
-		verifyNoInteractions(decisionServiceMock, processServiceMock);
+		verifyNoInteractions(decisionServiceMock, processEventPublisherMock);
 	}
 
 	@Test
@@ -333,7 +312,7 @@ class FinancialAssistanceFinalizeServiceTest {
 
 		// Only the lock was taken: nothing is written, no decision recorded, no process resumed.
 		verify(repositoryMock, never()).save(any());
-		verifyNoInteractions(decisionServiceMock, processServiceMock);
+		verifyNoInteractions(decisionServiceMock, processEventPublisherMock);
 	}
 
 	@ParameterizedTest
@@ -352,7 +331,7 @@ class FinancialAssistanceFinalizeServiceTest {
 			.hasMessage("Conflict: errand must be in status AWAITING_DECISION or SUPPLEMENT_REQUESTED to be finalized, but is in status '" + status + "'");
 
 		verify(repositoryMock, never()).save(any());
-		verifyNoInteractions(decisionServiceMock, processServiceMock);
+		verifyNoInteractions(decisionServiceMock, processEventPublisherMock);
 	}
 
 	@Test
@@ -364,7 +343,7 @@ class FinancialAssistanceFinalizeServiceTest {
 		final var response = service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, grantingRequest(), DECIDED_BY);
 
 		assertThat(response.getDecisionId()).isEqualTo(DECISION_ID);
-		verify(processServiceMock).correlateMessage(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq("PaymentDecisionReceived"), eq(ERRAND_ID), any());
+		verify(processEventPublisherMock).publishDecision(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), any());
 	}
 
 	@Test
@@ -382,7 +361,7 @@ class FinancialAssistanceFinalizeServiceTest {
 		// The row is locked (findByErrandIdForUpdate) to make this check atomic, but nothing is ever written.
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
 		verify(repositoryMock, never()).save(any());
-		verifyNoInteractions(processServiceMock);
+		verifyNoInteractions(processEventPublisherMock);
 	}
 
 	@ParameterizedTest
@@ -420,8 +399,8 @@ class FinancialAssistanceFinalizeServiceTest {
 		final var response = service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, grantingRequest(), DECIDED_BY);
 
 		assertThat(response.getDecisionId()).isEqualTo(DECISION_ID);
-		verify(processServiceMock).correlateMessage(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq("PaymentDecisionReceived"), eq(ERRAND_ID), variablesCaptor.capture());
-		assertThat(variablesCaptor.getValue()).containsExactly(Map.entry("paymentDecision", "APPROVED"));
+		verify(processEventPublisherMock).publishDecision(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionValueCaptor.capture());
+		assertThat(decisionValueCaptor.getValue()).isEqualTo("APPROVED");
 	}
 
 	@Test
@@ -448,8 +427,8 @@ class FinancialAssistanceFinalizeServiceTest {
 		final var response = service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, rejectingRequest(), DECIDED_BY);
 
 		assertThat(response.getDecisionId()).isEqualTo(DECISION_ID);
-		verify(processServiceMock).correlateMessage(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq("PaymentDecisionReceived"), eq(ERRAND_ID), variablesCaptor.capture());
-		assertThat(variablesCaptor.getValue()).containsExactly(Map.entry("paymentDecision", "REJECTED"));
+		verify(processEventPublisherMock).publishDecision(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionValueCaptor.capture());
+		assertThat(decisionValueCaptor.getValue()).isEqualTo("REJECTED");
 	}
 
 	@Test
@@ -473,10 +452,10 @@ class FinancialAssistanceFinalizeServiceTest {
 
 		// The decision is recorded and careM's copy of the normberäkning disposed of before the process is resumed, so
 		// nothing that can fail runs after the process has moved on.
-		final var inOrder = inOrder(decisionServiceMock, processServiceMock, calculationDraftRepositoryMock);
+		final var inOrder = inOrder(decisionServiceMock, processEventPublisherMock, calculationDraftRepositoryMock);
 		inOrder.verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), any(Decision.class));
 		inOrder.verify(calculationDraftRepositoryMock).deleteById(ERRAND_ID);
-		inOrder.verify(processServiceMock).correlateMessage(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq("PaymentDecisionReceived"), eq(ERRAND_ID), anyMap());
+		inOrder.verify(processEventPublisherMock).publishDecision(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), any());
 	}
 
 	@Test
@@ -510,19 +489,6 @@ class FinancialAssistanceFinalizeServiceTest {
 	}
 
 	@Test
-	void theDraftIsPurgedEvenWhenTheProcessCouldNotBeReached() {
-		readyErrand(grantable());
-		when(calculationDraftRepositoryMock.existsById(ERRAND_ID)).thenReturn(true);
-		doThrow(new IllegalStateException("engine down")).when(processServiceMock).correlateMessage(any(), any(), any(), any(), anyMap());
-
-		final var response = service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, grantingRequest(), DECIDED_BY);
-
-		// The decision stands and the message is queued, so the errand is decided: the draft goes either way.
-		assertThat(response.getProcessMessageCorrelated()).isFalse();
-		verify(calculationDraftRepositoryMock).deleteById(ERRAND_ID);
-	}
-
-	@Test
 	void missingTypedErrandYields404() {
 		// The row lookup (and its lock) is the first read, so the 404 fires before the errand or its decisions are read.
 		when(repositoryMock.findByErrandIdForUpdate(ERRAND_ID)).thenReturn(Optional.empty());
@@ -534,6 +500,6 @@ class FinancialAssistanceFinalizeServiceTest {
 			.hasMessage("Not Found: No financial-assistance errand for id errand-1");
 
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
-		verifyNoInteractions(processServiceMock);
+		verifyNoInteractions(processEventPublisherMock);
 	}
 }

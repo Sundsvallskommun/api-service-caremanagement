@@ -1,7 +1,6 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.event;
 
 import java.time.OffsetDateTime;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -10,19 +9,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import se.sundsvall.caremanagement.core.service.event.ErrandStatusChanged;
-import se.sundsvall.caremanagement.operaton.service.ProcessService;
-import se.sundsvall.dept44.problem.Problem;
+import se.sundsvall.caremanagement.process.service.ProcessEventPublisher;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
-import static org.springframework.http.HttpStatus.BAD_GATEWAY;
-import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.SLUG_NEW;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.SLUG_RENEWAL;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.SLUG_SUPPLEMENTARY;
@@ -40,10 +33,9 @@ class FinancialAssistanceWithdrawalListenerTest {
 	private static final String MUNICIPALITY_ID = "2281";
 	private static final String NAMESPACE = "FINANCIAL_ASSISTANCE";
 	private static final String ERRAND_ID = "errand-1";
-	private static final String MESSAGE = "ErrandWithdrawn";
 
 	@Mock
-	private ProcessService processServiceMock;
+	private ProcessEventPublisher processEventPublisherMock;
 
 	@InjectMocks
 	private FinancialAssistanceWithdrawalListener listener;
@@ -60,8 +52,8 @@ class FinancialAssistanceWithdrawalListenerTest {
 	void aWithdrawalEndsTheProcessOfEveryFinancialAssistanceType(final String typeSlug) {
 		listener.endProcessOnWithdrawal(event(typeSlug, STATUS_AWAITING_DECISION, STATUS_WITHDRAWN));
 
-		verify(processServiceMock).correlateMessage(MUNICIPALITY_ID, NAMESPACE, MESSAGE, ERRAND_ID, Map.of());
-		verifyNoMoreInteractions(processServiceMock);
+		verify(processEventPublisherMock).publishWithdrawal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
+		verifyNoMoreInteractions(processEventPublisherMock);
 	}
 
 	@ParameterizedTest
@@ -71,7 +63,7 @@ class FinancialAssistanceWithdrawalListenerTest {
 	void aWithdrawalIsAWithdrawalWhateverTheErrandWasDoing(final String fromStatus) {
 		listener.endProcessOnWithdrawal(event(SLUG_RENEWAL, fromStatus, STATUS_WITHDRAWN));
 
-		verify(processServiceMock).correlateMessage(MUNICIPALITY_ID, NAMESPACE, MESSAGE, ERRAND_ID, Map.of());
+		verify(processEventPublisherMock).publishWithdrawal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 	}
 
 	@ParameterizedTest
@@ -81,14 +73,14 @@ class FinancialAssistanceWithdrawalListenerTest {
 	void anyOtherTransitionLeavesTheProcessAlone(final String toStatus) {
 		listener.endProcessOnWithdrawal(event(SLUG_RENEWAL, STATUS_RECEIVED, toStatus));
 
-		verifyNoInteractions(processServiceMock);
+		verifyNoInteractions(processEventPublisherMock);
 	}
 
 	@Test
 	void leavingWithdrawnDoesNotEndAnything() {
 		listener.endProcessOnWithdrawal(event(SLUG_RENEWAL, STATUS_WITHDRAWN, STATUS_CLOSED));
 
-		verifyNoInteractions(processServiceMock);
+		verifyNoInteractions(processEventPublisherMock);
 	}
 
 	@ParameterizedTest
@@ -98,52 +90,28 @@ class FinancialAssistanceWithdrawalListenerTest {
 	void anErrandOfAnotherTypeHasNoProcessToEnd(final String typeSlug) {
 		listener.endProcessOnWithdrawal(event(typeSlug, STATUS_RECEIVED, STATUS_WITHDRAWN));
 
-		verifyNoInteractions(processServiceMock);
+		verifyNoInteractions(processEventPublisherMock);
 	}
 
 	@Test
 	void anErrandWithoutATypeHasNoProcessToEnd() {
 		listener.endProcessOnWithdrawal(event(null, STATUS_RECEIVED, STATUS_WITHDRAWN));
 
-		verifyNoInteractions(processServiceMock);
+		verifyNoInteractions(processEventPublisherMock);
 	}
 
 	@Test
 	void aTransitionWithoutATargetStatusIsIgnored() {
 		listener.endProcessOnWithdrawal(event(SLUG_RENEWAL, STATUS_RECEIVED, null));
 
-		verifyNoInteractions(processServiceMock);
+		verifyNoInteractions(processEventPublisherMock);
 	}
 
 	@Test
-	void aMessageTheEngineCouldNotTakeIsQueuedForTheRetry() {
-		final var failure = Problem.valueOf(BAD_GATEWAY, "operaton error: engine restarting");
-		doThrow(failure).when(processServiceMock).correlateMessage(MUNICIPALITY_ID, NAMESPACE, MESSAGE, ERRAND_ID, Map.of());
+	void aWithdrawalThatCannotBeWrittenFailsTheListener() {
+		final var failure = new IllegalStateException("database down");
+		doThrow(failure).when(processEventPublisherMock).publishWithdrawal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
-		listener.endProcessOnWithdrawal(event(SLUG_RENEWAL, STATUS_AWAITING_DECISION, STATUS_WITHDRAWN));
-
-		verify(processServiceMock).queueMessageRetry(MUNICIPALITY_ID, NAMESPACE, MESSAGE, ERRAND_ID, Map.of(), failure.getMessage());
-	}
-
-	@Test
-	void anErrandWithNoRunningProcessIsDoneAndNothingIsQueued() {
-		// An errand frozen for manual review has no process; one whose process already ended has nothing left to stop.
-		doThrow(Problem.valueOf(NOT_FOUND, "No process instance is waiting for message 'ErrandWithdrawn'")).when(processServiceMock)
-			.correlateMessage(MUNICIPALITY_ID, NAMESPACE, MESSAGE, ERRAND_ID, Map.of());
-
-		listener.endProcessOnWithdrawal(event(SLUG_RENEWAL, STATUS_NEEDS_MANUAL_REVIEW, STATUS_WITHDRAWN));
-
-		verify(processServiceMock, never()).queueMessageRetry(any(), any(), any(), any(), any(), any());
-	}
-
-	@Test
-	void aFailureToQueueTheRetryIsNotSwallowed() {
-		doThrow(Problem.valueOf(BAD_GATEWAY, "engine restarting")).when(processServiceMock).correlateMessage(any(), any(), any(), any(), any());
-		doThrow(new IllegalStateException("db down")).when(processServiceMock).queueMessageRetry(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(MESSAGE), eq(ERRAND_ID), any(), any());
-		final var event = event(SLUG_RENEWAL, STATUS_AWAITING_DECISION, STATUS_WITHDRAWN);
-
-		assertThatThrownBy(() -> listener.endProcessOnWithdrawal(event))
-			.isInstanceOf(IllegalStateException.class)
-			.hasMessage("db down");
+		assertThatThrownBy(() -> listener.endProcessOnWithdrawal(event(SLUG_RENEWAL, STATUS_RECEIVED, STATUS_WITHDRAWN))).isSameAs(failure);
 	}
 }

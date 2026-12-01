@@ -5,7 +5,14 @@ in Operaton (tenant DRAKEL), and runs the external tasks those processes call.
 
 ## Used by
 
-Nothing yet. `PwDrakelIntegration` has no callers in `src/main`. See [architecture.md](../architecture.md).
+Every call goes through the process event outbox: `ProcessEventPublisher` writes a row in the caller's transaction,
+and `ProcessEventRelay` delivers it. See [architecture.md](../architecture.md).
+
+|                                Event                                |                                     Written by                                      |
+|---------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| `CREATE`/`ERRAND`, a process start with its key and start variables | `FinancialAssistanceProcessStarter`, at intake, at release and from the start retry |
+| `UPDATE`/`DECISION`, `APPROVED` or `REJECTED`                       | `FinancialAssistanceFinalizeService`                                                |
+| `UPDATE`/`WITHDRAWN`                                                | `FinancialAssistanceWithdrawalListener`                                             |
 
 ## Calls
 
@@ -26,7 +33,12 @@ OAuth2 client credentials, registration `pw-drakel`, through the API gateway.
 
 ## Behaviour worth knowing
 
-- pw-drakel answers `202` without a body, both when it acted on an event and when it chose to ignore it.
+- pw-drakel answers `202` without a body, both when it acted on an event and when it chose to ignore it. It starts
+  nothing when the errand already has a running process, and answers a withdrawal of an errand without one as done.
+- The answer carries no process instance id, so the errand's `processInstanceId` stays empty after a start.
+- The start variables are party ids, the application month and the SSBTEK window. Personnummer are never sent: the
+  engine keeps process variables in its history, out of reach of gallring.
+- The outbox row's id is the event's `eventId`, so a row sent twice is recognisable as one event.
 - A `400` or `422` refuses the event for good: it is logged as an error and not sent again. A `409` (no step of the
   running process waits for the event), any other answer, a timeout or a failed connection is worth sending again
   (`PwDrakelIntegration`).

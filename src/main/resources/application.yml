@@ -189,14 +189,16 @@ scheduler:
     transaction-buffer: PT5S
     max-age: P30D
     unhealthy-after: PT15M
-  # Removes delivered outbox rows once they are older than delivered-retention.
+  # Removes delivered outbox rows once they are older than delivered-retention. Keep that above
+  # financial-assistance.process-start-retry.max-age: the retry reads a start still in the outbox as asked for, and
+  # would ask again for one already cleaned away.
   process-cleanup:
     cron: '0 30 2 * * *'
     name: process-event-cleanup
     shedlock-lock-at-most-for: PT10M
     maximum-execution-time: PT5M
     batch-size: 1000
-    delivered-retention: P1D
+    delivered-retention: P8D
   process-message-retry:
     cron: '0 * * * * *'
     name: process-message-retry

@@ -32,8 +32,8 @@ class FinancialAssistanceProcessStartRetryScheduler {
 	void retryProcessStarts() {
 		final var result = worker.retryUnstarted();
 		if (result.candidates() > 0 || result.agedOut() > 0) {
-			LOG.info("Process start retry: {} errand(s) without a process, {} started, {} already running, {} held for manual review, {} failed; {} aged out",
-				result.candidates(), result.started(), result.alreadyRunning(), result.held(), result.failed(), result.agedOut());
+			LOG.info("Process start retry: {} errand(s) without a process, {} started, {} already requested, {} held for manual review, {} failed; {} aged out",
+				result.candidates(), result.started(), result.alreadyRequested(), result.held(), result.failed(), result.agedOut());
 		}
 	}
 }

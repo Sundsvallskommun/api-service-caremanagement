@@ -3,14 +3,13 @@ package se.sundsvall.caremanagement.types.financialassistance.service;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import se.sundsvall.caremanagement.core.service.ErrandService;
 import se.sundsvall.caremanagement.decisions.service.DecisionService;
-import se.sundsvall.caremanagement.operaton.service.ProcessService;
+import se.sundsvall.caremanagement.process.service.ProcessEventPublisher;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.FinalizeRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.FinalizeResponse;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionRegistration;
@@ -24,13 +23,11 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.util.StringUtils.hasText;
+import static se.sundsvall.caremanagement.process.service.ProcessEventPublisher.DECISION_APPROVED;
+import static se.sundsvall.caremanagement.process.service.ProcessEventPublisher.DECISION_REJECTED;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.STATUS_AWAITING_DECISION;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.STATUS_SUPPLEMENT_REQUESTED;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.outcomeCarriesAmount;
-import static se.sundsvall.caremanagement.types.financialassistance.service.event.FinancialAssistanceProcessMessages.MESSAGE_PAYMENT_DECISION_RECEIVED;
-import static se.sundsvall.caremanagement.types.financialassistance.service.event.FinancialAssistanceProcessMessages.PAYMENT_DECISION_APPROVED;
-import static se.sundsvall.caremanagement.types.financialassistance.service.event.FinancialAssistanceProcessMessages.PAYMENT_DECISION_REJECTED;
-import static se.sundsvall.caremanagement.types.financialassistance.service.event.FinancialAssistanceProcessMessages.VARIABLE_PAYMENT_DECISION;
 import static se.sundsvall.caremanagement.types.financialassistance.service.mapper.FinalizeMapper.DECISION_TYPE_PAYMENT;
 import static se.sundsvall.caremanagement.types.financialassistance.service.mapper.FinalizeMapper.toPaymentDecision;
 import static se.sundsvall.caremanagement.types.financialassistance.service.mapper.FinalizeMapper.updateEntity;
@@ -52,9 +49,10 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
  * calculation is Lifecare's. Keeping it would store the household's incomes and expenses twice. Without the id (an
  * avslag decided without a saved calculation) the draft is the only trace of the proposal and stays for the errand's
  * own disposal.</li>
- * <li>correlates {@code PaymentDecisionReceived} to the waiting process, which then sets the status and, for a bifall,
- * checks the linked Lifecare payments until they are paid out. Last, so nothing that can fail runs after the process
- * has moved on.</li>
+ * <li>writes the decision to the process event outbox for the waiting process, which then sets the status and, for a
+ * bifall,
+ * checks the linked Lifecare payments until they are paid out. pw-drakel hears of it once the transaction has
+ * committed.</li>
  * </ol>
  *
  * <p>
@@ -95,15 +93,15 @@ public class FinancialAssistanceFinalizeService {
 	private final ErrandService errandService;
 	private final FinancialAssistanceRepository financialAssistanceRepository;
 	private final DecisionService decisionService;
-	private final ProcessService processService;
+	private final ProcessEventPublisher processEventPublisher;
 	private final FaCalculationDraftRepository calculationDraftRepository;
 
 	FinancialAssistanceFinalizeService(final ErrandService errandService, final FinancialAssistanceRepository financialAssistanceRepository,
-		final DecisionService decisionService, final ProcessService processService, final FaCalculationDraftRepository calculationDraftRepository) {
+		final DecisionService decisionService, final ProcessEventPublisher processEventPublisher, final FaCalculationDraftRepository calculationDraftRepository) {
 		this.errandService = errandService;
 		this.financialAssistanceRepository = financialAssistanceRepository;
 		this.decisionService = decisionService;
-		this.processService = processService;
+		this.processEventPublisher = processEventPublisher;
 		this.calculationDraftRepository = calculationDraftRepository;
 	}
 
@@ -114,7 +112,7 @@ public class FinancialAssistanceFinalizeService {
 	 * reference the outcome needs, or when an avslag is linked to payments.
 	 *
 	 * @param  decidedBy the authenticated caseworker (X-Sent-By) — becomes the decision's {@code createdBy}
-	 * @return           the receipt: decision id, whether the process was resumed, the channels
+	 * @return           the receipt: decision id, the channels, the Lifecare registration
 	 */
 	public FinalizeResponse finalizeErrand(final String municipalityId, final String namespace, final String errandId, final FinalizeRequest request, final String decidedBy) {
 		// The lock is the transaction's first read. A concurrent finalizeErrand() blocks here, and every read below is taken
@@ -144,15 +142,13 @@ public class FinancialAssistanceFinalizeService {
 		// nothing that can fail runs after the process has moved on.
 		purgeCalculationDraft(entity, errandId);
 
-		// 4. Resume the process.
-		final var correlated = correlatePaymentDecision(municipalityId, namespace, errandId, outcome);
+		// 4. Tell the process.
+		publishPaymentDecision(municipalityId, namespace, errandId, outcome);
 
-		LOG.info("Finalized errand {} with outcome {} (decision {}, process correlated: {})", sanitizeForLogging(errandId),
-			sanitizeForLogging(outcome), sanitizeForLogging(decisionId), correlated);
+		LOG.info("Finalized errand {} with outcome {} (decision {})", sanitizeForLogging(errandId), sanitizeForLogging(outcome), sanitizeForLogging(decisionId));
 
 		return FinalizeResponse.create()
 			.withDecisionId(decisionId)
-			.withProcessMessageCorrelated(correlated)
 			.withCommunication(request.getCommunication())
 			.withLifecareDecision(new LifecareDecisionRegistration(decisionId, REGISTRATION_REGISTERED, lifecareId, null));
 	}
@@ -252,28 +248,16 @@ public class FinancialAssistanceFinalizeService {
 	// ------------------------------------------------------------------------------------------------------------------
 
 	/**
-	 * Resume the process waiting at the decision gateway: {@code paymentDecision=APPROVED} for a granting outcome (the
-	 * process sets GRANTED and checks the payments in Lifecare), {@code REJECTED} otherwise. The status is the process's to
-	 * set, never this service's. Best-effort: an unreachable engine is reported as {@code processMessageCorrelated=false},
-	 * and the message is queued for the scheduled retry in the transaction that records the decision — so a saved
-	 * decision cannot leave its process waiting before the decision gateway. If the queueing itself fails, so does
-	 * finalize, and nothing is saved.
+	 * Tell the process waiting at the decision gateway: {@code APPROVED} for a granting outcome (the process sets GRANTED
+	 * and checks the payments in Lifecare), {@code REJECTED} otherwise. The status is the process's to set, never this
+	 * service's. Written to the process event outbox in this transaction, so a saved decision cannot leave its process
+	 * waiting; if the write fails, so does finalize, and nothing is saved.
 	 */
-	private boolean correlatePaymentDecision(final String municipalityId, final String namespace, final String errandId, final String outcome) {
-		final String paymentDecision;
+	private void publishPaymentDecision(final String municipalityId, final String namespace, final String errandId, final String outcome) {
 		if (outcomeCarriesAmount(outcome)) {
-			paymentDecision = PAYMENT_DECISION_APPROVED;
+			processEventPublisher.publishDecision(municipalityId, namespace, errandId, DECISION_APPROVED);
 		} else {
-			paymentDecision = PAYMENT_DECISION_REJECTED;
-		}
-		final Map<String, Object> variables = Map.of(VARIABLE_PAYMENT_DECISION, paymentDecision);
-		try {
-			processService.correlateMessage(municipalityId, namespace, MESSAGE_PAYMENT_DECISION_RECEIVED, errandId, variables);
-			return true;
-		} catch (final Exception e) {
-			LOG.warn("Could not correlate {} for errand {} — decision recorded, message queued for retry", sanitizeForLogging(MESSAGE_PAYMENT_DECISION_RECEIVED), sanitizeForLogging(errandId), e);
-			processService.queueMessageRetry(municipalityId, namespace, MESSAGE_PAYMENT_DECISION_RECEIVED, errandId, variables, e.getMessage());
-			return false;
+			processEventPublisher.publishDecision(municipalityId, namespace, errandId, DECISION_REJECTED);
 		}
 	}
 }
