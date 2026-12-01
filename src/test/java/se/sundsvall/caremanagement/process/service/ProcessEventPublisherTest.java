@@ -11,10 +11,11 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import se.sundsvall.caremanagement.process.integration.db.ProcessEventOutboxRepository;
 import se.sundsvall.caremanagement.process.integration.db.model.ProcessEventOutboxEntity;
+import se.sundsvall.caremanagement.process.service.scheduler.ProcessEventDirectRun;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -37,7 +38,7 @@ class ProcessEventPublisherTest {
 	private ProcessEventOutboxRepository outboxRepositoryMock;
 
 	@Mock
-	private ApplicationEventPublisher applicationEventPublisherMock;
+	private ProcessEventDirectRun directRunMock;
 
 	@InjectMocks
 	private ProcessEventPublisher publisher;
@@ -58,7 +59,7 @@ class ProcessEventPublisherTest {
 			new ProcessStartVariables("applicant", "coApplicant", "2026-12", "2026-10-01", "2026-12-31"));
 
 		verify(outboxRepositoryMock).save(rowCaptor.capture());
-		verify(applicationEventPublisherMock).publishEvent(new ProcessEventWritten(ERRAND_ID));
+		verify(directRunMock).relayAfterCommit(ERRAND_ID);
 		assertThat(rowCaptor.getValue()).satisfies(row -> {
 			assertBase(row, "CREATE", "ERRAND");
 			assertThat(row.getProcessKey()).isEqualTo("rakel-ekonomiskt-bistand");
@@ -79,7 +80,7 @@ class ProcessEventPublisherTest {
 		assertThatIllegalArgumentException()
 			.isThrownBy(() -> publisher.publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, processKey, variables))
 			.withMessage("processKey must not be blank");
-		verifyNoInteractions(outboxRepositoryMock, applicationEventPublisherMock);
+		verifyNoInteractions(outboxRepositoryMock, directRunMock);
 	}
 
 	@ParameterizedTest
@@ -106,7 +107,7 @@ class ProcessEventPublisherTest {
 	void publishDecisionWithoutValidDecision(final String decision) {
 		assertThatIllegalArgumentException()
 			.isThrownBy(() -> publisher.publishDecision(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, decision));
-		verifyNoInteractions(outboxRepositoryMock, applicationEventPublisherMock);
+		verifyNoInteractions(outboxRepositoryMock, directRunMock);
 	}
 
 	@Test
@@ -138,21 +139,34 @@ class ProcessEventPublisherTest {
 		assertThatIllegalArgumentException()
 			.isThrownBy(() -> publisher.publishSignal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, signalName))
 			.withMessage("signalName must not be blank");
-		verifyNoInteractions(outboxRepositoryMock, applicationEventPublisherMock);
+		verifyNoInteractions(outboxRepositoryMock, directRunMock);
 	}
 
 	@Test
-	void publishSignalsOncePerErrandAndTransaction() {
+	void publishRelaysOncePerErrandAfterTheCommit() {
 		TransactionSynchronizationManager.initSynchronization();
 
 		publisher.publishWithdrawal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-		publisher.publishSignal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "signal");
+		publisher.publishDecision(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "APPROVED");
 		publisher.publishWithdrawal(MUNICIPALITY_ID, NAMESPACE, "other-errand");
 
 		verify(outboxRepositoryMock, times(3)).save(any());
-		verify(applicationEventPublisherMock).publishEvent(new ProcessEventWritten(ERRAND_ID));
-		verify(applicationEventPublisherMock).publishEvent(new ProcessEventWritten("other-errand"));
-		verifyNoMoreInteractions(applicationEventPublisherMock);
+		verifyNoInteractions(directRunMock);
+		final var synchronizations = TransactionSynchronizationManager.getSynchronizations();
+		assertThat(synchronizations).hasSize(2);
+
+		synchronizations.forEach(TransactionSynchronization::afterCommit);
+
+		verify(directRunMock).relayAfterCommit(ERRAND_ID);
+		verify(directRunMock).relayAfterCommit("other-errand");
+		verifyNoMoreInteractions(directRunMock);
+	}
+
+	@Test
+	void publishRelaysDirectlyWithoutTransaction() {
+		publisher.publishWithdrawal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
+
+		verify(directRunMock).relayAfterCommit(ERRAND_ID);
 	}
 
 	@Test
@@ -161,7 +175,7 @@ class ProcessEventPublisherTest {
 		when(outboxRepositoryMock.save(any())).thenThrow(failure);
 
 		assertThatThrownBy(() -> publisher.publishWithdrawal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isSameAs(failure);
-		verifyNoInteractions(applicationEventPublisherMock);
+		verifyNoInteractions(directRunMock);
 	}
 
 	@Test

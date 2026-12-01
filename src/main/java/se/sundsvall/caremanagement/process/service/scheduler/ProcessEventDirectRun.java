@@ -5,18 +5,15 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionalEventListener;
 import se.sundsvall.caremanagement.process.integration.pwdrakel.PwDrakelUnavailableException;
-import se.sundsvall.caremanagement.process.service.ProcessEventWritten;
 import se.sundsvall.dept44.requestid.RequestId;
 
-import static org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT;
 import static se.sundsvall.caremanagement.process.service.scheduler.ProcessEventDirectRunConfiguration.PROCESS_EVENT_EXECUTOR;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
 /** Delivers an errand's rows right after the commit that wrote them, instead of waiting for the scheduled run. */
 @Component
-class ProcessEventDirectRun {
+public class ProcessEventDirectRun {
 
 	private static final Logger LOG = LoggerFactory.getLogger(ProcessEventDirectRun.class);
 
@@ -30,10 +27,10 @@ class ProcessEventDirectRun {
 		this.properties = properties;
 	}
 
-	@TransactionalEventListener(phase = AFTER_COMMIT, fallbackExecution = true)
-	void onProcessEventWritten(final ProcessEventWritten event) {
+	/** Hands the delivery of the errand's waiting rows to the thread pool. Call it once the rows are committed. */
+	public void relayAfterCommit(final String errandId) {
 		if (properties.enabled()) {
-			executor.execute(() -> relayErrand(event.errandId()));
+			executor.execute(() -> relayErrand(errandId));
 		}
 	}
 

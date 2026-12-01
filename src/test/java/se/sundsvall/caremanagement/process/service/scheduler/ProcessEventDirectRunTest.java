@@ -7,7 +7,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.task.SyncTaskExecutor;
 import org.springframework.core.task.TaskExecutor;
 import se.sundsvall.caremanagement.process.integration.pwdrakel.PwDrakelUnavailableException;
-import se.sundsvall.caremanagement.process.service.ProcessEventWritten;
 
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.Mockito.doThrow;
@@ -27,32 +26,32 @@ class ProcessEventDirectRunTest {
 	private TaskExecutor executorMock;
 
 	@Test
-	void onProcessEventWrittenRelaysTheErrand() {
-		new ProcessEventDirectRun(relayMock, new SyncTaskExecutor(), ENABLED).onProcessEventWritten(new ProcessEventWritten("errand"));
+	void relayAfterCommitRelaysTheErrand() {
+		new ProcessEventDirectRun(relayMock, new SyncTaskExecutor(), ENABLED).relayAfterCommit("errand");
 
 		verify(relayMock).relayErrand("errand");
 	}
 
 	@Test
-	void onProcessEventWrittenWhenDisabled() {
-		new ProcessEventDirectRun(relayMock, executorMock, DISABLED).onProcessEventWritten(new ProcessEventWritten("errand"));
+	void relayAfterCommitWhenDisabled() {
+		new ProcessEventDirectRun(relayMock, executorMock, DISABLED).relayAfterCommit("errand");
 
 		verifyNoInteractions(executorMock, relayMock);
 	}
 
 	@Test
-	void onProcessEventWrittenKeepsAnUnreachablePwDrakelToItself() {
+	void relayAfterCommitKeepsAnUnreachablePwDrakelToItself() {
 		doThrow(new PwDrakelUnavailableException(false, new IllegalStateException("down"))).when(relayMock).relayErrand("errand");
 		final var directRun = new ProcessEventDirectRun(relayMock, new SyncTaskExecutor(), ENABLED);
 
-		assertThatNoException().isThrownBy(() -> directRun.onProcessEventWritten(new ProcessEventWritten("errand")));
+		assertThatNoException().isThrownBy(() -> directRun.relayAfterCommit("errand"));
 	}
 
 	@Test
-	void onProcessEventWrittenKeepsAnyFailureToItself() {
+	void relayAfterCommitKeepsAnyFailureToItself() {
 		doThrow(new IllegalStateException("database down")).when(relayMock).relayErrand("errand");
 		final var directRun = new ProcessEventDirectRun(relayMock, new SyncTaskExecutor(), ENABLED);
 
-		assertThatNoException().isThrownBy(() -> directRun.onProcessEventWritten(new ProcessEventWritten("errand")));
+		assertThatNoException().isThrownBy(() -> directRun.relayAfterCommit("errand"));
 	}
 }

@@ -23,6 +23,11 @@ spring:
     driver-class-name: org.mariadb.jdbc.Driver
   flyway:
     enabled: false
+  task:
+    execution:
+      # Keep Boot's applicationTaskExecutor, which the module listeners run on, even though the service defines its own
+      # executor for the process event direct run. Without it the listeners lose dept44's MDC decorator.
+      mode: force
   jpa:
     # No EntityManager held open for the whole request: a lazy association is read inside the service transaction that
     # maps it, never while the response is rendered.
