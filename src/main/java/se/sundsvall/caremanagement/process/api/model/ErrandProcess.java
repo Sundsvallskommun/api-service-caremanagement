@@ -2,7 +2,6 @@ package se.sundsvall.caremanagement.process.api.model;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
-import java.util.List;
 import java.util.Objects;
 import org.springframework.format.annotation.DateTimeFormat;
 
@@ -44,11 +43,6 @@ public class ErrandProcess {
 
 	@Schema(description = "Why the process failed or is retrying")
 	private ProcessError error;
-
-	@Schema(description = """
-		The signals a caseworker can send right now through POST .../processes/{processInstanceId}/signals. Empty when the \
-		process waits for no person, and always empty for a process that has completed.""")
-	private List<ProcessSignal> awaitingSignals;
 
 	@Schema(description = "When the process was first reported on the errand", examples = "2026-09-14T08:55:11.121+02:00")
 	@DateTimeFormat(iso = DATE_TIME)
@@ -192,19 +186,6 @@ public class ErrandProcess {
 		return this;
 	}
 
-	public List<ProcessSignal> getAwaitingSignals() {
-		return awaitingSignals;
-	}
-
-	public void setAwaitingSignals(final List<ProcessSignal> awaitingSignals) {
-		this.awaitingSignals = awaitingSignals;
-	}
-
-	public ErrandProcess withAwaitingSignals(final List<ProcessSignal> awaitingSignals) {
-		this.awaitingSignals = awaitingSignals;
-		return this;
-	}
-
 	public OffsetDateTime getCreated() {
 		return created;
 	}
@@ -243,12 +224,12 @@ public class ErrandProcess {
 			&& Objects.equals(processInstanceId, that.processInstanceId) && Objects.equals(processStatus, that.processStatus)
 			&& Objects.equals(currentActivityId, that.currentActivityId) && Objects.equals(currentActivityName, that.currentActivityName)
 			&& Objects.equals(started, that.started) && Objects.equals(ended, that.ended) && Objects.equals(error, that.error)
-			&& Objects.equals(awaitingSignals, that.awaitingSignals) && Objects.equals(created, that.created) && Objects.equals(modified, that.modified);
+			&& Objects.equals(created, that.created) && Objects.equals(modified, that.modified);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(id, processService, processKey, processInstanceId, processStatus, currentActivityId, currentActivityName, started, ended, error, awaitingSignals, created,
+		return Objects.hash(id, processService, processKey, processInstanceId, processStatus, currentActivityId, currentActivityName, started, ended, error, created,
 			modified);
 	}
 
@@ -265,7 +246,6 @@ public class ErrandProcess {
 			", started=" + started +
 			", ended=" + ended +
 			", error=" + error +
-			", awaitingSignals=" + awaitingSignals +
 			", created=" + created +
 			", modified=" + modified +
 			'}';

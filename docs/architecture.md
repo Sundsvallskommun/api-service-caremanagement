@@ -108,11 +108,6 @@ start for it, writes a `DELETE`/`ERRAND` event.
 5. `process-event-cleanup` removes delivered rows nightly, once they are older than
    `scheduler.process-cleanup.delivered-retention`.
 
-A caseworker's signal (`POST …/processes/{processInstanceId}/signals`) takes the same path. It must come from an ad
-account (`403` otherwise) and name a signal the instance waits for right now; a completed instance or a signal it
-does not wait for is answered `409`. The signal is written to the activity log as a `SIGNAL` entry and to the outbox
-in one transaction. See `process/service/ProcessSignalService.java`.
-
 ### pw-drakel reports on the process
 
 pw-drakel reports the state of each process instance back with `PUT …/errands/{errandId}/processes/{processInstanceId}`,
@@ -126,13 +121,13 @@ handled by `process/service/ErrandProcessService.java`.
 3. The first report on an instance creates its `errand_process` row (`201` with a `Location`); later reports update it
    (`200`). An instance of another errand, a different process key, a second live instance or a new instance after a
    completed one is `409`. A completed instance stays completed whatever is reported, and so does a failed one once
-   another instance of the errand has completed.
+   another instance of the errand has completed. A report that loses the race for its instance id to a report on another
+   errand is tried once more; any other integrity violation fails it.
 4. The activities in the report are appended to `errand_process_activity`. An activity already logged for the same
    instance, external task and activity id is left out, so a replayed report adds nothing. A second external task
    reporting `RUNNING` while another still works is logged once per instance as a `CONCURRENCY` warning.
-5. `awaitingSignals` replaces the instance's rows in `errand_process_signal`; a report without it leaves none.
-6. The first report sets the errand's `processInstanceId` if it is still empty; one already set is kept.
-7. `errandVersion` is accepted but not checked, since errands have no version.
+5. The first report sets the errand's `processInstanceId` if it is still empty; one already set is kept.
+6. `errandVersion` is accepted but not checked, since errands have no version.
 
 `process-event-cleanup` also removes process activities older than `scheduler.process-cleanup.activity-retention`.
 
@@ -177,7 +172,6 @@ module's own tables.
 | `/errands/{errandId}/events/**`, `/events`                                                   | `eventlog/api/ErrandEventResource.java`, `ActorEventResource.java`                        | Database                                                                                                |
 | `PUT /errands/{errandId}/processes/{processInstanceId}`, `GET /errands/{errandId}/processes` | `process/api/ErrandProcessResource.java`                                                  | Database                                                                                                |
 | `GET /errands/{errandId}/process-activities`                                                 | `process/api/ErrandProcessResource.java`                                                  | Database                                                                                                |
-| `POST /errands/{errandId}/processes/{processInstanceId}/signals`                             | `process/api/ErrandProcessResource.java`                                                  | Database; signals go to pw-drakel through the outbox                                                    |
 | `/errands/documents/metadata`, `/errands/journal-entries/metadata`                           | `document/api/`, `journal/api/`                                                           | Database lookups, with a built-in fallback                                                              |
 | `/errand-types/**`                                                                           | `errandtypes/api/ErrandTypeResource.java`                                                 | The type registries in memory                                                                           |
 | `/metadata/**`                                                                               | `metadata/api/MetadataResource.java`                                                      | Database                                                                                                |

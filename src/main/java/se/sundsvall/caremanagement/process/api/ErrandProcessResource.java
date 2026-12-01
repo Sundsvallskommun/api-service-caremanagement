@@ -21,7 +21,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,20 +29,15 @@ import org.springframework.web.bind.annotation.RestController;
 import se.sundsvall.caremanagement.process.api.model.ErrandProcess;
 import se.sundsvall.caremanagement.process.api.model.ErrandProcessReport;
 import se.sundsvall.caremanagement.process.api.model.ProcessActivity;
-import se.sundsvall.caremanagement.process.api.model.ProcessSignalRequest;
 import se.sundsvall.caremanagement.process.service.ErrandProcessService;
-import se.sundsvall.caremanagement.process.service.ProcessSignalService;
 import se.sundsvall.dept44.common.validators.annotation.ValidMunicipalityId;
 import se.sundsvall.dept44.common.validators.annotation.ValidUuid;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.violations.ConstraintViolationProblem;
 
-import static org.springframework.http.HttpHeaders.CONTENT_TYPE;
 import static org.springframework.http.HttpHeaders.LOCATION;
-import static org.springframework.http.MediaType.ALL_VALUE;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
-import static org.springframework.http.ResponseEntity.accepted;
 import static org.springframework.http.ResponseEntity.created;
 import static org.springframework.http.ResponseEntity.ok;
 import static org.springframework.web.util.UriComponentsBuilder.fromPath;
@@ -53,7 +47,7 @@ import static se.sundsvall.caremanagement.Constants.NAMESPACE_VALIDATION_MESSAGE
 @RestController
 @Validated
 @RequestMapping("/{municipalityId}/{namespace}/errands/{errandId}")
-@Tag(name = "Errand processes", description = "The process pw-drakel runs for an errand: its reports, and the signals a caseworker steps it on with")
+@Tag(name = "Errand processes", description = "The process pw-drakel runs for an errand, as pw-drakel reports it")
 @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(oneOf = {
 	Problem.class, ConstraintViolationProblem.class
 })))
@@ -62,18 +56,16 @@ import static se.sundsvall.caremanagement.Constants.NAMESPACE_VALIDATION_MESSAGE
 class ErrandProcessResource {
 
 	private final ErrandProcessService processService;
-	private final ProcessSignalService signalService;
 
-	ErrandProcessResource(final ErrandProcessService processService, final ProcessSignalService signalService) {
+	ErrandProcessResource(final ErrandProcessService processService) {
 		this.processService = processService;
-		this.signalService = signalService;
 	}
 
 	@PutMapping(path = "/processes/{processInstanceId}", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Report process state", description = """
 		Called by pw-drakel: takes the state of a process instance and the activities it performed. Creates the row for the \
-		instance on the first report about it (201) and updates it after (200). The sender (X-Sent-By) must be the process \
-		service, not an ad account, and processService must be pw-drakel. The first report on an errand without a process \
+		instance on the first report about it (201) and updates it after (200). The sender (X-Sent-By) must be pw-drakel, \
+		not an ad account, and processService must be pw-drakel. The first report on an errand without a process \
 		instance links the errand to it. errandVersion is accepted but not checked.""", responses = {
 		@ApiResponse(responseCode = "200", description = "Successful operation", useReturnTypeSchema = true),
 		@ApiResponse(responseCode = "201", description = "Created", headers = @Header(name = LOCATION, schema = @Schema(type = "string")), useReturnTypeSchema = true),
@@ -126,29 +118,5 @@ class ErrandProcessResource {
 		@PageableDefault(size = 50, sort = "occurredAt", direction = Direction.DESC) @ParameterObject final Pageable pageable) {
 
 		return ok(processService.readProcessActivities(municipalityId, namespace, errandId, processInstanceId, pageable));
-	}
-
-	@PostMapping(path = "/processes/{processInstanceId}/signals", consumes = APPLICATION_JSON_VALUE, produces = ALL_VALUE)
-	@Operation(summary = "Signal process", description = """
-		Steps a process past the gate it waits at, by sending one of the signals listed in awaitingSignals of the process. \
-		The signal is recorded and handed on to pw-drakel, so 202 says it is on its way, not that the process has moved on. \
-		Only an ad account may send a signal.""", responses = {
-		@ApiResponse(responseCode = "202", description = "Accepted - the signal is recorded and handed on to the process", useReturnTypeSchema = true),
-		@ApiResponse(responseCode = "403",
-			description = "Forbidden - the caller is not an ad account",
-			content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
-		@ApiResponse(responseCode = "409",
-			description = "Conflict - the process does not wait for the signal right now, or has completed",
-			content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
-	})
-	ResponseEntity<Void> signalProcess(
-		@Parameter(name = "municipalityId", description = "Municipality id", example = "2281") @ValidMunicipalityId @PathVariable final String municipalityId,
-		@Parameter(name = "namespace", description = "Namespace", example = "MY_NAMESPACE") @Pattern(regexp = NAMESPACE_REGEXP, message = NAMESPACE_VALIDATION_MESSAGE) @PathVariable final String namespace,
-		@Parameter(name = "errandId", description = "Errand id", example = "b82bd8ac-1507-4d9a-958d-369261eecc15") @ValidUuid @PathVariable final String errandId,
-		@Parameter(name = "processInstanceId", description = "Process instance id", example = "8f1c2b6e-1f4a-4d61-9a0e-2b7c1f0a5e33") @Size(max = 64) @PathVariable final String processInstanceId,
-		@Valid @NotNull @RequestBody final ProcessSignalRequest request) {
-
-		signalService.signalProcess(municipalityId, namespace, errandId, processInstanceId, request.getSignal());
-		return accepted().header(CONTENT_TYPE, ALL_VALUE).build();
 	}
 }

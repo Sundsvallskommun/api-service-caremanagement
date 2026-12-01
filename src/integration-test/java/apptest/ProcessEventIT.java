@@ -22,9 +22,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.http.HttpHeaders.LOCATION;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.PATCH;
-import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
-import static org.springframework.http.HttpStatus.ACCEPTED;
 import static org.springframework.http.HttpStatus.CREATED;
 import static org.springframework.http.HttpStatus.NO_CONTENT;
 import static org.springframework.http.HttpStatus.OK;
@@ -50,7 +48,6 @@ class ProcessEventIT extends AbstractAppTest {
 	private static final String PROCESS_PATH = ERRAND_PATH + "/processes/" + PROCESS_INSTANCE_ID;
 	private static final String SENT_BY = "X-Sent-By";
 	private static final String PROCESS_ENGINE = "pw-drakel; type=processEngine";
-	private static final String CASEWORKER = "joe01doe; type=adAccount";
 
 	@Autowired
 	private ProcessEventOutboxRepository outboxRepository;
@@ -118,32 +115,7 @@ class ProcessEventIT extends AbstractAppTest {
 	}
 
 	@Test
-	void test03_signalReachesPwDrakel() {
-		setupCall()
-			.withServicePath(PROCESS_PATH)
-			.withHttpMethod(PUT)
-			.withHeader(SENT_BY, PROCESS_ENGINE)
-			.withRequest(REQUEST_FILE)
-			.withExpectedResponseStatus(CREATED)
-			.sendRequest();
-
-		setupCall()
-			.withServicePath(PROCESS_PATH + "/signals")
-			.withHttpMethod(POST)
-			.withHeader(SENT_BY, CASEWORKER)
-			.withRequest("request-signal.json")
-			.withExpectedResponseStatus(ACCEPTED)
-			.withExpectedResponseBodyIsNull()
-			.sendRequest();
-
-		relayWaitingRows();
-
-		verifyStubs();
-		assertThat(outboxRepository.findAll()).singleElement().satisfies(row -> assertThat(row.getDeliveredAt()).isNotNull());
-	}
-
-	@Test
-	void test04_queuedProcessMessagesMoveToTheOutbox() {
+	void test03_queuedProcessMessagesMoveToTheOutbox() {
 		final var jdbcTemplate = new JdbcTemplate(dataSource);
 		jdbcTemplate.execute("""
 			CREATE TABLE process_message_retry (
@@ -169,11 +141,10 @@ class ProcessEventIT extends AbstractAppTest {
 
 		assertThat(outboxRepository.findAll())
 			.extracting(ProcessEventOutboxEntity::getErrandId, ProcessEventOutboxEntity::getEventType, ProcessEventOutboxEntity::getEventSubType,
-				ProcessEventOutboxEntity::getDecision, ProcessEventOutboxEntity::getSignalName, ProcessEventOutboxEntity::getStartAllowed, ProcessEventOutboxEntity::getDeliveredAt)
+				ProcessEventOutboxEntity::getDecision, ProcessEventOutboxEntity::getStartAllowed, ProcessEventOutboxEntity::getDeliveredAt)
 			.containsExactlyInAnyOrder(
-				tuple(ERRAND_ID, "UPDATE", "DECISION", "APPROVED", null, false, null),
-				tuple(ERRAND_ID, "UPDATE", "WITHDRAWN", null, null, false, null),
-				tuple(ERRAND_ID, "UPDATE", "SIGNAL", null, "KompletteringInkommen", false, null));
+				tuple(ERRAND_ID, "UPDATE", "DECISION", "APPROVED", false, null),
+				tuple(ERRAND_ID, "UPDATE", "WITHDRAWN", null, false, null));
 	}
 
 	/** The relay leaves rows younger than its transaction buffer alone, so the rows are made older first. */

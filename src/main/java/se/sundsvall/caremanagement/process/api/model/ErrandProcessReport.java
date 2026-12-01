@@ -14,7 +14,7 @@ import se.sundsvall.dept44.common.validators.annotation.OneOf;
 
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME;
 
-@Schema(description = "What a process reports about itself: the state it is in, what it did and what it waits for")
+@Schema(description = "What a process reports about itself: the state it is in and what it did")
 public class ErrandProcessReport {
 
 	@Schema(description = "The service running the process. Only pw-drakel is accepted", examples = "pw-drakel")
@@ -69,11 +69,6 @@ public class ErrandProcessReport {
 	@Valid
 	@Size(max = 100)
 	private List<@NotNull ProcessActivity> activities;
-
-	@Schema(description = "The signals a caseworker can send right now. Replaces what the previous report said; left out or empty means none")
-	@Valid
-	@Size(max = 50)
-	private List<@NotNull ProcessSignal> awaitingSignals;
 
 	public static ErrandProcessReport create() {
 		return new ErrandProcessReport();
@@ -222,19 +217,6 @@ public class ErrandProcessReport {
 		return this;
 	}
 
-	public List<ProcessSignal> getAwaitingSignals() {
-		return awaitingSignals;
-	}
-
-	public void setAwaitingSignals(final List<ProcessSignal> awaitingSignals) {
-		this.awaitingSignals = awaitingSignals;
-	}
-
-	public ErrandProcessReport withAwaitingSignals(final List<ProcessSignal> awaitingSignals) {
-		this.awaitingSignals = awaitingSignals;
-		return this;
-	}
-
 	@Override
 	public boolean equals(final Object o) {
 		if (this == o) {
@@ -247,13 +229,13 @@ public class ErrandProcessReport {
 			&& Objects.equals(processInstanceId, that.processInstanceId) && Objects.equals(processStatus, that.processStatus)
 			&& Objects.equals(currentActivityId, that.currentActivityId) && Objects.equals(currentActivityName, that.currentActivityName)
 			&& Objects.equals(externalTaskId, that.externalTaskId) && Objects.equals(errandVersion, that.errandVersion) && Objects.equals(started, that.started)
-			&& Objects.equals(error, that.error) && Objects.equals(activities, that.activities) && Objects.equals(awaitingSignals, that.awaitingSignals);
+			&& Objects.equals(error, that.error) && Objects.equals(activities, that.activities);
 	}
 
 	@Override
 	public int hashCode() {
 		return Objects.hash(processService, processKey, processInstanceId, processStatus, currentActivityId, currentActivityName, externalTaskId, errandVersion, started, error,
-			activities, awaitingSignals);
+			activities);
 	}
 
 	@Override
@@ -270,7 +252,6 @@ public class ErrandProcessReport {
 			", started=" + started +
 			", error=" + error +
 			", activities=" + activities +
-			", awaitingSignals=" + awaitingSignals +
 			'}';
 	}
 }

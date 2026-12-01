@@ -19,9 +19,4 @@ public enum ProcessStatus {
 	public boolean isTerminal() {
 		return terminal;
 	}
-
-	/** Every state but COMPLETED: a FAILED instance may stand on an incident, still listening for a signal. */
-	public boolean isTakingSignals() {
-		return this != COMPLETED;
-	}
 }

@@ -7,13 +7,12 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import se.sundsvall.caremanagement.process.api.model.ErrandProcess;
 import se.sundsvall.caremanagement.process.api.model.ErrandProcessReport;
 import se.sundsvall.caremanagement.process.api.model.ProcessActivity;
 import se.sundsvall.caremanagement.process.api.model.ProcessError;
-import se.sundsvall.caremanagement.process.api.model.ProcessSignal;
 import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessActivityEntity;
 import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessEntity;
-import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessSignalEntity;
 import se.sundsvall.caremanagement.process.integration.db.model.ProcessStatus;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,9 +30,8 @@ class ErrandProcessMapperTest {
 	@Test
 	void toErrandProcessMapsEveryField() {
 		final var entity = entity(WAITING).withErrorCode("RETRY").withErrorMessage("message");
-		final var signals = List.of(ErrandProcessSignalEntity.create().withName("approve").withLabel("Approve"));
 
-		final var result = ErrandProcessMapper.toErrandProcess(entity, signals);
+		final var result = ErrandProcessMapper.toErrandProcess(entity);
 
 		assertThat(result.getId()).isEqualTo("row-1");
 		assertThat(result.getProcessService()).isEqualTo("pw-drakel");
@@ -45,37 +43,33 @@ class ErrandProcessMapperTest {
 		assertThat(result.getStarted()).isEqualTo(TIMESTAMP);
 		assertThat(result.getEnded()).isNull();
 		assertThat(result.getError()).isEqualTo(ProcessError.create().withCode("RETRY").withMessage("message"));
-		assertThat(result.getAwaitingSignals()).containsExactly(ProcessSignal.create().withName("approve").withLabel("Approve"));
 		assertThat(result.getCreated()).isEqualTo(TIMESTAMP.plusDays(1));
 		assertThat(result.getModified()).isEqualTo(TIMESTAMP.plusDays(2));
 	}
 
 	@Test
-	void toErrandProcessOfACompletedInstanceWaitsForNothingAndHasNoError() {
-		final var result = ErrandProcessMapper.toErrandProcess(entity(COMPLETED), List.of(ErrandProcessSignalEntity.create().withName("approve")));
+	void toErrandProcessOfACompletedInstanceHasNoError() {
+		final var result = ErrandProcessMapper.toErrandProcess(entity(COMPLETED));
 
-		assertThat(result.getAwaitingSignals()).isEmpty();
 		assertThat(result.getError()).isNull();
 		assertThat(result.getEnded()).isEqualTo(OffsetDateTime.now(CLOCK));
 	}
 
 	@Test
 	void toErrandProcessKeepsAnErrorWithOnlyAMessage() {
-		final var result = ErrandProcessMapper.toErrandProcess(entity(RETRYING).withErrorMessage("message"), List.of());
+		final var result = ErrandProcessMapper.toErrandProcess(entity(RETRYING).withErrorMessage("message"));
 
 		assertThat(result.getError()).isEqualTo(ProcessError.create().withMessage("message"));
 	}
 
 	@Test
-	void toErrandProcessesGivesEachInstanceItsOwnSignals() {
+	void toErrandProcessesKeepsTheOrder() {
 		final var first = entity(WAITING).withId("row-1");
 		final var second = entity(WAITING).withId("row-2");
 
-		final var result = ErrandProcessMapper.toErrandProcesses(List.of(first, second), Map.of("row-1", List.of(ErrandProcessSignalEntity.create().withName("approve"))));
+		final var result = ErrandProcessMapper.toErrandProcesses(List.of(first, second));
 
-		assertThat(result).hasSize(2);
-		assertThat(result.getFirst().getAwaitingSignals()).extracting(ProcessSignal::getName).containsExactly("approve");
-		assertThat(result.getLast().getAwaitingSignals()).isEmpty();
+		assertThat(result).extracting(ErrandProcess::getId).containsExactly("row-1", "row-2");
 	}
 
 	@Test

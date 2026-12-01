@@ -14,7 +14,6 @@ and `ProcessEventRelay` delivers it. See [architecture.md](../architecture.md).
 | `UPDATE`/`DECISION`, `APPROVED` or `REJECTED`                       | `FinancialAssistanceFinalizeService`                                                 |
 | `UPDATE`/`WITHDRAWN`                                                | `FinancialAssistanceWithdrawalListener`                                              |
 | `DELETE`/`ERRAND`                                                   | `ProcessErrandDeletedListener`, when an errand pw-drakel took a start for is deleted |
-| `UPDATE`/`SIGNAL`, with the signal's name                           | `ProcessSignalService`, from `POST …/processes/{processInstanceId}/signals`          |
 
 ## Calls
 
@@ -29,7 +28,7 @@ and `ProcessEventRelay` delivers it. See [architecture.md](../architecture.md).
 | `PUT /{municipalityId}/{namespace}/errands/{errandId}/processes/{processInstanceId}` | Report the state of a process instance |
 
 pw-drakel sends `X-Sent-By: pw-drakel; type=processEngine` and `processService: pw-drakel`; careM answers `400` to a
-report from any other sender. pw-drakel carries the process instance id in the path only. It sends no `errandVersion` or `started` and no activities or awaiting signals; `error`
+report from any other sender. pw-drakel carries the process instance id in the path only. It sends no `errandVersion` or `started` and no activities; `error`
 (code `RETRY` or `INCIDENT`) comes with `RETRYING` and `FAILED`. It ignores the answer's body and takes any `2xx` as
 accepted. How careM handles the report is in [architecture.md](../architecture.md).
 

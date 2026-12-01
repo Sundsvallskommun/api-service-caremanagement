@@ -46,7 +46,6 @@ class ErrandProcessReportTest {
 	void testBuilderMethods() {
 		final var error = ProcessError.create().withCode("INCIDENT");
 		final var activities = List.of(ProcessActivity.create().withActivityType("PHASE"));
-		final var signals = List.of(ProcessSignal.create().withName("name"));
 		final var bean = ErrandProcessReport.create()
 			.withProcessService("pw-drakel")
 			.withProcessKey("processKey")
@@ -58,8 +57,7 @@ class ErrandProcessReportTest {
 			.withErrandVersion(7L)
 			.withStarted(TIMESTAMP)
 			.withError(error)
-			.withActivities(activities)
-			.withAwaitingSignals(signals);
+			.withActivities(activities);
 
 		assertThat(bean).hasNoNullFieldsOrProperties();
 		assertThat(bean.getProcessService()).isEqualTo("pw-drakel");
@@ -73,6 +71,5 @@ class ErrandProcessReportTest {
 		assertThat(bean.getStarted()).isEqualTo(TIMESTAMP);
 		assertThat(bean.getError()).isEqualTo(error);
 		assertThat(bean.getActivities()).isEqualTo(activities);
-		assertThat(bean.getAwaitingSignals()).isEqualTo(signals);
 	}
 }

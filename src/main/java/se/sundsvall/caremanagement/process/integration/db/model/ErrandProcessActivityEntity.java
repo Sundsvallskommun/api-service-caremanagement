@@ -39,7 +39,7 @@ public class ErrandProcessActivityEntity {
 	@Column(name = "id", length = 36)
 	private String id;
 
-	@Column(name = "errand_process_id", length = 36)
+	@Column(name = "errand_process_id", nullable = false, length = 36)
 	private String errandProcessId;
 
 	@Column(name = "errand_id", nullable = false, length = 36)

@@ -86,14 +86,4 @@ class ProcessEventMapperTest {
 		assertThat(event.getEventType()).isEqualTo(ErrandEvent.EventTypeEnum.DELETE);
 		assertThat(event.getEventSubType()).isEqualTo("ERRAND");
 	}
-
-	@Test
-	void toErrandEventForSignal() {
-		final var row = ProcessEventOutboxEntity.create()
-			.withEventType("UPDATE")
-			.withEventSubType("SIGNAL")
-			.withSignalName("PaymentDecisionReceived");
-
-		assertThat(ProcessEventMapper.toErrandEvent(row).getSignalName()).isEqualTo("PaymentDecisionReceived");
-	}
 }

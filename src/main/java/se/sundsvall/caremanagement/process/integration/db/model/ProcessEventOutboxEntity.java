@@ -56,9 +56,6 @@ public class ProcessEventOutboxEntity {
 	@Column(name = "decision", length = 16)
 	private String decision;
 
-	@Column(name = "signal_name", length = 128)
-	private String signalName;
-
 	@Column(name = "created", nullable = false)
 	@TimeZoneStorage(NORMALIZE)
 	private OffsetDateTime created;
@@ -209,19 +206,6 @@ public class ProcessEventOutboxEntity {
 		return this;
 	}
 
-	public String getSignalName() {
-		return signalName;
-	}
-
-	public void setSignalName(final String signalName) {
-		this.signalName = signalName;
-	}
-
-	public ProcessEventOutboxEntity withSignalName(final String signalName) {
-		this.signalName = signalName;
-		return this;
-	}
-
 	public OffsetDateTime getCreated() {
 		return created;
 	}
@@ -259,13 +243,13 @@ public class ProcessEventOutboxEntity {
 		return Objects.equals(id, that.id) && Objects.equals(municipalityId, that.municipalityId) && Objects.equals(namespace, that.namespace)
 			&& Objects.equals(errandId, that.errandId) && Objects.equals(eventType, that.eventType) && Objects.equals(eventSubType, that.eventSubType)
 			&& Objects.equals(processKey, that.processKey) && Objects.equals(startAllowed, that.startAllowed) && Objects.equals(startVariables, that.startVariables)
-			&& Objects.equals(decision, that.decision) && Objects.equals(signalName, that.signalName) && Objects.equals(created, that.created)
+			&& Objects.equals(decision, that.decision) && Objects.equals(created, that.created)
 			&& Objects.equals(deliveredAt, that.deliveredAt);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(id, municipalityId, namespace, errandId, eventType, eventSubType, processKey, startAllowed, startVariables, decision, signalName, created, deliveredAt);
+		return Objects.hash(id, municipalityId, namespace, errandId, eventType, eventSubType, processKey, startAllowed, startVariables, decision, created, deliveredAt);
 	}
 
 	@Override
@@ -281,7 +265,6 @@ public class ProcessEventOutboxEntity {
 			", startAllowed=" + startAllowed +
 			", startVariables='" + startVariables + '\'' +
 			", decision='" + decision + '\'' +
-			", signalName='" + signalName + '\'' +
 			", created=" + created +
 			", deliveredAt=" + deliveredAt +
 			'}';

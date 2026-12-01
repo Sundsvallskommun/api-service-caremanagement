@@ -22,8 +22,9 @@ careM copies support-management's pattern.
   event that can never be right.
 - pw-drakel reports each process back through `PUT …/errands/{errandId}/processes/{processInstanceId}`. That report is
   the only way careM learns the instance id, so the errand's `processInstanceId` comes from the first report.
-- Clients signal a process through `POST …/processes/{processInstanceId}/signals`, which checks the signals the
-  latest report says the process waits for. `process-messages` is gone.
+- careM takes a report only from `X-Sent-By: pw-drakel` with `processService: pw-drakel`.
+- `process-messages` is gone, and careM has no endpoint to signal a process: no process model waits for a signal from a
+  caseworker today. A signal endpoint can come back when one does.
 - Deleting an errand drops its undelivered rows. When pw-drakel took a process start for the errand, careM writes a
   `DELETE` event so the process does not outlive the errand.
 - careM still evaluates its DMN tables in Operaton directly.
@@ -40,6 +41,4 @@ accepted but not checked, since errands have no optimistic lock.
   delivered rows are kept 8 days, longer than the retry's 7.
 - pw-drakel drops a report it cannot deliver and never sends it again, so careM can show a stale process status
   until the next report.
-- The signal endpoint answers `409` until a process model has a signal step, since pw-drakel reports no awaited
-  signals today.
 

@@ -50,7 +50,6 @@ class ProcessEventOutboxEntityTest {
 			.withStartAllowed(true)
 			.withStartVariables("{}")
 			.withDecision("APPROVED")
-			.withSignalName("signal")
 			.withCreated(TIMESTAMP)
 			.withDeliveredAt(TIMESTAMP);
 
@@ -65,7 +64,6 @@ class ProcessEventOutboxEntityTest {
 		assertThat(entity.getStartAllowed()).isTrue();
 		assertThat(entity.getStartVariables()).isEqualTo("{}");
 		assertThat(entity.getDecision()).isEqualTo("APPROVED");
-		assertThat(entity.getSignalName()).isEqualTo("signal");
 		assertThat(entity.getCreated()).isEqualTo(TIMESTAMP);
 		assertThat(entity.getDeliveredAt()).isEqualTo(TIMESTAMP);
 	}

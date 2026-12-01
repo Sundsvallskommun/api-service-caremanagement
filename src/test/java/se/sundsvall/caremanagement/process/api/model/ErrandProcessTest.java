@@ -2,7 +2,6 @@ package se.sundsvall.caremanagement.process.api.model;
 
 import com.google.code.beanmatchers.BeanMatchers;
 import java.time.OffsetDateTime;
-import java.util.List;
 import java.util.Random;
 import org.hamcrest.MatcherAssert;
 import org.junit.jupiter.api.BeforeAll;
@@ -45,7 +44,6 @@ class ErrandProcessTest {
 	@Test
 	void testBuilderMethods() {
 		final var error = ProcessError.create().withCode("INCIDENT");
-		final var signals = List.of(ProcessSignal.create().withName("name"));
 		final var bean = ErrandProcess.create()
 			.withId("id")
 			.withProcessService("pw-drakel")
@@ -57,7 +55,6 @@ class ErrandProcessTest {
 			.withStarted(TIMESTAMP)
 			.withEnded(TIMESTAMP.plusDays(1))
 			.withError(error)
-			.withAwaitingSignals(signals)
 			.withCreated(TIMESTAMP.plusDays(2))
 			.withModified(TIMESTAMP.plusDays(3));
 
@@ -72,7 +69,6 @@ class ErrandProcessTest {
 		assertThat(bean.getStarted()).isEqualTo(TIMESTAMP);
 		assertThat(bean.getEnded()).isEqualTo(TIMESTAMP.plusDays(1));
 		assertThat(bean.getError()).isEqualTo(error);
-		assertThat(bean.getAwaitingSignals()).isEqualTo(signals);
 		assertThat(bean.getCreated()).isEqualTo(TIMESTAMP.plusDays(2));
 		assertThat(bean.getModified()).isEqualTo(TIMESTAMP.plusDays(3));
 	}

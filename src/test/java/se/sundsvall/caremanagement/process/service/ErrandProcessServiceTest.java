@@ -1,11 +1,10 @@
 package se.sundsvall.caremanagement.process.service;
 
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -24,16 +23,14 @@ import org.springframework.data.domain.Sort;
 import org.springframework.transaction.PlatformTransactionManager;
 import se.sundsvall.caremanagement.core.service.ErrandService;
 import se.sundsvall.caremanagement.core.spi.ErrandQueryService;
+import se.sundsvall.caremanagement.process.api.model.ErrandProcess;
 import se.sundsvall.caremanagement.process.api.model.ErrandProcessReport;
 import se.sundsvall.caremanagement.process.api.model.ProcessActivity;
 import se.sundsvall.caremanagement.process.api.model.ProcessError;
-import se.sundsvall.caremanagement.process.api.model.ProcessSignal;
 import se.sundsvall.caremanagement.process.integration.db.ErrandProcessActivityRepository;
 import se.sundsvall.caremanagement.process.integration.db.ErrandProcessRepository;
-import se.sundsvall.caremanagement.process.integration.db.ErrandProcessSignalRepository;
 import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessActivityEntity;
 import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessEntity;
-import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessSignalEntity;
 import se.sundsvall.caremanagement.process.integration.db.model.ProcessStatus;
 import se.sundsvall.caremanagement.shared.ErrandAccessGuard;
 import se.sundsvall.dept44.problem.ThrowableProblem;
@@ -43,7 +40,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -77,9 +73,6 @@ class ErrandProcessServiceTest {
 	private ErrandProcessActivityRepository activityRepositoryMock;
 
 	@Mock
-	private ErrandProcessSignalRepository signalRepositoryMock;
-
-	@Mock
 	private ErrandQueryService errandQueryServiceMock;
 
 	@Mock
@@ -100,14 +93,11 @@ class ErrandProcessServiceTest {
 	@Captor
 	private ArgumentCaptor<Iterable<ErrandProcessActivityEntity>> activitiesCaptor;
 
-	@Captor
-	private ArgumentCaptor<Iterable<ErrandProcessSignalEntity>> signalsCaptor;
-
 	private ErrandProcessService service;
 
 	@BeforeEach
 	void setUp() {
-		service = new ErrandProcessService(processRepositoryMock, activityRepositoryMock, signalRepositoryMock, errandQueryServiceMock, errandServiceMock,
+		service = new ErrandProcessService(processRepositoryMock, activityRepositoryMock, errandQueryServiceMock, errandServiceMock,
 			errandAccessGuardMock, transactionManagerMock, CLOCK);
 		Identifier.set(Identifier.parse("pw-drakel; type=processEngine"));
 	}
@@ -198,7 +188,6 @@ class ErrandProcessServiceTest {
 		assertThat(result.created()).isTrue();
 		assertThat(result.process().getProcessInstanceId()).isEqualTo(INSTANCE_ID);
 		assertThat(result.process().getProcessStatus()).isEqualTo("WAITING");
-		assertThat(result.process().getAwaitingSignals()).isEmpty();
 		verify(processRepositoryMock).saveAndFlush(processCaptor.capture());
 		assertThat(processCaptor.getValue()).satisfies(saved -> {
 			assertThat(saved.getErrandId()).isEqualTo(ERRAND_ID);
@@ -213,9 +202,6 @@ class ErrandProcessServiceTest {
 			assertThat(saved.isLive()).isTrue();
 			assertThat(saved.getOutstandingExternalTaskId()).isNull();
 		});
-		verify(signalRepositoryMock).deleteAll(argThat(signals -> !signals.iterator().hasNext()));
-		verify(signalRepositoryMock).saveAll(signalsCaptor.capture());
-		assertThat(signalsCaptor.getValue()).isEmpty();
 		verify(errandServiceMock).linkProcessInstanceIfUnlinked(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, INSTANCE_ID);
 		verifyNoInteractions(activityRepositoryMock);
 	}
@@ -233,29 +219,19 @@ class ErrandProcessServiceTest {
 	}
 
 	@Test
-	void firstReportStoresActivitiesAndSignalsInOrder() {
+	void firstReportStoresActivities() {
 		final var report = report(WAITING)
-			.withActivities(List.of(ProcessActivity.create().withActivityType("PHASE").withActivityId("a")))
-			.withAwaitingSignals(List.of(
-				ProcessSignal.create().withName("approve").withLabel("Approve"),
-				ProcessSignal.create().withName("reject").withLabel("Reject"),
-				ProcessSignal.create().withName("approve").withLabel("Duplicate")));
+			.withActivities(List.of(ProcessActivity.create().withActivityType("PHASE").withActivityId("a")));
 		mockErrandExists();
 		mockSaves();
 
-		final var result = service.reportProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, INSTANCE_ID, report);
+		service.reportProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, INSTANCE_ID, report);
 
-		assertThat(result.process().getAwaitingSignals()).containsExactly(
-			ProcessSignal.create().withName("approve").withLabel("Approve"),
-			ProcessSignal.create().withName("reject").withLabel("Reject"));
 		verify(activityRepositoryMock).saveAll(activitiesCaptor.capture());
 		assertThat(activitiesCaptor.getValue()).singleElement().satisfies(activity -> {
 			assertThat(activity.getErrandProcessId()).isEqualTo("row-1");
 			assertThat(activity.getActivityId()).isEqualTo("a");
 		});
-		verify(signalRepositoryMock).saveAll(signalsCaptor.capture());
-		assertThat(signalsCaptor.getValue()).extracting(ErrandProcessSignalEntity::getName, ErrandProcessSignalEntity::getSortOrder, ErrandProcessSignalEntity::getErrandProcessId)
-			.containsExactly(tuple("approve", 0, "row-1"), tuple("reject", 1, "row-1"));
 	}
 
 	@Test
@@ -307,48 +283,19 @@ class ErrandProcessServiceTest {
 	}
 
 	@Test
-	void laterReportUpdatesTheInstanceAndReplacesItsSignals() {
+	void laterReportUpdatesTheInstance() {
 		final var existing = instance(INSTANCE_ID, RUNNING);
-		final var kept = ErrandProcessSignalEntity.create().withId("signal-1").withErrandProcessId("row-1").withName("approve").withLabel("Old").withSortOrder(1);
-		final var dropped = ErrandProcessSignalEntity.create().withId("signal-2").withErrandProcessId("row-1").withName("reject");
 		mockErrandExists();
 		mockSaves();
 		when(processRepositoryMock.findByProcessInstanceId(INSTANCE_ID)).thenReturn(Optional.of(existing));
 		when(processRepositoryMock.findByErrandIdOrderByCreatedDesc(ERRAND_ID)).thenReturn(List.of(existing));
-		when(signalRepositoryMock.findByErrandProcessIdOrderBySortOrderAsc("row-1")).thenReturn(List.of(kept, dropped));
 
-		final var result = service.reportProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, INSTANCE_ID,
-			report(WAITING).withCurrentActivityId("gate").withAwaitingSignals(List.of(ProcessSignal.create().withName("approve").withLabel("New"))));
+		final var result = service.reportProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, INSTANCE_ID, report(WAITING).withCurrentActivityId("gate"));
 
 		assertThat(result.created()).isFalse();
 		assertThat(result.process().getProcessStatus()).isEqualTo("WAITING");
 		assertThat(result.process().getCurrentActivityId()).isEqualTo("gate");
-		assertThat(result.process().getAwaitingSignals()).containsExactly(ProcessSignal.create().withName("approve").withLabel("New"));
-		verify(signalRepositoryMock).deleteAll(argThat(signals -> List.copyOf((Collection<ErrandProcessSignalEntity>) signals).equals(List.of(dropped))));
-		verify(signalRepositoryMock).saveAll(signalsCaptor.capture());
-		assertThat(signalsCaptor.getValue()).singleElement().satisfies(signal -> {
-			assertThat(signal.getId()).isEqualTo("signal-1");
-			assertThat(signal.getLabel()).isEqualTo("New");
-			assertThat(signal.getSortOrder()).isZero();
-		});
 		verify(errandServiceMock).linkProcessInstanceIfUnlinked(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, INSTANCE_ID);
-	}
-
-	@Test
-	void laterReportWithoutSignalsClearsThem() {
-		final var existing = instance(INSTANCE_ID, WAITING);
-		final var stored = ErrandProcessSignalEntity.create().withId("signal-1").withName("approve");
-		mockErrandExists();
-		mockSaves();
-		when(processRepositoryMock.findByProcessInstanceId(INSTANCE_ID)).thenReturn(Optional.of(existing));
-		when(processRepositoryMock.findByErrandIdOrderByCreatedDesc(ERRAND_ID)).thenReturn(List.of(existing));
-		when(signalRepositoryMock.findByErrandProcessIdOrderBySortOrderAsc("row-1")).thenReturn(List.of(stored));
-
-		final var result = service.reportProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, INSTANCE_ID, report(RUNNING).withAwaitingSignals(null).withActivities(null));
-
-		assertThat(result.process().getAwaitingSignals()).isEmpty();
-		verify(signalRepositoryMock).deleteAll(argThat(signals -> List.copyOf((Collection<ErrandProcessSignalEntity>) signals).equals(List.of(stored))));
-		verifyNoInteractions(activityRepositoryMock);
 	}
 
 	@Test
@@ -397,7 +344,6 @@ class ErrandProcessServiceTest {
 		assertThat(result.process().getProcessStatus()).isEqualTo("COMPLETED");
 		verify(processRepositoryMock, never()).saveAndFlush(any());
 		verify(activityRepositoryMock).saveAll(any());
-		verifyNoInteractions(signalRepositoryMock);
 	}
 
 	@Test
@@ -558,9 +504,8 @@ class ErrandProcessServiceTest {
 	void reportIsTriedOnceMoreAfterLosingARace() {
 		mockErrandExists();
 		when(processRepositoryMock.saveAndFlush(any()))
-			.thenThrow(new DataIntegrityViolationException("duplicate"))
+			.thenThrow(new DataIntegrityViolationException("duplicate", new SQLIntegrityConstraintViolationException("Duplicate entry 'x' for key 'uq_errand_process_process_instance_id'")))
 			.thenAnswer(invocation -> invocation.<ErrandProcessEntity>getArgument(0).withId("row-1"));
-		when(signalRepositoryMock.saveAll(any())).thenAnswer(invocation -> new ArrayList<>(invocation.<Collection<ErrandProcessSignalEntity>>getArgument(0)));
 
 		final var result = service.reportProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, INSTANCE_ID, report(WAITING));
 
@@ -571,19 +516,26 @@ class ErrandProcessServiceTest {
 	}
 
 	@Test
-	void readProcessesWithSignals() {
+	void reportPassesOnAnotherIntegrityViolation() {
+		final var violation = new DataIntegrityViolationException("duplicate", new SQLIntegrityConstraintViolationException("Duplicate entry 'x' for key 'uq_errand_process_activity_idempotency'"));
+		mockErrandExists();
+		when(processRepositoryMock.saveAndFlush(any())).thenThrow(violation);
+
+		assertThatThrownBy(() -> service.reportProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, INSTANCE_ID, report(WAITING))).isSameAs(violation);
+
+		verify(processRepositoryMock).saveAndFlush(any());
+	}
+
+	@Test
+	void readProcesses() {
 		final var waiting = instance("instance-2", WAITING).withId("row-2");
 		final var failed = instance(INSTANCE_ID, FAILED);
 		when(processRepositoryMock.findByErrandIdOrderByCreatedDesc(ERRAND_ID)).thenReturn(List.of(waiting, failed));
-		when(signalRepositoryMock.findByErrandProcessIdInOrderBySortOrderAsc(List.of("row-2", "row-1")))
-			.thenReturn(List.of(ErrandProcessSignalEntity.create().withErrandProcessId("row-2").withName("approve")));
 
 		final var result = service.readProcesses(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
 		verify(errandAccessGuardMock).verifyExistingErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-		assertThat(result).hasSize(2);
-		assertThat(result.getFirst().getAwaitingSignals()).extracting(ProcessSignal::getName).containsExactly("approve");
-		assertThat(result.getLast().getAwaitingSignals()).isEmpty();
+		assertThat(result).extracting(ErrandProcess::getProcessInstanceId).containsExactly("instance-2", INSTANCE_ID);
 	}
 
 	@Test
@@ -592,7 +544,6 @@ class ErrandProcessServiceTest {
 
 		assertThat(service.readProcesses(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEmpty();
 
-		verifyNoInteractions(signalRepositoryMock);
 	}
 
 	@Test
@@ -666,7 +617,6 @@ class ErrandProcessServiceTest {
 			}
 			return entity;
 		});
-		when(signalRepositoryMock.saveAll(any())).thenAnswer(invocation -> new ArrayList<>(invocation.<Collection<ErrandProcessSignalEntity>>getArgument(0)));
 	}
 
 	private static ErrandProcessEntity instance(final String processInstanceId, final ProcessStatus status) {

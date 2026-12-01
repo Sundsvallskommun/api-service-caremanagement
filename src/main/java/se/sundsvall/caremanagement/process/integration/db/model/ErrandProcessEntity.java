@@ -57,7 +57,7 @@ public class ErrandProcessEntity {
 	@Column(name = "process_key", nullable = false, length = 128)
 	private String processKey;
 
-	@Column(name = "process_instance_id", length = 64)
+	@Column(name = "process_instance_id", nullable = false, length = 64)
 	private String processInstanceId;
 
 	@Enumerated(EnumType.STRING)

@@ -11,8 +11,9 @@ Done when every environment sets the four variables before this version is deplo
 
 careM no longer starts or correlates processes in Operaton. Before this version reaches an environment, pw-drakel must
 run there with its process reports to careM. The financial assistance process definitions deployed without a tenant
-must also be removed from the engine, so a key exists only in tenant DRAKEL. Messages still queued in
-`process_message_retry` move to the outbox when V1_39 runs and go to pw-drakel from then on.
+must also be removed from the engine, so a key exists only in tenant DRAKEL. Pending `PaymentDecisionReceived` and
+`ErrandWithdrawn` messages in `process_message_retry` move to the outbox when V1_39 runs and go to pw-drakel from then
+on. Pending messages with any other name are not moved.
 
 Done when pw-drakel runs and the engine holds the three definitions only under DRAKEL in every environment this
 version is deployed to.

@@ -12,7 +12,6 @@ CREATE TABLE `process_event_outbox` (
   `start_allowed` bit(1) NOT NULL DEFAULT b'0',
   `start_variables` varchar(1024) DEFAULT NULL,
   `decision` varchar(16) DEFAULT NULL,
-  `signal_name` varchar(128) DEFAULT NULL,
   `created` datetime(6) NOT NULL,
   `delivered_at` datetime(6) DEFAULT NULL,
   PRIMARY KEY (`id`),

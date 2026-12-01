@@ -14,10 +14,7 @@ import se.sundsvall.caremanagement.Application;
 import se.sundsvall.caremanagement.process.api.model.ErrandProcessReport;
 import se.sundsvall.caremanagement.process.api.model.ProcessActivity;
 import se.sundsvall.caremanagement.process.api.model.ProcessError;
-import se.sundsvall.caremanagement.process.api.model.ProcessSignal;
-import se.sundsvall.caremanagement.process.api.model.ProcessSignalRequest;
 import se.sundsvall.caremanagement.process.service.ErrandProcessService;
-import se.sundsvall.caremanagement.process.service.ProcessSignalService;
 import se.sundsvall.dept44.problem.violations.ConstraintViolationProblem;
 import se.sundsvall.dept44.problem.violations.Violation;
 import se.sundsvall.dept44.support.Identifier;
@@ -40,7 +37,6 @@ class ErrandProcessResourceFailureTest {
 	private static final String ERRAND_ID = randomUUID().toString();
 	private static final String INSTANCE_ID = "8f1c2b6e-1f4a-4d61-9a0e-2b7c1f0a5e33";
 	private static final String REPORT_PATH = "/{municipalityId}/{namespace}/errands/{errandId}/processes/{processInstanceId}";
-	private static final String SIGNAL_PATH = REPORT_PATH + "/signals";
 	private static final String ONE_OF_STATUSES = "must be one of: [RUNNING, WAITING, RETRYING, COMPLETED, FAILED]";
 
 	@Autowired
@@ -48,9 +44,6 @@ class ErrandProcessResourceFailureTest {
 
 	@MockitoBean
 	private ErrandProcessService processServiceMock;
-
-	@MockitoBean
-	private ProcessSignalService signalServiceMock;
 
 	private static ErrandProcessReport report() {
 		return ErrandProcessReport.create()
@@ -74,19 +67,6 @@ class ErrandProcessResourceFailureTest {
 			.header(Identifier.HEADER_NAME, "pw-drakel; type=processEngine")
 			.contentType(APPLICATION_JSON)
 			.bodyValue(report)
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.returnResult()
-			.getResponseBody();
-	}
-
-	private ConstraintViolationProblem postSignal(final String processInstanceId, final ProcessSignalRequest request) {
-		return webTestClient.post()
-			.uri(uri -> uri.path(SIGNAL_PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID, "processInstanceId", processInstanceId)))
-			.header(Identifier.HEADER_NAME, "joe01doe; type=adAccount")
-			.contentType(APPLICATION_JSON)
-			.bodyValue(request)
 			.exchange()
 			.expectStatus().isBadRequest()
 			.expectBody(ConstraintViolationProblem.class)
@@ -118,8 +98,7 @@ class ErrandProcessResourceFailureTest {
 			.withProcessStatus("DONE")
 			.withProcessInstanceId("has blank")
 			.withError(ProcessError.create().withMessage("m".repeat(2049)))
-			.withActivities(List.of(ProcessActivity.create().withSeverity("FATAL")))
-			.withAwaitingSignals(List.of(ProcessSignal.create().withName(" ")));
+			.withActivities(List.of(ProcessActivity.create().withSeverity("FATAL")));
 
 		assertConstraintViolation(putReport(MUNICIPALITY_ID, ERRAND_ID, INSTANCE_ID, report),
 			tuple("processStatus", ONE_OF_STATUSES),
@@ -127,29 +106,7 @@ class ErrandProcessResourceFailureTest {
 			tuple("error.message", "size must be between 0 and 2048"),
 			tuple("activities[0].activityType", "must not be blank"),
 			tuple("activities[0].severity", "must be one of: [INFO, WARN, ERROR]"),
-			tuple("activities[0].occurredAt", "must not be null"),
-			tuple("awaitingSignals[0].name", "must not be blank"));
+			tuple("activities[0].occurredAt", "must not be null"));
 		verifyNoInteractions(processServiceMock);
-	}
-
-	@Test
-	void signalWithoutName() {
-		assertConstraintViolation(postSignal(INSTANCE_ID, ProcessSignalRequest.create()),
-			tuple("signal", "must not be blank"));
-		verifyNoInteractions(signalServiceMock);
-	}
-
-	@Test
-	void signalWithTooLongName() {
-		assertConstraintViolation(postSignal(INSTANCE_ID, ProcessSignalRequest.create().withSignal("s".repeat(129))),
-			tuple("signal", "size must be between 0 and 128"));
-		verifyNoInteractions(signalServiceMock);
-	}
-
-	@Test
-	void signalWithTooLongInstanceId() {
-		assertConstraintViolation(postSignal("a".repeat(65), ProcessSignalRequest.create().withSignal("approve")),
-			tuple("signalProcess.processInstanceId", "size must be between 0 and 64"));
-		verifyNoInteractions(signalServiceMock);
 	}
 }

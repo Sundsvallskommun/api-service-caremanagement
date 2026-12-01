@@ -16,10 +16,8 @@ import se.sundsvall.caremanagement.Application;
 import se.sundsvall.caremanagement.process.api.model.ErrandProcess;
 import se.sundsvall.caremanagement.process.api.model.ErrandProcessReport;
 import se.sundsvall.caremanagement.process.api.model.ProcessActivity;
-import se.sundsvall.caremanagement.process.api.model.ProcessSignalRequest;
 import se.sundsvall.caremanagement.process.service.ErrandProcessResult;
 import se.sundsvall.caremanagement.process.service.ErrandProcessService;
-import se.sundsvall.caremanagement.process.service.ProcessSignalService;
 import se.sundsvall.dept44.support.Identifier;
 
 import static java.util.UUID.randomUUID;
@@ -28,7 +26,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 import static org.springframework.data.domain.Sort.Direction.DESC;
@@ -52,9 +49,6 @@ class ErrandProcessResourceTest {
 
 	@MockitoBean
 	private ErrandProcessService processServiceMock;
-
-	@MockitoBean
-	private ProcessSignalService signalServiceMock;
 
 	private static ErrandProcessReport report() {
 		return ErrandProcessReport.create()
@@ -81,7 +75,6 @@ class ErrandProcessResourceTest {
 			.getResponseBody();
 
 		assertThat(response).isEqualTo(process);
-		verifyNoInteractions(signalServiceMock);
 	}
 
 	@Test
@@ -156,20 +149,5 @@ class ErrandProcessResourceTest {
 			.expectStatus().isOk();
 
 		verify(processServiceMock).readProcessActivities(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, INSTANCE_ID, expectedPageable);
-	}
-
-	@Test
-	void signalProcess() {
-		webTestClient.post()
-			.uri(uri -> uri.path(BASE_PATH + "/processes/{processInstanceId}/signals").build(PATH_VARIABLES))
-			.header(Identifier.HEADER_NAME, "joe01doe; type=adAccount")
-			.contentType(APPLICATION_JSON)
-			.bodyValue(ProcessSignalRequest.create().withSignal("approve"))
-			.exchange()
-			.expectStatus().isAccepted()
-			.expectBody().isEmpty();
-
-		verify(signalServiceMock).signalProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, INSTANCE_ID, "approve");
-		verifyNoInteractions(processServiceMock);
 	}
 }

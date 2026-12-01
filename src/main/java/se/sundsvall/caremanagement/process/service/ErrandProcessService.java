@@ -2,9 +2,7 @@ package se.sundsvall.caremanagement.process.service;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.Collection;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -27,10 +25,8 @@ import se.sundsvall.caremanagement.process.api.model.ErrandProcessReport;
 import se.sundsvall.caremanagement.process.api.model.ProcessActivity;
 import se.sundsvall.caremanagement.process.integration.db.ErrandProcessActivityRepository;
 import se.sundsvall.caremanagement.process.integration.db.ErrandProcessRepository;
-import se.sundsvall.caremanagement.process.integration.db.ErrandProcessSignalRepository;
 import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessActivityEntity;
 import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessEntity;
-import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessSignalEntity;
 import se.sundsvall.caremanagement.shared.ErrandAccessGuard;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.support.Identifier;
@@ -41,7 +37,6 @@ import static java.util.Collections.emptyMap;
 import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
 import static java.util.Optional.ofNullable;
-import static java.util.function.Function.identity;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
@@ -66,6 +61,7 @@ public class ErrandProcessService {
 
 	static final String CONCURRENCY_ACTIVITY_TYPE = "CONCURRENCY";
 
+	private static final String PROCESS_INSTANCE_ID_KEY = "uq_errand_process_process_instance_id";
 	private static final String INSTANCE_ID_MISMATCH = "The process instance id '%s' in the body differs from '%s' in the path";
 	private static final String MISSING_IDENTIFIER = "A report must name its sender in the '%s' header";
 	private static final String SENDER_IS_A_PERSON = "A report is taken only from a process service, not from an ad account";
@@ -90,7 +86,6 @@ public class ErrandProcessService {
 
 	private final ErrandProcessRepository processRepository;
 	private final ErrandProcessActivityRepository activityRepository;
-	private final ErrandProcessSignalRepository signalRepository;
 	private final ErrandQueryService errandQueryService;
 	private final ErrandService errandService;
 	private final ErrandAccessGuard errandAccessGuard;
@@ -98,11 +93,10 @@ public class ErrandProcessService {
 	private final Clock clock;
 
 	ErrandProcessService(final ErrandProcessRepository processRepository, final ErrandProcessActivityRepository activityRepository,
-		final ErrandProcessSignalRepository signalRepository, final ErrandQueryService errandQueryService, final ErrandService errandService,
+		final ErrandQueryService errandQueryService, final ErrandService errandService,
 		final ErrandAccessGuard errandAccessGuard, final PlatformTransactionManager transactionManager, final Clock clock) {
 		this.processRepository = processRepository;
 		this.activityRepository = activityRepository;
-		this.signalRepository = signalRepository;
 		this.errandQueryService = errandQueryService;
 		this.errandService = errandService;
 		this.errandAccessGuard = errandAccessGuard;
@@ -132,8 +126,7 @@ public class ErrandProcessService {
 	@Transactional(readOnly = true)
 	public List<ErrandProcess> readProcesses(final String municipalityId, final String namespace, final String errandId) {
 		errandAccessGuard.verifyExistingErrand(municipalityId, namespace, errandId);
-		final var instances = processRepository.findByErrandIdOrderByCreatedDesc(errandId);
-		return toErrandProcesses(instances, findSignals(instances));
+		return toErrandProcesses(processRepository.findByErrandIdOrderByCreatedDesc(errandId));
 	}
 
 	/** Narrowing to an instance the errand never had answers an empty page. */
@@ -171,7 +164,7 @@ public class ErrandProcessService {
 			LOG.info("Report of {} on the {} process instance '{}' of errand '{}' leaves the instance as it is", sanitizeForLogging(report.getProcessStatus()),
 				existing.getProcessStatus(), sanitizeForLogging(processInstanceId), sanitizeForLogging(errandId));
 			storeActivities(existing, errandId, report);
-			return new ErrandProcessResult(toErrandProcess(existing, emptyList()), false);
+			return new ErrandProcessResult(toErrandProcess(existing), false);
 		}
 
 		verifyNoOtherLiveInstance(processRepository.findByErrandIdOrderByCreatedDesc(errandId), errandId, processInstanceId, report);
@@ -184,9 +177,7 @@ public class ErrandProcessService {
 			logConcurrentTasks(saved, errandId, report.getExternalTaskId(), displaced);
 		}
 		storeActivities(saved, errandId, report);
-
-		final var signals = replaceAwaitingSignals(saved, signalRepository.findByErrandProcessIdOrderBySortOrderAsc(saved.getId()), report);
-		return new ErrandProcessResult(toErrandProcess(saved, signals), false);
+		return new ErrandProcessResult(toErrandProcess(saved), false);
 	}
 
 	private ErrandProcessResult createProcess(final String municipalityId, final String namespace, final String errandId, final String processInstanceId,
@@ -204,21 +195,31 @@ public class ErrandProcessService {
 		final var saved = processRepository.saveAndFlush(entity);
 		storeActivities(saved, errandId, report);
 
-		return new ErrandProcessResult(toErrandProcess(saved, replaceAwaitingSignals(saved, emptyList(), report)), true);
+		return new ErrandProcessResult(toErrandProcess(saved), true);
 	}
 
 	/**
-	 * Runs the write in a transaction of its own, and once more after losing a race for a unique key to a write on another
-	 * errand. Writes on the same errand are serialised by the errand lock, so the second attempt reads what won the race.
+	 * Runs the write in its own transaction, and once more after losing the race for a process instance id to another
+	 * errand. The errand lock serialises writes on one errand, so the retry reads what won. Other violations are thrown on.
 	 */
 	private ErrandProcessResult writeWithCollisionRecovery(final String errandId, final String processInstanceId, final Supplier<ErrandProcessResult> attempt) {
 		try {
 			return transactionTemplate.execute(_ -> attempt.get());
 		} catch (final DataIntegrityViolationException lostTheRace) {
+			if (!isProcessInstanceIdClash(lostTheRace)) {
+				throw lostTheRace;
+			}
 			LOG.warn("Retrying the report on process instance '{}' of errand '{}' after an integrity violation", sanitizeForLogging(processInstanceId),
 				sanitizeForLogging(errandId), lostTheRace);
 			return transactionTemplate.execute(_ -> attempt.get());
 		}
+	}
+
+	/** MariaDB names the violated unique key in the message of the driver's exception. */
+	private static boolean isProcessInstanceIdClash(final DataIntegrityViolationException violation) {
+		return ofNullable(violation.getMostSpecificCause().getMessage())
+			.map(message -> message.contains(PROCESS_INSTANCE_ID_KEY))
+			.orElse(false);
 	}
 
 	private void lockErrand(final String municipalityId, final String namespace, final String errandId) {
@@ -373,34 +374,6 @@ public class ErrandProcessService {
 			.filter(activity -> isNull(externalTaskId) || isNull(activity.getActivityId()) || alreadyLogged.add(activity.getActivityId()))
 			.map(activity -> toErrandProcessActivityEntity(process.getId(), errandId, externalTaskId, activity))
 			.toList());
-	}
-
-	/**
-	 * Replaces what the instance waits for with the signals of the report; none reported means none awaited. A name still
-	 * awaited keeps its row, brought up to date with the label and order of the report; the same name twice is one signal.
-	 */
-	private List<ErrandProcessSignalEntity> replaceAwaitingSignals(final ErrandProcessEntity process, final List<ErrandProcessSignalEntity> stored,
-		final ErrandProcessReport report) {
-		final var reusable = stored.stream().collect(Collectors.toMap(ErrandProcessSignalEntity::getName, identity()));
-		final var awaited = new LinkedHashMap<String, ErrandProcessSignalEntity>();
-
-		ofNullable(report.getAwaitingSignals()).orElse(emptyList()).stream()
-			.filter(signal -> !awaited.containsKey(signal.getName()))
-			.forEach(signal -> awaited.put(signal.getName(), ofNullable(reusable.remove(signal.getName()))
-				.orElseGet(() -> ErrandProcessSignalEntity.create().withErrandProcessId(process.getId()).withName(signal.getName()))
-				.withLabel(signal.getLabel())
-				.withSortOrder(awaited.size())));
-
-		signalRepository.deleteAll(reusable.values());
-		return signalRepository.saveAll(awaited.values());
-	}
-
-	private Map<String, List<ErrandProcessSignalEntity>> findSignals(final Collection<ErrandProcessEntity> instances) {
-		if (instances.isEmpty()) {
-			return emptyMap();
-		}
-		return signalRepository.findByErrandProcessIdInOrderBySortOrderAsc(instances.stream().map(ErrandProcessEntity::getId).toList()).stream()
-			.collect(Collectors.groupingBy(ErrandProcessSignalEntity::getErrandProcessId));
 	}
 
 	private Map<String, String> findProcessInstanceIds(final List<ErrandProcessActivityEntity> entities) {

@@ -7,14 +7,11 @@ import se.sundsvall.caremanagement.process.api.model.ErrandProcess;
 import se.sundsvall.caremanagement.process.api.model.ErrandProcessReport;
 import se.sundsvall.caremanagement.process.api.model.ProcessActivity;
 import se.sundsvall.caremanagement.process.api.model.ProcessError;
-import se.sundsvall.caremanagement.process.api.model.ProcessSignal;
 import se.sundsvall.caremanagement.process.integration.db.model.ActivitySeverity;
 import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessActivityEntity;
 import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessEntity;
-import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessSignalEntity;
 import se.sundsvall.caremanagement.process.integration.db.model.ProcessStatus;
 
-import static java.util.Collections.emptyList;
 import static java.util.Objects.isNull;
 import static java.util.Optional.ofNullable;
 import static se.sundsvall.caremanagement.process.integration.db.model.ActivitySeverity.INFO;
@@ -23,7 +20,7 @@ public final class ErrandProcessMapper {
 
 	private ErrandProcessMapper() {}
 
-	public static ErrandProcess toErrandProcess(final ErrandProcessEntity entity, final List<ErrandProcessSignalEntity> signals) {
+	public static ErrandProcess toErrandProcess(final ErrandProcessEntity entity) {
 		return ErrandProcess.create()
 			.withId(entity.getId())
 			.withProcessService(entity.getProcessService())
@@ -35,15 +32,13 @@ public final class ErrandProcessMapper {
 			.withStarted(entity.getStarted())
 			.withEnded(entity.getEnded())
 			.withError(toProcessError(entity))
-			.withAwaitingSignals(toProcessSignals(entity, signals))
 			.withCreated(entity.getCreated())
 			.withModified(entity.getModified());
 	}
 
-	/** An instance without an entry in {@code signalsByProcessId} waits for no one. */
-	public static List<ErrandProcess> toErrandProcesses(final List<ErrandProcessEntity> entities, final Map<String, List<ErrandProcessSignalEntity>> signalsByProcessId) {
+	public static List<ErrandProcess> toErrandProcesses(final List<ErrandProcessEntity> entities) {
 		return entities.stream()
-			.map(entity -> toErrandProcess(entity, signalsByProcessId.getOrDefault(entity.getId(), emptyList())))
+			.map(ErrandProcessMapper::toErrandProcess)
 			.toList();
 	}
 
@@ -110,18 +105,6 @@ public final class ErrandProcessMapper {
 			.withErrorCode(entity.getErrorCode())
 			.withOccurredAt(entity.getOccurredAt())
 			.withCreated(entity.getCreated());
-	}
-
-	/** A completed instance waits for nothing, whatever rows it left behind. */
-	private static List<ProcessSignal> toProcessSignals(final ErrandProcessEntity entity, final List<ErrandProcessSignalEntity> signals) {
-		if (!entity.getProcessStatus().isTakingSignals()) {
-			return emptyList();
-		}
-		return signals.stream()
-			.map(signal -> ProcessSignal.create()
-				.withName(signal.getName())
-				.withLabel(signal.getLabel()))
-			.toList();
 	}
 
 	private static ProcessError toProcessError(final ErrandProcessEntity entity) {

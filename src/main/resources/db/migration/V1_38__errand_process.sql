@@ -8,7 +8,7 @@ CREATE TABLE `errand_process` (
   `namespace` varchar(32) NOT NULL,
   `process_service` varchar(64) NOT NULL,
   `process_key` varchar(128) NOT NULL,
-  `process_instance_id` varchar(64) DEFAULT NULL,
+  `process_instance_id` varchar(64) NOT NULL,
   `process_status` varchar(32) NOT NULL,
   `current_activity_id` varchar(255) DEFAULT NULL,
   `current_activity_name` varchar(255) DEFAULT NULL,
@@ -30,7 +30,7 @@ CREATE TABLE `errand_process` (
 -- The activity log of an errand's processes. The unique key makes a replayed report add no duplicate entries.
 CREATE TABLE `errand_process_activity` (
   `id` varchar(36) NOT NULL,
-  `errand_process_id` varchar(36) DEFAULT NULL,
+  `errand_process_id` varchar(36) NOT NULL,
   `errand_id` varchar(36) NOT NULL,
   `external_task_id` varchar(64) DEFAULT NULL,
   `activity_type` varchar(64) NOT NULL,
@@ -50,16 +50,3 @@ CREATE TABLE `errand_process_activity` (
   CONSTRAINT `fk_errand_process_activity_errand_id` FOREIGN KEY (`errand_id`) REFERENCES `errand` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- The signals a process instance waits for from a caseworker right now. The name is compared byte for byte, as the
--- process engine compares message names.
-CREATE TABLE `errand_process_signal` (
-  `id` varchar(36) NOT NULL,
-  `errand_process_id` varchar(36) NOT NULL,
-  `name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_nopad_bin NOT NULL,
-  `label` varchar(255) DEFAULT NULL,
-  `sort_order` int NOT NULL DEFAULT 0,
-  `created` datetime(6) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_errand_process_signal_process_name` (`errand_process_id`,`name`),
-  CONSTRAINT `fk_errand_process_signal_process_id` FOREIGN KEY (`errand_process_id`) REFERENCES `errand_process` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

@@ -26,7 +26,6 @@ public final class ProcessEventMapper {
 			.startAllowed(row.getStartAllowed())
 			.startVariables(toStartVariables(row.getStartVariables()))
 			.decision(ofNullable(row.getDecision()).map(ErrandEvent.DecisionEnum::fromValue).orElse(null))
-			.signalName(row.getSignalName())
 			.occurredAt(row.getCreated());
 	}
 

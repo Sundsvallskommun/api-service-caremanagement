@@ -72,7 +72,6 @@ class ProcessEventPublisherTest {
 			assertThat(row.getStartVariables()).isEqualTo(
 				"{\"applicant\":\"applicant\",\"coApplicant\":\"coApplicant\",\"applicationMonth\":\"2026-12\",\"fromDate\":\"2026-10-01\",\"toDate\":\"2026-12-31\"}");
 			assertThat(row.getDecision()).isNull();
-			assertThat(row.getSignalName()).isNull();
 		});
 	}
 
@@ -112,7 +111,6 @@ class ProcessEventPublisherTest {
 			assertThat(row.getStartAllowed()).isFalse();
 			assertThat(row.getProcessKey()).isNull();
 			assertThat(row.getStartVariables()).isNull();
-			assertThat(row.getSignalName()).isNull();
 		});
 	}
 
@@ -147,27 +145,6 @@ class ProcessEventPublisherTest {
 			assertThat(row.getProcessKey()).isNull();
 		});
 		verify(directRunMock).relayAfterCommit(ERRAND_ID);
-	}
-
-	@Test
-	void publishSignal() {
-		publisher.publishSignal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "PaymentDecisionReceived");
-
-		verify(outboxRepositoryMock).save(rowCaptor.capture());
-		assertThat(rowCaptor.getValue()).satisfies(row -> {
-			assertBase(row, "UPDATE", "SIGNAL");
-			assertThat(row.getSignalName()).isEqualTo("PaymentDecisionReceived");
-		});
-	}
-
-	@ParameterizedTest
-	@NullAndEmptySource
-	@ValueSource(strings = " ")
-	void publishSignalWithoutName(final String signalName) {
-		assertThatIllegalArgumentException()
-			.isThrownBy(() -> publisher.publishSignal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, signalName))
-			.withMessage("signalName must not be blank");
-		verifyNoInteractions(outboxRepositoryMock, directRunMock);
 	}
 
 	@Test
