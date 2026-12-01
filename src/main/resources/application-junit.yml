@@ -42,6 +42,13 @@ scheduler:
     name: process-start-retry
     shedlock-lock-at-most-for: PT5M
     maximum-execution-time: PT5M
+  process-event:
+    cron: '-'
+  process-cleanup:
+    cron: '-'
+process-event:
+  direct-run:
+    enabled: false
 caremanagement:
   identifier:
     required: false

@@ -88,6 +88,23 @@ The process calls back through `POST …/errands/{errandId}/process-messages`. A
 queued in `process_message_retry` and retried by `ProcessMessageRetryScheduler` until it is delivered or too old, see
 `operaton/service/scheduler/processmessageretry/ProcessMessageRetryWorker.java`.
 
+### Process events reach pw-drakel
+
+No module publishes process events yet.
+
+1. A change the process must hear about writes a row to `process_event_outbox` in its own transaction, through
+   `process/service/ProcessEventPublisher.java`. A row that cannot be written rolls the change back.
+2. After the commit, `ProcessEventDirectRun` delivers the errand's waiting rows to
+   [pw-drakel](integrations/pw-drakel.md) on a small thread pool. `process-event-relay` delivers whatever is left,
+   every minute.
+3. An errand's rows go in the order they were written. A `202`, and a `400` or `422` refusal (logged as an error),
+   mark a row delivered. Anything else leaves it, and the errand's later rows, for the next run. An open circuit
+   breaker ends the run. See `process/service/scheduler/ProcessEventRelay.java`.
+4. A row still waiting after `scheduler.process-event.max-age` is dropped and logged as an error. The relay's health
+   indicator goes down while the oldest waiting row is older than `scheduler.process-event.unhealthy-after`.
+5. `process-event-cleanup` removes delivered rows nightly, once they are older than
+   `scheduler.process-cleanup.delivered-retention`.
+
 ### A closed errand's conversation is archived
 
 `MessageArchiveScheduler` runs nightly. For each closed financial assistance errand that has waited long enough, it
@@ -99,6 +116,8 @@ upload is tried again the next night. See `types/financialassistance/archive/Mes
 
 |           Job           |                                            Class                                             |                        Does                        |
 |-------------------------|----------------------------------------------------------------------------------------------|----------------------------------------------------|
+| `process-event-relay`   | `process/service/scheduler/ProcessEventScheduler.java`                                       | Delivers the process event outbox to pw-drakel     |
+| `process-event-cleanup` | `process/service/scheduler/ProcessEventScheduler.java`                                       | Removes delivered process events                   |
 | `process-message-retry` | `operaton/service/scheduler/processmessageretry/ProcessMessageRetryScheduler.java`           | Delivers queued process messages                   |
 | `process-start-retry`   | `types/financialassistance/service/event/FinancialAssistanceProcessStartRetryScheduler.java` | Starts processes whose first start failed          |
 | `notification-cleanup`  | `notifications/service/scheduler/NotificationCleanupScheduler.java`                          | Removes expired notifications                      |

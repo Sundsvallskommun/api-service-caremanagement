@@ -177,6 +177,26 @@ integration:
 notification:
   ttl: P30D
 scheduler:
+  # Delivers the process event outbox to pw-drakel. Most rows go right after their commit (process-event.direct-run);
+  # this run takes the rest. A row is tried for max-age, and the relay reports itself unhealthy once the oldest waiting
+  # row is older than unhealthy-after.
+  process-event:
+    cron: '0 * * * * *'
+    name: process-event-relay
+    shedlock-lock-at-most-for: PT2M
+    maximum-execution-time: PT1M
+    batch-size: 200
+    transaction-buffer: PT5S
+    max-age: P30D
+    unhealthy-after: PT15M
+  # Removes delivered outbox rows once they are older than delivered-retention.
+  process-cleanup:
+    cron: '0 30 2 * * *'
+    name: process-event-cleanup
+    shedlock-lock-at-most-for: PT10M
+    maximum-execution-time: PT5M
+    batch-size: 1000
+    delivered-retention: P1D
   process-message-retry:
     cron: '0 * * * * *'
     name: process-message-retry
@@ -199,6 +219,14 @@ scheduler:
     name: process-start-retry
     shedlock-lock-at-most-for: PT10M
     maximum-execution-time: PT10M
+# Delivers an errand's process events on a small thread pool right after the commit that wrote them. A full pool drops
+# the run, and the scheduled relay delivers the rows instead.
+process-event:
+  direct-run:
+    enabled: true
+    core-pool-size: 2
+    max-pool-size: 4
+    queue-capacity: 500
 #========================================
 # Conversation archiving settings
 #========================================

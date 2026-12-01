@@ -21,6 +21,15 @@ scheduler:
   # The retry of a queued process message would deliver it between a test's own calls to the retry worker.
   process-message-retry:
     cron: '-'
+  # Tests run the relay and the cleanup themselves, so a scheduled run never delivers between a test's own calls.
+  process-event:
+    cron: '-'
+  process-cleanup:
+    cron: '-'
+# Off for the same reason: a test turns it on where the direct run is what it checks.
+process-event:
+  direct-run:
+    enabled: false
 financial-assistance:
   eligibility:
     return-all-types: false
