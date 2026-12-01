@@ -63,6 +63,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -175,22 +176,26 @@ class FinancialAssistanceCalculationServiceTest {
 	}
 
 	@Test
-	void prepareOnAnSsbtekReadFailureOnlyWarnsAndLeavesTheCalculationAlone() {
+	void prepareOnAnSsbtekReadFailureWarnsAndRequestsSupplementWithoutTouchingTheCalculation() {
 		// Verksamhetens regelverk: do not run the rules on data we could not read. Refreshing the draft with no incomes
 		// would clear rows a previous run transferred, and the once-only recommendation would freeze "no warnings" onto
 		// an errand nobody managed to check.
 		final var errand = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID);
+		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withStatus("UNDER_REVIEW"));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(errand));
 		final var request = CalculationRequest.create()
 			.withApplicant(APPLICANT_PARTY_ID).withApplicationMonth("2026-06").withErrandId(ERRAND_ID).withSsbtekError(true);
 
 		final var response = service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, request);
 
-		verify(errandServiceMock).readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
+		verify(errandServiceMock, times(2)).readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 		verify(warningServiceMock).reconcileSsbtekReadFailure(ERRAND_ID, true);
 		verify(warningServiceMock, never()).reconcileCalculationWarnings(any(), any(), any(), any(), any(), any(), any());
 		verify(warningServiceMock, never()).reconcileRuleWarnings(any(), any(), any(), any(), any(), any());
 		verifyNoInteractions(draftServiceMock, calculationFeederMock, decisionServiceMock, paymentWarningServiceMock, incomeChangeFeederMock);
+		final var patchCaptor = ArgumentCaptor.forClass(PatchErrand.class);
+		verify(errandServiceMock).updateErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), patchCaptor.capture());
+		assertThat(patchCaptor.getValue().getStatus()).isEqualTo("SUPPLEMENT_REQUESTED");
 		assertThat(response.isInformationComplete()).isFalse();
 		assertThat(errand.getLastDailyRunAt()).isNotNull();
 	}

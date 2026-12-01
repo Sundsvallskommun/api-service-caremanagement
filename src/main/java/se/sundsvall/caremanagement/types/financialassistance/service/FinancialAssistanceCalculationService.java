@@ -219,12 +219,12 @@ public class FinancialAssistanceCalculationService {
 	}
 
 	/**
-	 * The run where SSBTEK could not be read. Verksamhetens regelverk is explicit: do not run the rules, tell the
-	 * handläggare a retry is coming, and leave everything else alone. So the draft is not refreshed (an empty income
-	 * feed would clear rows the previous run transferred), no recommendation is recorded (it is written once and would
-	 * freeze "no warnings" onto an errand we never managed to check) and the status is not touched (an errand waiting
-	 * for a decision must not be knocked back to komplettering by a transient outage). Only the warning and the
-	 * daily-run stamp happen — the warning closes itself on the next run that succeeds.
+	 * The run where SSBTEK could not be read. Verksamhetens regelverk is explicit: do not run the rules, and tell the
+	 * handläggare a retry is coming. So the draft is not refreshed (an empty income feed would clear rows the previous run
+	 * transferred) and no recommendation is recorded (it is written once and would freeze "no warnings" onto an errand we
+	 * never managed to check). The status follows the month as incomplete, as when SSBTEK income is missing, so the
+	 * errand reaches a status the caseworker can decide in. The read-failure warning closes itself on the next run that
+	 * succeeds.
 	 */
 	private CalculationResponse prepareAfterReadFailure(final String municipalityId, final String namespace, final CalculationRequest request) {
 		final var errandId = request.getErrandId();
@@ -233,9 +233,10 @@ public class FinancialAssistanceCalculationService {
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, "No financial-assistance errand for id " + errandId));
 
 		warningService.reconcileSsbtekReadFailure(errandId, true);
+		applyCompletenessStatus(municipalityId, namespace, errandId, false);
 		stampDailyRun(errand);
 
-		LOG.warn("SSBTEK could not be read for errand {} — calculation left untouched, read-failure warning raised",
+		LOG.warn("SSBTEK could not be read for errand {} — calculation left untouched, read-failure warning raised and the month counted as incomplete",
 			sanitizeForLogging(errandId));
 
 		// Not complete: a month we could not check must never report itself as checked and done.
