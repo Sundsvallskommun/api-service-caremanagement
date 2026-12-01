@@ -4,6 +4,7 @@ Every change to the service, newest date first. One short line per change.
 
 ## 2026-12-01
 
+- Store the rule warnings pw-drakel sends in the prepare call as PROCESS_RULE warnings, and take pw-drakel's spec without the signal event.
 - Move a financial assistance errand to SUPPLEMENT_REQUESTED when SSBTEK cannot be read, so the caseworker can decide it before a later read succeeds.
 - Treat a 404 from Citizen as an unknown personnummer, so household-identifiers answers null for that person instead of failing.
 - Document how process events are written and delivered, and add the cutover and process event follow-ups to the todo list.

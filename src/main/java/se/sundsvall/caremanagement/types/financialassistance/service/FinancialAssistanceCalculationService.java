@@ -178,7 +178,7 @@ public class FinancialAssistanceCalculationService {
 		final var input = gather(municipalityId, namespace, request);
 		final var previous = previousHousehold(municipalityId, input.applicant(), input.applicationMonth());
 		final var refresh = refreshDraftUnlessSavedInLifecare(municipalityId, input, previous);
-		final var rules = ruleWarnings(municipalityId, input, previous);
+		final var rules = ruleWarnings(municipalityId, input, previous, request.getChangeWarnings());
 		final var incomeChanges = incomeChanges(municipalityId, input);
 		final var response = completeness(municipalityId, request, input, incomeChanges);
 
@@ -281,14 +281,16 @@ public class FinancialAssistanceCalculationService {
 
 	/**
 	 * The warnings that do not depend on careM's draft — the återansökan application rules, the
-	 * income/household comparisons against the previous normberäkning and the SSBTEK period check. Evaluated on every
+	 * income/household comparisons against the previous normberäkning, the SSBTEK period check and the rule warnings the
+	 * process sent. Evaluated on every
 	 * successful run, whether or not the draft is refreshed.
 	 */
 	private record RuleWarnings(List<WarningService.WarningInput> questionWarnings,
-		List<WarningService.WarningInput> incomeWarnings, List<WarningService.WarningInput> comparisonWarnings, List<WarningService.WarningInput> periodWarnings) {
+		List<WarningService.WarningInput> incomeWarnings, List<WarningService.WarningInput> comparisonWarnings, List<WarningService.WarningInput> periodWarnings,
+		List<WarningService.WarningInput> processWarnings) {
 
 		List<WarningService.WarningInput> all() {
-			return Stream.of(questionWarnings, incomeWarnings, comparisonWarnings, periodWarnings)
+			return Stream.of(questionWarnings, incomeWarnings, comparisonWarnings, periodWarnings, processWarnings)
 				.flatMap(List::stream)
 				.toList();
 		}
@@ -418,7 +420,7 @@ public class FinancialAssistanceCalculationService {
 	 * The warnings that follow from SSBTEK and the application rather than from careM's draft — evaluated on every
 	 * successful run, including one where the draft is no longer refreshed.
 	 */
-	private RuleWarnings ruleWarnings(final String municipalityId, final PrepareInput input, final PreviousHousehold previous) {
+	private RuleWarnings ruleWarnings(final String municipalityId, final PrepareInput input, final PreviousHousehold previous, final List<String> processRuleTexts) {
 		// The verksamhet's återansökan regelverk, evaluated in the engine: the warnings that follow from the answers in
 		// the application, the income comparison against the previous normberäkning, and the children/household-count/norm
 		// comparisons against it.
@@ -433,13 +435,13 @@ public class FinancialAssistanceCalculationService {
 		// before the application month - the SSBTEK kontrollperiod.
 		final var periodWarnings = periodRuleFeeder.periodWarnings(municipalityId, input.applicationMonth().minusMonths(1), classifiedIncomes,
 			input.dayCheckBasis());
-		return new RuleWarnings(questionWarnings, incomeWarnings, comparisonWarnings, periodWarnings);
+		return new RuleWarnings(questionWarnings, incomeWarnings, comparisonWarnings, periodWarnings, WarningService.toProcessRuleWarnings(processRuleTexts));
 	}
 
 	/**
 	 * The income-change comparison (verksamhetens G4: the previous month is the previous normberäkning): this month's
-	 * transfer per income type against the previous normberäkning's, see {@link IncomeChangeFeeder}. The engine's own
-	 * period-over-period list in the request is not used. No previous normberäkning (a nyansökan) means nothing to compare
+	 * transfer per income type against the previous normberäkning's, see {@link IncomeChangeFeeder}. The request's
+	 * {@code changeWarnings} take no part in it. No previous normberäkning (a nyansökan) means nothing to compare
 	 * and no warnings; a Lifecare read that fails means the comparison is unverified, which is not the same thing — the
 	 * warnings from the last successful run are then left alone rather than auto-closed.
 	 */
@@ -462,7 +464,7 @@ public class FinancialAssistanceCalculationService {
 	 */
 	private static List<WarningService.WarningInput> allWarnings(final DraftRefresh refresh, final RuleWarnings rules) {
 		return Stream.of(refresh.expenseWarnings(), refresh.housingWarnings(), rules.questionWarnings(), rules.incomeWarnings(),
-			rules.comparisonWarnings(), rules.periodWarnings(), refresh.lateTransferWarnings(),
+			rules.comparisonWarnings(), rules.periodWarnings(), rules.processWarnings(), refresh.lateTransferWarnings(),
 			refresh.untransferableWarnings(), refresh.duplicateWarnings(), refresh.familyWarnings())
 			.flatMap(List::stream)
 			.toList();
@@ -470,7 +472,8 @@ public class FinancialAssistanceCalculationService {
 
 	/**
 	 * The verdict the process asked for: does this month cover every income type the previous calculation had? The
-	 * change warnings are careM's own ({@link #incomeChanges}); the request's {@code changeWarnings} are ignored.
+	 * change warnings are careM's own ({@link #incomeChanges}); the request's {@code changeWarnings} are the process's rule
+	 * warnings, stored as {@code PROCESS_RULE}.
 	 */
 	private CalculationResponse completeness(final String municipalityId, final CalculationRequest request, final PrepareInput input, final IncomeChanges incomeChanges) {
 		final var completeness = calculationService.completeness(municipalityId, input.applicant(), input.applicationMonth(), input.classifiedIncomes());

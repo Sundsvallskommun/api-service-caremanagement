@@ -43,12 +43,8 @@ public class CalculationRequest {
 		arraySchema = @Schema(description = "The unhandled-income warnings from the operaton rules, recorded on the errand recommendation"))
 	private List<String> unhandledIncomes;
 
-	/**
-	 * Not read since 2026-09-25: careM compares the incomes with the previous normberäkning itself (verksamhetens G4).
-	 * Kept so the engine, which still sends it, is not refused.
-	 */
 	@ArraySchema(schema = @Schema(implementation = String.class),
-		arraySchema = @Schema(description = "Ignored. The period-over-period change warnings the operaton rules still send; caremanagement compares against the previous normberäkning itself"))
+		arraySchema = @Schema(description = "Rule warnings the process evaluated, each stored on the errand as a PROCESS_RULE warning. A text no longer sent closes its warning on the next run"))
 	private List<String> changeWarnings;
 
 	@Schema(

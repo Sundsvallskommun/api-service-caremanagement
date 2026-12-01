@@ -7,7 +7,7 @@ info:
     url: https://opensource.org/licenses/MIT
   version: "1.0"
 servers:
-- url: http://localhost:61401
+- url: http://localhost:51821
   description: Generated server url
 security:
 - sentBy: []
@@ -11876,6 +11876,7 @@ components:
           - NEW_PERSON
           - INCOME_DROPPED
           - HOUSEHOLD_CHANGE
+          - PROCESS_RULE
           examples:
           - UNHANDLED_INCOME
           minLength: 1
@@ -11955,6 +11956,7 @@ components:
           - RECOVERY_CLAIM
           - LIFECARE_READ_FAILED
           - SSBTEK_CALCULATION_DIFF
+          - PROCESS_RULE
           examples:
           - EXPENSE_REVIEW
         typeDisplayName:
@@ -13675,9 +13677,9 @@ components:
             type: string
         changeWarnings:
           type: array
-          description: Ignored. The period-over-period change warnings the operaton
-            rules still send; caremanagement compares against the previous normberäkning
-            itself
+          description: "Rule warnings the process evaluated, each stored on the errand\
+            \ as a PROCESS_RULE warning. A text no longer sent closes its warning\
+            \ on the next run"
           items:
             type: string
         ssbtekError:

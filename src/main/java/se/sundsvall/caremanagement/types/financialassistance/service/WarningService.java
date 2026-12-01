@@ -149,6 +149,9 @@ public class WarningService {
 	 */
 	public static final String TYPE_SSBTEK_CALCULATION_DIFF = "SSBTEK_CALCULATION_DIFF";
 
+	/** A rule the financial assistance process evaluated, sent as a text in the prepare call. The whole text is the key. */
+	public static final String TYPE_PROCESS_RULE = "PROCESS_RULE";
+
 	/** Source keys of {@link #TYPE_LIFECARE_READ_FAILED} — one per Lifecare read whose dependent warnings it guards. */
 	public static final String SOURCE_KEY_LIFECARE_RECOVERY_CLAIMS = "lifecare-read:recovery-claims";
 	public static final String SOURCE_KEY_LIFECARE_PREVIOUS_DECISION = "lifecare-read:previous-decision";
@@ -190,6 +193,7 @@ public class WarningService {
 	 * stable key is what lets the next successful run close exactly this row.
 	 */
 	private static final String SOURCE_KEY_SSBTEK = "SSBTEK";
+	private static final int SOURCE_KEY_MAX_LENGTH = 255;
 
 	/** The warning types the decision proposal owns (shown on the DECISION tab). */
 	public static final Set<String> DECISION_PROPOSAL_TYPES = Set.of(TYPE_PREVIOUS_DECISION_ADVANCE_ON_BENEFIT, TYPE_EXPENSE_PARTIALLY_REJECTED, TYPE_RECOVERY_CLAIM);
@@ -286,6 +290,7 @@ public class WarningService {
 		Map.entry(TYPE_COMMON_HOUSEHOLD_COST_CHECK, "Kontrollera gemensamma hushållskostnader"),
 		Map.entry(TYPE_PREVIOUS_NORM_NOT_AVAILABLE, "Föregående norm saknas för månaden"),
 		Map.entry(TYPE_RECOVERY_CLAIM, "Återkrav i Lifecare"),
+		Map.entry(TYPE_PROCESS_RULE, "Regel i processen"),
 		Map.entry(TYPE_SSBTEK_CALCULATION_DIFF, "SSBTEK skiljer sig från normberäkningen"));
 
 	/** Warning status → Swedish display name. */
@@ -644,6 +649,16 @@ public class WarningService {
 			throw Problem.valueOf(BAD_REQUEST, "status must be OPEN, ACKNOWLEDGED or CLOSED");
 		}
 		return status;
+	}
+
+	/**
+	 * The rule texts the process sent as warnings. The whole text is the key, cut to the length the key column holds.
+	 */
+	public static List<WarningInput> toProcessRuleWarnings(final List<String> texts) {
+		return ofList(texts).stream()
+			.filter(StringUtils::hasText)
+			.map(text -> new WarningInput(TYPE_PROCESS_RULE, text.substring(0, Math.min(text.length(), SOURCE_KEY_MAX_LENGTH)), text))
+			.toList();
 	}
 
 	/** A stable dedup/grouping key for the income a warning concerns — the benefit/type before any “ (…” or “: …”. */

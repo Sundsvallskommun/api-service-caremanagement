@@ -34,7 +34,6 @@ class ProcessEventMapperTest {
 		assertThat(event.getStartAllowed()).isTrue();
 		assertThat(event.getOccurredAt()).isEqualTo(CREATED);
 		assertThat(event.getDecision()).isNull();
-		assertThat(event.getSignalName()).isNull();
 		assertThat(event.getStartVariables()).satisfies(variables -> {
 			assertThat(variables.getApplicant()).isEqualTo("a");
 			assertThat(variables.getCoApplicant()).isEqualTo("c");
