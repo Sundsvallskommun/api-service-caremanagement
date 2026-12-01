@@ -7,7 +7,7 @@ info:
     url: https://opensource.org/licenses/MIT
   version: "1.0"
 servers:
-- url: http://localhost:51821
+- url: http://localhost:61685
   description: Generated server url
 security:
 - sentBy: []
@@ -4999,7 +4999,8 @@ paths:
       tags:
       - Errands
       summary: Update errand
-      description: Patches the errand with the supplied attributes
+      description: Patches the errand with the supplied attributes. A type with a
+        status transition table allows only the status changes in it.
       operationId: updateErrand
       parameters:
       - name: municipalityId
@@ -5034,6 +5035,12 @@ paths:
           description: Successful operation
         "404":
           description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: Conflict - the errand type does not allow this status change
           content:
             application/problem+json:
               schema:

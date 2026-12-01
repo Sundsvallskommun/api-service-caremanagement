@@ -33,6 +33,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @ExtendWith(MockitoExtension.class)
@@ -266,6 +267,47 @@ class ErrandServiceTest {
 		verify(eventPublisherMock).publishEvent(any(ErrandStatusChanged.class));
 		verify(eventPublisherMock, never()).publishEvent(any(ErrandAssigned.class));
 		verify(eventPublisherMock, never()).publishEvent(any(NotificationRequest.class));
+	}
+
+	@Test
+	void updateRejectsAStatusChangeTheTypeTableDoesNotAllow() {
+		final var entity = ErrandEntity.create().withId(ERRAND_ID).withTypeSlug("t").withStatus("GRANTED");
+		when(repositoryMock.findByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(Optional.of(entity));
+		when(errandTypeRegistryMock.hasTransitionTable("t")).thenReturn(true);
+		when(errandTypeRegistryMock.isValidTransition("t", "GRANTED", "RECEIVED")).thenReturn(false);
+		final var patch = PatchErrand.create().withStatus("RECEIVED");
+
+		assertThatThrownBy(() -> service.updateErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, patch))
+			.isInstanceOf(ThrowableProblem.class)
+			.hasFieldOrPropertyWithValue("status", CONFLICT);
+		assertThat(entity.getStatus()).isEqualTo("GRANTED");
+		verify(repositoryMock, never()).save(any());
+		verifyNoInteractions(eventPublisherMock);
+	}
+
+	@Test
+	void updateAcceptsAStatusChangeTheTypeTableAllows() {
+		final var entity = ErrandEntity.create().withId(ERRAND_ID).withTypeSlug("t").withStatus("GRANTED");
+		when(repositoryMock.findByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(Optional.of(entity));
+		when(repositoryMock.save(any(ErrandEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+		when(errandTypeRegistryMock.hasTransitionTable("t")).thenReturn(true);
+		when(errandTypeRegistryMock.isValidTransition("t", "GRANTED", "WITHDRAWN")).thenReturn(true);
+
+		service.updateErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, PatchErrand.create().withStatus("WITHDRAWN"));
+
+		assertThat(entity.getStatus()).isEqualTo("WITHDRAWN");
+		verify(eventPublisherMock).publishEvent(any(ErrandStatusChanged.class));
+	}
+
+	@Test
+	void updateKeepingTheStatusSkipsTheTransitionCheck() {
+		final var entity = ErrandEntity.create().withId(ERRAND_ID).withTypeSlug("t").withStatus("GRANTED");
+		when(repositoryMock.findByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(Optional.of(entity));
+		when(repositoryMock.save(any(ErrandEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+		service.updateErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, PatchErrand.create().withStatus("GRANTED"));
+
+		verifyNoInteractions(errandTypeRegistryMock);
 	}
 
 	@Test

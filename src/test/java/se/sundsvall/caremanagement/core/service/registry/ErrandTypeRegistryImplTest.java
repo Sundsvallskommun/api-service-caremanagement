@@ -74,6 +74,14 @@ class ErrandTypeRegistryImplTest {
 	}
 
 	@Test
+	void hasTransitionTableDelegatesToContribution() {
+		final var registry = new ErrandTypeRegistryImpl(List.of(fostercare(), ErrandTypeContribution.builder("plain").build()));
+		assertThat(registry.hasTransitionTable("fostercare")).isTrue();
+		assertThat(registry.hasTransitionTable("plain")).isFalse();
+		assertThat(registry.hasTransitionTable("unknown")).isFalse();
+	}
+
+	@Test
 	void requiresTypedCreateReflectsContributionFlag() {
 		final var typed = ErrandTypeContribution.builder("financial-assistance-renewal").typedCreateOnly(true).build();
 		final var registry = new ErrandTypeRegistryImpl(List.of(typed, fostercare()));

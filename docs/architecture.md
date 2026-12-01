@@ -62,8 +62,10 @@ Tables and migrations: [data-model.md](data-model.md).
 - **Deleting an errand removes its rows in two ways.** Modules whose tables have an `ON DELETE CASCADE` foreign key
   to `errand` go with it. `attachments`, `decisions`, `permit`, `referral` and `stakeholders` delete their rows from an
   `ErrandDeleted` listener. The event log has no foreign key and keeps its rows.
-- **A type sets its own statuses.** `core` accepts only the statuses and transitions the type's
-  `ErrandTypeContribution` allows, see `core/service/registry/`. Financial assistance registers its lifecycle in
+- **A type sets its own statuses.** A type's `ErrandTypeContribution` lists its statuses and the status changes it
+  allows, see `core/service/registry/`. `ErrandService.updateErrand` refuses any other change with `409`. This covers
+  every PATCH, from a caseworker or from pw-drakel, and careM's own status changes. Keeping the status is no change,
+  and a type without transitions accepts any status. Financial assistance registers its lifecycle in
   `types/financialassistance/configuration/FinancialAssistanceModuleConfig.java`.
 - **ProfessionalWeb traffic is never logged.** Its paths are excluded from logbook in `application.yml`, since the
   bodies carry personnummer and free text.

@@ -1,6 +1,8 @@
 package se.sundsvall.caremanagement.types.financialassistance.configuration;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import se.sundsvall.caremanagement.core.service.registry.ErrandTypeContribution;
 import se.sundsvall.caremanagement.stakeholders.api.model.RoleDefinition;
 import se.sundsvall.caremanagement.stakeholders.service.StakeholderRoleContribution;
@@ -48,6 +50,33 @@ class FinancialAssistanceModuleConfigTest {
 		assertThat(contribution.isValidTransition("NEEDS_MANUAL_REVIEW", "UNDER_REVIEW")).isTrue();
 		assertThat(contribution.isValidTransition("GRANTED", "PAID")).isTrue();
 		assertThat(contribution.isValidTransition("RECEIVED", "PAID")).isFalse();
+	}
+
+	/**
+	 * Every status change the end-to-end run with pw-drakel saw, and the ones careM makes itself: at intake, at release and
+	 * in the prepare run. Each must stay allowed, or the process or careM gets a 409.
+	 */
+	@ParameterizedTest
+	@CsvSource({
+		"RECEIVED, UNDER_REVIEW", "UNDER_REVIEW, AWAITING_DECISION", "AWAITING_DECISION, GRANTED", "AWAITING_DECISION, REJECTED",
+		"GRANTED, PAID", "PAID, CLOSED", "REJECTED, CLOSED", "RECEIVED, WITHDRAWN", "UNDER_REVIEW, WITHDRAWN",
+		"AWAITING_DECISION, WITHDRAWN", "GRANTED, WITHDRAWN", "RECEIVED, NEEDS_MANUAL_REVIEW", "NEEDS_MANUAL_REVIEW, UNDER_REVIEW",
+		"NEEDS_MANUAL_REVIEW, WITHDRAWN", "UNDER_REVIEW, SUPPLEMENT_REQUESTED", "SUPPLEMENT_REQUESTED, AWAITING_DECISION",
+		"AWAITING_DECISION, SUPPLEMENT_REQUESTED", "SUPPLEMENT_REQUESTED, UNDER_REVIEW", "SUPPLEMENT_REQUESTED, GRANTED",
+		"SUPPLEMENT_REQUESTED, REJECTED", "SUPPLEMENT_REQUESTED, WITHDRAWN", "WITHDRAWN, CLOSED"
+	})
+	void allowsEveryStatusChangeTheProcessAndCareMMake(final String from, final String to) {
+		assertThat(config.financialAssistanceNewType().isValidTransition(from, to)).isTrue();
+		assertThat(config.financialAssistanceRenewalType().isValidTransition(from, to)).isTrue();
+		assertThat(config.financialAssistanceSupplementaryType().isValidTransition(from, to)).isTrue();
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+		"PAID, WITHDRAWN", "REJECTED, WITHDRAWN", "CLOSED, WITHDRAWN", "WITHDRAWN, UNDER_REVIEW", "CLOSED, RECEIVED", "GRANTED, AWAITING_DECISION"
+	})
+	void refusesAStatusChangeOutOfTheLifecycle(final String from, final String to) {
+		assertThat(config.financialAssistanceRenewalType().isValidTransition(from, to)).isFalse();
 	}
 
 	@Test

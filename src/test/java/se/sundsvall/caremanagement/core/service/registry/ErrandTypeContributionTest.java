@@ -71,6 +71,12 @@ class ErrandTypeContributionTest {
 	}
 
 	@Test
+	void hasTransitionTableOnlyWithTransitions() {
+		assertThat(ErrandTypeContribution.builder("t").allowedTransition("DRAFT", "OPEN").build().hasTransitionTable()).isTrue();
+		assertThat(ErrandTypeContribution.builder("t").allowedStatuses("DRAFT").build().hasTransitionTable()).isFalse();
+	}
+
+	@Test
 	void multipleTransitionsFromSameStatusAccumulate() {
 		final var contribution = ErrandTypeContribution.builder("t")
 			.allowedTransition("OPEN", "CLOSED")

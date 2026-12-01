@@ -4,6 +4,7 @@ Every change to the service, newest date first. One short line per change.
 
 ## 2026-12-01
 
+- Refuse a status change the errand type does not allow with 409, and allow a financial assistance errand to be withdrawn while under review, awaiting a decision or granted.
 - Store the rule warnings pw-drakel sends in the prepare call as PROCESS_RULE warnings, and take pw-drakel's spec without the signal event.
 - Move a financial assistance errand to SUPPLEMENT_REQUESTED when SSBTEK cannot be read, so the caseworker can decide it before a later read succeeds.
 - Treat a 404 from Citizen as an unknown personnummer, so household-identifiers answers null for that person instead of failing.
