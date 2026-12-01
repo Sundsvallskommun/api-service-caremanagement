@@ -34,6 +34,7 @@ TRUNCATE TABLE errand_note;
 TRUNCATE TABLE errand_process;
 TRUNCATE TABLE errand_process_activity;
 TRUNCATE TABLE errand_process_signal;
+TRUNCATE TABLE process_event_outbox;
 TRUNCATE TABLE errand_status_history;
 TRUNCATE TABLE message_attachment;
 TRUNCATE TABLE message_attachment_data;

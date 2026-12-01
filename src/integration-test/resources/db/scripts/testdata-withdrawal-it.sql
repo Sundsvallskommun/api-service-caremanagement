@@ -1,7 +1,6 @@
 -- =========================================================================
 -- Withdrawal seed data: one financial assistance renewal errand waiting for a decision. Withdrawing it (PATCH status
--- WITHDRAWN) must end its process. Envelope row only: the listener works from the type slug, and the process message
--- correlation checks that the errand exists.
+-- WITHDRAWN) writes a withdrawal to the process event outbox. Envelope row only: the listener works from the type slug.
 -- Kept out of testdata-it.sql so the errand lists the other ITs assert on stay as they are.
 -- =========================================================================
 

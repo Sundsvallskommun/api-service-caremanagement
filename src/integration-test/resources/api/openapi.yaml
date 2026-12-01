@@ -7,7 +7,7 @@ info:
     url: https://opensource.org/licenses/MIT
   version: "1.0"
 servers:
-- url: http://localhost:54924
+- url: http://localhost:50684
   description: Generated server url
 security:
 - sentBy: []
@@ -39,6 +39,9 @@ tags:
   description: "The errand number and the household's personal numbers, served on\
     \ demand to the process's beredning step (prepare-income-basis) so they never\
     \ become process variables. Every read lands in the errand's event log."
+- name: Errand processes
+  description: "The process pw-drakel runs for an errand: its reports, and the signals\
+    \ a caseworker steps it on with"
 - name: User settings
   description: Per-user (AD account) settings
 - name: Notifications
@@ -58,9 +61,6 @@ tags:
   description: Metadata (lookup) operations
 - name: Namespace config
   description: Namespace configuration operations
-- name: Process messages
-  description: Send BPMN message correlation events to the process instance currently
-    running for an errand
 - name: Financial Assistance · Intake
   description: "Pre-application and case-intake calls: eligibility routing (common\
     \ entry point), renewal pre-fill from Lifecare, the income/cost type metadata\
@@ -117,6 +117,103 @@ tags:
 - name: Errand attachments
   description: Errand attachment operations
 paths:
+  /{municipalityId}/{namespace}/errands/{errandId}/processes/{processInstanceId}:
+    put:
+      tags:
+      - Errand processes
+      summary: Report process state
+      description: "Called by pw-drakel: takes the state of a process instance and\
+        \ the activities it performed. Creates the row for the instance on the first\
+        \ report about it (201) and updates it after (200). The sender (X-Sent-By)\
+        \ must be the process service, not an ad account, and processService must\
+        \ be pw-drakel. The first report on an errand without a process instance links\
+        \ the errand to it. errandVersion is accepted but not checked."
+      operationId: reportProcess
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: namespace
+        in: path
+        description: Namespace
+        required: true
+        schema:
+          type: string
+          pattern: "[\\w\\-]+"
+        example: MY_NAMESPACE
+      - name: errandId
+        in: path
+        description: Errand id
+        required: true
+        schema:
+          type: string
+        example: b82bd8ac-1507-4d9a-958d-369261eecc15
+      - name: processInstanceId
+        in: path
+        description: Process instance id
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+          minLength: 0
+          pattern: \S+
+        example: 8f1c2b6e-1f4a-4d61-9a0e-2b7c1f0a5e33
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ErrandProcessReport"
+        required: true
+      responses:
+        "200":
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrandProcess"
+        "201":
+          description: Created
+          headers:
+            Location:
+              style: simple
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrandProcess"
+        "409":
+          description: "Conflict - the instance belongs to another errand, runs another\
+            \ process than the errand, or another instance of the errand lives or\
+            \ has completed"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "404":
+          description: Not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /{municipalityId}/{namespace}/errands/{errandId}/notifications/handled:
     put:
       tags:
@@ -1744,25 +1841,27 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-  /{municipalityId}/{namespace}/errands/{errandId}/process-messages:
+  /{municipalityId}/{namespace}/errands/{errandId}/processes/{processInstanceId}/signals:
     post:
       tags:
-      - Process messages
-      summary: Send a BPMN message to the running process for an errand
-      description: "Correlates a BPMN message (e.g. a caseworker's APPROVE/REJECT\
-        \ decision, an external event) to the process instance whose business key\
-        \ equals this errand id. The matching receive task or message catch event\
-        \ resumes with the supplied process variables."
-      operationId: sendProcessMessage
+      - Errand processes
+      summary: Signal process
+      description: "Steps a process past the gate it waits at, by sending one of the\
+        \ signals listed in awaitingSignals of the process. The signal is recorded\
+        \ and handed on to pw-drakel, so 202 says it is on its way, not that the process\
+        \ has moved on. Only an ad account may send a signal."
+      operationId: signalProcess
       parameters:
       - name: municipalityId
         in: path
+        description: Municipality id
         required: true
         schema:
           type: string
         example: 2281
       - name: namespace
         in: path
+        description: Namespace
         required: true
         schema:
           type: string
@@ -1770,20 +1869,38 @@ paths:
         example: MY_NAMESPACE
       - name: errandId
         in: path
+        description: Errand id
         required: true
         schema:
           type: string
+        example: b82bd8ac-1507-4d9a-958d-369261eecc15
+      - name: processInstanceId
+        in: path
+        description: Process instance id
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+          minLength: 0
+        example: 8f1c2b6e-1f4a-4d61-9a0e-2b7c1f0a5e33
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ProcessMessageRequest"
+              $ref: "#/components/schemas/ProcessSignalRequest"
         required: true
       responses:
-        "204":
-          description: Message correlated
-        "404":
-          description: No process instance is waiting for this message on this errand
+        "202":
+          description: Accepted - the signal is recorded and handed on to the process
+        "403":
+          description: Forbidden - the caller is not an ad account
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "Conflict - the process does not wait for the signal right\
+            \ now, or has completed"
           content:
             application/problem+json:
               schema:
@@ -1796,6 +1913,12 @@ paths:
                 oneOf:
                 - $ref: "#/components/schemas/Problem"
                 - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "404":
+          description: Not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "500":
           description: Internal server error
           content:
@@ -6627,6 +6750,160 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /{municipalityId}/{namespace}/errands/{errandId}/processes:
+    get:
+      tags:
+      - Errand processes
+      summary: Read errand processes
+      description: "Every process the errand has had, most recent first. An empty\
+        \ list is not an error."
+      operationId: readErrandProcesses
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: namespace
+        in: path
+        description: Namespace
+        required: true
+        schema:
+          type: string
+          pattern: "[\\w\\-]+"
+        example: MY_NAMESPACE
+      - name: errandId
+        in: path
+        description: Errand id
+        required: true
+        schema:
+          type: string
+        example: b82bd8ac-1507-4d9a-958d-369261eecc15
+      responses:
+        "200":
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ErrandProcess"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "404":
+          description: Not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /{municipalityId}/{namespace}/errands/{errandId}/process-activities:
+    get:
+      tags:
+      - Errand processes
+      summary: Read errand process activities
+      description: "The process activity log of the errand, optionally narrowed to\
+        \ one process instance. It can be sorted by id, activityType, activityId,\
+        \ activityName, severity, message, errorCode, occurredAt and created; anything\
+        \ else is answered with 400."
+      operationId: readErrandProcessActivities
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: namespace
+        in: path
+        description: Namespace
+        required: true
+        schema:
+          type: string
+          pattern: "[\\w\\-]+"
+        example: MY_NAMESPACE
+      - name: errandId
+        in: path
+        description: Errand id
+        required: true
+        schema:
+          type: string
+        example: b82bd8ac-1507-4d9a-958d-369261eecc15
+      - name: processInstanceId
+        in: query
+        description: Narrows the log to one process instance
+        required: false
+        schema:
+          type: string
+        example: 8f1c2b6e-1f4a-4d61-9a0e-2b7c1f0a5e33
+      - name: page
+        in: query
+        description: Zero-based page index (0..N)
+        required: false
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        description: The size of the page to be returned
+        required: false
+        schema:
+          type: integer
+          default: 50
+          minimum: 1
+      - name: sort
+        in: query
+        description: "Sorting criteria in the format: property,(asc|desc). Default\
+          \ sort order is ascending. Multiple sort criteria are supported."
+        required: false
+        schema:
+          type: array
+          default:
+          - "occurredAt,DESC"
+          items:
+            type: string
+      responses:
+        "200":
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageProcessActivity"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "404":
+          description: Not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /{municipalityId}/{namespace}/errands/{errandId}/permits/{permitId}:
     get:
       tags:
@@ -9020,11 +9297,10 @@ paths:
       summary: Renewal pre-fill from Lifecare
       description: Returns the household children from the applicant's most recent
         Lifecare calculation to pre-fill a financial assistance renewal. The applicant
-        is identified by partyId.
-        Only children are pre-filled — the applicant is the logged-in citizen and
-        the co-applicant comes from the portal. Best-effort — degrades to an empty
-        result (lifecareChecked=false) when the partyId cannot be resolved or Lifecare
-        is unreachable.
+        is identified by partyId. Only children are pre-filled — the applicant is
+        the logged-in citizen and the co-applicant comes from the portal. Best-effort
+        — degrades to an empty result (lifecareChecked=false) when the partyId cannot
+        be resolved or Lifecare is unreachable.
       operationId: prefill
       parameters:
       - name: municipalityId
@@ -9600,19 +9876,239 @@ components:
     Problem:
       type: object
       properties:
-        title:
-          type: string
-        detail:
-          type: string
         instance:
           type: string
           format: uri
         type:
           type: string
           format: uri
+        detail:
+          type: string
+        title:
+          type: string
         status:
           type: integer
           format: int32
+    ErrandProcessReport:
+      type: object
+      description: "What a process reports about itself: the state it is in, what\
+        \ it did and what it waits for"
+      properties:
+        processService:
+          type: string
+          description: The service running the process. Only pw-drakel is accepted
+          examples:
+          - pw-drakel
+          maxLength: 64
+          minLength: 0
+        processKey:
+          type: string
+          description: "The process model this instance runs, as the process engine\
+            \ names it"
+          examples:
+          - rakel-ekonomiskt-bistand
+          maxLength: 128
+          minLength: 0
+        processInstanceId:
+          type: string
+          description: "Id of the process instance. Normally left out: the path carries\
+            \ it, and a different one here is refused"
+          examples:
+          - 8f1c2b6e-1f4a-4d61-9a0e-2b7c1f0a5e33
+          maxLength: 64
+          minLength: 0
+          pattern: \S+
+        processStatus:
+          type: string
+          description: The state the process is in
+          enum:
+          - RUNNING
+          - WAITING
+          - RETRYING
+          - COMPLETED
+          - FAILED
+          examples:
+          - RUNNING
+        currentActivityId:
+          type: string
+          description: "Identifier of the activity the process is at, as the process\
+            \ model names it"
+          examples:
+          - investigation_phase
+          maxLength: 255
+          minLength: 0
+        currentActivityName:
+          type: string
+          description: Display name of the activity the process is at
+          examples:
+          - Utredning
+          maxLength: 255
+          minLength: 0
+        externalTaskId:
+          type: string
+          description: The external task the report was made from. With the activity
+            ids it keeps a replayed report from adding duplicate activities
+          examples:
+          - a91c7f30-4d2b-11f0-9e21-0242ac120004
+          maxLength: 64
+          minLength: 0
+        errandVersion:
+          type: integer
+          format: int64
+          description: The version of the errand the work step read. Accepted but
+            not checked
+          examples:
+          - 7
+        started:
+          type: string
+          format: date-time
+          description: When the process started. A later report that leaves it out
+            does not clear it
+          examples:
+          - 2026-09-14T08:55:11.004+02:00
+        error:
+          $ref: "#/components/schemas/ProcessError"
+          description: Why the process failed or is retrying
+        activities:
+          type: array
+          description: "What the process did, appended to the process activity log\
+            \ of the errand"
+          items:
+            $ref: "#/components/schemas/ProcessActivity"
+          maxItems: 100
+          minItems: 0
+        awaitingSignals:
+          type: array
+          description: The signals a caseworker can send right now. Replaces what
+            the previous report said; left out or empty means none
+          items:
+            $ref: "#/components/schemas/ProcessSignal"
+          maxItems: 50
+          minItems: 0
+      required:
+      - processKey
+      - processService
+    ProcessActivity:
+      type: object
+      description: An entry in the process activity log of an errand
+      properties:
+        id:
+          type: string
+          description: Unique id of the entry
+          examples:
+          - e1ec7cf3-1c85-4f0a-9dbc-6e3f3d3d0a41
+          readOnly: true
+        processInstanceId:
+          type: string
+          description: The process instance the entry belongs to
+          examples:
+          - 8f1c2b6e-1f4a-4d61-9a0e-2b7c1f0a5e33
+          readOnly: true
+        activityType:
+          type: string
+          description: Kind of entry. A free string that this service stores without
+            interpreting it
+          examples:
+          - PHASE
+          maxLength: 64
+          minLength: 0
+        activityId:
+          type: string
+          description: Identifier of the activity in the process model
+          examples:
+          - review_phase
+          maxLength: 255
+          minLength: 0
+        activityName:
+          type: string
+          description: Display name of the activity
+          examples:
+          - Granskning
+          maxLength: 255
+          minLength: 0
+        severity:
+          type: string
+          description: Severity of the entry. Defaults to INFO
+          enum:
+          - INFO
+          - WARN
+          - ERROR
+          examples:
+          - INFO
+        message:
+          type: string
+          description: Free text describing what happened. Must not carry personal
+            data
+          examples:
+          - Granskning påbörjad
+          maxLength: 2048
+          minLength: 0
+        errorCode:
+          type: string
+          description: "Error code, set for entries reporting a failure"
+          examples:
+          - INCIDENT
+          maxLength: 64
+          minLength: 0
+        occurredAt:
+          type: string
+          format: date-time
+          description: "When the entry happened, read from the clock of the process"
+          examples:
+          - 2026-09-14T09:02:44.910+02:00
+        created:
+          type: string
+          format: date-time
+          description: "When the entry was stored, read from the clock of this service"
+          examples:
+          - 2026-09-14T09:02:45.121+02:00
+          readOnly: true
+      required:
+      - activityType
+      - occurredAt
+    ProcessError:
+      type: object
+      description: "Why a process failed or is retrying, as the process describes\
+        \ it"
+      properties:
+        code:
+          type: string
+          description: Error code as reported by the process. Not interpreted by this
+            service
+          examples:
+          - INCIDENT
+          maxLength: 64
+          minLength: 0
+        message:
+          type: string
+          description: Human readable explanation of the failure. Must not carry personal
+            data
+          examples:
+          - Timeout against Lifecare after 30 s
+          maxLength: 2048
+          minLength: 0
+    ProcessSignal:
+      type: object
+      description: "A signal the process waits for from a caseworker: a gate it can\
+        \ be stepped past by hand"
+      properties:
+        name:
+          type: string
+          description: "The message name of the signal in the process model, exactly\
+            \ as given, case included"
+          examples:
+          - granskning-godkand
+          maxLength: 128
+          minLength: 0
+        label:
+          type: string
+          description: "Display text for the choice, taken from the process model"
+          examples:
+          - Godkänn granskning
+          maxLength: 255
+          minLength: 0
+      required:
+      - name
     ConstraintViolationProblem:
       type: object
       properties:
@@ -9628,11 +10124,11 @@ components:
             $ref: "#/components/schemas/Violation"
         title:
           type: string
-        detail:
-          type: string
         instance:
           type: string
           format: uri
+        detail:
+          type: string
     Violation:
       type: object
       properties:
@@ -9640,6 +10136,88 @@ components:
           type: string
         message:
           type: string
+    ErrandProcess:
+      type: object
+      description: "A process attached to an errand, and its state"
+      properties:
+        id:
+          type: string
+          description: Unique id of the process row
+          examples:
+          - 1f0e4c21-4ba9-4f39-8a3b-9a6a1a9d1b77
+        processService:
+          type: string
+          description: The service running the process
+          examples:
+          - pw-drakel
+        processKey:
+          type: string
+          description: "The process model this instance runs, as the process engine\
+            \ names it"
+          examples:
+          - rakel-ekonomiskt-bistand
+        processInstanceId:
+          type: string
+          description: Id of the process instance in the process engine
+          examples:
+          - 8f1c2b6e-1f4a-4d61-9a0e-2b7c1f0a5e33
+        processStatus:
+          type: string
+          description: The state the process is in
+          enum:
+          - RUNNING
+          - WAITING
+          - RETRYING
+          - COMPLETED
+          - FAILED
+          examples:
+          - RUNNING
+        currentActivityId:
+          type: string
+          description: "Identifier of the activity the process is at, as the process\
+            \ model names it"
+          examples:
+          - investigation_phase
+        currentActivityName:
+          type: string
+          description: Display name of the activity the process is at
+          examples:
+          - Utredning
+        started:
+          type: string
+          format: date-time
+          description: When the process started
+          examples:
+          - 2026-09-14T08:55:11.004+02:00
+        ended:
+          type: string
+          format: date-time
+          description: When the process reached COMPLETED or FAILED. Cleared again
+            if the instance comes back to life
+          examples:
+          - 2026-09-20T14:03:11.882+02:00
+        error:
+          $ref: "#/components/schemas/ProcessError"
+          description: Why the process failed or is retrying
+        awaitingSignals:
+          type: array
+          description: "The signals a caseworker can send right now through POST .../processes/{processInstanceId}/signals.\
+            \ Empty when the process waits for no person, and always empty for a process\
+            \ that has completed."
+          items:
+            $ref: "#/components/schemas/ProcessSignal"
+        created:
+          type: string
+          format: date-time
+          description: When the process was first reported on the errand
+          examples:
+          - 2026-09-14T08:55:11.121+02:00
+        modified:
+          type: string
+          format: date-time
+          description: When the state of the process was last updated
+          examples:
+          - 2026-09-14T09:02:45.004+02:00
     LifecareReminderRequest:
       type: object
       description: "A bevakning as the caseworker fills it in, new or changed. It\
@@ -11044,27 +11622,20 @@ components:
           minLength: 0
       required:
       - responseText
-    ProcessMessageRequest:
+    ProcessSignalRequest:
       type: object
-      description: "Request body for correlating a BPMN message to the process instance\
-        \ currently running for an errand. The errand id is used as the process business\
-        \ key, so the message is delivered to that specific process. Use this whenever\
-        \ something outside the process (a caseworker action, an external event, an\
-        \ admin override) needs to resume or interact with a running process instance."
+      description: A request to step a process past a gate it waits at
       properties:
-        messageName:
+        signal:
           type: string
-          description: "BPMN message name, matching the `name` attribute on the `<bpmn:message>`\
-            \ element the receive task references"
+          description: "The name of the signal to send. Has to be one of awaitingSignals\
+            \ on the process right now, exactly as given there"
           examples:
-          - PaymentDecisionReceived
-          minLength: 1
-        variables:
-          type: object
-          additionalProperties: {}
-          description: Process variables to set when correlating the message
+          - granskning-godkand
+          maxLength: 128
+          minLength: 0
       required:
-      - messageName
+      - signal
     Permit:
       type: object
       description: "An issued permit with a validity period, conditions and status."
@@ -12367,8 +12938,8 @@ components:
       - communication
     FinalizeResponse:
       type: object
-      description: "The receipt of a finalize — decision id, process correlation and\
-        \ the communication channels to act on."
+      description: The receipt of a finalize — decision id and the communication channels
+        to act on.
       properties:
         decisionId:
           type: string
@@ -13861,6 +14432,65 @@ components:
         changedAt:
           type: string
           format: date-time
+    PageProcessActivity:
+      type: object
+      properties:
+        totalPages:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        size:
+          type: integer
+          format: int32
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProcessActivity"
+        number:
+          type: integer
+          format: int32
+        sort:
+          $ref: "#/components/schemas/SortObject"
+        pageable:
+          $ref: "#/components/schemas/PageableObject"
+        numberOfElements:
+          type: integer
+          format: int32
+        first:
+          type: boolean
+        last:
+          type: boolean
+        empty:
+          type: boolean
+    PageableObject:
+      type: object
+      properties:
+        offset:
+          type: integer
+          format: int64
+        paged:
+          type: boolean
+        pageNumber:
+          type: integer
+          format: int32
+        pageSize:
+          type: integer
+          format: int32
+        sort:
+          $ref: "#/components/schemas/SortObject"
+        unpaged:
+          type: boolean
+    SortObject:
+      type: object
+      properties:
+        empty:
+          type: boolean
+        sorted:
+          type: boolean
+        unsorted:
+          type: boolean
     NoteCount:
       type: object
       description: The number of notes on the errand
