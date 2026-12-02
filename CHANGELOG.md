@@ -4,6 +4,7 @@ Every change to the service, newest date first. One short line per change.
 
 ## 2026-12-01
 
+- Add a todo item on where the process's Lifecare steps should live.
 - Log the FamilyCare access of the actualisation, prepare and payment-status process steps on the errand.
 - Add a process retry endpoint that lets a caseworker ask pw-drakel to retry the step an errand's process stands on.
 - Refuse a status change the errand type does not allow with 409, and allow a financial assistance errand to be withdrawn while under review, awaiting a decision or granted.
