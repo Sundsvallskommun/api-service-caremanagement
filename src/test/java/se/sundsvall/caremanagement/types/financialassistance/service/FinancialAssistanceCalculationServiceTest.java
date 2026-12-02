@@ -49,6 +49,8 @@ import se.sundsvall.caremanagement.types.financialassistance.integration.db.mode
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FaNormIncomeEntity;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FaNormPersonEntity;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
+import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareAccessRecorder;
+import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.SurplusCalculationRemover;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
@@ -137,6 +139,9 @@ class FinancialAssistanceCalculationServiceTest {
 	@Mock
 	private SurplusCalculationRemover surplusRemoverMock;
 
+	@Mock
+	private LifecareAccessRecorder accessRecorderMock;
+
 	@InjectMocks
 	private FinancialAssistanceCalculationService service;
 
@@ -192,7 +197,7 @@ class FinancialAssistanceCalculationServiceTest {
 		verify(warningServiceMock).reconcileSsbtekReadFailure(ERRAND_ID, true);
 		verify(warningServiceMock, never()).reconcileCalculationWarnings(any(), any(), any(), any(), any(), any(), any());
 		verify(warningServiceMock, never()).reconcileRuleWarnings(any(), any(), any(), any(), any(), any());
-		verifyNoInteractions(draftServiceMock, calculationFeederMock, decisionServiceMock, paymentWarningServiceMock, incomeChangeFeederMock);
+		verifyNoInteractions(draftServiceMock, calculationFeederMock, decisionServiceMock, paymentWarningServiceMock, incomeChangeFeederMock, accessRecorderMock);
 		final var patchCaptor = ArgumentCaptor.forClass(PatchErrand.class);
 		verify(errandServiceMock).updateErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), patchCaptor.capture());
 		assertThat(patchCaptor.getValue().getStatus()).isEqualTo("SUPPLEMENT_REQUESTED");
@@ -435,6 +440,8 @@ class FinancialAssistanceCalculationServiceTest {
 		assertThat(response.isInformationComplete()).isFalse();
 		verify(repositoryMock).linkLifecareCalculationIfAbsent(ERRAND_ID, 779);
 		assertThat(errand.getLifecareCalculationId()).isEqualTo(779);
+		verify(accessRecorderMock).read(LIFECARE_ERRAND, "CALCULATION", "Läste föregående normberäkning och hushåll i Lifecare för beredningen");
+		verify(accessRecorderMock).written(LIFECARE_ERRAND, "CREATE", "CALCULATION", "Skapade förslaget på normberäkning i Lifecare", "779");
 	}
 
 	/**
@@ -547,6 +554,7 @@ class FinancialAssistanceCalculationServiceTest {
 
 	private static final String INCOME_CHANGE_TEXT = "Bostadsbidrag: 1000 kr i föregående normberäkning → 1250 kr nu";
 	private static final String PROCESS_RULE_TEXT = "Studiehjälp utbetalades i juni men utbetalning saknas i september – kontrollera om ungdom ska ha studiehjälp";
+	private static final LifecareErrand LIFECARE_ERRAND = LifecareErrand.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
 	/** This month's transfer against the previous normberäkning yields one INCOME_CHANGE text. */
 	private void incomeChange(final YearMonth month, final String classifiedIncomes) {
@@ -824,6 +832,7 @@ class FinancialAssistanceCalculationServiceTest {
 
 		verify(surplusRemoverMock).remove(778);
 		assertThat(errand.getLifecareCalculationId()).isNull();
+		verify(accessRecorderMock).written(LIFECARE_ERRAND, "DELETE", "CALCULATION", "Tog bort en överflödig normberäkning i Lifecare", "778");
 		verifyNoInteractions(calculationSyncServiceMock);
 		verify(repositoryMock).save(errand);
 	}

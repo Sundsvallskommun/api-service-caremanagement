@@ -56,6 +56,7 @@ class FinancialAssistanceLifecareCalculationIT extends AbstractAppTest {
 	private static final String ERRAND_PATH = PATH + "/" + ERRAND_ID;
 	private static final String SENT_BY = "X-Sent-By";
 	private static final String CASEWORKER = "joe01doe; type=adAccount";
+	private static final String PROCESS_ENGINE = "pw-drakel; type=processEngine";
 	private static final String PREPARE_REQUEST = """
 		{
 			"errandId": "%s",
@@ -129,6 +130,7 @@ class FinancialAssistanceLifecareCalculationIT extends AbstractAppTest {
 		setupCall()
 			.withServicePath(PATH + "/payment-status")
 			.withHttpMethod(POST)
+			.withHeader(SENT_BY, PROCESS_ENGINE)
 			.withRequest(REQUEST_FILE)
 			.withExpectedResponseStatus(OK)
 			.withExpectedResponse(RESPONSE_FILE)
@@ -168,6 +170,7 @@ class FinancialAssistanceLifecareCalculationIT extends AbstractAppTest {
 		setupCall()
 			.withServicePath(PATH + "/calculation/prepare")
 			.withHttpMethod(POST)
+			.withHeader(SENT_BY, PROCESS_ENGINE)
 			.withRequest(PREPARE_REQUEST)
 			.withExpectedResponseStatus(OK)
 			.sendRequest();

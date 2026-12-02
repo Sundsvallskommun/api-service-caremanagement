@@ -22,6 +22,7 @@ import se.sundsvall.caremanagement.core.api.model.PatchErrand;
 import se.sundsvall.caremanagement.core.service.ErrandService;
 import se.sundsvall.caremanagement.decisions.api.model.Decision;
 import se.sundsvall.caremanagement.decisions.service.DecisionService;
+import se.sundsvall.caremanagement.eventlog.spi.LifecareAccessEntry;
 import se.sundsvall.caremanagement.lifecare.service.CalculationService;
 import se.sundsvall.caremanagement.lifecare.service.LifecareCaseService;
 import se.sundsvall.caremanagement.lifecare.service.model.CalculationHeader;
@@ -35,6 +36,8 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.NormHeade
 import se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceLabels;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
+import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareAccessRecorder;
+import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.SurplusCalculationRemover;
 import se.sundsvall.caremanagement.types.financialassistance.service.mapper.CalculationDraftMapper;
 import se.sundsvall.caremanagement.types.financialassistance.service.model.DraftChanges;
@@ -72,6 +75,8 @@ public class FinancialAssistanceCalculationService {
 	private static final String CREATED_BY = "drakel";
 	private static final String VALUE_REVIEW_REQUIRED = "REVIEW_REQUIRED";
 	private static final String VALUE_OK = "OK";
+	static final String TARGET_CALCULATION = "CALCULATION";
+	static final String READ_FOR_PREPARE = "Läste föregående normberäkning och hushåll i Lifecare för beredningen";
 
 	private final ErrandService errandService;
 	private final FinancialAssistanceRepository financialAssistanceRepository;
@@ -92,13 +97,14 @@ public class FinancialAssistanceCalculationService {
 	private final CalculationSyncService calculationSyncService;
 	private final EndedErrandGate endedErrandGate;
 	private final SurplusCalculationRemover surplusRemover;
+	private final LifecareAccessRecorder accessRecorder;
 
 	FinancialAssistanceCalculationService(final ErrandService errandService, final FinancialAssistanceRepository financialAssistanceRepository, final CalculationService calculationService,
 		final LifecareCaseService lifecareCaseService, final CitizenService citizenService, final DecisionService decisionService, final WarningService warningService,
 		final DraftService draftService, final CalculationFeeder calculationFeeder, final ApplicationRuleFeeder applicationRuleFeeder, final PeriodRuleFeeder periodRuleFeeder,
 		final IncomeChangeFeeder incomeChangeFeeder, final LateTransferFeeder lateTransferFeeder, final UntransferableIncomeFeeder untransferableIncomeFeeder,
 		final PaymentWarningService paymentWarningService, final LifecareServiceIdService lifecareServiceIdService, final CalculationSyncService calculationSyncService,
-		final EndedErrandGate endedErrandGate, final SurplusCalculationRemover surplusRemover) {
+		final EndedErrandGate endedErrandGate, final SurplusCalculationRemover surplusRemover, final LifecareAccessRecorder accessRecorder) {
 		this.errandService = errandService;
 		this.financialAssistanceRepository = financialAssistanceRepository;
 		this.calculationService = calculationService;
@@ -118,6 +124,7 @@ public class FinancialAssistanceCalculationService {
 		this.calculationSyncService = calculationSyncService;
 		this.endedErrandGate = endedErrandGate;
 		this.surplusRemover = surplusRemover;
+		this.accessRecorder = accessRecorder;
 	}
 
 	/**
@@ -181,6 +188,7 @@ public class FinancialAssistanceCalculationService {
 		final var rules = ruleWarnings(municipalityId, input, previous, request.getChangeWarnings());
 		final var incomeChanges = incomeChanges(municipalityId, input);
 		final var response = completeness(municipalityId, request, input, incomeChanges);
+		accessRecorder.read(toLifecareErrand(municipalityId, input), TARGET_CALCULATION, READ_FOR_PREPARE);
 
 		// An income change we could not check must not be written into the once-only recommendation as "no change"; the
 		// next run that can read the previous normberäkning records it instead.
@@ -529,6 +537,8 @@ public class FinancialAssistanceCalculationService {
 				sanitizeForLogging(input.errandId()), e.getClass().getSimpleName());
 			return;
 		}
+		accessRecorder.written(toLifecareErrand(municipalityId, input), LifecareAccessEntry.CREATE, TARGET_CALCULATION, "Skapade förslaget på normberäkning i Lifecare",
+			String.valueOf(calculationId));
 		if (financialAssistanceRepository.linkLifecareCalculationIfAbsent(input.errandId(), calculationId) == 1) {
 			// Keep the loaded entity in step with the row, so nothing later in this run treats the errand as unlinked.
 			input.errand().setLifecareCalculationId(calculationId);
@@ -538,12 +548,18 @@ public class FinancialAssistanceCalculationService {
 			return;
 		}
 		if (surplusRemover.remove(calculationId)) {
+			accessRecorder.written(toLifecareErrand(municipalityId, input), LifecareAccessEntry.DELETE, TARGET_CALCULATION, "Tog bort en överflödig normberäkning i Lifecare",
+				String.valueOf(calculationId));
 			LOG.info("Errand {} got a normberäkning linked while the prepare step created Lifecare calculation {}; that calculation was removed",
 				sanitizeForLogging(input.errandId()), calculationId);
 			return;
 		}
 		LOG.warn("Errand {} got a normberäkning linked while the prepare step created Lifecare calculation {}; that calculation is left unlinked",
 			sanitizeForLogging(input.errandId()), calculationId);
+	}
+
+	private static LifecareErrand toLifecareErrand(final String municipalityId, final PrepareInput input) {
+		return LifecareErrand.create(municipalityId, input.namespace(), input.errandId());
 	}
 
 	/** The draft's effective rows (live, not soft-deleted), posted to Lifecare FamilyCare. Returns the calculation id. */
