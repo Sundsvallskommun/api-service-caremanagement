@@ -5,7 +5,6 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import se.sundsvall.caremanagement.eventlog.spi.LifecareAccessEntry;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
 import se.sundsvall.caremanagement.lifecare.service.LifecareCaseHistoryService;
 import se.sundsvall.caremanagement.lifecare.service.model.DocumentView;
@@ -70,8 +69,6 @@ public class LifecareRecordService {
 	/** The document kinds Lifecare prints through a print template rather than holding a file for. */
 	static final List<String> PRINTED_KINDS = List.of("Regular", "Form");
 
-	static final String TARGET_ALL = "JOURNAL_AND_DOCUMENTS";
-
 	static final String NOT_THE_CLIENTS = "The record is not in the applicant's Lifecare record";
 	static final String FINALISED = "The record is finalised in Lifecare and can no longer be edited";
 	static final String UNKNOWN_NOTE_TYPE = "Anteckningstypen finns inte i Lifecare";
@@ -82,26 +79,22 @@ public class LifecareRecordService {
 
 	private static final Logger LOG = LoggerFactory.getLogger(LifecareRecordService.class);
 
-	/** The resource read for edit and the log wording for one kind of record. */
-	private record Kind(String category, String editPath, String readDescription, String updateDescription, String bodiesDescription) {
+	/** The category and the resource read for edit of one kind of record. */
+	private record Kind(String category, String editPath) {
 	}
 
-	private static final Kind NOTE = new Kind(JOURNAL_NOTE, PATH_READ_NOTE_FOR_EDIT, "Läste en journalanteckning i Lifecare",
-		"Ändrade en journalanteckning i Lifecare", "Läste journalanteckningarnas innehåll i Lifecare");
-	private static final Kind DOC = new Kind(DOCUMENT, PATH_READ_DOCUMENT_FOR_EDIT, "Läste ett dokument i Lifecare",
-		"Ändrade ett dokument i Lifecare", "Läste dokumentens innehåll i Lifecare");
+	private static final Kind NOTE = new Kind(JOURNAL_NOTE, PATH_READ_NOTE_FOR_EDIT);
+	private static final Kind DOC = new Kind(DOCUMENT, PATH_READ_DOCUMENT_FOR_EDIT);
 
 	private final ProfessionalWebClient client;
 	private final LifecareErrandService errandService;
-	private final LifecareAccessRecorder recorder;
 	private final LifecareCaseHistoryService caseHistoryService;
 	private final LifecareRecordFilter recordFilter;
 
-	LifecareRecordService(final ProfessionalWebClient client, final LifecareErrandService errandService, final LifecareAccessRecorder recorder,
+	LifecareRecordService(final ProfessionalWebClient client, final LifecareErrandService errandService,
 		final LifecareCaseHistoryService caseHistoryService, final LifecareRecordFilter recordFilter) {
 		this.client = client;
 		this.errandService = errandService;
-		this.recorder = recorder;
 		this.caseHistoryService = caseHistoryService;
 		this.recordFilter = recordFilter;
 	}
@@ -116,9 +109,7 @@ public class LifecareRecordService {
 	 */
 	public LifecareRecords list(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		final var records = toRecords(readList(errand));
-		recorder.read(errand, TARGET_ALL, "Läste journalanteckningar och dokument i Lifecare");
-		return records;
+		return toRecords(readList(errand));
 	}
 
 	/**
@@ -181,7 +172,6 @@ public class LifecareRecordService {
 		} else {
 			pdf = storedDocumentPdf(municipalityId, errand, row);
 		}
-		recorder.read(errand, DOCUMENT, "Hämtade ett dokument som PDF ur Lifecare", String.valueOf(id));
 		return pdf;
 	}
 
@@ -196,8 +186,7 @@ public class LifecareRecordService {
 	}
 
 	/**
-	 * The note types a new journalanteckning on the errand's insats can have. The read is logged on the errand and is not
-	 * served when it cannot be.
+	 * The note types a new journalanteckning on the errand's insats can have.
 	 *
 	 * @param  municipalityId the municipality
 	 * @param  namespace      the namespace
@@ -206,15 +195,11 @@ public class LifecareRecordService {
 	 */
 	public List<LifecareNoteType> journalNoteTypes(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		final var noteTypes = toNoteTypes(client.readJournalNoteProposal(errand.errandId(), errand.requireServiceId()));
-		// Lifecare answers with a blank note on the applicant's insats, so this is a read of the errand, not a catalogue.
-		recorder.read(errand, JOURNAL_NOTE, "Läste underlag för en ny journalanteckning i Lifecare");
-		return noteTypes;
+		return toNoteTypes(client.readJournalNoteProposal(errand.errandId(), errand.requireServiceId()));
 	}
 
 	/**
-	 * The document types a new document on the errand's insats can have. The read is logged on the errand and is not
-	 * served when it cannot be.
+	 * The document types a new document on the errand's insats can have.
 	 *
 	 * @param  municipalityId the municipality
 	 * @param  namespace      the namespace
@@ -223,10 +208,7 @@ public class LifecareRecordService {
 	 */
 	public List<LifecareDocumentType> documentTypes(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		final var documentTypes = toDocumentTypes(client.readDocumentProposal(errand.errandId(), errand.requireServiceId()));
-		// As for the note types: the answer is a blank document on the applicant's insats.
-		recorder.read(errand, DOCUMENT, "Läste underlag för ett nytt dokument i Lifecare");
-		return documentTypes;
+		return toDocumentTypes(client.readDocumentProposal(errand.errandId(), errand.requireServiceId()));
 	}
 
 	/**
@@ -250,9 +232,7 @@ public class LifecareRecordService {
 
 		final var created = client.createJournalNote(errand.errandId(),
 			toJournalNoteBody(requireObject(proposal.path("documentJournalNote"), PATH_NOTE_PROPOSAL), noteType, request));
-		final var journalNote = toRecord(created, JOURNAL_NOTE);
-		recorder.written(errand, LifecareAccessEntry.CREATE, JOURNAL_NOTE, "Skrev en journalanteckning i Lifecare", journalNote.getId());
-		return journalNote;
+		return toRecord(created, JOURNAL_NOTE);
 	}
 
 	/**
@@ -276,23 +256,18 @@ public class LifecareRecordService {
 
 		final var created = client.createDocument(errand.errandId(),
 			toDocumentBody(requireObject(proposal.path("document"), PATH_DOCUMENT_PROPOSAL), documentType, request));
-		final var document = toRecord(created, DOCUMENT);
-		recorder.written(errand, LifecareAccessEntry.CREATE, DOCUMENT, "Skrev ett dokument i Lifecare", document.getId());
-		return document;
+		return toRecord(created, DOCUMENT);
 	}
 
 	/**
 	 * Each body is read on its own, in view mode (a bulk read must not look like the records were opened for editing). A
-	 * body Lifecare will not hand over is left out rather than failing the rest; the reads land in the access log as one
-	 * row.
+	 * body Lifecare will not hand over is left out rather than failing the rest.
 	 */
 	private List<LifecareRecordBody> bodies(final String municipalityId, final String namespace, final String errandId, final Kind kind) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		final var bodies = textRecordIds(readList(errand), kind.category()).stream()
+		return textRecordIds(readList(errand), kind.category()).stream()
 			.map(id -> readBody(errand.errandId(), kind, id))
 			.toList();
-		recorder.read(errand, TARGET_ALL, kind.bodiesDescription());
-		return bodies;
 	}
 
 	private LifecareRecordBody readBody(final String errandId, final Kind kind, final String id) {
@@ -312,9 +287,7 @@ public class LifecareRecordService {
 	private LifecareRecordContent read(final String municipalityId, final String namespace, final String errandId, final int id, final Kind kind) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		assertTheClients(errand, id, kind);
-		final var content = toRecordContent(readEditable(errand.errandId(), kind, id), kind.category());
-		recorder.read(errand, kind.category(), kind.readDescription(), String.valueOf(id));
-		return content;
+		return toRecordContent(readEditable(errand.errandId(), kind, id), kind.category());
 	}
 
 	/**
@@ -332,7 +305,6 @@ public class LifecareRecordService {
 		}
 		final var updated = applyRecordEdit(editable, edit);
 		save(errand.errandId(), kind, id, updated);
-		recorder.written(errand, LifecareAccessEntry.UPDATE, kind.category(), kind.updateDescription(), String.valueOf(id));
 		return toRecordContent(updated, kind.category());
 	}
 

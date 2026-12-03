@@ -51,7 +51,10 @@ decoder. The url, client id, client secret and token uri have no defaults. The a
 
 ## Headers
 
-The integrator logs who read or changed which Lifecare object, and refuses a call without `X-Sent-By` with 400.
+The integrator logs who read or changed which Lifecare object, and refuses a call without `X-Sent-By` with 400. A read
+it cannot log is refused with 503, which careM passes on as 502 like any other integrator failure. This log is the only
+one of careM's Lifecare accesses, and careM does not read it, see
+[adr/0002](../adr/0002-lifecare-access-logged-by-integrator.md).
 
 - `X-Sent-By`: a parameter on each method of both clients, filled in by `IntegratorSender` when
   `LifecareIntegratorIntegration` and `ProfessionalWebClient` call them. On a request thread dept44's own Feign

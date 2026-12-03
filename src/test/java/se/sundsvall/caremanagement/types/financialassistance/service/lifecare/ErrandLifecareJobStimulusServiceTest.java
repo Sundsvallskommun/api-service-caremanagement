@@ -20,7 +20,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,8 +38,6 @@ class ErrandLifecareJobStimulusServiceTest {
 
 	@Mock
 	private LifecareErrandService errandService;
-	@Mock
-	private LifecareAccessRecorder accessRecorder;
 	@Mock
 	private ProfessionalWebClient client;
 
@@ -63,16 +60,6 @@ class ErrandLifecareJobStimulusServiceTest {
 		final var periods = service.periods(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
 		assertThat(periods).hasSize(3).first().isEqualTo(new LifecareJobStimulusPeriod(101, "APPLICANT", "2021-01-01", "2021-12-31"));
-		verify(accessRecorder).read(ERRAND, "JOB_STIMULUS", "Läste jobbstimulans i Lifecare");
-	}
-
-	@Test
-	void periodsAreNotServedWhenTheReadCannotBeLogged() {
-		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
-		doThrow(new IllegalStateException("log down")).when(accessRecorder).read(any(), anyString(), anyString());
-
-		assertThatThrownBy(() -> service.periods(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
 	}
 
 	@Test
@@ -89,20 +76,6 @@ class ErrandLifecareJobStimulusServiceTest {
 		final var sent = bodyCaptor.getValue().get("applicant").get("periods");
 		assertThat(sent.values()).extracting(period -> period.get("fromDate").asString()).containsExactly("2021-01-01", "2022-07-08", "2026-01-01", "2028-01-15");
 		assertThat(sent.get(3).get("toDate").asString()).isEqualTo("2030-01-14");
-		verify(accessRecorder).read(ERRAND, "JOB_STIMULUS", "Läste jobbstimulans i Lifecare");
-		verify(accessRecorder).written(ERRAND, "CREATE", "JOB_STIMULUS", "Lade till en jobbstimulansperiod i Lifecare (2028-01-15 – 2030-01-14)", null);
-	}
-
-	@Test
-	void addPeriodWritesNothingWhenTheReadCannotBeLogged() {
-		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
-		doThrow(new IllegalStateException("log down")).when(accessRecorder).read(any(), anyString(), anyString());
-		final var request = new LifecareJobStimulusPeriodRequest("2028-01-15", "2028-12-31", null);
-
-		assertThatThrownBy(() -> service.addPeriod(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request))
-			.isInstanceOf(IllegalStateException.class);
-		verify(client, never()).saveJobStimulus(eq(ERRAND_ID), any());
 	}
 
 	@Test
@@ -129,7 +102,6 @@ class ErrandLifecareJobStimulusServiceTest {
 		verify(client).saveJobStimulus(eq(ERRAND_ID), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().get("coApplicant").get("periods").values()).extracting(period -> period.get("fromDate").asString()).containsExactly("2026-09-01");
 		assertThat(bodyCaptor.getValue().get("applicant").get("periods").size()).isEqualTo(3);
-		verify(accessRecorder).written(ERRAND, "CREATE", "JOB_STIMULUS", "Lade till en jobbstimulansperiod för medsökanden i Lifecare (2026-09-01 – 2028-08-31)", null);
 	}
 
 	@Test
@@ -165,19 +137,6 @@ class ErrandLifecareJobStimulusServiceTest {
 		verify(client).saveJobStimulus(eq(ERRAND_ID), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().get("applicant").get("periods").values()).extracting(period -> period.get("fromDate").asString())
 			.containsExactly("2021-01-01", "2026-01-01");
-		verify(accessRecorder).read(ERRAND, "JOB_STIMULUS", "Läste jobbstimulans i Lifecare");
-		verify(accessRecorder).written(ERRAND, "DELETE", "JOB_STIMULUS", "Tog bort en jobbstimulansperiod i Lifecare (2022-07-08 – 2023-07-07)", "102");
-	}
-
-	@Test
-	void removePeriodWithoutEndIsLoggedAsOpenEnded() {
-		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT.replace("\"toDate\": \"2023-07-07\"", "\"toDate\": \"\"")));
-		when(client.saveJobStimulus(eq(ERRAND_ID), any())).thenReturn(MissingNode.getInstance());
-
-		assertThat(service.removePeriod(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 102)).isEmpty();
-
-		verify(accessRecorder).written(ERRAND, "DELETE", "JOB_STIMULUS", "Tog bort en jobbstimulansperiod i Lifecare (2022-07-08 – tills vidare)", "102");
 	}
 
 	@Test
@@ -190,18 +149,6 @@ class ErrandLifecareJobStimulusServiceTest {
 				assertThat(problem.getStatus()).isEqualTo(NOT_FOUND);
 				assertThat(problem.getDetail()).contains("Läs om listan");
 			});
-		verify(accessRecorder).read(ERRAND, "JOB_STIMULUS", "Läste jobbstimulans i Lifecare");
-		verify(client, never()).saveJobStimulus(eq(ERRAND_ID), any());
-		verify(accessRecorder, never()).written(any(), anyString(), anyString(), anyString(), any());
-	}
-
-	@Test
-	void removePeriodWritesNothingWhenTheReadCannotBeLogged() {
-		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
-		doThrow(new IllegalStateException("log down")).when(accessRecorder).read(any(), anyString(), anyString());
-
-		assertThatThrownBy(() -> service.removePeriod(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 102)).isInstanceOf(IllegalStateException.class);
 		verify(client, never()).saveJobStimulus(eq(ERRAND_ID), any());
 	}
 
@@ -217,7 +164,6 @@ class ErrandLifecareJobStimulusServiceTest {
 		verify(client).saveJobStimulus(eq(ERRAND_ID), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().get("coApplicant").get("periods").isEmpty()).isTrue();
 		assertThat(bodyCaptor.getValue().get("applicant").get("periods").size()).isEqualTo(3);
-		verify(accessRecorder).written(ERRAND, "DELETE", "JOB_STIMULUS", "Tog bort en jobbstimulansperiod för medsökanden i Lifecare (2026-09-01 – 2028-08-31)", "115");
 	}
 
 	@Test
@@ -228,6 +174,5 @@ class ErrandLifecareJobStimulusServiceTest {
 
 		assertThatThrownBy(() -> service.removePeriod(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 102))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY));
-		verify(accessRecorder, never()).written(any(), anyString(), anyString(), anyString(), any());
 	}
 }

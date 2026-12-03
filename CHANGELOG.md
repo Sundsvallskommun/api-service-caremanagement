@@ -4,6 +4,7 @@ Every change to the service, newest date first. One short line per change.
 
 ## 2026-12-03
 
+- Stop logging Lifecare accesses in the errand's event log, since lifecare-integrator logs each one itself.
 - Send X-Sent-By to lifecare-integrator as a parameter on each call instead of through an interceptor.
 - Send the errand id as X-Reference on lifecare-integrator's ProfessionalWeb calls made for an errand.
 - Send the errand id as X-Reference on lifecare-integrator's FamilyCare calls made for an errand.

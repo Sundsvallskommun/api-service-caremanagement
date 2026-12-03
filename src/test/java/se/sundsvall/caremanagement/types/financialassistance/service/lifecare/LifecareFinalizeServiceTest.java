@@ -25,7 +25,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -56,9 +55,6 @@ class LifecareFinalizeServiceTest {
 	private ProfessionalWebClient lifecareMock;
 
 	@Mock
-	private LifecareAccessRecorder accessRecorderMock;
-
-	@Mock
 	private FinancialAssistanceFinalizeService finalizeServiceMock;
 
 	@Captor
@@ -69,7 +65,7 @@ class LifecareFinalizeServiceTest {
 	@BeforeEach
 	void setUp() {
 		final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
-		service = new LifecareFinalizeService(errandServiceMock, lifecareMock, accessRecorderMock, finalizeServiceMock, validator);
+		service = new LifecareFinalizeService(errandServiceMock, lifecareMock, finalizeServiceMock, validator);
 	}
 
 	private static FinalizeRequest withoutDecision() {
@@ -89,12 +85,12 @@ class LifecareFinalizeServiceTest {
 		when(finalizeServiceMock.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request, DECIDED_BY)).thenReturn(response);
 
 		assertThat(service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request, DECIDED_BY)).isSameAs(response);
-		verifyNoInteractions(errandServiceMock, lifecareMock, accessRecorderMock);
+		verifyNoInteractions(errandServiceMock, lifecareMock);
 	}
 
 	@Test
 	void buildsTheDecisionFromTheLifecareBeslut() {
-		final var errand = linkedTo(98);
+		linkedTo(98);
 		when(lifecareMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
 		final var response = FinalizeResponse.create().withDecisionId("decision-1");
 		when(finalizeServiceMock.finalizeErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), requestCaptor.capture(), eq(DECIDED_BY))).thenReturn(response);
@@ -111,18 +107,6 @@ class LifecareFinalizeServiceTest {
 			.withDecisionMessage("<p>Beslut</p>"));
 		assertThat(request.getCommunication()).isEqualTo(COMMUNICATION);
 		assertThat(request.getHouseholdSizeChanged()).isTrue();
-		verify(accessRecorderMock).read(errand, "DECISION", "Läste beslutet i Lifecare", "98");
-	}
-
-	@Test
-	void finalizesNothingWhenTheReadOfTheBeslutCouldNotBeLogged() {
-		final var errand = linkedTo(98);
-		when(lifecareMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
-		doThrow(new IllegalStateException("log down")).when(accessRecorderMock).read(errand, "DECISION", "Läste beslutet i Lifecare", "98");
-		final var request = withoutDecision();
-
-		assertThatThrownBy(() -> service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request, DECIDED_BY)).isInstanceOf(IllegalStateException.class);
-		verifyNoInteractions(finalizeServiceMock);
 	}
 
 	@Test

@@ -64,7 +64,7 @@ class FinancialAssistanceLifecareReminderResource {
 
 	@GetMapping(produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "List the bevakningar on the errand's insats",
-		description = "The bevakningar on the errand's Lifecare insats (and on the beslut and aktualiseringar under it), read live from Lifecare, soonest first. The personnummer on the Lifecare rows is left out. The read is logged in the errand's access log.",
+		description = "The bevakningar on the errand's Lifecare insats (and on the beslut and aktualiseringar under it), read live from Lifecare, soonest first. The personnummer on the Lifecare rows is left out.",
 		responses = @ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true))
 	ResponseEntity<List<LifecareReminder>> listReminders(
 		@ValidMunicipalityId @PathVariable final String municipalityId,

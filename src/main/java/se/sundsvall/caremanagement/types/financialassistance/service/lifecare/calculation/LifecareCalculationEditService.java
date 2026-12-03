@@ -1,11 +1,9 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation;
 
 import org.springframework.stereotype.Service;
-import se.sundsvall.caremanagement.eventlog.spi.LifecareAccessEntry;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.NormberakningDraft;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.NormberakningTypes;
-import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareAccessRecorder;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import se.sundsvall.dept44.problem.Problem;
 import tools.jackson.databind.JsonNode;
@@ -44,14 +42,10 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.life
  * The errand's beräkning once it is saved in Lifecare, read and changed there directly: Lifecare owns it from then on.
  * Every change goes the way Lifecare's web app saves one: read for edit, change, have Lifecare place the members on
  * the norm and mark jobbstimulans, count the amounts that changed and the gemensamma kostnader, count jobbstimulans on
- * the incomes, then Calculation/Update. Reads and writes are logged on the errand.
+ * the incomes, then Calculation/Update.
  */
 @Service
 class LifecareCalculationEditService {
-
-	static final String TARGET = "CALCULATION";
-	static final String READ_UNDERLAG = "Läste beräkningsunderlag i Lifecare";
-	static final String READ_CALCULATION = "Läste normberäkningen i Lifecare";
 
 	private static final String CALCULATION = "calculation";
 	private static final String INCOME_TYPES = "incomeTypes";
@@ -60,12 +54,10 @@ class LifecareCalculationEditService {
 
 	private final LifecareCalculationClient calculationClient;
 	private final ProfessionalWebClient client;
-	private final LifecareAccessRecorder recorder;
 
-	LifecareCalculationEditService(final LifecareCalculationClient calculationClient, final ProfessionalWebClient client, final LifecareAccessRecorder recorder) {
+	LifecareCalculationEditService(final LifecareCalculationClient calculationClient, final ProfessionalWebClient client) {
 		this.calculationClient = calculationClient;
 		this.client = client;
-		this.recorder = recorder;
 	}
 
 	/**
@@ -78,7 +70,7 @@ class LifecareCalculationEditService {
 	}
 
 	/**
-	 * The saved beräkning in the tab's draft shape. The read is logged.
+	 * The saved beräkning in the tab's draft shape.
 	 *
 	 * @param  errand        the errand
 	 * @param  calculationId the linked beräkning
@@ -86,12 +78,11 @@ class LifecareCalculationEditService {
 	 */
 	NormberakningDraft readDraftView(final LifecareErrand errand, final int calculationId) {
 		final var forEdit = client.readCalculationForEdit(errand.errandId(), calculationId);
-		recorder.read(errand, TARGET, READ_CALCULATION, String.valueOf(calculationId));
 		return toLifecareDraftView(forEdit, applicationMonthOf(errand));
 	}
 
 	/**
-	 * Lifecare's own norms, income, utgift and levnadskostnad types for the beräkning. The read is logged.
+	 * Lifecare's own norms, income, utgift and levnadskostnad types for the beräkning.
 	 *
 	 * @param  errand        the errand
 	 * @param  calculationId the linked beräkning
@@ -99,7 +90,6 @@ class LifecareCalculationEditService {
 	 */
 	NormberakningTypes readTypes(final LifecareErrand errand, final int calculationId) {
 		final var forEdit = client.readCalculationForEdit(errand.errandId(), calculationId);
-		recorder.read(errand, TARGET, READ_CALCULATION, String.valueOf(calculationId));
 		return NormberakningTypes.create()
 			.withNorms(toNormOptions(forEdit.path("norms")))
 			.withIncomeTypes(toTypeOptions(forEdit.path(INCOME_TYPES)))
@@ -125,7 +115,6 @@ class LifecareCalculationEditService {
 			throw Problem.valueOf(UNPROCESSABLE_CONTENT, "Normberäkningen är sparad som slutlig i Lifecare och kan inte ändras.");
 		}
 		final var jobStimulus = client.readJobStimulus(errand.errandId(), serviceId);
-		recorder.read(errand, TARGET, READ_UNDERLAG);
 
 		final var types = forEdit.path(INCOME_TYPES);
 		final var changed = change.apply(withEnteredIncomes(before.deepCopy(), types), forEdit);
@@ -134,15 +123,7 @@ class LifecareCalculationEditService {
 		final var counted = withCountedAmounts(errand.errandId(), before, placeAndMark(errand.errandId(), changed, jobStimulus, keepPlacements));
 		final var calculation = withJobStimulusIncomes(withSharedCost(errand.errandId(), before, counted), types);
 
-		final var updated = client.updateCalculation(errand.errandId(), calculationId, CalculationBodyBuilder.update(calculation, householdSizeOfSaved(calculation), finalize));
-		final String description;
-		if (finalize) {
-			description = "Sparade normberäkningen som slutlig i Lifecare";
-		} else {
-			description = "Ändrade normberäkningen i Lifecare";
-		}
-		recorder.written(errand, LifecareAccessEntry.UPDATE, TARGET, description, String.valueOf(calculationId));
-		return updated;
+		return client.updateCalculation(errand.errandId(), calculationId, CalculationBodyBuilder.update(calculation, householdSizeOfSaved(calculation), finalize));
 	}
 
 	/**

@@ -19,8 +19,8 @@ The order:
 1. pw-drakel starts. It gets its own ADR and an integrator client, and takes over payment status first, then the
    actualisation, then the preparation. Rules that mix in application data stay in careM.
 2. careM adds what pw-drakel needs. A draft, not a final contract:
-   - `POST …/{errandId}/lifecare-access` logs the access and returns the errand's Lifecare keys. It answers 503 when
-     it cannot log.
+   - `GET …/{errandId}/lifecare-keys` returns the errand's Lifecare keys. It logs nothing, since the integrator logs
+     pw-drakel's own Lifecare calls.
    - Idempotent `PUT …/payments` and `PUT …/actualisation` for the write-back.
    - `POST …/actualisation/requested`.
    - `GET …/application-attachments` and `GET …/application-attachments/{id}/content`.
@@ -37,7 +37,9 @@ What the move has to keep:
   person could reach any client in Lifecare.
 - Every call today uses careM's account at the integrator, see
   [lifecare-familycare.md](../integrations/lifecare-familycare.md).
-- careM logs each Lifecare access on the errand through `LifecareAccessRecorder`, the process steps included.
+- lifecare-integrator logs each Lifecare access. It logs pw-drakel's own calls under pw-drakel's `X-Sent-By`, and
+  pw-drakel should send the errand id as `X-Reference` so the rows can be found per errand, see
+  [lifecare-integrator.md](../integrations/lifecare-integrator.md#headers).
 
 Still open:
 

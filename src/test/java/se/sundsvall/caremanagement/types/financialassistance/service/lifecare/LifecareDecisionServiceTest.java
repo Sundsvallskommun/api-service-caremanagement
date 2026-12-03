@@ -30,7 +30,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -81,9 +80,6 @@ class LifecareDecisionServiceTest {
 	private ProfessionalWebClient clientMock;
 
 	@Mock
-	private LifecareAccessRecorder accessRecorderMock;
-
-	@Mock
 	private ProfessionalWebProperties propertiesMock;
 
 	@Captor
@@ -117,12 +113,12 @@ class LifecareDecisionServiceTest {
 		loaded(null);
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEmpty();
-		verifyNoInteractions(lifecareMock, clientMock, accessRecorderMock);
+		verifyNoInteractions(lifecareMock, clientMock);
 	}
 
 	@Test
-	void showsTheSavedBeslutAsLifecareHasItAndLogsTheRead() {
-		final var errand = loaded(98);
+	void showsTheSavedBeslutAsLifecareHasIt() {
+		loaded(98);
 		when(clientMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
 
 		final var view = service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
@@ -132,16 +128,6 @@ class LifecareDecisionServiceTest {
 			assertThat(decision.outcome()).isEqualTo("BIFALL");
 			assertThat(decision.decisionMaker()).isEqualTo("Test Handläggare");
 		});
-		verify(accessRecorderMock).read(errand, "DECISION", "Läste beslutet i Lifecare", "98");
-	}
-
-	@Test
-	void servesNoBeslutWhoseReadCouldNotBeLogged() {
-		final var errand = loaded(98);
-		when(clientMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
-		doThrow(new IllegalStateException("log down")).when(accessRecorderMock).read(errand, "DECISION", "Läste beslutet i Lifecare", "98");
-
-		assertThatThrownBy(() -> service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
 	}
 
 	@Test
@@ -161,21 +147,7 @@ class LifecareDecisionServiceTest {
 		assertThat(body.path("decisionMaker").stringValue()).isEqualTo("TEST");
 		verify(clientMock, never()).updateDecision(eq(ERRAND_ID), anyInt(), any());
 		verify(errandServiceMock).linkDecision(errand, 98);
-		verify(accessRecorderMock).read(errand, "DECISION", "Läste beslutsunderlag i Lifecare");
-		verify(accessRecorderMock).written(errand, "CREATE", "DECISION", "Registrerade beslutet i Lifecare", "98");
 		assertThat(view.id()).isEqualTo(98);
-	}
-
-	@Test
-	void savesNothingWhenTheReadOfTheUnderlagCouldNotBeLogged() {
-		final var errand = loaded(null);
-		caseworker();
-		when(lifecareMock.readProposal(ERRAND_ID, 1)).thenReturn(tree(PROPOSAL));
-		doThrow(new IllegalStateException("log down")).when(accessRecorderMock).read(errand, "DECISION", "Läste beslutsunderlag i Lifecare");
-
-		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, BIFALL)).isInstanceOf(IllegalStateException.class);
-		verify(clientMock, never()).createDecision(eq(ERRAND_ID), anyInt(), any());
-		verify(clientMock, never()).updateDecision(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
@@ -194,7 +166,7 @@ class LifecareDecisionServiceTest {
 
 	@Test
 	void changesTheSameBeslutEveryTimeAfterNeverMakingASecondOne() {
-		final var errand = loaded(98);
+		loaded(98);
 		caseworker();
 		final var changed = (ObjectNode) tree(SAVED);
 		changed.put("message", "<p>Ändrat</p>");
@@ -209,14 +181,13 @@ class LifecareDecisionServiceTest {
 		assertThat(bodyCaptor.getValue().path("decisionId").asInt()).isEqualTo(98);
 		assertThat(bodyCaptor.getValue().path("message").stringValue()).isEqualTo("<p>Ändrat</p>");
 		assertThat(bodyCaptor.getValue().path("lockedMessage").booleanValue()).isFalse();
-		verify(accessRecorderMock).written(errand, "UPDATE", "DECISION", "Ändrade beslutet i Lifecare", "98");
 		verify(errandServiceMock, never()).linkDecision(any(), anyInt());
 		assertThat(view.message()).isEqualTo("<p>Ändrat</p>");
 	}
 
 	@Test
 	void savesTheBeslutWriteProtectedWhenAsked() {
-		final var errand = loaded(98);
+		loaded(98);
 		caseworker();
 		final var locked = (ObjectNode) tree(SAVED);
 		locked.put("lockedMessage", true);
@@ -228,22 +199,7 @@ class LifecareDecisionServiceTest {
 			new LifecareDecisionSaveRequest(153, null, LocalDate.of(2026, Month.SEPTEMBER, 1), LocalDate.of(2026, Month.SEPTEMBER, 30), new BigDecimal("3000"), 19, "<p>Beslut</p>", true, null));
 
 		assertThat(bodyCaptor.getValue().path("lockedMessage").booleanValue()).isTrue();
-		verify(accessRecorderMock).written(errand, "UPDATE", "DECISION", "Ändrade och skrivskyddade beslutet i Lifecare", "98");
 		assertThat(view.locked()).isTrue();
-	}
-
-	@Test
-	void describesAWriteProtectedCreate() {
-		final var errand = loaded(null);
-		caseworker();
-		when(lifecareMock.readProposal(ERRAND_ID, 1)).thenReturn(tree(PROPOSAL));
-		when(clientMock.createDecision(eq(ERRAND_ID), eq(1), any())).thenReturn(tree("{\"decisionId\": 98}"));
-		when(clientMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
-
-		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID,
-			new LifecareDecisionSaveRequest(153, null, LocalDate.of(2026, Month.SEPTEMBER, 1), LocalDate.of(2026, Month.SEPTEMBER, 30), new BigDecimal("3000"), 19, "<p>Beslut</p>", true, null));
-
-		verify(accessRecorderMock).written(errand, "CREATE", "DECISION", "Registrerade och skrivskyddade beslutet i Lifecare", "98");
 	}
 
 	@Test
@@ -306,8 +262,6 @@ class LifecareDecisionServiceTest {
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY)
 			.hasMessageContaining("Spara inte igen")
 			.hasMessageContaining("98");
-		// The write is logged although the link failed: the beslut exists in Lifecare.
-		verify(accessRecorderMock).written(errand, "CREATE", "DECISION", "Registrerade beslutet i Lifecare", "98");
 	}
 
 	@ParameterizedTest
@@ -346,7 +300,7 @@ class LifecareDecisionServiceTest {
 
 	@Test
 	void listsTheBeslutstyperTheInsatsOffers() {
-		final var errand = loaded(null);
+		loaded(null);
 		final var proposal = (ObjectNode) tree(PROPOSAL);
 		proposal.withArrayProperty("decisionTypes").addObject()
 			.put("code", 161).put("name", "EK Återkrav").put("type", 9).put("isActive", true).put("requiresFromDate", false).put("requiresToDate", false);
@@ -358,16 +312,6 @@ class LifecareDecisionServiceTest {
 
 		assertThat(types).extracting(LifecareDecisionType::code, LifecareDecisionType::outcome)
 			.containsExactly(tuple(152, "AVSLAG"), tuple(153, "BIFALL"), tuple(161, null));
-		verify(accessRecorderMock).read(errand, "DECISION", "Läste beslutstyper i Lifecare");
-	}
-
-	@Test
-	void servesNoBeslutstyperWhoseReadCouldNotBeLogged() {
-		final var errand = loaded(null);
-		when(lifecareMock.readProposal(ERRAND_ID, 1)).thenReturn(tree(PROPOSAL));
-		doThrow(new IllegalStateException("log down")).when(accessRecorderMock).read(errand, "DECISION", "Läste beslutstyper i Lifecare");
-
-		assertThatThrownBy(() -> service.types(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
 	}
 
 	@Test
@@ -378,7 +322,7 @@ class LifecareDecisionServiceTest {
 
 		assertThat(service.reasons(153)).isEqualTo(List.of(
 			new LifecareDecisionReason(19, "Arbetar deltid ofrivilligt, otillräcklig inkomst", "Arbetar deltid, ofrivilligt")));
-		verifyNoInteractions(errandServiceMock, accessRecorderMock);
+		verifyNoInteractions(errandServiceMock);
 	}
 
 	@Test
@@ -392,22 +336,12 @@ class LifecareDecisionServiceTest {
 	}
 
 	@Test
-	void printsTheSavedBeslutAndLogsTheRead() {
-		final var errand = loaded(98);
+	void printsTheSavedBeslut() {
+		loaded(98);
 		final var pdf = "%PDF-1.7".getBytes();
 		when(clientMock.printDecision(ERRAND_ID, 98)).thenReturn(pdf);
 
 		assertThat(service.pdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isSameAs(pdf);
-		verify(accessRecorderMock).read(errand, "DECISION", "Hämtade beslutet som PDF från Lifecare", "98");
-	}
-
-	@Test
-	void servesNoPdfWhoseReadCouldNotBeLogged() {
-		final var errand = loaded(98);
-		when(clientMock.printDecision(ERRAND_ID, 98)).thenReturn("%PDF-1.7".getBytes());
-		doThrow(new IllegalStateException("log down")).when(accessRecorderMock).read(errand, "DECISION", "Hämtade beslutet som PDF från Lifecare", "98");
-
-		assertThatThrownBy(() -> service.pdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
 	}
 
 	@Test
@@ -415,17 +349,16 @@ class LifecareDecisionServiceTest {
 		loaded(null);
 
 		assertThat(service.proposal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareDecisionProposal(null, false, null, null, null));
-		verifyNoInteractions(lifecareMock, clientMock, accessRecorderMock);
+		verifyNoInteractions(lifecareMock, clientMock);
 	}
 
 	@Test
-	void proposesThePeriodAndAmountOfAFinalNormberakningAndLogsTheRead() {
-		final var errand = loadedWithCalculation(null);
+	void proposesThePeriodAndAmountOfAFinalNormberakning() {
+		loadedWithCalculation(null);
 		when(lifecareMock.readProposal(ERRAND_ID, 1, 25)).thenReturn(tree(PROPOSAL_FROM_FINAL_CALCULATION));
 
 		assertThat(service.proposal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.isEqualTo(new LifecareDecisionProposal(25, true, new BigDecimal("2068"), "2026-09-01", "2026-09-30"));
-		verify(accessRecorderMock).read(errand, "DECISION", "Läste beslutsunderlag från normberäkningen i Lifecare", "25");
 	}
 
 	@Test
@@ -437,17 +370,8 @@ class LifecareDecisionServiceTest {
 	}
 
 	@Test
-	void servesNoProposalWhoseReadCouldNotBeLogged() {
-		loadedWithCalculation(null);
-		when(lifecareMock.readProposal(ERRAND_ID, 1, 25)).thenReturn(tree(PROPOSAL_FROM_FINAL_CALCULATION));
-		doThrow(new IllegalStateException("log down")).when(accessRecorderMock).read(any(), anyString(), anyString(), anyString());
-
-		assertThatThrownBy(() -> service.proposal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
-	}
-
-	@Test
 	void createsTheBeslutFromTheNormberakningWhenTheCaseworkerLeavesAmountAndPeriodOut() {
-		final var errand = loadedWithCalculation(null);
+		loadedWithCalculation(null);
 		caseworker();
 		when(lifecareMock.readProposal(ERRAND_ID, 1, 25)).thenReturn(tree(PROPOSAL_FROM_FINAL_CALCULATION));
 		when(clientMock.createDecision(eq(ERRAND_ID), eq(1), bodyCaptor.capture())).thenReturn(tree("{\"decisionId\": 133}"));
@@ -460,12 +384,11 @@ class LifecareDecisionServiceTest {
 		assertThat(body.path("fromDate").stringValue()).isEqualTo("2026-09-01");
 		assertThat(body.path("toDate").stringValue()).isEqualTo("2026-09-30");
 		verify(lifecareMock, never()).readProposal(eq(ERRAND_ID), anyInt());
-		verify(accessRecorderMock).written(errand, "CREATE", "DECISION", "Registrerade beslutet i Lifecare, från normberäkning 25", "133");
 	}
 
 	@Test
-	void keepsTheCaseworkersAmountAndLogsThatItDiffersFromTheNormberakning() {
-		final var errand = loadedWithCalculation(133);
+	void keepsTheCaseworkersAmountOverTheNormberakningsAmount() {
+		loadedWithCalculation(133);
 		caseworker();
 		final var saved = (ObjectNode) tree(SAVED);
 		saved.put("decisionId", 133).put("amount", 2068);
@@ -477,12 +400,11 @@ class LifecareDecisionServiceTest {
 			new LifecareDecisionSaveRequest(153, null, LocalDate.of(2026, Month.SEPTEMBER, 1), LocalDate.of(2026, Month.SEPTEMBER, 30), new BigDecimal("2000"), 3, "<p>Beslut</p>", false, null));
 
 		assertThat(bodyCaptor.getValue().path("amount").asInt()).isEqualTo(2000);
-		verify(accessRecorderMock).written(errand, "UPDATE", "DECISION", "Ändrade beslutet i Lifecare, från normberäkning 25 (belopp 2000 i stället för normberäkningens 2068)", "133");
 	}
 
 	@Test
 	void savesAsBeforeWhenTheNormberakningIsNotFinal() {
-		final var errand = loadedWithCalculation(null);
+		loadedWithCalculation(null);
 		caseworker();
 		when(lifecareMock.readProposal(ERRAND_ID, 1, 25)).thenReturn(tree(PROPOSAL));
 		when(clientMock.createDecision(eq(ERRAND_ID), eq(1), bodyCaptor.capture())).thenReturn(tree("{\"decisionId\": 98}"));
@@ -491,6 +413,5 @@ class LifecareDecisionServiceTest {
 		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, BIFALL);
 
 		assertThat(bodyCaptor.getValue().path("amount").asInt()).isEqualTo(3000);
-		verify(accessRecorderMock).written(errand, "CREATE", "DECISION", "Registrerade beslutet i Lifecare", "98");
 	}
 }

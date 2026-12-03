@@ -20,7 +20,6 @@ import se.sundsvall.caremanagement.lifecare.service.ActualisationService;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.ActualisationRequest;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
-import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareAccessRecorder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -68,9 +67,6 @@ class ActualisationSnapshotIsolationTest {
 
 	@MockitoBean
 	private ErrandService errandService;
-
-	@MockitoBean
-	private LifecareAccessRecorder accessRecorder;
 
 	@Autowired
 	private FinancialAssistanceRepository repository;

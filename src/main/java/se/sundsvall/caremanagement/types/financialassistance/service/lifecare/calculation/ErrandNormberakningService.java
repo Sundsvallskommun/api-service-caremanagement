@@ -13,7 +13,6 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.
 import se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceTypes;
 import se.sundsvall.caremanagement.types.financialassistance.service.FinancialAssistanceCalculationService;
 import se.sundsvall.caremanagement.types.financialassistance.service.FinancialAssistanceDraftRowService;
-import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareAccessRecorder;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrandService;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.LifecareCalculationEditService.CalculationChange;
@@ -21,7 +20,6 @@ import se.sundsvall.dept44.problem.Problem;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.LifecareCalculationEditService.TARGET;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.NormberakningMapper.toCaremDraftView;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.NormberakningMapper.toExpenseInput;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.NormberakningMapper.toIncomeInput;
@@ -54,18 +52,15 @@ public class ErrandNormberakningService {
 	private final NormberakningDraftReader draftReader;
 	private final FinancialAssistanceCalculationService calculationService;
 	private final FinancialAssistanceDraftRowService draftRowService;
-	private final LifecareAccessRecorder recorder;
 
 	ErrandNormberakningService(final LifecareErrandService errandService, final LifecareCalculationEditService editService, final ProfessionalWebClient client,
-		final NormberakningDraftReader draftReader, final FinancialAssistanceCalculationService calculationService, final FinancialAssistanceDraftRowService draftRowService,
-		final LifecareAccessRecorder recorder) {
+		final NormberakningDraftReader draftReader, final FinancialAssistanceCalculationService calculationService, final FinancialAssistanceDraftRowService draftRowService) {
 		this.errandService = errandService;
 		this.editService = editService;
 		this.client = client;
 		this.draftReader = draftReader;
 		this.calculationService = calculationService;
 		this.draftRowService = draftRowService;
-		this.recorder = recorder;
 	}
 
 	/**
@@ -244,7 +239,6 @@ public class ErrandNormberakningService {
 		}
 		try {
 			final var proposal = client.readCalculationProposal(errand.errandId(), errand.serviceId());
-			recorder.read(errand, TARGET, "Läste normer i Lifecare");
 			return toNormOptions(proposal.path("norms"));
 		} catch (final RuntimeException e) {
 			LOG.info("No Lifecare norms for errand {} ({})", sanitizeForLogging(errand.errandId()), e.getClass().getSimpleName());

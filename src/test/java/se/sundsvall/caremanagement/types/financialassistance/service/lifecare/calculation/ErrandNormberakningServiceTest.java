@@ -20,7 +20,6 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.NormberakningTypes;
 import se.sundsvall.caremanagement.types.financialassistance.service.FinancialAssistanceCalculationService;
 import se.sundsvall.caremanagement.types.financialassistance.service.FinancialAssistanceDraftRowService;
-import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareAccessRecorder;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrandService;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.LifecareCalculationEditService.CalculationChange;
@@ -35,7 +34,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -71,8 +69,6 @@ class ErrandNormberakningServiceTest {
 	private FinancialAssistanceCalculationService calculationService;
 	@Mock
 	private FinancialAssistanceDraftRowService draftRowService;
-	@Mock
-	private LifecareAccessRecorder recorder;
 
 	@InjectMocks
 	private ErrandNormberakningService service;
@@ -131,7 +127,6 @@ class ErrandNormberakningServiceTest {
 		assertThat(types.getIncomeTypes()).isNotEmpty();
 		assertThat(types.getCostTypes()).isNotEmpty().extracting(NormberakningTypeOption::getDisplayName).contains("Boendekostnad");
 		assertThat(types.getLivingCostTypes()).isNotEmpty().doesNotContainAnyElementsOf(types.getCostTypes());
-		verify(recorder).read(UNLINKED, "CALCULATION", "Läste normer i Lifecare");
 	}
 
 	@Test
@@ -142,16 +137,6 @@ class ErrandNormberakningServiceTest {
 		assertThat(service.types(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).getNorms()).isEmpty();
 
 		errandIs(new LifecareErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, null, null, null, null, null, null));
-		assertThat(service.types(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).getNorms()).isEmpty();
-		verifyNoInteractions(recorder);
-	}
-
-	@Test
-	void offersNoNormsWhoseReadCouldNotBeLogged() {
-		errandIs(UNLINKED);
-		when(client.readCalculationProposal(ERRAND_ID, 1)).thenReturn(json("{\"norms\":[{\"normId\":1,\"name\":\"Riksnorm 2026\"}]}"));
-		doThrow(new IllegalStateException("log down")).when(recorder).read(UNLINKED, "CALCULATION", "Läste normer i Lifecare");
-
 		assertThat(service.types(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).getNorms()).isEmpty();
 	}
 

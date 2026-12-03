@@ -3,7 +3,6 @@ package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-import se.sundsvall.caremanagement.eventlog.spi.LifecareAccessEntry;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePayee;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePayeeRequest;
@@ -28,22 +27,16 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.life
 
 /**
  * The utbetalningar, betalsätt and betalningsmottagare of an errand's insats, read and written in Lifecare, the
- * register of record for all of them. careM keeps none of it; every call lands in the errand's access log.
+ * register of record for all of them. careM keeps none of it.
  */
 @Service
 public class ErrandLifecarePaymentService {
 
-	static final String TARGET_PAYEES = "PAYEES";
-	static final String TARGET_PAYEE = "PAYEE";
-	static final String TARGET_PAYMENTS = "PAYMENTS";
-
 	private final LifecareErrandService errandService;
-	private final LifecareAccessRecorder accessRecorder;
 	private final ProfessionalWebClient client;
 
-	ErrandLifecarePaymentService(final LifecareErrandService errandService, final LifecareAccessRecorder accessRecorder, final ProfessionalWebClient client) {
+	ErrandLifecarePaymentService(final LifecareErrandService errandService, final ProfessionalWebClient client) {
 		this.errandService = errandService;
-		this.accessRecorder = accessRecorder;
 		this.client = client;
 	}
 
@@ -61,7 +54,6 @@ public class ErrandLifecarePaymentService {
 		final var serviceId = errand.requireServiceId();
 		final var underlag = client.readPaymentProposal(errand.errandId(), serviceId);
 		final var registered = client.readLatestPayments(errand.errandId(), serviceId);
-		accessRecorder.read(errand, TARGET_PAYEES, "Läste utbetalningsunderlag i Lifecare");
 		return toPaymentOptions(underlag, registered, errand.applicationMonth().orElse(null));
 	}
 
@@ -85,7 +77,6 @@ public class ErrandLifecarePaymentService {
 		final var applicationMonth = month.get();
 		try {
 			final var registered = client.readLatestPayments(errand.errandId(), errand.requireServiceId());
-			accessRecorder.read(errand, TARGET_PAYMENTS, "Läste utbetalningar i Lifecare");
 			return toPaymentStatus(registered, applicationMonth, errand.paymentIds());
 		} catch (final RuntimeException _) {
 			return new LifecarePaymentStatus(applicationMonth, false, null, null, null, true);
@@ -103,7 +94,6 @@ public class ErrandLifecarePaymentService {
 	public List<LifecareRegisteredPayment> registeredPayments(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var registered = client.readLatestPayments(errand.errandId(), errand.requireServiceId());
-		accessRecorder.read(errand, TARGET_PAYMENTS, "Läste utbetalningar i Lifecare");
 		return toRegisteredPayments(registered);
 	}
 
@@ -121,7 +111,6 @@ public class ErrandLifecarePaymentService {
 	public LifecarePayee createPayee(final String municipalityId, final String namespace, final String errandId, final LifecarePayeeRequest request) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var underlag = client.readPaymentProposal(errand.errandId(), errand.requireServiceId());
-		accessRecorder.read(errand, TARGET_PAYEES, "Läste betalningsmottagare i Lifecare");
 
 		final var methods = array(underlag, "paymentMethods");
 		final var offered = methods.stream()
@@ -139,7 +128,6 @@ public class ErrandLifecarePaymentService {
 		}
 
 		final var created = client.createPayee(errand.errandId(), buildPayeeCreate(personId, request));
-		accessRecorder.written(errand, LifecareAccessEntry.CREATE, TARGET_PAYEE, "Lade till en betalningsmottagare i Lifecare", String.valueOf(integer(created, "payeeId")));
 		return toPayee(created, methods);
 	}
 }

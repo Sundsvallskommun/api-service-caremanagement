@@ -14,7 +14,6 @@ import org.mockito.quality.Strictness;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.NormHeaderInput;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.NormberakningRowInput;
-import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareAccessRecorder;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
@@ -25,10 +24,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.CONFLICT;
@@ -52,8 +49,6 @@ class LifecareCalculationEditServiceTest {
 	private LifecareCalculationClient client;
 	@Mock
 	private ProfessionalWebClient professionalWebClient;
-	@Mock
-	private LifecareAccessRecorder recorder;
 
 	@Captor
 	private ArgumentCaptor<ObjectNode> bodyCaptor;
@@ -62,7 +57,7 @@ class LifecareCalculationEditServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new LifecareCalculationEditService(client, professionalWebClient, recorder);
+		service = new LifecareCalculationEditService(client, professionalWebClient);
 		when(professionalWebClient.readJobStimulus(ERRAND_ID, 1)).thenReturn(json("{\"applicant\":null,\"coApplicant\":null,\"hasCoApplicant\":false}"));
 		// Lifecare places the member where it was and finds jobbstimulans in the period.
 		when(professionalWebClient.placePersons(eq(ERRAND_ID), any())).thenReturn(json("{\"calculationPersons\":" + savedCalculation().path("calculationPersons") + "}"));
@@ -93,19 +88,8 @@ class LifecareCalculationEditServiceTest {
 		assertThat(objects(body, "calculationIncomes").getFirst().path("grossAmountApplicant").intValue()).isEqualTo(5000);
 		assertThat(body.path("isFinalized").booleanValue()).isFalse();
 		assertThat(updated.path("calculationId").intValue()).isEqualTo(CALCULATION_ID);
-		verify(recorder).read(ERRAND, "CALCULATION", "Läste beräkningsunderlag i Lifecare");
-		verify(recorder).written(ERRAND, "UPDATE", "CALCULATION", "Ändrade normberäkningen i Lifecare", "30");
 		verify(client, never()).amountFor(eq(ERRAND_ID), any(), any(), any(), any());
 		verify(client, never()).sharedCost(eq(ERRAND_ID), any(), any(), any());
-	}
-
-	@Test
-	void changesNothingWhenTheReadOfTheUnderlagCouldNotBeLogged() {
-		readsForEdit(forEdit(savedCalculation()));
-		doThrow(new IllegalStateException("log down")).when(recorder).read(ERRAND, "CALCULATION", "Läste beräkningsunderlag i Lifecare");
-
-		assertThatThrownBy(() -> service.change(ERRAND, CALCULATION_ID, (calculation, _) -> calculation, false)).isInstanceOf(IllegalStateException.class);
-		verify(professionalWebClient, never()).updateCalculation(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
@@ -288,7 +272,6 @@ class LifecareCalculationEditServiceTest {
 		service.change(ERRAND, CALCULATION_ID, (calculation, _) -> calculation, true);
 
 		assertThat(sentUpdate().path("isFinalized").booleanValue()).isTrue();
-		verify(recorder).written(ERRAND, "UPDATE", "CALCULATION", "Sparade normberäkningen som slutlig i Lifecare", "30");
 	}
 
 	@Test
@@ -299,7 +282,6 @@ class LifecareCalculationEditServiceTest {
 			.hasFieldOrPropertyWithValue("status", UNPROCESSABLE_CONTENT)
 			.hasMessageContaining("slutlig");
 		verify(professionalWebClient, never()).updateCalculation(eq(ERRAND_ID), anyInt(), any());
-		verifyNoInteractions(recorder);
 	}
 
 	@Test
@@ -328,15 +310,6 @@ class LifecareCalculationEditServiceTest {
 		assertThat(view.getSource()).isEqualTo("LIFECARE");
 		assertThat(view.getApplicationMonth()).isEqualTo("2026-09");
 		assertThat(view.getIncomes().getFirst().getApplicantCaseworkerAmount()).isEqualByComparingTo("5000");
-		verify(recorder).read(ERRAND, "CALCULATION", "Läste normberäkningen i Lifecare", "30");
-	}
-
-	@Test
-	void showsNoBerakningWhoseReadCouldNotBeLogged() {
-		readsForEdit(forEdit(savedCalculation()));
-		doThrow(new IllegalStateException("log down")).when(recorder).read(ERRAND, "CALCULATION", "Läste normberäkningen i Lifecare", "30");
-
-		assertThatThrownBy(() -> service.readDraftView(ERRAND, CALCULATION_ID)).isInstanceOf(IllegalStateException.class);
 	}
 
 	@Test
@@ -349,15 +322,6 @@ class LifecareCalculationEditServiceTest {
 		assertThat(types.getIncomeTypes()).singleElement().satisfies(type -> assertThat(type.getCode()).isEqualTo("1"));
 		assertThat(types.getCostTypes()).singleElement().satisfies(type -> assertThat(type.getDisplayName()).isEqualTo("Boendekostnad"));
 		assertThat(types.getLivingCostTypes()).isEmpty();
-		verify(recorder).read(ERRAND, "CALCULATION", "Läste normberäkningen i Lifecare", "30");
-	}
-
-	@Test
-	void offersNoTypesWhoseReadCouldNotBeLogged() {
-		readsForEdit(forEdit(savedCalculation()));
-		doThrow(new IllegalStateException("log down")).when(recorder).read(ERRAND, "CALCULATION", "Läste normberäkningen i Lifecare", "30");
-
-		assertThatThrownBy(() -> service.readTypes(ERRAND, CALCULATION_ID)).isInstanceOf(IllegalStateException.class);
 	}
 
 	@Test

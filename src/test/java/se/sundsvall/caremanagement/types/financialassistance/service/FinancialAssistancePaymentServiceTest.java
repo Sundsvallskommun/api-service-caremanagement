@@ -24,8 +24,6 @@ import se.sundsvall.caremanagement.lifecare.service.PaymentStatusService;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.PaymentStatusRequest;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
-import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareAccessRecorder;
-import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 
@@ -69,9 +67,6 @@ class FinancialAssistancePaymentServiceTest {
 	@Mock
 	private LifecareServiceIdService lifecareServiceIdServiceMock;
 
-	@Mock
-	private LifecareAccessRecorder accessRecorderMock;
-
 	// "Today" is Wednesday 2026-09-23, Swedish time.
 	private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-09-23T10:00:00Z"), ZoneId.of("Europe/Stockholm"));
 
@@ -80,7 +75,7 @@ class FinancialAssistancePaymentServiceTest {
 	@BeforeEach
 	void setUp() {
 		service = new FinancialAssistancePaymentService(paymentStatusServiceMock, errandServiceMock,
-			financialAssistanceRepositoryMock, decisionServiceMock, lifecareServiceIdServiceMock, accessRecorderMock, CLOCK);
+			financialAssistanceRepositoryMock, decisionServiceMock, lifecareServiceIdServiceMock, CLOCK);
 	}
 
 	private static PaymentStatusRequest errandRequest() {
@@ -111,7 +106,6 @@ class FinancialAssistancePaymentServiceTest {
 		assertThat(response.getDeadline()).isEqualTo("2026-09-24"); // Monday + 3 working days
 		assertThat(response.getOverdue()).isFalse();
 		verify(errandServiceMock).readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-		verify(accessRecorderMock).read(LifecareErrand.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID), "PAYMENTS", "Läste utbetalningar i Lifecare för betalstatus");
 	}
 
 	@Test
@@ -243,7 +237,6 @@ class FinancialAssistancePaymentServiceTest {
 		verify(financialAssistanceRepositoryMock).linkPaymentIfAbsent(ERRAND_ID, "101");
 		verify(financialAssistanceRepositoryMock).linkPaymentIfAbsent(ERRAND_ID, "102");
 		verify(financialAssistanceRepositoryMock, never()).save(any());
-		verify(accessRecorderMock).read(LifecareErrand.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID), "PAYMENTS", "Läste utbetalningar i Lifecare för betalstatus");
 	}
 
 	@Test
@@ -360,7 +353,7 @@ class FinancialAssistancePaymentServiceTest {
 		assertThat(response.getEffectuated()).isFalse();
 		assertThat(response.getDetail()).isEqualTo("Ärendets insats i Lifecare är okänd – utbetalningen kan inte kontrolleras");
 		assertThat(response.getOverdue()).isTrue();
-		verifyNoInteractions(paymentStatusServiceMock, accessRecorderMock);
+		verifyNoInteractions(paymentStatusServiceMock);
 	}
 
 	@Test

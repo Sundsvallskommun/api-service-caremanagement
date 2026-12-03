@@ -20,13 +20,10 @@ import tools.jackson.databind.node.ObjectNode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -51,8 +48,6 @@ class ErrandLifecarePaymentServiceTest {
 	@Mock
 	private LifecareErrandService errandService;
 	@Mock
-	private LifecareAccessRecorder accessRecorder;
-	@Mock
 	private ProfessionalWebClient client;
 
 	@InjectMocks
@@ -75,17 +70,6 @@ class ErrandLifecarePaymentServiceTest {
 
 		assertThat(options.proposal().payeeId()).isEqualTo(2);
 		assertThat(options.payees()).hasSize(2);
-		verify(accessRecorder).read(ERRAND, "PAYEES", "Läste utbetalningsunderlag i Lifecare");
-	}
-
-	@Test
-	void paymentOptionsNotServedWhenTheReadCannotBeLogged() {
-		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readPaymentProposal(ERRAND_ID, 1)).thenReturn(underlag());
-		when(client.readLatestPayments(ERRAND_ID, 1)).thenReturn(json(REGISTERED));
-		doThrow(new IllegalStateException("log down")).when(accessRecorder).read(any(), anyString(), anyString());
-
-		assertThatThrownBy(() -> service.paymentOptions(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
 	}
 
 	@Test
@@ -96,17 +80,6 @@ class ErrandLifecarePaymentServiceTest {
 		final var status = service.paymentStatus(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
 		assertThat(status).isEqualTo(new LifecarePaymentStatus("2026-09", true, "2026-09-21", new BigDecimal("1.0"), null, false));
-		verify(accessRecorder).read(ERRAND, "PAYMENTS", "Läste utbetalningar i Lifecare");
-	}
-
-	@Test
-	void paymentStatusUnavailableWhenItsReadCannotBeLogged() {
-		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readLatestPayments(ERRAND_ID, 1)).thenReturn(json(REGISTERED));
-		doThrow(new IllegalStateException("log down")).when(accessRecorder).read(any(), anyString(), anyString());
-
-		// The unlogged read is not handed over: the caller gets the same answer as when Lifecare cannot be read.
-		assertThat(service.paymentStatus(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecarePaymentStatus("2026-09", false, null, null, null, true));
 	}
 
 	@Test
@@ -126,7 +99,7 @@ class ErrandLifecarePaymentServiceTest {
 		for (var call = 0; call < 4; call++) {
 			assertThat(service.paymentStatus(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecarePaymentStatus(null, false, null, null, null, true));
 		}
-		verifyNoInteractions(client, accessRecorder);
+		verifyNoInteractions(client);
 	}
 
 	@Test
@@ -135,7 +108,6 @@ class ErrandLifecarePaymentServiceTest {
 		when(client.readLatestPayments(ERRAND_ID, 1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare could not be reached"));
 
 		assertThat(service.paymentStatus(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecarePaymentStatus("2026-09", false, null, null, null, true));
-		verifyNoInteractions(accessRecorder);
 	}
 
 	@Test
@@ -152,16 +124,6 @@ class ErrandLifecarePaymentServiceTest {
 		when(client.readLatestPayments(ERRAND_ID, 1)).thenReturn(json(REGISTERED));
 
 		assertThat(service.registeredPayments(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).hasSize(2);
-		verify(accessRecorder).read(ERRAND, "PAYMENTS", "Läste utbetalningar i Lifecare");
-	}
-
-	@Test
-	void registeredPaymentsAreNotServedWhenTheReadCannotBeLogged() {
-		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readLatestPayments(ERRAND_ID, 1)).thenReturn(json(REGISTERED));
-		doThrow(new IllegalStateException("log down")).when(accessRecorder).read(any(), anyString(), anyString());
-
-		assertThatThrownBy(() -> service.registeredPayments(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
 	}
 
 	@Test
@@ -170,7 +132,7 @@ class ErrandLifecarePaymentServiceTest {
 
 		assertThatThrownBy(() -> service.registeredPayments(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(CONFLICT));
-		verifyNoInteractions(client, accessRecorder);
+		verifyNoInteractions(client);
 	}
 
 	@Test
@@ -190,20 +152,6 @@ class ErrandLifecarePaymentServiceTest {
 		assertThat(bodyCaptor.getValue().get("personId").asString()).isEqualTo("19800101T001");
 		assertThat(bodyCaptor.getValue().get("paymentMethod").asInt()).isEqualTo(14);
 		assertThat(bodyCaptor.getValue().get("accountNumber").asString()).isEqualTo("22222222");
-		verify(accessRecorder).read(ERRAND, "PAYEES", "Läste betalningsmottagare i Lifecare");
-		verify(accessRecorder).written(ERRAND, "CREATE", "PAYEE", "Lade till en betalningsmottagare i Lifecare", "3");
-	}
-
-	@Test
-	void createPayeeWritesNothingWhenTheUnderlagReadCannotBeLogged() {
-		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readPaymentProposal(ERRAND_ID, 1)).thenReturn(underlag());
-		doThrow(new IllegalStateException("log down")).when(accessRecorder).read(any(), anyString(), anyString());
-		final var payee = new LifecarePayeeRequest("Kontoinnehavare B", null, 14, null, "22222222");
-
-		assertThatThrownBy(() -> service.createPayee(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payee))
-			.isInstanceOf(IllegalStateException.class);
-		verify(client, never()).createPayee(eq(ERRAND_ID), any());
 	}
 
 	@Test
@@ -215,7 +163,6 @@ class ErrandLifecarePaymentServiceTest {
 
 		assertThat(payee.id()).isEqualTo(2);
 		verify(client, never()).createPayee(eq(ERRAND_ID), any());
-		verify(accessRecorder, never()).written(any(), anyString(), anyString(), anyString(), any());
 	}
 
 	@Test
@@ -238,7 +185,5 @@ class ErrandLifecarePaymentServiceTest {
 		assertThatThrownBy(() -> service.createPayee(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, new LifecarePayeeRequest("Ny", null, 14, null, "33333333")))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY));
 		verify(client, never()).createPayee(eq(ERRAND_ID), any());
-		verify(accessRecorder).read(eq(ERRAND), eq("PAYEES"), anyString());
-		verifyNoMoreInteractions(accessRecorder);
 	}
 }

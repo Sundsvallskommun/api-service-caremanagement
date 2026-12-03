@@ -7,7 +7,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
-import se.sundsvall.caremanagement.eventlog.spi.LifecareAccessEntry;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebErrors;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentCreated;
@@ -39,21 +38,17 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 @Service
 public class LifecarePaymentRegistrationService {
 
-	static final String TARGET_PAYEES = "PAYEES";
-	static final String TARGET_PAYMENT = "PAYMENT";
 	static final String NO_ANSWER = "Lifecare svarade inte. Kontrollera utbetalningarna i Lifecare innan du försöker igen — en som ändå kom fram känns igen och skapas inte två gånger.";
 
 	private static final Logger LOG = LoggerFactory.getLogger(LifecarePaymentRegistrationService.class);
 
 	private final LifecareErrandService errandService;
-	private final LifecareAccessRecorder accessRecorder;
 	private final ProfessionalWebClient client;
 	private final TransactionTemplate transactionTemplate;
 
-	LifecarePaymentRegistrationService(final LifecareErrandService errandService, final LifecareAccessRecorder accessRecorder, final ProfessionalWebClient client,
+	LifecarePaymentRegistrationService(final LifecareErrandService errandService, final ProfessionalWebClient client,
 		final PlatformTransactionManager transactionManager) {
 		this.errandService = errandService;
-		this.accessRecorder = accessRecorder;
 		this.client = client;
 		this.transactionTemplate = new TransactionTemplate(transactionManager);
 	}
@@ -72,7 +67,6 @@ public class LifecarePaymentRegistrationService {
 		final var serviceId = errand.requireServiceId();
 		// A fresh underlag every time: the saldo it carries changes with each utbetalning registered.
 		final var underlag = client.readPaymentProposal(errand.errandId(), serviceId);
-		accessRecorder.read(errand, TARGET_PAYEES, "Läste utbetalningsunderlag i Lifecare");
 
 		final var body = buildPaymentCreate(underlag, request);
 		// Lifecare's web app checks the person has a hushåll on the payment date before it saves; so does this.
@@ -95,7 +89,6 @@ public class LifecarePaymentRegistrationService {
 			return create(errand.errandId(), serviceId, body);
 		});
 		final var linked = link(errand, lifecareId);
-		accessRecorder.written(errand, LifecareAccessEntry.CREATE, TARGET_PAYMENT, "Registrerade en utbetalning i Lifecare", lifecareId);
 		return new LifecarePaymentCreated(lifecareId, linked);
 	}
 

@@ -34,8 +34,6 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.Actualisa
 import se.sundsvall.caremanagement.types.financialassistance.api.model.ArchiveActualisationRequest;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
-import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareAccessRecorder;
-import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 
@@ -87,9 +85,6 @@ class FinancialAssistanceActualisationServiceTest {
 
 	@Mock
 	private PlatformTransactionManager transactionManagerMock;
-
-	@Mock
-	private LifecareAccessRecorder accessRecorderMock;
 
 	@InjectMocks
 	private FinancialAssistanceActualisationService service;
@@ -171,7 +166,6 @@ class FinancialAssistanceActualisationServiceTest {
 
 		final var patchCaptor = ArgumentCaptor.forClass(PatchErrand.class);
 		verify(errandServiceMock).updateErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), patchCaptor.capture());
-		verify(accessRecorderMock).written(LifecareErrand.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID), "CREATE", "ACTUALISATION", "Skapade aktualiseringen i Lifecare", "5012");
 		assertThat(patchCaptor.getValue().getAssignedUserId()).isEqualTo("anna01ker");
 	}
 
@@ -227,8 +221,6 @@ class FinancialAssistanceActualisationServiceTest {
 			new AttachmentUpload("1", "1", "Ansökan ekonomiskt bistånd EB-26060001", "Draken", "EB-26060001_ansokan.pdf", application.content()));
 		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, ERRAND_ID, 5012,
 			new AttachmentUpload("1", "1", "Bilagor till ansökan EB-26060001", "Draken", "EB-26060001_bilagor.pdf", merged.content()));
-		verify(accessRecorderMock).written(LifecareErrand.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID), "CREATE", "DOCUMENT", "Arkiverade EB-26060001_ansokan.pdf på aktualiseringen i Lifecare", "5012");
-		verify(accessRecorderMock).written(LifecareErrand.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID), "CREATE", "DOCUMENT", "Arkiverade EB-26060001_bilagor.pdf på aktualiseringen i Lifecare", "5012");
 
 		final var decisionCaptor = ArgumentCaptor.forClass(Decision.class);
 		verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionCaptor.capture());
@@ -450,8 +442,6 @@ class FinancialAssistanceActualisationServiceTest {
 		assertThat(response.getActualisationId()).isEqualTo(5012);
 		// Nothing is created, and the marker stays as the first attempt left it.
 		verify(actualisationServiceMock, never()).createActualisation(any(), any(), any(), any(), anyBoolean());
-		verify(accessRecorderMock).read(LifecareErrand.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID), "ACTUALISATION", "Hittade aktualiseringen från ett tidigare försök i Lifecare", "5012");
-		verify(accessRecorderMock, never()).written(any(), any(), any(), any(), any());
 		verify(financialAssistanceRepositoryMock, never()).markActualisationRequestedIfAbsent(any(), any());
 
 		// What was found is recorded like what would have been created, and the audit trail says which it was.

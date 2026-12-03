@@ -14,7 +14,6 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
-import se.sundsvall.caremanagement.eventlog.spi.LifecareAccessEntry;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
 import se.sundsvall.caremanagement.stakeholders.api.model.Stakeholder;
 import se.sundsvall.caremanagement.stakeholders.service.StakeholderService;
@@ -30,9 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -71,8 +68,6 @@ class LifecareReminderServiceTest {
 	@Mock
 	private LifecareErrandService errandService;
 	@Mock
-	private LifecareAccessRecorder recorder;
-	@Mock
 	private StakeholderService stakeholderService;
 
 	@Captor
@@ -82,7 +77,7 @@ class LifecareReminderServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new LifecareReminderService(client, errandService, recorder, stakeholderService, TODAY);
+		service = new LifecareReminderService(client, errandService, stakeholderService, TODAY);
 	}
 
 	private static JsonNode json(final String text) {
@@ -109,16 +104,6 @@ class LifecareReminderServiceTest {
 		final var result = service.list(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
 		assertThat(result).extracting(LifecareReminder::getId).containsExactly(40);
-		verify(recorder).read(ERRAND, "REMINDERS", "Läste bevakningar i Lifecare");
-	}
-
-	@Test
-	void listIsNotServedWhenTheReadCannotBeLogged() {
-		givenErrand();
-		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
-		doThrow(new IllegalStateException("log down")).when(recorder).read(any(), anyString(), anyString());
-
-		assertThatThrownBy(() -> service.list(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
 	}
 
 	@Test
@@ -128,7 +113,7 @@ class LifecareReminderServiceTest {
 
 		assertThatThrownBy(() -> service.list(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(CONFLICT));
-		verifyNoInteractions(client, recorder);
+		verifyNoInteractions(client);
 	}
 
 	@Test
@@ -140,16 +125,6 @@ class LifecareReminderServiceTest {
 
 		assertThat(options.getDefaultPriority()).isEqualTo(2);
 		assertThat(options.getPriorities()).hasSize(2);
-		verify(recorder).read(ERRAND, "REMINDER", "Läste underlag för en ny bevakning i Lifecare");
-	}
-
-	@Test
-	void optionsAreNotServedWhenTheReadCannotBeLogged() {
-		givenErrand();
-		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
-		doThrow(new IllegalStateException("log down")).when(recorder).read(any(), anyString(), anyString());
-
-		assertThatThrownBy(() -> service.options(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
 	}
 
 	@Test
@@ -174,7 +149,6 @@ class LifecareReminderServiceTest {
 		assertThat(body.path("caseworkerName").stringValue()).isEqualTo("Test Handläggare");
 		assertThat(body.path("type").intValue()).isEqualTo(3);
 		assertThat(body.path("reminderDate").stringValue()).isEqualTo("2026-09-30");
-		verify(recorder).written(ERRAND, LifecareAccessEntry.CREATE, "REMINDER", "Lade till en bevakning i Lifecare", null);
 	}
 
 	@Test
@@ -199,7 +173,6 @@ class LifecareReminderServiceTest {
 		when(client.createReminder(eq(ERRAND_ID), any())).thenThrow(Problem.valueOf(UNPROCESSABLE_CONTENT, "Bevakningsdatum saknas"));
 
 		assertRefused(() -> service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30")), UNPROCESSABLE_CONTENT, "Bevakningsdatum saknas");
-		verifyNoInteractions(recorder);
 	}
 
 	@Test
@@ -273,7 +246,7 @@ class LifecareReminderServiceTest {
 	}
 
 	@Test
-	void updateSavesTheChangeAndLogsIt() {
+	void updateSavesTheChange() {
 		givenErrand();
 		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
 		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
@@ -286,7 +259,6 @@ class LifecareReminderServiceTest {
 		assertThat(bodyCaptor.getValue().path("reminderId").intValue()).isEqualTo(40);
 		assertThat(bodyCaptor.getValue().path("text").stringValue()).isEqualTo("Hejsdfdsf");
 		assertThat(bodyCaptor.getValue().path("isDateDirty").booleanValue()).isFalse();
-		verify(recorder).written(ERRAND, LifecareAccessEntry.UPDATE, "REMINDER", "Ändrade en bevakning i Lifecare", "40");
 	}
 
 	@Test
@@ -325,18 +297,16 @@ class LifecareReminderServiceTest {
 		assertRefused(() -> service.update(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 99, request("2026-09-30")), NOT_FOUND, LifecareReminderService.NOT_ON_INSATS);
 		verify(client, never()).createReminder(eq(ERRAND_ID), any());
 		verify(client, never()).updateReminder(eq(ERRAND_ID), anyInt(), any());
-		verifyNoInteractions(recorder);
 	}
 
 	@Test
-	void removeRemovesAndLogs() {
+	void removeRemovesTheBevakning() {
 		givenErrand();
 		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
 
 		service.remove(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 40);
 
 		verify(client).removeReminder(ERRAND_ID, 40);
-		verify(recorder).written(ERRAND, LifecareAccessEntry.DELETE, "REMINDER", "Tog bort en bevakning i Lifecare", "40");
 	}
 
 	@Test

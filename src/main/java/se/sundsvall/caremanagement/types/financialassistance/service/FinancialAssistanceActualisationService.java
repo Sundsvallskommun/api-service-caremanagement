@@ -20,7 +20,6 @@ import se.sundsvall.caremanagement.core.api.model.PatchErrand;
 import se.sundsvall.caremanagement.core.service.ErrandService;
 import se.sundsvall.caremanagement.decisions.api.model.Decision;
 import se.sundsvall.caremanagement.decisions.service.DecisionService;
-import se.sundsvall.caremanagement.eventlog.spi.LifecareAccessEntry;
 import se.sundsvall.caremanagement.lifecare.service.ActualisationResult;
 import se.sundsvall.caremanagement.lifecare.service.ActualisationService;
 import se.sundsvall.caremanagement.lifecare.service.AttachmentUpload;
@@ -32,8 +31,6 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.Actualisa
 import se.sundsvall.caremanagement.types.financialassistance.api.model.ArchiveActualisationRequest;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
-import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareAccessRecorder;
-import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import se.sundsvall.dept44.problem.Problem;
 
 import static java.util.Optional.ofNullable;
@@ -90,8 +87,6 @@ public class FinancialAssistanceActualisationService {
 	private static final String ARCHIVE_FAILED_MESSAGE = "Archiving the application to Lifecare FAILED: %s";
 	private static final String APPLICATION_ARCHIVE_FILE_NAME = "%s_ansokan.pdf";
 	private static final String APPLICATION_ARCHIVE_TITLE = "Ansökan ekonomiskt bistånd %s";
-	static final String TARGET_ACTUALISATION = "ACTUALISATION";
-	static final String TARGET_DOCUMENT = "DOCUMENT";
 
 	private static final Logger LOG = LoggerFactory.getLogger(FinancialAssistanceActualisationService.class);
 
@@ -100,19 +95,17 @@ public class FinancialAssistanceActualisationService {
 	private final DecisionService decisionService;
 	private final ErrandService errandService;
 	private final FinancialAssistanceRepository financialAssistanceRepository;
-	private final LifecareAccessRecorder accessRecorder;
 	private final TransactionTemplate transactionTemplate;
 
 	FinancialAssistanceActualisationService(final ActualisationService actualisationService, final AttachmentService attachmentService,
 		final DecisionService decisionService,
 		final ErrandService errandService, final FinancialAssistanceRepository financialAssistanceRepository,
-		final PlatformTransactionManager transactionManager, final LifecareAccessRecorder accessRecorder) {
+		final PlatformTransactionManager transactionManager) {
 		this.actualisationService = actualisationService;
 		this.attachmentService = attachmentService;
 		this.decisionService = decisionService;
 		this.errandService = errandService;
 		this.financialAssistanceRepository = financialAssistanceRepository;
-		this.accessRecorder = accessRecorder;
 		this.transactionTemplate = new TransactionTemplate(transactionManager);
 	}
 
@@ -185,8 +178,6 @@ public class FinancialAssistanceActualisationService {
 		} else {
 			result = actualisationService.createActualisation(municipalityId, errandId, applicant, intakeDate, newApplication);
 		}
-		recordAccess(LifecareErrand.create(municipalityId, namespace, errandId), result);
-
 		recordActualisation(municipalityId, namespace, errandId, result);
 
 		return ActualisationResponse.create().withActualisationId(result.actualisationId());
@@ -284,15 +275,6 @@ public class FinancialAssistanceActualisationService {
 	 * writes after it share one, begun only now — after the marker was committed — so its snapshot is not older than
 	 * the errand row it updates.
 	 */
-	private void recordAccess(final LifecareErrand errand, final ActualisationResult result) {
-		final var actualisationId = String.valueOf(result.actualisationId());
-		if (result.adopted()) {
-			accessRecorder.read(errand, TARGET_ACTUALISATION, "Hittade aktualiseringen från ett tidigare försök i Lifecare", actualisationId);
-			return;
-		}
-		accessRecorder.written(errand, LifecareAccessEntry.CREATE, TARGET_ACTUALISATION, "Skapade aktualiseringen i Lifecare", actualisationId);
-	}
-
 	private void recordActualisation(final String municipalityId, final String namespace, final String errandId, final ActualisationResult result) {
 		final var archiveOutcome = archiveApplication(municipalityId, namespace, errandId, result.actualisationId());
 
@@ -348,7 +330,7 @@ public class FinancialAssistanceActualisationService {
 
 			final var errandNumber = errandService.readErrand(municipalityId, namespace, errandId).getErrandNumber();
 			final var archived = documents.stream()
-				.map(document -> upload(LifecareErrand.create(municipalityId, namespace, errandId), actualisationId, errandNumber, document))
+				.map(document -> upload(municipalityId, errandId, actualisationId, errandNumber, document))
 				.toList();
 
 			LOG.info("Archived {} application document(s) of errand {} to Lifecare actualisation {}", archived.size(), errandNumber, actualisationId);
@@ -369,7 +351,7 @@ public class FinancialAssistanceActualisationService {
 	 *
 	 * @return the name the document was archived under
 	 */
-	private String upload(final LifecareErrand errand, final Integer actualisationId, final String errandNumber, final SourceFile document) {
+	private String upload(final String municipalityId, final String errandId, final Integer actualisationId, final String errandNumber, final SourceFile document) {
 		final var merged = COMBINED_PDF_FILE_NAME.equals(document.fileName());
 		final String fileNameTemplate;
 		final String titleTemplate;
@@ -383,9 +365,8 @@ public class FinancialAssistanceActualisationService {
 		final var fileName = fileNameTemplate.formatted(errandNumber);
 		final var title = titleTemplate.formatted(errandNumber);
 
-		actualisationService.uploadAttachment(errand.municipalityId(), errand.errandId(), actualisationId,
+		actualisationService.uploadAttachment(municipalityId, errandId, actualisationId,
 			new AttachmentUpload(DEFAULT_ARCHIVE_DOCUMENT_TYPE, DEFAULT_ARCHIVE_DOCUMENT_SENDER_TYPE, title, DEFAULT_ARCHIVE_SENDER_NAME, fileName, document.content()));
-		accessRecorder.written(errand, LifecareAccessEntry.CREATE, TARGET_DOCUMENT, "Arkiverade %s på aktualiseringen i Lifecare".formatted(fileName), String.valueOf(actualisationId));
 
 		return fileName;
 	}

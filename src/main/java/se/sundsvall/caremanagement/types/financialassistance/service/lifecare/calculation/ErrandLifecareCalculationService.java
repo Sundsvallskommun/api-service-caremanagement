@@ -7,12 +7,10 @@ import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import se.sundsvall.caremanagement.eventlog.spi.LifecareAccessEntry;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebErrors;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareCalculationView;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.NormberakningPreviousCalculation;
-import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareAccessRecorder;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrandService;
 import se.sundsvall.dept44.problem.Problem;
@@ -32,9 +30,6 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.life
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.CalculationJson.text;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.CalculationPlacement.householdSizeOf;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.CalculationPlacement.withJobStimulusIncomes;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.LifecareCalculationEditService.READ_CALCULATION;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.LifecareCalculationEditService.READ_UNDERLAG;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.LifecareCalculationEditService.TARGET;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.LifecareCalculationEditService.asObject;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.NormberakningMapper.toLifecareCalculationView;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
@@ -64,16 +59,14 @@ public class ErrandLifecareCalculationService {
 	private final ProfessionalWebClient client;
 	private final LifecareCalculationEditService editService;
 	private final NormberakningDraftReader draftReader;
-	private final LifecareAccessRecorder recorder;
 	private final SurplusCalculationRemover surplusRemover;
 
 	ErrandLifecareCalculationService(final LifecareErrandService errandService, final ProfessionalWebClient client, final LifecareCalculationEditService editService,
-		final NormberakningDraftReader draftReader, final LifecareAccessRecorder recorder, final SurplusCalculationRemover surplusRemover) {
+		final NormberakningDraftReader draftReader, final SurplusCalculationRemover surplusRemover) {
 		this.errandService = errandService;
 		this.client = client;
 		this.editService = editService;
 		this.draftReader = draftReader;
-		this.recorder = recorder;
 		this.surplusRemover = surplusRemover;
 	}
 
@@ -89,7 +82,6 @@ public class ErrandLifecareCalculationService {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		return errand.calculation().map(calculationId -> {
 			final var forEdit = client.readCalculationForEdit(errand.errandId(), calculationId);
-			recorder.read(errand, TARGET, READ_CALCULATION, String.valueOf(calculationId));
 			return toLifecareCalculationView(forEdit.path("calculation"));
 		});
 	}
@@ -106,9 +98,7 @@ public class ErrandLifecareCalculationService {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var calculationId = errand.calculation()
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, "Normberäkningen är inte sparad i Lifecare än."));
-		final var pdf = client.printCalculation(errand.errandId(), calculationId);
-		recorder.read(errand, TARGET, "Läste normberäkningen som PDF i Lifecare", String.valueOf(calculationId));
-		return pdf;
+		return client.printCalculation(errand.errandId(), calculationId);
 	}
 
 	/**
@@ -136,7 +126,6 @@ public class ErrandLifecareCalculationService {
 		final var draft = draftReader.read(errand);
 		final var proposal = client.readCalculationProposal(errand.errandId(), serviceId);
 		final var jobStimulus = client.readJobStimulus(errand.errandId(), serviceId);
-		recorder.read(errand, TARGET, READ_UNDERLAG);
 
 		final var base = asObject(proposal.path("calculation"));
 		final var filled = applyDraft(base, objects(base, PERSONS), draft.draft(), draft.persons(), proposal, LocalDate.now(SWEDISH_TIME).toString());
@@ -150,7 +139,6 @@ public class ErrandLifecareCalculationService {
 		final var created = createInLifecare(errand.errandId(), serviceId, CalculationBodyBuilder.create(calculation, household));
 		final var calculationId = Optional.ofNullable(integerOrNull(created, FIELD_CALCULATION_ID))
 			.orElseThrow(() -> Problem.valueOf(BAD_GATEWAY, "Normberäkningen sparades i Lifecare men Lifecare svarade utan dess id. Kontrollera i Lifecare innan du sparar igen."));
-		recorder.written(errand, LifecareAccessEntry.CREATE, TARGET, "Sparade normberäkningen i Lifecare", String.valueOf(calculationId));
 		link(errand, calculationId);
 		if (!finalize) {
 			return toLifecareCalculationView(created);
@@ -183,8 +171,7 @@ public class ErrandLifecareCalculationService {
 	}
 
 	/**
-	 * The beräkning preceding the period on the errand's insats, as Lifecare holds it (GetCalculation). Both reads are
-	 * logged, and neither is served when its log entry cannot be written.
+	 * The beräkning preceding the period on the errand's insats, as Lifecare holds it (GetCalculation).
 	 *
 	 * @param  errand        the errand, with an insats
 	 * @param  periodStartOf the start of the errand's own period, given the insats's list of beräkningar
@@ -192,13 +179,10 @@ public class ErrandLifecareCalculationService {
 	 */
 	private Optional<JsonNode> previousCalculation(final LifecareErrand errand, final Function<JsonNode, String> periodStartOf) {
 		final var listed = client.listLatestCalculations(errand.errandId(), errand.serviceId());
-		recorder.read(errand, TARGET, "Läste insatsens normberäkningar i Lifecare");
 
 		return PreviousCalculationPicker.pick(listed, periodStartOf.apply(listed), errand.calculationId()).map(previous -> {
 			final var previousId = integerOrNull(previous, FIELD_CALCULATION_ID);
-			final JsonNode calculation = client.readCalculation(errand.errandId(), previousId);
-			recorder.read(errand, TARGET, "Läste föregående normberäkning i Lifecare", String.valueOf(previousId));
-			return calculation;
+			return client.readCalculation(errand.errandId(), previousId);
 		});
 	}
 
@@ -227,7 +211,6 @@ public class ErrandLifecareCalculationService {
 		} catch (final RuntimeException e) {
 			if ((e instanceof final ThrowableProblem problem) && (problem.getStatus() == CONFLICT)) {
 				if (surplusRemover.remove(errand.errandId(), calculationId)) {
-					recorder.written(errand, LifecareAccessEntry.DELETE, TARGET, "Tog bort en överflödig normberäkning i Lifecare", String.valueOf(calculationId));
 					throw Problem.valueOf(CONFLICT, ERROR_ALREADY_LINKED_REMOVED.formatted(calculationId));
 				}
 				throw Problem.valueOf(CONFLICT, ERROR_ALREADY_LINKED.formatted(calculationId));

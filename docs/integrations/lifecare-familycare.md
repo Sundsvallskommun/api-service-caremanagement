@@ -55,10 +55,8 @@ careM holds no FamilyCare key. It authenticates to the integrator, which holds F
   is every first-time applicant. See [lifecare-integrator.md](lifecare-integrator.md) for which 404 that is.
 - **Dates on a write go out with a time.** `FamilyCareDates` renders dates as `T00:00:00` when the assemblers build an
   actualisation or a calculation. The integrator takes the date part.
-- **The process steps log their access on the errand.** With an errandId, `…/fa/actualisation` logs the created or
-  adopted actualisation and each archived document, `…/fa/calculation/prepare` logs its reads and the normberäkning
-  proposal it creates or removes, and `…/fa/payment-status` logs its payment reads, all through
-  `LifecareAccessRecorder`. A call without an errandId has no errand to log on and logs nothing. The log entry names the
-  sender from `X-Sent-By`. Without it a logged read is answered `400` and a logged write stands unlogged. pw-drakel
-  sends it.
+- **lifecare-integrator logs the process steps' accesses.** careM logs nothing itself. With an errandId,
+  `…/fa/actualisation`, `…/fa/calculation/prepare` and `…/fa/payment-status` send it as `X-Reference`, so the
+  integrator's log rows name the errand. pw-drakel's `X-Sent-By` names the sender. See
+  [lifecare-integrator.md](lifecare-integrator.md#headers).
 

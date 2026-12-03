@@ -60,8 +60,6 @@ class LifecarePaymentRegistrationServiceTest {
 	@Mock
 	private LifecareErrandService errandService;
 	@Mock
-	private LifecareAccessRecorder accessRecorder;
-	@Mock
 	private ProfessionalWebClient client;
 	@Mock
 	private PlatformTransactionManager transactionManager;
@@ -99,7 +97,6 @@ class LifecarePaymentRegistrationServiceTest {
 		assertThat(bodyCaptor.getValue().get("concernedMonth").asString()).isEqualTo("202609");
 		assertThat(bodyCaptor.getValue().get("billingNumber").asString()).isEqualTo("123");
 		verify(errandService).linkPayment(ERRAND, "4");
-		verify(accessRecorder).read(ERRAND, "PAYEES", "Läste utbetalningsunderlag i Lifecare");
 		verify(client).hasHousehold(ERRAND_ID, 1, "2026-09-21");
 		// The errand is locked before the duplicate check and held over the create, and released before the link.
 		final var order = inOrder(transactionManager, errandService, client);
@@ -109,16 +106,6 @@ class LifecarePaymentRegistrationServiceTest {
 		order.verify(client).createPayment(eq(ERRAND_ID), eq(1), any());
 		order.verify(transactionManager).commit(any());
 		order.verify(errandService).linkPayment(ERRAND, "4");
-		verify(accessRecorder).written(ERRAND, "CREATE", "PAYMENT", "Registrerade en utbetalning i Lifecare", "4");
-	}
-
-	@Test
-	void registersNothingWhenTheUnderlagReadCannotBeLogged() {
-		doThrow(new IllegalStateException("log down")).when(accessRecorder).read(any(), anyString(), anyString());
-		final var payment = payment();
-
-		assertThatThrownBy(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment)).isInstanceOf(IllegalStateException.class);
-		verify(client, never()).createPayment(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
@@ -214,7 +201,6 @@ class LifecarePaymentRegistrationServiceTest {
 
 		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())), BAD_GATEWAY, "Kontrollera");
 		verify(client, times(1)).createPayment(eq(ERRAND_ID), anyInt(), any());
-		verify(accessRecorder, never()).written(any(), anyString(), anyString(), anyString(), any());
 	}
 
 	@Test
@@ -239,6 +225,5 @@ class LifecarePaymentRegistrationServiceTest {
 
 		assertThat(service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())).isEqualTo(new LifecarePaymentCreated("4", false));
 		verify(errandService, times(1)).linkPayment(ERRAND, "4");
-		verify(accessRecorder).written(ERRAND, "CREATE", "PAYMENT", "Registrerade en utbetalning i Lifecare", "4");
 	}
 }
