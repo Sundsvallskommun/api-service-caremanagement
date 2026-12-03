@@ -11,7 +11,6 @@ import org.springframework.cloud.openfeign.FeignBuilderCustomizer;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import se.sundsvall.caremanagement.lifecare.integration.integrator.configuration.LifecareIntegratorProperties;
-import se.sundsvall.caremanagement.lifecare.integration.integrator.configuration.SystemSenderInterceptor;
 import se.sundsvall.dept44.configuration.feign.FeignMultiCustomizer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -57,7 +56,6 @@ class ProfessionalWebIntegratorConfigurationTest {
 			verify(clientRegistrationRepositoryMock).findByRegistrationId(CLIENT_ID);
 			verify(feignMultiCustomizerSpy).withRetryableOAuth2InterceptorForClientRegistration(same(clientRegistrationMock));
 			verify(feignMultiCustomizerSpy).withRequestTimeoutsInSeconds(1, 2);
-			verify(feignMultiCustomizerSpy).withRequestInterceptor(any(SystemSenderInterceptor.class));
 			verify(feignMultiCustomizerSpy).composeCustomizersToOne();
 
 			assertThat(customizer).isSameAs(feignBuilderCustomizerMock);

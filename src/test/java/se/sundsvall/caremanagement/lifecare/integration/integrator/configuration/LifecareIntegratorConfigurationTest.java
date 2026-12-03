@@ -64,7 +64,6 @@ class LifecareIntegratorConfigurationTest {
 			verify(propertiesMock).connectTimeout();
 			verify(propertiesMock).readTimeout();
 			verify(feignMultiCustomizerSpy).withRequestTimeoutsInSeconds(1, 2);
-			verify(feignMultiCustomizerSpy).withRequestInterceptor(any(SystemSenderInterceptor.class));
 			verify(feignMultiCustomizerSpy).composeCustomizersToOne();
 
 			assertThat(errorDecoderCaptor.getValue()).hasFieldOrPropertyWithValue("integrationName", CLIENT_ID);

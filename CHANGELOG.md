@@ -4,6 +4,7 @@ Every change to the service, newest date first. One short line per change.
 
 ## 2026-12-03
 
+- Send X-Sent-By to lifecare-integrator as a parameter on each call instead of through an interceptor.
 - Send the errand id as X-Reference on lifecare-integrator's ProfessionalWeb calls made for an errand.
 - Send the errand id as X-Reference on lifecare-integrator's FamilyCare calls made for an errand.
 - Take lifecare-integrator's access log spec and send careM as the user on Lifecare calls made without a caller.

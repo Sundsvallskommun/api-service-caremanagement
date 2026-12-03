@@ -7,7 +7,7 @@
 				"absent": true
 			},
 			"X-Sent-By": {
-				"matches": ".+"
+				"equalTo": "caremanagement; type=custom"
 			}
 		}
 	},

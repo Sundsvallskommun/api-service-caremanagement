@@ -53,9 +53,11 @@ decoder. The url, client id, client secret and token uri have no defaults. The a
 
 The integrator logs who read or changed which Lifecare object, and refuses a call without `X-Sent-By` with 400.
 
-- `X-Sent-By`: on a request thread dept44 sends the caller's identity. Event listeners and scheduled jobs have none, so
-  `SystemSenderInterceptor` sends `caremanagement; type=custom` on both clients. Without it the protected identity
-  check of a new errand and the nightly message archive would fail.
+- `X-Sent-By`: a parameter on each method of both clients, filled in by `IntegratorSender` when
+  `LifecareIntegratorIntegration` and `ProfessionalWebClient` call them. On a request thread dept44's own Feign
+  interceptor already sends the caller's identity, so careM passes `null` and the header goes out once. Event
+  listeners and scheduled jobs have no caller, so careM passes `caremanagement; type=custom`. Without it the protected
+  identity check of a new errand and the nightly message archive would fail.
 - `X-Reference`: the errand id, which the integrator stores on each log row so the rows can be found per errand.
   careM sends it on every call made for an errand, as a parameter on each method of both clients. Calls with no
   errand send no header. On FamilyCare those are the eligibility check, the renewal prefill, the actualisation
