@@ -1,16 +1,13 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.event;
 
 import java.time.YearMonth;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
-import se.sundsvall.caremanagement.core.service.ErrandService;
-import se.sundsvall.caremanagement.operaton.service.ProcessService;
+import se.sundsvall.caremanagement.process.service.ProcessEventPublisher;
+import se.sundsvall.caremanagement.process.service.ProcessStartVariables;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FaPerson;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
 
@@ -19,135 +16,72 @@ import static se.sundsvall.caremanagement.types.financialassistance.configuratio
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.SLUG_NEW;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.SLUG_RENEWAL;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.SLUG_SUPPLEMENTARY;
-import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
 /**
- * Starts a financial assistance process on an errand and seeds the household start variables the BPMN/DMN flow reads.
- * The errand's type slug picks the process: a renewal starts the full decision-support process
- * ({@code rakel-ekonomiskt-bistand}), a supplementary application the lighter supplementary-application process
- * ({@code rakel-ekonomiskt-bistand-tillaggsansokan}) and a new application the new-application process
- * ({@code rakel-ekonomiskt-bistand-nyansokan}) — the latter two reuse the same first steps (status + actualisation)
- * without SSBTEK/calculation, the new application additionally building a calculation straight from what the citizen
- * declared. In
- * each case the actualisation step resolves the caseworker off the applicant's most recent Lifecare intervention (for a
- * supplementary application: the ongoing renewal application's caseworker), so the errand ends up on that caseworker
- * rather than the
- * default assignee (a new application has no prior intervention and keeps the default assignee).
+ * Asks pw-drakel to start a financial assistance process on an errand, through the process event outbox. The errand's
+ * type slug picks the process: a renewal starts the full decision-support process ({@code rakel-ekonomiskt-bistand}),
+ * a supplementary application {@code rakel-ekonomiskt-bistand-tillaggsansokan} and a new application
+ * {@code rakel-ekonomiskt-bistand-nyansokan}.
  *
  * <p>
- * Both callers — the intake ({@link FinancialAssistanceErrandCreatedListener}) and the manual-review release
- * ({@link FinancialAssistanceReleaseListener}) — go through the single {@link #startFor} dispatch, so a frozen errand
- * resumes in the flow of the type the citizen actually applied for. Choosing that type is the eligibility check's job
- * (a changed household constellation is a new application, never a renewal); the freeze only defers the start, it must
- * not rewrite the type.
+ * Every caller — the intake ({@link FinancialAssistanceErrandCreatedListener}), the manual-review release
+ * ({@link FinancialAssistanceReleaseListener}) and the start retry — goes through {@link #startFor}, so a frozen errand
+ * resumes in the flow of the type the citizen actually applied for.
  *
  * <p>
- * The process is started with {@code businessKey = errandId} and seeded with the municipalityId and namespace, the
- * applicant and optional co-applicant partyIds (from the application's persons), the application month derived from
- * the period, and the SSBTEK fetch window (fromDate/toDate) derived from that month. Best-effort: a missing process
- * definition or an unavailable engine is logged and swallowed so it never disturbs the caller — the flow can be
- * (re)started later.
- *
- * <p>
- * The household's personnummer are deliberately <strong>not</strong> seeded, though the SSBTEK lookup keys on them.
- * The engine persists every process variable in {@code ACT_RU_VARIABLE} and keeps it in {@code ACT_HI_VARINST} for the
- * model's history TTL — 180 days on this one — where no gallring reaches it and anyone with Cockpit can read it. The
- * beredning step resolves them per run from {@code /household-identifiers} instead, which puts every disclosure in the
- * errand's
- * event log.
+ * The start carries the applicant and optional co-applicant partyIds, the application month and the SSBTEK fetch window
+ * (fromDate/toDate) derived from it. The household's personnummer are deliberately <strong>not</strong> sent, though
+ * the SSBTEK lookup keys on them: the engine keeps every process variable in its history for the model's TTL, where no
+ * gallring reaches it. The beredning step resolves them per run from {@code /household-identifiers} instead, which puts
+ * every disclosure in the errand's event log.
  */
 @Component
 class FinancialAssistanceProcessStarter {
 
-	private static final Logger LOG = LoggerFactory.getLogger(FinancialAssistanceProcessStarter.class);
-
-	/**
-	 * The financial assistance decision-support BPMN process (renewal), deployed to Operaton via the modeler. businessKey =
-	 * errandId.
-	 */
-	static final String PROCESS_DEFINITION_NAME = "rakel-ekonomiskt-bistand";
-
-	/**
-	 * The financial assistance supplementary-application BPMN process — status + actualisation only, no SSBTEK/calculation.
-	 */
-	static final String PROCESS_DEFINITION_NAME_SUPPLEMENTARY = "rakel-ekonomiskt-bistand-tillaggsansokan";
-
-	/**
-	 * The financial assistance new-application BPMN process — status + actualisation, then a calculation built from the
-	 * application (no
-	 * SSBTEK/daily loop).
-	 */
-	static final String PROCESS_DEFINITION_NAME_NEW = "rakel-ekonomiskt-bistand-nyansokan";
+	static final String PROCESS_KEY_RENEWAL = "rakel-ekonomiskt-bistand";
+	static final String PROCESS_KEY_SUPPLEMENTARY = "rakel-ekonomiskt-bistand-tillaggsansokan";
+	static final String PROCESS_KEY_NEW = "rakel-ekonomiskt-bistand-nyansokan";
 
 	/** The process each financial assistance type starts — the single place the intake and the release agree on. */
-	private static final Map<String, String> PROCESS_DEFINITION_BY_SLUG = Map.of(
-		SLUG_RENEWAL, PROCESS_DEFINITION_NAME,
-		SLUG_SUPPLEMENTARY, PROCESS_DEFINITION_NAME_SUPPLEMENTARY,
-		SLUG_NEW, PROCESS_DEFINITION_NAME_NEW);
+	private static final Map<String, String> PROCESS_KEY_BY_SLUG = Map.of(
+		SLUG_RENEWAL, PROCESS_KEY_RENEWAL,
+		SLUG_SUPPLEMENTARY, PROCESS_KEY_SUPPLEMENTARY,
+		SLUG_NEW, PROCESS_KEY_NEW);
 
-	// Start-variable keys the BPMN/DMN flow reads (scalars — Operaton receives a plain map, so no list indexing).
-	static final String VAR_MUNICIPALITY_ID = "municipalityId";
-	static final String VAR_NAMESPACE = "namespace";
-	static final String VAR_APPLICANT = "applicant";
-	static final String VAR_CO_APPLICANT = "coApplicant";
-	static final String VAR_APPLICATION_MONTH = "applicationMonth";
-	// Personnummer + SSBTEK window the fetch worker keys on (financial-aid looks up by personnummer, not partyId).
-	static final String VAR_FROM_DATE = "fromDate";
-	static final String VAR_TO_DATE = "toDate";
+	private final ProcessEventPublisher processEventPublisher;
 
-	private final ProcessService processService;
-	private final ErrandService errandService;
-
-	FinancialAssistanceProcessStarter(final ProcessService processService, final ErrandService errandService) {
-		this.processService = processService;
-		this.errandService = errandService;
+	FinancialAssistanceProcessStarter(final ProcessEventPublisher processEventPublisher) {
+		this.processEventPublisher = processEventPublisher;
 	}
 
 	/**
-	 * Start the process belonging to {@code typeSlug} on {@code errandId} and link the instance back. A slug outside the
-	 * three financial assistance types has no process and is a no-op. Best-effort.
+	 * Ask for the process belonging to {@code typeSlug} on {@code errandId}, unless a start was written for it before. A
+	 * slug outside the three financial assistance types has no process. Runs in the caller's transaction; a start that
+	 * cannot be written fails it.
 	 */
-	void startFor(final String typeSlug, final String municipalityId, final String namespace, final String errandId,
-		final FinancialAssistanceEntity entity) {
-		processDefinitionName(typeSlug)
-			.ifPresent(processDefinitionName -> start(processDefinitionName, municipalityId, namespace, errandId, entity));
+	void startFor(final String typeSlug, final String municipalityId, final String namespace, final String errandId, final FinancialAssistanceEntity entity) {
+		processKey(typeSlug)
+			.filter(_ -> !processEventPublisher.hasStartEvent(errandId))
+			.ifPresent(processKey -> processEventPublisher.publishStart(municipalityId, namespace, errandId, processKey, toStartVariables(entity)));
 	}
 
-	/**
-	 * The BPMN process a financial assistance type starts, when the slug is one of the three financial assistance types.
-	 */
-	static Optional<String> processDefinitionName(final String typeSlug) {
-		return Optional.ofNullable(typeSlug).map(PROCESS_DEFINITION_BY_SLUG::get);
+	/** The process a financial assistance type starts, when the slug is one of the three financial assistance types. */
+	static Optional<String> processKey(final String typeSlug) {
+		return Optional.ofNullable(typeSlug).map(PROCESS_KEY_BY_SLUG::get);
 	}
 
-	private void start(final String processDefinitionName, final String municipalityId, final String namespace, final String errandId,
-		final FinancialAssistanceEntity entity) {
-		try {
-			processService.startProcess(municipalityId, processDefinitionName, errandId, startVariables(municipalityId, namespace, entity))
-				.ifPresent(processInstanceId -> errandService.linkProcessInstance(municipalityId, namespace, errandId, processInstanceId));
-		} catch (final RuntimeException e) {
-			LOG.warn("Could not start '{}' for errand {}", sanitizeForLogging(processDefinitionName), sanitizeForLogging(errandId), e);
-		}
-	}
-
-	private Map<String, Object> startVariables(final String municipalityId, final String namespace, final FinancialAssistanceEntity entity) {
-		final Map<String, Object> variables = new HashMap<>();
-		variables.put(VAR_MUNICIPALITY_ID, municipalityId);
-		variables.put(VAR_NAMESPACE, namespace);
-
-		partyId(entity, ROLE_APPLICANT).ifPresent(id -> variables.put(VAR_APPLICANT, id));
-		partyId(entity, ROLE_CO_APPLICANT).ifPresent(id -> variables.put(VAR_CO_APPLICANT, id));
-
-		applicationMonth(entity).ifPresent(month -> {
-			variables.put(VAR_APPLICATION_MONTH, month);
-			// Fetch comparison- (M-2) through the application period (M): SSBTEK payouts attributed to the control period
-			// (M-1) are often paid the following month, so the window reaches into M; the rules DMN then selects the
-			// relevant periods.
-			final var window = YearMonth.parse(month);
-			variables.put(VAR_FROM_DATE, window.minusMonths(2).atDay(1).toString());
-			variables.put(VAR_TO_DATE, window.atEndOfMonth().toString());
-		});
-		return variables;
+	private static ProcessStartVariables toStartVariables(final FinancialAssistanceEntity entity) {
+		final var applicationMonth = applicationMonth(entity);
+		// Fetch comparison- (M-2) through the application period (M): SSBTEK payouts attributed to the control period
+		// (M-1) are often paid the following month, so the window reaches into M; the rules DMN then selects the periods.
+		final var fromDate = applicationMonth.map(month -> month.minusMonths(2).atDay(1).toString()).orElse(null);
+		final var toDate = applicationMonth.map(month -> month.atEndOfMonth().toString()).orElse(null);
+		return new ProcessStartVariables(
+			partyId(entity, ROLE_APPLICANT).orElse(null),
+			partyId(entity, ROLE_CO_APPLICANT).orElse(null),
+			applicationMonth.map(YearMonth::toString).orElse(null),
+			fromDate,
+			toDate);
 	}
 
 	/** The partyId of the first person holding {@code role} on the application, when one carries a partyId. */
@@ -159,10 +93,9 @@ class FinancialAssistanceProcessStarter {
 			.findFirst();
 	}
 
-	/** The application month (ISO {@code yyyy-MM}) from the period, present only when both year and month are set. */
-	private static Optional<String> applicationMonth(final FinancialAssistanceEntity entity) {
+	/** The application month from the period, present only when both year and month are set. */
+	private static Optional<YearMonth> applicationMonth(final FinancialAssistanceEntity entity) {
 		return Optional.ofNullable(entity.getPeriodYear())
-			.flatMap(year -> Optional.ofNullable(entity.getPeriodMonth())
-				.map(month -> YearMonth.of(year, month).toString()));
+			.flatMap(year -> Optional.ofNullable(entity.getPeriodMonth()).map(month -> YearMonth.of(year, month)));
 	}
 }

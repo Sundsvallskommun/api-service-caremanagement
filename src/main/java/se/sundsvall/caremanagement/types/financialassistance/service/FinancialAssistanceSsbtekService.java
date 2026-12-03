@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import se.sundsvall.caremanagement.citizen.service.CitizenService;
 import se.sundsvall.caremanagement.core.service.ErrandService;
+import se.sundsvall.caremanagement.eventlog.spi.FinancialAidAccessLog;
 import se.sundsvall.caremanagement.financialaid.integration.FinancialAidIntegration;
 import se.sundsvall.caremanagement.stakeholders.service.StakeholderService;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.SsbtekBasis;
@@ -24,23 +25,14 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 /**
- * An errand's household member's SSBTEK basis, read live so a caseworker can see what the composite service actually
- * answered (GUI-01, manual SSBTEK check). The person is the errand's applicant, co-applicant or one of the household
- * children on the application — resolved from the errand the way the beredning resolves them, never taken from the
- * caller (a child's partyId is only accepted when the errand names that child) — their personnummer comes from the
- * citizen service, and the call goes to api-service-financial-aid. Scoping the read to an errand is what puts it in the
- * errand's access log: the path carries the errand id, so {@code ErrandEventInterceptor} records who read whose SSBTEK
- * data and when.
+ * An errand's household member's SSBTEK basis, read live through api-service-financial-aid so a caseworker can see what
+ * the agencies answered. The person is the errand's applicant, co-applicant or a household child named on the
+ * application, resolved from the errand and never taken from the caller. Their personnummer comes from Citizen.
  *
  * <p>
- * The answer is reduced before it leaves: only the fields in {@link SsbtekPaymentViewFields} are returned, the payment
- * fields the caseworker's payment view shows. The agencies' own answers carry the person's personnummer, names and
- * addresses beside the amounts, and those never leave caremanagement (dataminimering).
- * </p>
- *
- * <p>
- * Nothing is stored. The basis is income data for a named person, so it is held only for the length of the request —
- * and, like everywhere else in the SSBTEK pipeline, neither the personnummer nor any part of the answer is logged.
+ * Each served read is logged on the errand with the person and the period, and a read that cannot be logged is not
+ * served. Only the fields in {@link SsbtekPaymentViewFields} are returned; the personnummer, names and addresses in the
+ * agencies' answers are dropped. Nothing is stored.
  * </p>
  */
 @Service
@@ -48,42 +40,36 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 public class FinancialAssistanceSsbtekService {
 
 	/**
-	 * How many months the default window spans backwards. The three SSBTEK rule periods are the application month M
-	 * (ansökningsperiod), M−1 (kontrollperiod) and M−2 (jämförelseperiod), so the default covers M−2 through M — the same
-	 * window the {@code fetch-financial-aid-basis} BPMN task asks for, which keeps this read comparable with what the
-	 * process saw. See docs/ssbtek-regelverk.txt in the sprint workspace.
+	 * How many months the default window reaches back: the SSBTEK rule periods are M−2 (jämförelseperiod), M−1
+	 * (kontrollperiod) and M (ansökningsperiod).
 	 */
 	private static final int RULE_PERIOD_LOOKBACK_MONTHS = 2;
 
 	private static final String ROLE_CHILD = "CHILD";
+	private static final String ACCESS_TARGET = "ssbtek";
 
 	private final ErrandService errandService;
 	private final StakeholderService stakeholderService;
 	private final FinancialAssistanceRepository financialAssistanceRepository;
 	private final CitizenService citizenService;
 	private final FinancialAidIntegration financialAidIntegration;
+	private final FinancialAidAccessLog accessLog;
 
 	FinancialAssistanceSsbtekService(final ErrandService errandService, final StakeholderService stakeholderService,
-		final FinancialAssistanceRepository financialAssistanceRepository, final CitizenService citizenService, final FinancialAidIntegration financialAidIntegration) {
+		final FinancialAssistanceRepository financialAssistanceRepository, final CitizenService citizenService, final FinancialAidIntegration financialAidIntegration,
+		final FinancialAidAccessLog accessLog) {
 		this.errandService = errandService;
 		this.stakeholderService = stakeholderService;
 		this.financialAssistanceRepository = financialAssistanceRepository;
 		this.citizenService = citizenService;
 		this.financialAidIntegration = financialAidIntegration;
+		this.accessLog = accessLog;
 	}
 
 	/**
-	 * Fetch the SSBTEK basis of an errand's applicant, co-applicant or household child for a period. Scoped: {@code 404}
-	 * when the errand is missing in this namespace/municipality, when it has no member in the asked-for role, when the
-	 * asked-for child is not one of the errand's household children, or when the citizen is unknown. A child is named by
-	 * {@code childPartyId}, which is required with role {@code CHILD} and rejected ({@code 400}) with any other role.
-	 *
-	 * <p>
-	 * The window is resolved whole-months so it always lines up with the rule periods: with neither bound given it runs
-	 * from the first day of month M−{@value #RULE_PERIOD_LOOKBACK_MONTHS} to the last day of the current month; with one
-	 * bound given the other is derived {@value #RULE_PERIOD_LOOKBACK_MONTHS} months from it. Both bounds are echoed back
-	 * on the response, so the caller can always state which period the answer covers.
-	 * </p>
+	 * Reads the SSBTEK basis of an errand's applicant, co-applicant or household child for a period, and logs the read on
+	 * the errand before it is returned. A missing bound is filled in whole months from the other one, or from the
+	 * current month when both are missing: M−2 through M. Both bounds are echoed on the response.
 	 *
 	 * @param  municipalityId the id of the municipality
 	 * @param  namespace      the errand's namespace
@@ -107,10 +93,19 @@ public class FinancialAssistanceSsbtekService {
 			throw Problem.valueOf(BAD_REQUEST, "'from' must not be after 'to'");
 		}
 
+		final var agencies = basisFor(municipalityId, applicant, fromDate, toDate);
+		accessLog.recordRead(municipalityId, namespace, errandId, ACCESS_TARGET, describeRead(role, childPartyId, fromDate, toDate));
+
 		return SsbtekBasis.create()
 			.withFrom(fromDate)
 			.withTo(toDate)
-			.withAgencies(basisFor(municipalityId, applicant, fromDate, toDate));
+			.withAgencies(agencies);
+	}
+
+	/** Whose basis and which period, for the access log. A child is named by partyId, never by personnummer. */
+	private static String describeRead(final String role, final String childPartyId, final LocalDate fromDate, final LocalDate toDate) {
+		final var person = ofNullable(childPartyId).map(id -> role + " " + id).orElse(role);
+		return "Läste SSBTEK för %s, %s till %s".formatted(person, fromDate.format(ISO_LOCAL_DATE), toDate.format(ISO_LOCAL_DATE));
 	}
 
 	/** The explicit start, else the first day of the month {@value #RULE_PERIOD_LOOKBACK_MONTHS} back from the end. */

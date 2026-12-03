@@ -20,6 +20,8 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.PaymentSt
 import se.sundsvall.caremanagement.types.financialassistance.api.model.PaymentStatusResponse;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
+import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareAccessRecorder;
+import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 
 import static java.util.Comparator.naturalOrder;
 import static java.util.Optional.ofNullable;
@@ -46,6 +48,9 @@ public class FinancialAssistancePaymentService {
 	static final String DETAIL_LINKED_NOT_PAID = "%d av %d kopplade utbetalningar är inte utbetalda i Lifecare ännu";
 
 	/** How long a bifall may wait for its payments before the process tells the caseworker (decided 2026-09-23). */
+	static final String TARGET_PAYMENTS = "PAYMENTS";
+	static final String READ_PAYMENTS = "Läste utbetalningar i Lifecare för betalstatus";
+
 	static final int DEADLINE_WORKING_DAYS = 3;
 
 	/**
@@ -62,15 +67,17 @@ public class FinancialAssistancePaymentService {
 	private final FinancialAssistanceRepository financialAssistanceRepository;
 	private final DecisionService decisionService;
 	private final LifecareServiceIdService lifecareServiceIdService;
+	private final LifecareAccessRecorder accessRecorder;
 	private final Clock clock;
 
 	FinancialAssistancePaymentService(final PaymentStatusService paymentStatusService, final ErrandService errandService, final FinancialAssistanceRepository financialAssistanceRepository, final DecisionService decisionService,
-		final LifecareServiceIdService lifecareServiceIdService, final Clock clock) {
+		final LifecareServiceIdService lifecareServiceIdService, final LifecareAccessRecorder accessRecorder, final Clock clock) {
 		this.paymentStatusService = paymentStatusService;
 		this.errandService = errandService;
 		this.financialAssistanceRepository = financialAssistanceRepository;
 		this.decisionService = decisionService;
 		this.lifecareServiceIdService = lifecareServiceIdService;
+		this.accessRecorder = accessRecorder;
 		this.clock = clock;
 	}
 
@@ -149,6 +156,7 @@ public class FinancialAssistancePaymentService {
 			.filter(payment -> serviceId.equals(payment.serviceId()))
 			.filter(payment -> hasText(payment.concernedMonth()) && payment.concernedMonth().contains(monthKey))
 			.toList();
+		accessRecorder.read(LifecareErrand.create(municipalityId, namespace, errandId), TARGET_PAYMENTS, READ_PAYMENTS);
 		if (onTheInsats.isEmpty()) {
 			return notEffectuated(DETAIL_NONE_ON_INSATS.formatted(monthKey)).withDeadline(deadline.toString()).withOverdue(overdue);
 		}
@@ -202,6 +210,7 @@ public class FinancialAssistancePaymentService {
 		final var applicant = request.getApplicant();
 		final var paid = paymentStatusService.paidPaymentDates(municipalityId, applicant, applicationMonth.minusMonths(1).atDay(1),
 			latest(applicationMonth.atEndOfMonth(), today.plusMonths(WINDOW_MONTHS_AHEAD)));
+		accessRecorder.read(LifecareErrand.create(municipalityId, namespace, request.getErrandId()), TARGET_PAYMENTS, READ_PAYMENTS);
 		final var unpaid = linked.stream()
 			.filter(lifecarePaymentId -> !paid.containsKey(lifecarePaymentId))
 			.count();

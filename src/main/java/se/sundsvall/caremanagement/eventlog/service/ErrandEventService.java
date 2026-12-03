@@ -20,6 +20,8 @@ import se.sundsvall.dept44.requestid.RequestId;
 import se.sundsvall.dept44.support.Identifier;
 
 import static java.time.OffsetDateTime.now;
+import static org.springframework.transaction.annotation.Propagation.REQUIRES_NEW;
+import static se.sundsvall.caremanagement.eventlog.spi.LifecareAccessEntry.READ;
 
 @Service
 @Transactional
@@ -36,6 +38,9 @@ public class ErrandEventService {
 
 	/** Source of a row recording one of careM's own reads or writes in Lifecare. */
 	static final String SOURCE_LIFECARE = "LIFECARE";
+
+	/** Source of a row recording one of careM's own SSBTEK reads through api-service-financial-aid. */
+	static final String SOURCE_FINANCIAL_AID = "FINANCIAL_AID";
 
 	private final ErrandEventRepository errandEventRepository;
 	private final ErrandAccessGuard errandAccessGuard;
@@ -79,6 +84,29 @@ public class ErrandEventService {
 		errandEventRepository.saveAll(accesses.stream()
 			.map(access -> toLifecareEntity(municipalityId, namespace, errandId, caller, requestId, created, access))
 			.toList());
+	}
+
+	/**
+	 * Records an SSBTEK read careM made on the errand's behalf, attributed to the caseworker who asked for it. Its own
+	 * transaction, since the reading service's read-only transaction would never write the row.
+	 */
+	@Transactional(propagation = REQUIRES_NEW)
+	public void recordFinancialAidRead(final String municipalityId, final String namespace, final String errandId, final Identifier caller,
+		final String target, final String description) {
+		errandAccessGuard.verifyExistingErrand(municipalityId, namespace, errandId);
+
+		errandEventRepository.save(ErrandEventEntity.create()
+			.withErrandId(errandId)
+			.withMunicipalityId(municipalityId)
+			.withNamespace(namespace)
+			.withSource(SOURCE_FINANCIAL_AID)
+			.withAction(READ)
+			.withTarget(target)
+			.withDescription(description)
+			.withActor(caller.getValue())
+			.withActorType(caller.getTypeString())
+			.withRequestId(RequestId.get())
+			.withCreated(now(ZoneId.systemDefault())));
 	}
 
 	/**

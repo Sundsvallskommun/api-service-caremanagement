@@ -6,9 +6,8 @@ import org.springframework.stereotype.Component;
 import se.sundsvall.dept44.scheduling.Dept44Scheduled;
 
 /**
- * Gives a financial assistance errand its process again when the start that followed its creation did not take — the
- * engine was down, the token request failed, the call timed out. Thin trigger; the work is
- * {@link FinancialAssistanceProcessStartRetryWorker}'s. ShedLock keeps a single node running it at a time.
+ * Gives a financial assistance errand its process start when the intake failed before it wrote one. Thin trigger; the
+ * work is {@link FinancialAssistanceProcessStartRetryWorker}'s. ShedLock keeps a single node running it at a time.
  *
  * <p>
  * Lives beside {@link FinancialAssistanceProcessStarter} and {@link FinancialAssistanceErrandCreatedProcessor} rather
@@ -32,8 +31,8 @@ class FinancialAssistanceProcessStartRetryScheduler {
 	void retryProcessStarts() {
 		final var result = worker.retryUnstarted();
 		if (result.candidates() > 0 || result.agedOut() > 0) {
-			LOG.info("Process start retry: {} errand(s) without a process, {} started, {} already running, {} held for manual review, {} failed; {} aged out",
-				result.candidates(), result.started(), result.alreadyRunning(), result.held(), result.failed(), result.agedOut());
+			LOG.info("Process start retry: {} errand(s) without a process, {} started, {} already requested, {} held for manual review, {} failed; {} aged out",
+				result.candidates(), result.started(), result.alreadyRequested(), result.held(), result.failed(), result.agedOut());
 		}
 	}
 }

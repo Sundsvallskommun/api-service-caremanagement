@@ -14,19 +14,27 @@ logging:
 caremanagement:
   identifier:
     required: false
-# The retry of a failed process start would call the engine (WireMock here) between the calls a test stubs.
+# The retry of a failed process start would write process events between the calls a test makes.
 scheduler:
   process-start-retry:
     cron: '-'
-  # The retry of a queued process message would deliver it between a test's own calls to the retry worker.
-  process-message-retry:
+  # Tests run the relay and the cleanup themselves, so a scheduled run never delivers between a test's own calls.
+  process-event:
     cron: '-'
+  process-cleanup:
+    cron: '-'
+# Off for the same reason: a test turns it on where the direct run is what it checks.
+process-event:
+  direct-run:
+    enabled: false
 financial-assistance:
   eligibility:
     return-all-types: false
 integration:
   operaton:
     url: http://localhost:${wiremock.server.port:}/api-operaton
+  pw-drakel:
+    url: http://localhost:${wiremock.server.port:}/api-pw-drakel
   financial-aid:
     url: http://localhost:${wiremock.server.port:}/api-financial-aid
   messaging:
@@ -56,6 +64,8 @@ spring:
         provider:
           operaton:
             token-uri: http://localhost:${wiremock.server.port:}/api-gateway/token
+          pw-drakel:
+            token-uri: http://localhost:${wiremock.server.port:}/api-gateway/token
           messaging:
             token-uri: http://localhost:${wiremock.server.port:}/api-gateway/token
           templating:
@@ -68,6 +78,9 @@ spring:
             token-uri: http://localhost:${wiremock.server.port:}/api-gateway/token
         registration:
           operaton:
+            client-id: the-client-id
+            client-secret: the-client-secret
+          pw-drakel:
             client-id: the-client-id
             client-secret: the-client-secret
           messaging:

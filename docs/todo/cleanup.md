@@ -9,14 +9,6 @@ repo, and pointing from code into `docs/` breaks the one-way rule anyway.
 
 Done when it says what it needs in its own words and names no docs file.
 
-## Comments that point at another repository
-
-`financialaid/integration/FinancialAidClient.java` and `financialaid/integration/FinancialAidIntegration.java` point
-at files in `vof-ekonomiskt-bistand`. `types/financialassistance/service/FinancialAssistanceSsbtekService.java`
-points at `docs/ssbtek-regelverk.txt in the sprint workspace`. A reader of this repo may not be able to open them.
-
-Done when each comment states the fact it relies on, or the fact moves into `docs/`.
-
 ## Comments that no longer match the code
 
 - `lifecare/integration/integrator/configuration/LifecareIntegratorProperties.java` calls its read timeout "more
@@ -24,19 +16,10 @@ Done when each comment states the fact it relies on, or the fact moves into `doc
   60 s and `application.yml` sets 90 s.
 - `core/integration/db/model/ErrandEntity.java` says each module has "a plain `errand_id` FK". `stakeholder`,
   `decision`, `attachment`, `permit`, `referral` and `errand_event` have an index on `errand_id` but no foreign key.
-- `operaton/package-info.java` says type modules "terminate a BPMN flow" through it. There is no terminate call; a
-  flow ends on the `ErrandWithdrawn` message.
 - `messaging/package-info.java` and `templating/package-info.java` say type modules use them. None do, see
   [decisions-needed.md](decisions-needed.md).
 
 Done when each comment says what the code does.
-
-## Unused client operations
-
-`operaton/integration/OperatonClient.java` has `getProcessInstance` and `modifyProcessInstanceVariables`. Nothing in
-`src/main` calls them.
-
-Done when they are removed, or a caller uses them.
 
 ## The root README is the dept44 template
 
@@ -44,3 +27,10 @@ Done when they are removed, or a caller uses them.
 describes no real configuration. `AGENTS.md` sends configuration changes there.
 
 Done when the README names the service, its dependencies and the environment variables `application.yml` requires.
+
+## The DMN service is named as if it ran processes
+
+`operaton/service/ProcessService.java` only evaluates DMN decisions. Processes run in pw-drakel, and the name sends a
+reader looking for process calls that are gone.
+
+Done when the class has a name that says it evaluates decisions, such as `DecisionService`.

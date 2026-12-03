@@ -21,6 +21,9 @@ public interface ErrandTypeRegistry {
 
 	boolean isValidTransition(String typeSlug, String fromStatus, String toStatus);
 
+	/** Whether the type limits its status changes to a table. False for an unknown type. */
+	boolean hasTransitionTable(String typeSlug);
+
 	/** Whether this type may only be created via its module's dedicated endpoint, not the generic POST /errands. */
 	boolean requiresTypedCreate(String typeSlug);
 }

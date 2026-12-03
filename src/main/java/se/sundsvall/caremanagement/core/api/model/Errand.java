@@ -80,7 +80,7 @@ public class Errand {
 	@Size(max = 128)
 	private String processDefinitionName;
 
-	@Schema(description = "Id of the Operaton process instance started for this errand", examples = "a-process-instance-id", accessMode = READ_ONLY)
+	@Schema(description = "Id of the process instance pw-drakel runs for this errand, set from its first process report", examples = "a-process-instance-id", accessMode = READ_ONLY)
 	@Null(groups = OnCreate.class)
 	private String processInstanceId;
 

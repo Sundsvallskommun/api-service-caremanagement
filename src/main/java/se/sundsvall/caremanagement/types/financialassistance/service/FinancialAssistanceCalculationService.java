@@ -22,6 +22,7 @@ import se.sundsvall.caremanagement.core.api.model.PatchErrand;
 import se.sundsvall.caremanagement.core.service.ErrandService;
 import se.sundsvall.caremanagement.decisions.api.model.Decision;
 import se.sundsvall.caremanagement.decisions.service.DecisionService;
+import se.sundsvall.caremanagement.eventlog.spi.LifecareAccessEntry;
 import se.sundsvall.caremanagement.lifecare.service.CalculationService;
 import se.sundsvall.caremanagement.lifecare.service.LifecareCaseService;
 import se.sundsvall.caremanagement.lifecare.service.model.CalculationHeader;
@@ -35,6 +36,8 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.NormHeade
 import se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceLabels;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
+import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareAccessRecorder;
+import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.SurplusCalculationRemover;
 import se.sundsvall.caremanagement.types.financialassistance.service.mapper.CalculationDraftMapper;
 import se.sundsvall.caremanagement.types.financialassistance.service.model.DraftChanges;
@@ -72,6 +75,8 @@ public class FinancialAssistanceCalculationService {
 	private static final String CREATED_BY = "drakel";
 	private static final String VALUE_REVIEW_REQUIRED = "REVIEW_REQUIRED";
 	private static final String VALUE_OK = "OK";
+	static final String TARGET_CALCULATION = "CALCULATION";
+	static final String READ_FOR_PREPARE = "Läste föregående normberäkning och hushåll i Lifecare för beredningen";
 
 	private final ErrandService errandService;
 	private final FinancialAssistanceRepository financialAssistanceRepository;
@@ -92,13 +97,14 @@ public class FinancialAssistanceCalculationService {
 	private final CalculationSyncService calculationSyncService;
 	private final EndedErrandGate endedErrandGate;
 	private final SurplusCalculationRemover surplusRemover;
+	private final LifecareAccessRecorder accessRecorder;
 
 	FinancialAssistanceCalculationService(final ErrandService errandService, final FinancialAssistanceRepository financialAssistanceRepository, final CalculationService calculationService,
 		final LifecareCaseService lifecareCaseService, final CitizenService citizenService, final DecisionService decisionService, final WarningService warningService,
 		final DraftService draftService, final CalculationFeeder calculationFeeder, final ApplicationRuleFeeder applicationRuleFeeder, final PeriodRuleFeeder periodRuleFeeder,
 		final IncomeChangeFeeder incomeChangeFeeder, final LateTransferFeeder lateTransferFeeder, final UntransferableIncomeFeeder untransferableIncomeFeeder,
 		final PaymentWarningService paymentWarningService, final LifecareServiceIdService lifecareServiceIdService, final CalculationSyncService calculationSyncService,
-		final EndedErrandGate endedErrandGate, final SurplusCalculationRemover surplusRemover) {
+		final EndedErrandGate endedErrandGate, final SurplusCalculationRemover surplusRemover, final LifecareAccessRecorder accessRecorder) {
 		this.errandService = errandService;
 		this.financialAssistanceRepository = financialAssistanceRepository;
 		this.calculationService = calculationService;
@@ -118,6 +124,7 @@ public class FinancialAssistanceCalculationService {
 		this.calculationSyncService = calculationSyncService;
 		this.endedErrandGate = endedErrandGate;
 		this.surplusRemover = surplusRemover;
+		this.accessRecorder = accessRecorder;
 	}
 
 	/**
@@ -178,9 +185,10 @@ public class FinancialAssistanceCalculationService {
 		final var input = gather(municipalityId, namespace, request);
 		final var previous = previousHousehold(municipalityId, input.applicant(), input.applicationMonth());
 		final var refresh = refreshDraftUnlessSavedInLifecare(municipalityId, input, previous);
-		final var rules = ruleWarnings(municipalityId, input, previous);
+		final var rules = ruleWarnings(municipalityId, input, previous, request.getChangeWarnings());
 		final var incomeChanges = incomeChanges(municipalityId, input);
 		final var response = completeness(municipalityId, request, input, incomeChanges);
+		accessRecorder.read(toLifecareErrand(municipalityId, input), TARGET_CALCULATION, READ_FOR_PREPARE);
 
 		// An income change we could not check must not be written into the once-only recommendation as "no change"; the
 		// next run that can read the previous normberäkning records it instead.
@@ -219,12 +227,12 @@ public class FinancialAssistanceCalculationService {
 	}
 
 	/**
-	 * The run where SSBTEK could not be read. Verksamhetens regelverk is explicit: do not run the rules, tell the
-	 * handläggare a retry is coming, and leave everything else alone. So the draft is not refreshed (an empty income
-	 * feed would clear rows the previous run transferred), no recommendation is recorded (it is written once and would
-	 * freeze "no warnings" onto an errand we never managed to check) and the status is not touched (an errand waiting
-	 * for a decision must not be knocked back to komplettering by a transient outage). Only the warning and the
-	 * daily-run stamp happen — the warning closes itself on the next run that succeeds.
+	 * The run where SSBTEK could not be read. Verksamhetens regelverk is explicit: do not run the rules, and tell the
+	 * handläggare a retry is coming. So the draft is not refreshed (an empty income feed would clear rows the previous run
+	 * transferred) and no recommendation is recorded (it is written once and would freeze "no warnings" onto an errand we
+	 * never managed to check). The status follows the month as incomplete, as when SSBTEK income is missing, so the
+	 * errand reaches a status the caseworker can decide in. The read-failure warning closes itself on the next run that
+	 * succeeds.
 	 */
 	private CalculationResponse prepareAfterReadFailure(final String municipalityId, final String namespace, final CalculationRequest request) {
 		final var errandId = request.getErrandId();
@@ -233,9 +241,10 @@ public class FinancialAssistanceCalculationService {
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, "No financial-assistance errand for id " + errandId));
 
 		warningService.reconcileSsbtekReadFailure(errandId, true);
+		applyCompletenessStatus(municipalityId, namespace, errandId, false);
 		stampDailyRun(errand);
 
-		LOG.warn("SSBTEK could not be read for errand {} — calculation left untouched, read-failure warning raised",
+		LOG.warn("SSBTEK could not be read for errand {} — calculation left untouched, read-failure warning raised and the month counted as incomplete",
 			sanitizeForLogging(errandId));
 
 		// Not complete: a month we could not check must never report itself as checked and done.
@@ -280,14 +289,16 @@ public class FinancialAssistanceCalculationService {
 
 	/**
 	 * The warnings that do not depend on careM's draft — the återansökan application rules, the
-	 * income/household comparisons against the previous normberäkning and the SSBTEK period check. Evaluated on every
+	 * income/household comparisons against the previous normberäkning, the SSBTEK period check and the rule warnings the
+	 * process sent. Evaluated on every
 	 * successful run, whether or not the draft is refreshed.
 	 */
 	private record RuleWarnings(List<WarningService.WarningInput> questionWarnings,
-		List<WarningService.WarningInput> incomeWarnings, List<WarningService.WarningInput> comparisonWarnings, List<WarningService.WarningInput> periodWarnings) {
+		List<WarningService.WarningInput> incomeWarnings, List<WarningService.WarningInput> comparisonWarnings, List<WarningService.WarningInput> periodWarnings,
+		List<WarningService.WarningInput> processWarnings) {
 
 		List<WarningService.WarningInput> all() {
-			return Stream.of(questionWarnings, incomeWarnings, comparisonWarnings, periodWarnings)
+			return Stream.of(questionWarnings, incomeWarnings, comparisonWarnings, periodWarnings, processWarnings)
 				.flatMap(List::stream)
 				.toList();
 		}
@@ -417,7 +428,7 @@ public class FinancialAssistanceCalculationService {
 	 * The warnings that follow from SSBTEK and the application rather than from careM's draft — evaluated on every
 	 * successful run, including one where the draft is no longer refreshed.
 	 */
-	private RuleWarnings ruleWarnings(final String municipalityId, final PrepareInput input, final PreviousHousehold previous) {
+	private RuleWarnings ruleWarnings(final String municipalityId, final PrepareInput input, final PreviousHousehold previous, final List<String> processRuleTexts) {
 		// The verksamhet's återansökan regelverk, evaluated in the engine: the warnings that follow from the answers in
 		// the application, the income comparison against the previous normberäkning, and the children/household-count/norm
 		// comparisons against it.
@@ -432,13 +443,13 @@ public class FinancialAssistanceCalculationService {
 		// before the application month - the SSBTEK kontrollperiod.
 		final var periodWarnings = periodRuleFeeder.periodWarnings(municipalityId, input.applicationMonth().minusMonths(1), classifiedIncomes,
 			input.dayCheckBasis());
-		return new RuleWarnings(questionWarnings, incomeWarnings, comparisonWarnings, periodWarnings);
+		return new RuleWarnings(questionWarnings, incomeWarnings, comparisonWarnings, periodWarnings, WarningService.toProcessRuleWarnings(processRuleTexts));
 	}
 
 	/**
 	 * The income-change comparison (verksamhetens G4: the previous month is the previous normberäkning): this month's
-	 * transfer per income type against the previous normberäkning's, see {@link IncomeChangeFeeder}. The engine's own
-	 * period-over-period list in the request is not used. No previous normberäkning (a nyansökan) means nothing to compare
+	 * transfer per income type against the previous normberäkning's, see {@link IncomeChangeFeeder}. The request's
+	 * {@code changeWarnings} take no part in it. No previous normberäkning (a nyansökan) means nothing to compare
 	 * and no warnings; a Lifecare read that fails means the comparison is unverified, which is not the same thing — the
 	 * warnings from the last successful run are then left alone rather than auto-closed.
 	 */
@@ -461,7 +472,7 @@ public class FinancialAssistanceCalculationService {
 	 */
 	private static List<WarningService.WarningInput> allWarnings(final DraftRefresh refresh, final RuleWarnings rules) {
 		return Stream.of(refresh.expenseWarnings(), refresh.housingWarnings(), rules.questionWarnings(), rules.incomeWarnings(),
-			rules.comparisonWarnings(), rules.periodWarnings(), refresh.lateTransferWarnings(),
+			rules.comparisonWarnings(), rules.periodWarnings(), rules.processWarnings(), refresh.lateTransferWarnings(),
 			refresh.untransferableWarnings(), refresh.duplicateWarnings(), refresh.familyWarnings())
 			.flatMap(List::stream)
 			.toList();
@@ -469,7 +480,8 @@ public class FinancialAssistanceCalculationService {
 
 	/**
 	 * The verdict the process asked for: does this month cover every income type the previous calculation had? The
-	 * change warnings are careM's own ({@link #incomeChanges}); the request's {@code changeWarnings} are ignored.
+	 * change warnings are careM's own ({@link #incomeChanges}); the request's {@code changeWarnings} are the process's rule
+	 * warnings, stored as {@code PROCESS_RULE}.
 	 */
 	private CalculationResponse completeness(final String municipalityId, final CalculationRequest request, final PrepareInput input, final IncomeChanges incomeChanges) {
 		final var completeness = calculationService.completeness(municipalityId, input.applicant(), input.applicationMonth(), input.classifiedIncomes());
@@ -525,6 +537,8 @@ public class FinancialAssistanceCalculationService {
 				sanitizeForLogging(input.errandId()), e.getClass().getSimpleName());
 			return;
 		}
+		accessRecorder.written(toLifecareErrand(municipalityId, input), LifecareAccessEntry.CREATE, TARGET_CALCULATION, "Skapade förslaget på normberäkning i Lifecare",
+			String.valueOf(calculationId));
 		if (financialAssistanceRepository.linkLifecareCalculationIfAbsent(input.errandId(), calculationId) == 1) {
 			// Keep the loaded entity in step with the row, so nothing later in this run treats the errand as unlinked.
 			input.errand().setLifecareCalculationId(calculationId);
@@ -534,12 +548,18 @@ public class FinancialAssistanceCalculationService {
 			return;
 		}
 		if (surplusRemover.remove(calculationId)) {
+			accessRecorder.written(toLifecareErrand(municipalityId, input), LifecareAccessEntry.DELETE, TARGET_CALCULATION, "Tog bort en överflödig normberäkning i Lifecare",
+				String.valueOf(calculationId));
 			LOG.info("Errand {} got a normberäkning linked while the prepare step created Lifecare calculation {}; that calculation was removed",
 				sanitizeForLogging(input.errandId()), calculationId);
 			return;
 		}
 		LOG.warn("Errand {} got a normberäkning linked while the prepare step created Lifecare calculation {}; that calculation is left unlinked",
 			sanitizeForLogging(input.errandId()), calculationId);
+	}
+
+	private static LifecareErrand toLifecareErrand(final String municipalityId, final PrepareInput input) {
+		return LifecareErrand.create(municipalityId, input.namespace(), input.errandId());
 	}
 
 	/** The draft's effective rows (live, not soft-deleted), posted to Lifecare FamilyCare. Returns the calculation id. */

@@ -13,8 +13,7 @@ import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 /**
  * Thin wrapper over {@link FinancialAidClient}. Translates any transport/financial-aid failure into a
  * {@code BAD_GATEWAY} problem carrying the upstream status into the log and problem detail. Deliberately logs no
- * {@code personalNumber} and no part of the SSBTEK basis — both are sensitive (personnummer + income data); see the
- * sprint privacy rule in vof-ekonomiskt-bistand/CLAUDE.md.
+ * {@code personalNumber} and no part of the SSBTEK basis, since both are sensitive (personnummer and income data).
  */
 @Component
 public class FinancialAidIntegration {

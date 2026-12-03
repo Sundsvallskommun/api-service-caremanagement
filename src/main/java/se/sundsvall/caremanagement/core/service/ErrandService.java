@@ -28,6 +28,7 @@ import static java.time.ZoneId.systemDefault;
 import static java.time.temporal.ChronoUnit.MILLIS;
 import static java.util.Optional.ofNullable;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.util.StringUtils.hasText;
 import static se.sundsvall.caremanagement.core.integration.db.specification.ErrandSpecification.withNamespaceAndMunicipalityId;
@@ -51,6 +52,7 @@ public class ErrandService implements ErrandAccessGuard {
 
 	private static final String NOT_FOUND_MESSAGE = "No errand with id '%s' found in namespace '%s' for municipality id '%s'";
 	private static final String TYPED_CREATE_ONLY_MESSAGE = "Errands of type '%s' must be created via the type's own endpoint (which seeds the type data and starts its process), not the generic POST /errands";
+	private static final String TRANSITION_NOT_ALLOWED_MESSAGE = "An errand of type '%s' cannot go from status '%s' to '%s'";
 
 	private final ErrandRepository errandRepository;
 	private final ErrandNumberGenerator errandNumberGenerator;
@@ -160,6 +162,7 @@ public class ErrandService implements ErrandAccessGuard {
 		final var previousAssignee = entity.getAssignedUserId();
 		final var previousStatus = entity.getStatus();
 
+		verifyStatusTransition(entity, patch.getStatus());
 		patchErrand(entity, patch);
 		errandRepository.save(entity);
 
@@ -187,19 +190,11 @@ public class ErrandService implements ErrandAccessGuard {
 	}
 
 	/**
-	 * Records the Operaton process instance started for an errand on its envelope. A type module calls this after
-	 * starting the errand's BPMN process (process start is per-type — see the class note), so Cockpit/inspection and the
-	 * frontend can link the errand to its running instance. Scoped to the namespace/municipality; publishes no events.
-	 *
-	 * <p>
-	 * A targeted update rather than a load-then-save: linking runs in the async errand-created flow, concurrently with
-	 * the applicant-name / classification writers on the same row, so a read-modify-write would risk a MariaDB
-	 * snapshot-isolation conflict (error 1020).
+	 * Records the process instance on an errand that has none linked yet, and leaves one already linked as it is. Joins
+	 * the caller's transaction and flushes it first, since the update clears the persistence context.
 	 */
-	public void linkProcessInstance(final String municipalityId, final String namespace, final String errandId, final String processInstanceId) {
-		if (errandRepository.updateProcessInstanceId(municipalityId, namespace, errandId, processInstanceId) == 0) {
-			throw Problem.valueOf(NOT_FOUND, NOT_FOUND_MESSAGE.formatted(errandId, namespace, municipalityId));
-		}
+	public void linkProcessInstanceIfUnlinked(final String municipalityId, final String namespace, final String errandId, final String processInstanceId) {
+		errandRepository.updateProcessInstanceIdWhereUnset(municipalityId, namespace, errandId, processInstanceId);
 	}
 
 	/**
@@ -226,6 +221,16 @@ public class ErrandService implements ErrandAccessGuard {
 	private ErrandEntity findEntity(final String municipalityId, final String namespace, final String errandId) {
 		return errandRepository.findByIdAndNamespaceAndMunicipalityId(errandId, namespace, municipalityId)
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, NOT_FOUND_MESSAGE.formatted(errandId, namespace, municipalityId)));
+	}
+
+	/** A type with a transition table allows only the changes in it. Keeping the status is no change. */
+	private void verifyStatusTransition(final ErrandEntity entity, final String toStatus) {
+		if (toStatus == null || toStatus.equals(entity.getStatus()) || !hasText(entity.getTypeSlug()) || !errandTypeRegistry.hasTransitionTable(entity.getTypeSlug())) {
+			return;
+		}
+		if (!errandTypeRegistry.isValidTransition(entity.getTypeSlug(), entity.getStatus(), toStatus)) {
+			throw Problem.valueOf(CONFLICT, TRANSITION_NOT_ALLOWED_MESSAGE.formatted(entity.getTypeSlug(), entity.getStatus(), toStatus));
+		}
 	}
 
 	private void publishAssignmentNotification(final String municipalityId, final String namespace, final String errandId,

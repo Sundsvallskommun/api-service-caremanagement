@@ -166,7 +166,28 @@ class ErrandEventInterceptorTest {
 			arguments("GET", "/2281/FINANCIAL_ASSISTANCE/errands/" + ERRAND_ID + "/messages/unread-count"),
 			arguments("POST", "/2281/FINANCIAL_ASSISTANCE/errands/" + ERRAND_ID + "/messages/read"),
 			arguments("GET", "/2281/FINANCIAL_ASSISTANCE/errands/" + ERRAND_ID + "/notes/count"),
-			arguments("GET", "/2281/FINANCIAL_ASSISTANCE/errands/financial-assistance/" + ERRAND_ID + "/warnings/count"));
+			arguments("GET", "/2281/FINANCIAL_ASSISTANCE/errands/financial-assistance/" + ERRAND_ID + "/warnings/count"),
+			arguments("PUT", "/2281/FINANCIAL_ASSISTANCE/errands/" + ERRAND_ID + "/processes/8f1c2b6e-1f4a-4d61-9a0e-2b7c1f0a5e33"));
+	}
+
+	@Test
+	void skipsAServedSsbtekReadThatLoggedItself() {
+		stub("GET", "/2281/FINANCIAL_ASSISTANCE/errands/financial-assistance/" + ERRAND_ID + "/ssbtek", 200);
+
+		interceptor().afterCompletion(requestMock, responseMock, new Object(), null);
+
+		verifyNoInteractions(serviceMock);
+	}
+
+	@Test
+	void recordsARefusedSsbtekRead() {
+		stub("GET", "/2281/FINANCIAL_ASSISTANCE/errands/financial-assistance/" + ERRAND_ID + "/ssbtek", 502);
+
+		interceptor().afterCompletion(requestMock, responseMock, new Object(), null);
+
+		final var entity = capture();
+		assertThat(entity.getTarget()).isEqualTo("financial-assistance/ssbtek");
+		assertThat(entity.getStatusCode()).isEqualTo(502);
 	}
 
 	@Test
@@ -176,6 +197,15 @@ class ErrandEventInterceptorTest {
 		interceptor().afterCompletion(requestMock, responseMock, new Object(), null);
 
 		assertThat(capture().getTarget()).isEqualTo("messages");
+	}
+
+	@Test
+	void stillRecordsProcessReads() {
+		stub("GET", "/2281/FINANCIAL_ASSISTANCE/errands/" + ERRAND_ID + "/processes", 200);
+
+		interceptor().afterCompletion(requestMock, responseMock, new Object(), null);
+
+		assertThat(capture().getTarget()).isEqualTo("processes");
 	}
 
 	@Test

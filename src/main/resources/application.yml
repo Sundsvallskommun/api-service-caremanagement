@@ -23,6 +23,11 @@ spring:
     driver-class-name: org.mariadb.jdbc.Driver
   flyway:
     enabled: false
+  task:
+    execution:
+      # Keep Boot's applicationTaskExecutor, which the module listeners run on, even though the service defines its own
+      # executor for the process event direct run. Without it the listeners lose dept44's MDC decorator.
+      mode: force
   jpa:
     # No EntityManager held open for the whole request: a lazy association is read inside the service transaction that
     # maps it, never while the response is rendered.
@@ -71,6 +76,11 @@ spring:
             client-secret: ${INTEGRATION_LIFECARE_INTEGRATOR_CLIENT_SECRET}
             authorization-grant-type: client_credentials
             provider: lifecare-integrator
+          pw-drakel:
+            client-id: ${INTEGRATION_PW_DRAKEL_CLIENT_ID}
+            client-secret: ${INTEGRATION_PW_DRAKEL_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+            provider: pw-drakel
         provider:
           messaging:
             token-uri: ${INTEGRATION_MESSAGING_TOKEN_URI}
@@ -82,6 +92,8 @@ spring:
             token-uri: ${INTEGRATION_FINANCIAL_AID_TOKEN_URI}
           lifecare-integrator:
             token-uri: ${INTEGRATION_LIFECARE_INTEGRATOR_TOKEN_URI}
+          pw-drakel:
+            token-uri: ${INTEGRATION_PW_DRAKEL_TOKEN_URI}
 #========================================
 # Circuit breakers
 #========================================
@@ -90,12 +102,23 @@ resilience4j:
     instances:
       operaton:
         base-config: default
-        # The engine's 404 ("no process instance is waiting") is an answer about one errand, not a failing engine.
-        record-failure-predicate: se.sundsvall.caremanagement.operaton.integration.configuration.OperatonCircuitBreakerFailures
+        # A rule table that is not deployed answers 404 for itself alone, and must not open the breaker for every table.
+        ignore-exceptions: se.sundsvall.dept44.exception.ClientProblem
       lifecare-integrator-professionalweb:
         base-config: default
         # Lifecare's answers careM passes on (400, 403, 404, 422), a refused write among them, are not a failing integrator.
         record-failure-predicate: se.sundsvall.caremanagement.lifecare.professionalweb.integrator.ProfessionalWebCircuitBreakerFailures
+      pw-drakel:
+        base-config: default
+        # An answer about a single event, a 5xx included, says pw-drakel is there and is not counted: counting it would let
+        # a few events pw-drakel never takes hold the breaker open for every errand. A timeout, a failed connection and a
+        # token that cannot be fetched are counted.
+        ignore-exceptions:
+          - se.sundsvall.dept44.exception.ClientProblem
+          - se.sundsvall.dept44.exception.ServerProblem
+        sliding-window-size: 5
+        minimum-number-of-calls: 3
+        wait-duration-in-open-state: PT30S
 
 #========================================
 # Integration settings
@@ -104,6 +127,11 @@ integration:
   operaton:
     connect-timeout: 5
     read-timeout: 30
+  # pw-drakel runs the financial assistance processes; careM hands it errand events from the process event outbox.
+  pw-drakel:
+    url: ${INTEGRATION_PW_DRAKEL_URL}
+    connect-timeout: 5
+    read-timeout: 10
   # lifecare-integrator, careM's only way to Lifecare: FamilyCare reads and writes, and the ProfessionalWeb resources.
   # OAuth2 client credentials via the lifecare-integrator Spring security registration above.
   # read-timeout 90: an attachment upload onto a Lifecare actualisation measured 41.5 s against the live API on
@@ -155,11 +183,32 @@ integration:
 notification:
   ttl: P30D
 scheduler:
-  process-message-retry:
+  # Delivers the process event outbox to pw-drakel. Most rows go right after their commit (process-event.direct-run);
+  # this run takes the rest. A row is tried for max-age, and the relay reports itself unhealthy once the oldest waiting
+  # row is older than unhealthy-after.
+  process-event:
     cron: '0 * * * * *'
-    name: process-message-retry
-    shedlock-lock-at-most-for: PT5M
+    name: process-event-relay
+    shedlock-lock-at-most-for: PT2M
+    maximum-execution-time: PT1M
+    batch-size: 200
+    transaction-buffer: PT5S
+    max-age: P30D
+    unhealthy-after: PT15M
+    # How long a row pw-drakel answers 409 for, its process not ready for the event, is tried. After that the row is
+    # given up and logged as an error, so it no longer holds back the errand's later rows.
+    conflict-max-age: PT24H
+  # Removes delivered outbox rows once they are older than delivered-retention. Keep that above
+  # financial-assistance.process-start-retry.max-age: the retry reads a start still in the outbox as asked for, and
+  # would ask again for one already cleaned away. Process activities are removed once older than activity-retention.
+  process-cleanup:
+    cron: '0 30 2 * * *'
+    name: process-event-cleanup
+    shedlock-lock-at-most-for: PT10M
     maximum-execution-time: PT5M
+    batch-size: 1000
+    delivered-retention: P8D
+    activity-retention: P365D
   notification-cleanup:
     cron: '0 0 2 * * *'
     name: notification-cleanup
@@ -170,13 +219,21 @@ scheduler:
     name: message-archive
     shedlock-lock-at-most-for: PT30M
     maximum-execution-time: PT30M
-  # Gives a financial assistance errand its process again when the start after its creation did not take (see
+  # Writes the process start of a financial assistance errand whose intake did not (see
   # financial-assistance.process-start-retry). Every five minutes; '-' switches the schedule off.
   process-start-retry:
     cron: '${SCHEDULER_PROCESS_START_RETRY_CRON:0 */5 * * * *}'
     name: process-start-retry
     shedlock-lock-at-most-for: PT10M
     maximum-execution-time: PT10M
+# Delivers an errand's process events on a small thread pool right after the commit that wrote them. A full pool drops
+# the run, and the scheduled relay delivers the rows instead.
+process-event:
+  direct-run:
+    enabled: true
+    core-pool-size: 2
+    max-pool-size: 4
+    queue-capacity: 500
 #========================================
 # Conversation archiving settings
 #========================================
@@ -249,11 +306,11 @@ financial-assistance:
     # akt the person has (Vux, BoU, LVM …); a row is kept only when its owner type's name starts with one of these area
     # codes ("EK Ekonomiskt bistånd"). Anything else, an unnamed owner included, is left out. Comma-separated.
     record-areas: ${FINANCIAL_ASSISTANCE_LIFECARE_RECORD_AREAS:EK}
-  # Recovery of a process start that failed at creation (engine down, token 503, timeout — the start is best-effort and
-  # otherwise leaves the errand in RECEIVED for good). A scheduled job finds errands still in RECEIVED with no process
-  # instance linked, created between max-age and min-age ago, and starts their process unless the engine already runs
-  # one (businessKey = errandId). NEEDS_MANUAL_REVIEW and every other status are never touched. A start that keeps
-  # failing is retried until the errand is max-age old, then logged once as an error and left alone.
+  # Recovery of a process start the intake never wrote, because it failed before it got there; the errand would otherwise
+  # stay in RECEIVED for good. A scheduled job finds errands still in RECEIVED with no process instance linked, created
+  # between max-age and min-age ago, and writes their process start unless the outbox already holds one.
+  # NEEDS_MANUAL_REVIEW and every other status are never touched. A start that keeps failing is retried until the errand
+  # is max-age old, then logged once as an error and left alone.
   process-start-retry:
     enabled: ${FINANCIAL_ASSISTANCE_PROCESS_START_RETRY_ENABLED:true}
     municipality-id: 2281

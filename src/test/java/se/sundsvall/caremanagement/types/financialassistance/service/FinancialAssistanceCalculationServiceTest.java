@@ -49,6 +49,8 @@ import se.sundsvall.caremanagement.types.financialassistance.integration.db.mode
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FaNormIncomeEntity;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FaNormPersonEntity;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
+import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareAccessRecorder;
+import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.SurplusCalculationRemover;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
@@ -63,6 +65,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -136,6 +139,9 @@ class FinancialAssistanceCalculationServiceTest {
 	@Mock
 	private SurplusCalculationRemover surplusRemoverMock;
 
+	@Mock
+	private LifecareAccessRecorder accessRecorderMock;
+
 	@InjectMocks
 	private FinancialAssistanceCalculationService service;
 
@@ -175,22 +181,26 @@ class FinancialAssistanceCalculationServiceTest {
 	}
 
 	@Test
-	void prepareOnAnSsbtekReadFailureOnlyWarnsAndLeavesTheCalculationAlone() {
+	void prepareOnAnSsbtekReadFailureWarnsAndRequestsSupplementWithoutTouchingTheCalculation() {
 		// Verksamhetens regelverk: do not run the rules on data we could not read. Refreshing the draft with no incomes
 		// would clear rows a previous run transferred, and the once-only recommendation would freeze "no warnings" onto
 		// an errand nobody managed to check.
 		final var errand = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID);
+		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withStatus("UNDER_REVIEW"));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(errand));
 		final var request = CalculationRequest.create()
 			.withApplicant(APPLICANT_PARTY_ID).withApplicationMonth("2026-06").withErrandId(ERRAND_ID).withSsbtekError(true);
 
 		final var response = service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, request);
 
-		verify(errandServiceMock).readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
+		verify(errandServiceMock, times(2)).readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 		verify(warningServiceMock).reconcileSsbtekReadFailure(ERRAND_ID, true);
 		verify(warningServiceMock, never()).reconcileCalculationWarnings(any(), any(), any(), any(), any(), any(), any());
 		verify(warningServiceMock, never()).reconcileRuleWarnings(any(), any(), any(), any(), any(), any());
-		verifyNoInteractions(draftServiceMock, calculationFeederMock, decisionServiceMock, paymentWarningServiceMock, incomeChangeFeederMock);
+		verifyNoInteractions(draftServiceMock, calculationFeederMock, decisionServiceMock, paymentWarningServiceMock, incomeChangeFeederMock, accessRecorderMock);
+		final var patchCaptor = ArgumentCaptor.forClass(PatchErrand.class);
+		verify(errandServiceMock).updateErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), patchCaptor.capture());
+		assertThat(patchCaptor.getValue().getStatus()).isEqualTo("SUPPLEMENT_REQUESTED");
 		assertThat(response.isInformationComplete()).isFalse();
 		assertThat(errand.getLastDailyRunAt()).isNotNull();
 	}
@@ -403,8 +413,10 @@ class FinancialAssistanceCalculationServiceTest {
 		final var patchCaptor = ArgumentCaptor.forClass(PatchErrand.class);
 		verify(errandServiceMock).updateErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), patchCaptor.capture());
 		assertThat(patchCaptor.getValue().getStatus()).isEqualTo("SUPPLEMENT_REQUESTED");
+		final ArgumentCaptor<List<WarningService.WarningInput>> sectionWarnings = ArgumentCaptor.captor();
 		verify(warningServiceMock).reconcileCalculationWarnings(eq(ERRAND_ID),
-			eq(List.of("Bostadstillägg (NOT_ON_WHITELIST)")), eq(List.of(INCOME_CHANGE_TEXT)), eq(List.of("Dagersättning")), any(), any(), eq(Set.of()));
+			eq(List.of("Bostadstillägg (NOT_ON_WHITELIST)")), eq(List.of(INCOME_CHANGE_TEXT)), eq(List.of("Dagersättning")), any(), sectionWarnings.capture(), eq(Set.of()));
+		assertThat(sectionWarnings.getValue()).contains(new WarningService.WarningInput(WarningService.TYPE_PROCESS_RULE, "Bostadsbidrag: -23%", "Bostadsbidrag: -23%"));
 		// No lifecareCalculationId yet: the draft is refreshed, so the full calculation reconcile runs.
 		verify(draftServiceMock).refresh(eq(ERRAND_ID), eq("2026-06"), eq(7), eq(List.of("NATIONAL_NORM")), any(), any(), any());
 		verify(warningServiceMock, never()).reconcileRuleWarnings(any(), any(), any(), any(), any(), any());
@@ -428,6 +440,8 @@ class FinancialAssistanceCalculationServiceTest {
 		assertThat(response.isInformationComplete()).isFalse();
 		verify(repositoryMock).linkLifecareCalculationIfAbsent(ERRAND_ID, 779);
 		assertThat(errand.getLifecareCalculationId()).isEqualTo(779);
+		verify(accessRecorderMock).read(LIFECARE_ERRAND, "CALCULATION", "Läste föregående normberäkning och hushåll i Lifecare för beredningen");
+		verify(accessRecorderMock).written(LIFECARE_ERRAND, "CREATE", "CALCULATION", "Skapade förslaget på normberäkning i Lifecare", "779");
 	}
 
 	/**
@@ -458,7 +472,7 @@ class FinancialAssistanceCalculationServiceTest {
 	private static CalculationRequest savedCalculationRequest() {
 		return CalculationRequest.create()
 			.withApplicant(APPLICANT_PARTY_ID).withApplicationMonth("2026-06").withErrandId(ERRAND_ID).withClassifiedIncomes("[json]")
-			.withUnhandledIncomes(List.of("Bostadstillägg (NOT_ON_WHITELIST)")).withChangeWarnings(List.of("Bostadsbidrag: -23%"));
+			.withUnhandledIncomes(List.of("Bostadstillägg (NOT_ON_WHITELIST)")).withChangeWarnings(List.of(PROCESS_RULE_TEXT));
 	}
 
 	@Test
@@ -500,7 +514,8 @@ class FinancialAssistanceCalculationServiceTest {
 		final ArgumentCaptor<List<WarningService.WarningInput>> rules = ArgumentCaptor.captor();
 		verify(warningServiceMock).reconcileRuleWarnings(eq(ERRAND_ID), eq(List.of("Bostadstillägg (NOT_ON_WHITELIST)")), eq(List.of(INCOME_CHANGE_TEXT)),
 			eq(List.of("Dagersättning")), rules.capture(), eq(Set.of()));
-		assertThat(rules.getValue()).containsExactly(fixture.questionWarning());
+		assertThat(rules.getValue()).containsExactly(fixture.questionWarning(),
+			new WarningService.WarningInput(WarningService.TYPE_PROCESS_RULE, PROCESS_RULE_TEXT, PROCESS_RULE_TEXT));
 		verify(applicationRuleFeederMock).previousCalculationWarnings(MUNICIPALITY_ID, fixture.errand(), fixture.previous());
 		verify(periodRuleFeederMock).periodWarnings(eq(MUNICIPALITY_ID), eq(YearMonth.of(2026, MAY)), any(), any());
 	}
@@ -538,6 +553,8 @@ class FinancialAssistanceCalculationServiceTest {
 	}
 
 	private static final String INCOME_CHANGE_TEXT = "Bostadsbidrag: 1000 kr i föregående normberäkning → 1250 kr nu";
+	private static final String PROCESS_RULE_TEXT = "Studiehjälp utbetalades i juni men utbetalning saknas i september – kontrollera om ungdom ska ha studiehjälp";
+	private static final LifecareErrand LIFECARE_ERRAND = LifecareErrand.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
 	/** This month's transfer against the previous normberäkning yields one INCOME_CHANGE text. */
 	private void incomeChange(final YearMonth month, final String classifiedIncomes) {
@@ -815,6 +832,7 @@ class FinancialAssistanceCalculationServiceTest {
 
 		verify(surplusRemoverMock).remove(778);
 		assertThat(errand.getLifecareCalculationId()).isNull();
+		verify(accessRecorderMock).written(LIFECARE_ERRAND, "DELETE", "CALCULATION", "Tog bort en överflödig normberäkning i Lifecare", "778");
 		verifyNoInteractions(calculationSyncServiceMock);
 		verify(repositoryMock).save(errand);
 	}

@@ -34,7 +34,9 @@ OAuth2 client credentials, registration `citizen`.
 ## Behaviour worth knowing
 
 - Feign logging is off for this client, since both lookups carry a personnummer in the URL or the body.
-- A 204 from Citizen is an empty `Optional` from the lookups.
+- A 204 from Citizen is an empty `Optional` from the lookups. A 404 from the personnummer lookup is also empty, so
+  household-identifiers answers `null` for that person. A 404 from the person lookup is a `NOT_FOUND` problem, which
+  its callers handle like any other failure. Other failures are `BAD_GATEWAY` problems.
 - `hasProtectedIdentity` is true when `classified` or `protectedNR` holds anything other than `N`, and also when Citizen
   returns no person. Citizen leaves a classified person out of an answer without `ShowClassified`, so an empty answer
   is never taken as clear.

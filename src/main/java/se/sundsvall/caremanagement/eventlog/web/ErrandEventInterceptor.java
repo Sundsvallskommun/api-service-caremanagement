@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -46,6 +47,7 @@ class ErrandEventInterceptor implements HandlerInterceptor {
 	private static final Pattern NUMERIC_SEGMENT = Pattern.compile("^\\d+$");
 
 	private static final String ERRANDS_SEGMENT = "errands";
+	private static final String PROCESSES_SEGMENT = "processes";
 	private static final String DEFAULT_TARGET = "errand";
 	/** Target on the rows a search leaves behind, so a follow-up can tell a list sighting from an opened case. */
 	private static final String SEARCH_TARGET = "errands/search";
@@ -60,6 +62,24 @@ class ErrandEventInterceptor implements HandlerInterceptor {
 
 	private static boolean isNonAudited(final String target) {
 		return NON_AUDITED_TARGETS.contains(target) || target.endsWith("/count");
+	}
+
+	/**
+	 * Targets whose read is served only once it has logged itself on the errand. A served read already has its row; a
+	 * refused one does not, so it gets this interceptor's row.
+	 */
+	private static final Set<String> SELF_LOGGED_TARGETS = Set.of("financial-assistance/ssbtek");
+
+	private static boolean isSelfLogged(final String target, final int status) {
+		return SELF_LOGGED_TARGETS.contains(target) && HttpStatusCode.valueOf(status).is2xxSuccessful();
+	}
+
+	/**
+	 * pw-drakel's process report (PUT .../processes/{processInstanceId}) is system traffic, not someone acting on the
+	 * errand.
+	 */
+	private static boolean isProcessReport(final String method, final String[] parts, final int errandIdIndex) {
+		return "PUT".equals(method) && parts.length > errandIdIndex + 2 && PROCESSES_SEGMENT.equals(parts[errandIdIndex + 1]);
 	}
 
 	private final ErrandEventService service;
@@ -99,8 +119,8 @@ class ErrandEventInterceptor implements HandlerInterceptor {
 		}
 
 		final var target = deriveTarget(parts, errandIdIndex);
-		if (isNonAudited(target)) {
-			return; // event-log reads, conversation read-state calls, and badge counts are never audited
+		if (isNonAudited(target) || isProcessReport(request.getMethod(), parts, errandIdIndex) || isSelfLogged(target, response.getStatus())) {
+			return; // event-log reads, read-state calls, badge counts, process reports and served self-logged reads
 		}
 
 		final var identifier = Optional.ofNullable(Identifier.get());

@@ -2,10 +2,9 @@
  * Financial-aid (SSBTEK proxy) integration.
  *
  * <p>
- * Exposed so other modules — the lifecare SSBTEK income pipeline in particular — can fetch a person's aggregated SSBTEK
- * basis through {@link se.sundsvall.caremanagement.financialaid.integration.FinancialAidIntegration} without reaching
- * into the OAuth2/Feign configuration. The basis is returned as a generic per-agency map, so no financial-aid type
- * crosses the module boundary beyond the integration entry point.
+ * Exposes {@link se.sundsvall.caremanagement.financialaid.integration.FinancialAidIntegration} so the financial
+ * assistance SSBTEK read can fetch a person's per-agency basis without reaching into the OAuth2/Feign configuration.
+ * The basis is an untyped map per agency, so no financial-aid type crosses the module boundary.
  * </p>
  */
 @NamedInterface("integration")

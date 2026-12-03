@@ -5,7 +5,6 @@
 		"lifecareId": "815",
 		"outcome": "REGISTERED"
 	},
-	"processMessageCorrelated": true,
 	"communication": {
 		"minaSidor": true,
 		"digitalMailbox": false,

@@ -11,6 +11,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class LifecareErrandTest {
 
 	@Test
+	void createCarriesOnlyWhereTheErrandLives() {
+		final var errand = LifecareErrand.create("2281", "my-namespace", "errand-1");
+
+		assertThat(errand).isEqualTo(new LifecareErrand("2281", "my-namespace", "errand-1", null, null, null, List.of(), null, null));
+	}
+
+	@Test
 	void accessors() {
 		final var ids = new ArrayList<>(List.of("p1"));
 		final var errand = new LifecareErrand("2281", "NS", "e", 24, 3, 4, ids, 2026, 9);

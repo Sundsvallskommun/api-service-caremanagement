@@ -2,6 +2,38 @@
 
 Every change to the service, newest date first. One short line per change.
 
+## 2026-12-03
+
+- Record that the process's Lifecare steps move to pw-drakel as a todo item, and drop the open question about it.
+- Log each SSBTEK read on the errand with the person and the period, refuse a read that cannot be logged, and correct the financial aid texts.
+
+## 2026-12-01
+
+- Add a todo item on where the process's Lifecare steps should live.
+- Log the FamilyCare access of the actualisation, prepare and payment-status process steps on the errand.
+- Add a process retry endpoint that lets a caseworker ask pw-drakel to retry the step an errand's process stands on.
+- Refuse a status change the errand type does not allow with 409, and allow a financial assistance errand to be withdrawn while under review, awaiting a decision or granted.
+- Store the rule warnings pw-drakel sends in the prepare call as PROCESS_RULE warnings, and take pw-drakel's spec without the signal event.
+- Move a financial assistance errand to SUPPLEMENT_REQUESTED when SSBTEK cannot be read, so the caseworker can decide it before a later read succeeds.
+- Treat a 404 from Citizen as an unknown personnummer, so household-identifiers answers null for that person instead of failing.
+- Document how process events are written and delivered, and add the cutover and process event follow-ups to the todo list.
+- Cover the finalized decision, the release start and the errand deletion reaching pw-drakel with integration tests, and update the OpenAPI baseline.
+- Keep a missing DMN table from opening the Operaton circuit breaker, stop generating unused Operaton models, leave pw-drakel's process reports out of the event log, and correct texts that still describe Operaton process calls.
+- Remove the process signal endpoint and the signals a process waits for, and retry a process report only when it lost the race for its instance id.
+- Tell pw-drakel when an errand it runs a process for is deleted, and drop the errand's undelivered process events.
+- Write no second process start for an errand, take process reports only from pw-drakel, keep a PATCH from clearing the errand's process instance, and disallow a new start once a process has completed.
+- Give up an outbox row pw-drakel has answered 409 for longer than a day, so it no longer holds back the errand's later events.
+- Hand the process event direct run to the executor from an after-commit hook instead of a Spring event, and keep Boot's task executor for the module listeners.
+- Generate the pw-drakel client models from pw-drakel's own OpenAPI baseline.
+- Record why careM talks to pw-drakel through an outbox, and what must be in place before it is deployed.
+- Cover the pw-drakel process events and reports with integration tests.
+- Remove the process-messages endpoint and Operaton's process calls, and move queued process messages to the outbox.
+- Add process report, process read and signal endpoints for pw-drakel, and clean up process activities after a year.
+- Send financial assistance process starts, decisions and withdrawals to pw-drakel through the outbox instead of Operaton, and drop processMessageCorrelated from the finalize response.
+- Deliver the process event outbox to pw-drakel right after each commit and every minute, and clean delivered rows nightly.
+- Add a process event outbox that writes events for pw-drakel in the transaction of the change they report.
+- Add a pw-drakel client that hands errand events to the process worker and tells refusals for good from failures worth retrying.
+
 ## 2026-11-25
 
 - Use Month constants for the dates in the Lifecare settings binding test.

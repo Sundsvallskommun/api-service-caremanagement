@@ -5,7 +5,7 @@ import java.util.Map;
 
 /**
  * Response body from operaton's decision-evaluate endpoint — the DMN result rows, one map per matched rule (output name
- * → value). Defined here (not generated) because the endpoint is not in caremanagement's operaton OpenAPI surface.
+ * → value). careM generates no Operaton models.
  */
 public record EvaluateDecisionResponse(List<Map<String, Object>> results) {
 }

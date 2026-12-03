@@ -12,7 +12,7 @@ import static org.springframework.boot.SpringApplication.run;
 @ExcludeFromJacocoGeneratedCoverageReport
 @Modulithic(
 	sharedModules = {
-		"core", "shared", "operaton"
+		"core", "shared", "operaton", "process"
 	},
 	additionalPackages = {
 		"se.sundsvall.caremanagement.types"   // scan nested type modules

@@ -99,6 +99,32 @@ class ErrandEventServiceTest {
 	}
 
 	@Test
+	void recordFinancialAidReadWritesOneFinancialAidRowAttributedToTheCaller() {
+		final var caller = Identifier.parse("joe001doe; type=adAccount");
+
+		service.recordFinancialAidRead("2281", "ns", "e1", caller, "ssbtek", "Läste SSBTEK för APPLICANT, 2026-01-01 till 2026-03-31");
+
+		verify(errandAccessGuardMock).verifyExistingErrand("2281", "ns", "e1");
+		final var captor = ArgumentCaptor.forClass(ErrandEventEntity.class);
+		verify(repositoryMock).save(captor.capture());
+		assertThat(captor.getValue())
+			.extracting(ErrandEventEntity::getErrandId, ErrandEventEntity::getMunicipalityId, ErrandEventEntity::getNamespace, ErrandEventEntity::getSource,
+				ErrandEventEntity::getAction, ErrandEventEntity::getTarget, ErrandEventEntity::getDescription, ErrandEventEntity::getActor, ErrandEventEntity::getActorType)
+			.containsExactly("e1", "2281", "ns", "FINANCIAL_AID", "READ", "ssbtek", "Läste SSBTEK för APPLICANT, 2026-01-01 till 2026-03-31", "joe001doe", "adAccount");
+		assertThat(captor.getValue().getCreated()).isNotNull();
+	}
+
+	@Test
+	void recordFinancialAidReadOnUnknownErrandRecordsNothing() {
+		doThrow(Problem.valueOf(NOT_FOUND, "No errand")).when(errandAccessGuardMock).verifyExistingErrand("2281", "ns", "e1");
+		final var caller = Identifier.parse("joe001doe; type=adAccount");
+
+		assertThatThrownBy(() -> service.recordFinancialAidRead("2281", "ns", "e1", caller, "ssbtek", "x"))
+			.hasFieldOrPropertyWithValue("status", NOT_FOUND);
+		verify(repositoryMock, never()).save(any());
+	}
+
+	@Test
 	void recordDomainEventSavesAsIsWithoutStampingCreated() {
 		final var entity = ErrandEventEntity.create().withErrandId("e1").withAction("CREATE").withTarget("errand").withCreated(FIXED_TIMESTAMP);
 

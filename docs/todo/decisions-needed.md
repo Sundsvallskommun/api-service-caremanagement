@@ -18,12 +18,21 @@ Done when it is configuration, or an ADR records why it stays in code.
 
 ## Circuit breaker settings for the Lifecare clients
 
-`application.yml` configures the `operaton` and `lifecare-integrator-professionalweb` breakers only with which failures
-count, on `base-config: default`. Their thresholds, and all of the `lifecare-integrator` breaker, are whatever dept44
-gives them by default. Not checked what that is.
+`application.yml` configures the `lifecare-integrator-professionalweb` breaker only with which failures count, on
+`base-config: default`, and the `operaton` breaker with `base-config: default` and client problems ignored. Their
+thresholds, and all of the `lifecare-integrator` breaker, are whatever dept44 gives them by default. Not checked what that is.
 
 Done when the defaults are known and either accepted in [the integration files](../integrations/) or overridden in
 `application.yml`.
+
+## The BFF looks up the SSBTEK personnummer a second time
+
+For the SSBTEK view, careM resolves each person's personnummer through Citizen and then drops it from the answer.
+The drakel BFF (`web-app-drakel/backend/src/services/errand-ssbtek.service.ts`) asks Citizen again for the same
+people to fill its Personnummer column. Each page view makes two Citizen lookups per person.
+
+Done when careM returns the personnummer it already resolved and the BFF stops its own lookup, or when the team
+decides that the answer keeps leaving it out.
 
 ## Unit tests build the schema with Hibernate, not Flyway
 
@@ -31,3 +40,11 @@ The `junit` profile sets Hibernate's schema action to `update` with Flyway off, 
 change is caught only by the integration tests (`it` validates against Flyway). See [data-model.md](../data-model.md).
 
 Done when the unit tests run the migrations, or the team accepts that only the integration tests check them.
+
+## The errand version in process reports is not checked
+
+`process/service/ErrandProcessService.java` accepts `errandVersion` in a process report but never compares it,
+because `ErrandEntity` has no `@Version`. A report from a work step that read a stale errand is taken as current.
+
+Done when errands get optimistic locking and a report with a stale version is answered `412`, or when it is decided
+never to check it.

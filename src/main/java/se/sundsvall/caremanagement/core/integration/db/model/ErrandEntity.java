@@ -93,7 +93,7 @@ public class ErrandEntity implements Auditable {
 	@Column(name = "process_definition_name")
 	private String processDefinitionName;
 
-	@Column(name = "process_instance_id")
+	@Column(name = "process_instance_id", updatable = false)
 	private String processInstanceId;
 
 	@Column(name = "created")

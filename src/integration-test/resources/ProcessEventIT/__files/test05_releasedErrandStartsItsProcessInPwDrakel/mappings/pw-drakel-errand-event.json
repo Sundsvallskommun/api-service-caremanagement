@@ -1,0 +1,27 @@
+{
+	"request": {
+		"method": "POST",
+		"urlPath": "/api-pw-drakel/2281/MY_NAMESPACE/process/errand-events",
+		"bodyPatterns": [
+			{
+				"equalToJson": {
+					"eventType": "CREATE",
+					"eventSubType": "ERRAND",
+					"errandId": "77777777-7777-7777-7777-777777777777",
+					"processKey": "rakel-ekonomiskt-bistand",
+					"startAllowed": true,
+					"startVariables": {
+						"applicant": "aaaaaaaa-0000-4000-8000-000000000001"
+					}
+				},
+				"ignoreExtraElements": true
+			},
+			{
+				"matchesJsonPath": "$.eventId"
+			}
+		]
+	},
+	"response": {
+		"status": 202
+	}
+}

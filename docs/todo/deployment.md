@@ -1,5 +1,23 @@
 # Deployment
 
+## Every environment needs the pw-drakel variables
+
+The application does not start without `INTEGRATION_PW_DRAKEL_URL`, `INTEGRATION_PW_DRAKEL_CLIENT_ID`,
+`INTEGRATION_PW_DRAKEL_CLIENT_SECRET` and `INTEGRATION_PW_DRAKEL_TOKEN_URI`.
+
+Done when every environment sets the four variables before this version is deployed there.
+
+## pw-drakel and the engine must be ready first
+
+careM no longer starts or correlates processes in Operaton. Before this version reaches an environment, pw-drakel must
+run there with its process reports to careM. The financial assistance process definitions deployed without a tenant
+must also be removed from the engine, so a key exists only in tenant DRAKEL. Pending `PaymentDecisionReceived` and
+`ErrandWithdrawn` messages in `process_message_retry` move to the outbox when V1_39 runs and go to pw-drakel from then
+on. Pending messages with any other name are not moved.
+
+Done when pw-drakel runs and the engine holds the three definitions only under DRAKEL in every environment this
+version is deployed to.
+
 ## Every environment needs the lifecare-integrator variables
 
 careM reaches Lifecare only through api-service-lifecare-integrator, and the application does not start without
@@ -29,3 +47,21 @@ integrator: careM no longer reads `INTEGRATION_LIFECARE_PROFESSIONALWEB_DECISION
 
 Done when every environment runs an integrator with the resources and its print templates before this version is
 deployed there, and the three unused variables are removed from careM's configuration.
+
+## Financial assistance errands with a process in Operaton at cutover
+
+An errand whose process started in Operaton before this version has an instance without a tenant, which pw-drakel
+does not know. careM keeps its `processInstanceId`, so neither the start retry nor a caseworker release starts it
+again, and its decision and withdrawal go to pw-drakel for a process that does not exist there. For each environment:
+list the financial assistance errands that are not closed and have a `processInstanceId`, end their old instances in
+the engine, and set `processInstanceId` back to null in the database. The column cannot be changed through the API.
+The start retry, or the caseworker's release, then starts them again in DRAKEL.
+
+Done when no open financial assistance errand points at an instance outside DRAKEL in any environment.
+
+## Keep the process messages that gave up
+
+V1_39 drops `process_message_retry`. Its rows with status `GAVE_UP` are the messages Operaton never took, and they are
+not moved to the outbox. Export them before the migration runs, so someone can check which errands they concern.
+
+Done when the `GAVE_UP` rows of every environment are exported before V1_39 runs there.

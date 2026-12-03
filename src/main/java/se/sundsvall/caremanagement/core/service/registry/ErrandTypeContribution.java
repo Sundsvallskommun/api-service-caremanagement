@@ -59,6 +59,11 @@ public final class ErrandTypeContribution {
 		return allowedStatuses.contains(status);
 	}
 
+	/** Whether the type declares which status changes it allows. A type without a table allows any. */
+	public boolean hasTransitionTable() {
+		return !allowedTransitions.isEmpty();
+	}
+
 	public boolean isValidTransition(final String fromStatus, final String toStatus) {
 		return allowedTransitions
 			.getOrDefault(fromStatus, Set.of())

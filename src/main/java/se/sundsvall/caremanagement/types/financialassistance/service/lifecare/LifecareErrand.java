@@ -26,6 +26,11 @@ public record LifecareErrand(String municipalityId, String namespace, String err
 		paymentIds = Optional.ofNullable(paymentIds).map(List::copyOf).orElse(List.of());
 	}
 
+	/** An errand without its Lifecare keys, for logging a Lifecare access on it. */
+	public static LifecareErrand create(final String municipalityId, final String namespace, final String errandId) {
+		return new LifecareErrand(municipalityId, namespace, errandId, null, null, null, null, null, null);
+	}
+
 	/**
 	 * The insats id, which every insats-scoped Lifecare call is keyed on.
 	 *

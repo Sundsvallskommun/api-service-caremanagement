@@ -54,6 +54,13 @@ class ErrandTypeRegistryImpl implements ErrandTypeRegistry {
 	}
 
 	@Override
+	public boolean hasTransitionTable(final String typeSlug) {
+		return Optional.ofNullable(bySlug.get(typeSlug))
+			.map(ErrandTypeContribution::hasTransitionTable)
+			.orElse(false);
+	}
+
+	@Override
 	public boolean requiresTypedCreate(final String typeSlug) {
 		return Optional.ofNullable(bySlug.get(typeSlug))
 			.map(ErrandTypeContribution::typedCreateOnly)

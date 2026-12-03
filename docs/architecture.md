@@ -3,7 +3,7 @@
 CareManagement (careM) holds errands for social care. Each errand belongs to a municipality and a namespace and has
 a type. The only type so far is financial assistance (ekonomiskt bistånd), in its three variants new, renewal and
 supplementary application. careM keeps the errand, its conversation, notes, attachments and audit trail in its own
-database, runs each errand's process in Operaton, and reads and writes the case in Lifecare.
+database, has each errand's process run by pw-drakel, and reads and writes the case in Lifecare.
 
 TODO: list the services and frontends that call this one. The code names Draken as the caseworker interface and the
 citizen portal as the place outbound messages are shown, but neither is named as a caller.
@@ -11,8 +11,9 @@ citizen portal as the place outbound messages are shown, but neither is named as
 ## Modules
 
 careM is a Spring Modulith application. Each top-level package under `src/main/java/se/sundsvall/caremanagement/` is a
-module with its own `api`, `service` and `integration` layers, described in its `package-info.java`. `core`, `shared`
-and `operaton` are shared modules that every module may use, see `Application.java`. Type modules live under `types/`.
+module with its own `api`, `service` and `integration` layers, described in its `package-info.java`. `core`, `shared`,
+`operaton` and `process` are shared modules that every module may use, see `Application.java`. Type modules live under
+`types/`.
 
 |                                    Module                                    |                                                                          Role                                                                          |
 |------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -27,13 +28,14 @@ and `operaton` are shared modules that every module may use, see `Application.ja
 | `cocaseworkers`                                                              | Co-caseworkers besides the assignee                                                                                                                    |
 | `notifications`                                                              | Notifications to caseworkers, raised from events                                                                                                       |
 | `statushistory`                                                              | Every status change, recorded from `ErrandStatusChanged`                                                                                               |
-| `eventlog`                                                                   | Who did what on which errand, for every errand-scoped request and every Lifecare access                                                                |
+| `eventlog`                                                                   | Who did what on which errand, for every errand-scoped request, every Lifecare access and every SSBTEK read                                             |
 | `formsnapshot`                                                               | The application form exactly as the citizen saw and answered it, stored once per errand                                                                |
 | `errandtypes`                                                                | The catalogue of errand types and their form fields                                                                                                    |
 | `metadata`, `namespaceconfig`, `document`, `journal`                         | Lookup values, per-namespace settings, and the catalogues of Lifecare document and journal types                                                       |
 | `statistics`                                                                 | Errand counts per status and assignee                                                                                                                  |
 | `usersettings`                                                               | Per-user preferences for the caseworker interface                                                                                                      |
 | `operaton`, `citizen`, `messaging`, `templating`, `financialaid`, `lifecare` | Integrations, see [integrations/](integrations/)                                                                                                       |
+| `process`                                                                    | The link to pw-drakel, which runs the financial assistance processes                                                                                   |
 | `shared`                                                                     | Auditing, the errand access guard and other types any module uses                                                                                      |
 
 Tables and migrations: [data-model.md](data-model.md).
@@ -46,10 +48,14 @@ Tables and migrations: [data-model.md](data-model.md).
 - **Every errand-scoped request is logged.** `eventlog/web/ErrandEventInterceptor.java` writes one row per request
   under `/{municipalityId}/{namespace}/errands/{errandId}/…` and `…/errands/financial-assistance/{errandId}/…`, reads
   included. A search writes one row per errand on the returned page. Counts, the unread count, mark-as-read and reads
-  of the event log itself are not logged. A failed log write never fails the request.
+  of the event log itself are not logged, nor are pw-drakel's process reports, nor a served SSBTEK read, which logs
+  itself. A failed log write never fails the request.
 - **Lifecare accesses are logged on the errand.** A Lifecare read that cannot be logged is not served. A Lifecare
   write that cannot be logged stands, and the failure is logged. See
   `types/financialassistance/service/lifecare/LifecareAccessRecorder.java`.
+- **SSBTEK reads are logged on the errand.** `…/fa/{errandId}/ssbtek` writes a `FINANCIAL_AID` row with the person
+  and the period before it answers, and a read that cannot be logged is not served. See
+  [financial-aid.md](integrations/financial-aid.md).
 - **A sub-resource checks its errand first.** Modules call `shared/ErrandAccessGuard.java`, which answers 404 when the
   errand does not exist in the caller's municipality and namespace. Each module's own repository query then scopes
   the child row by errand.
@@ -59,8 +65,10 @@ Tables and migrations: [data-model.md](data-model.md).
 - **Deleting an errand removes its rows in two ways.** Modules whose tables have an `ON DELETE CASCADE` foreign key
   to `errand` go with it. `attachments`, `decisions`, `permit`, `referral` and `stakeholders` delete their rows from an
   `ErrandDeleted` listener. The event log has no foreign key and keeps its rows.
-- **A type sets its own statuses.** `core` accepts only the statuses and transitions the type's
-  `ErrandTypeContribution` allows, see `core/service/registry/`. Financial assistance registers its lifecycle in
+- **A type sets its own statuses.** A type's `ErrandTypeContribution` lists its statuses and the status changes it
+  allows, see `core/service/registry/`. `ErrandService.updateErrand` refuses any other change with `409`. This covers
+  every PATCH, from a caseworker or from pw-drakel, and careM's own status changes. Keeping the status is no change,
+  and a type without transitions accepts any status. Financial assistance registers its lifecycle in
   `types/financialassistance/configuration/FinancialAssistanceModuleConfig.java`.
 - **ProfessionalWeb traffic is never logged.** Its paths are excluded from logbook in `application.yml`, since the
   bodies carry personnummer and free text.
@@ -78,13 +86,64 @@ Tables and migrations: [data-model.md](data-model.md).
    or the flag could not be read (`ProtectedIdentityGate`, reading [Citizen](integrations/citizen.md) and
    [Lifecare FamilyCare](integrations/lifecare-familycare.md)). The recently-closed guard can freeze it too, and is
    switched off by default.
-4. Otherwise the errand's process is started in [Operaton](integrations/operaton.md), one process per application
-   type. `FinancialAssistanceProcessStartRetryScheduler` starts it again later if the first start failed.
+4. Otherwise a process start is written to the process event outbox, one process per application type, see the
+   next flow. `FinancialAssistanceProcessStartRetryScheduler` writes it later if the intake failed before it did.
 5. A caseworker releases a frozen errand, which starts its process then (`FinancialAssistanceReleaseListener`).
 
-The process calls back through `POST …/errands/{errandId}/process-messages`. A message that cannot be delivered is
-queued in `process_message_retry` and retried by `ProcessMessageRetryScheduler` until it is delivered or too old, see
-`operaton/service/scheduler/processmessageretry/ProcessMessageRetryWorker.java`.
+Every start goes through `FinancialAssistanceProcessStarter`, which writes none for an errand that already has a start
+in the outbox. A start says `startAllowed: false` once a process of the errand has completed.
+
+### Process events reach pw-drakel
+
+The financial assistance type publishes three events: a process start at intake or release, the caseworker's
+decision from finalize, and a withdrawal when the errand is withdrawn. When any errand is deleted,
+`process/service/event/ProcessErrandDeletedListener.java` drops its undelivered rows and, if pw-drakel took a process
+start for it, writes a `DELETE`/`ERRAND` event.
+A caseworker can ask for the step the process stands on to be retried with `POST …/errands/{errandId}/processes/retry`,
+handled by `process/service/ErrandProcessService.java`. The sender must be an ad account (`403` otherwise), an unknown
+errand is `404`, and an errand with no reported process, or one whose process has completed, is `409`. A process that
+stands on an incident is reported `FAILED` and can be retried. The request is written as an `UPDATE`/`ERRAND` event in
+the same transaction.
+
+1. A row goes to `process_event_outbox` through `process/service/ProcessEventPublisher.java`. Only finalize writes
+   it in the transaction of the change itself, so a decision that cannot be written to the outbox is not saved either.
+   The start and the withdrawal are written by module listeners after the change has committed, in a transaction of
+   their own. A start the listener failed to write is written later by the start retry. A failed withdrawal is lost, see
+   [todo/process-events.md](todo/process-events.md).
+2. After the commit that wrote a row, `ProcessEventDirectRun` delivers the errand's waiting rows to
+   [pw-drakel](integrations/pw-drakel.md) on a small thread pool. `process-event-relay` delivers whatever is left,
+   every minute.
+3. An errand's rows go in the order they were written. Any `2xx`, and a `400` or `422` refusal (logged as an error),
+   mark a row delivered. Anything else leaves it, and the errand's later rows, for the next run, except a `409` on a
+   row older than `scheduler.process-event.conflict-max-age`: that row is logged as an error, marked delivered, and the
+   errand's later rows go on. An open circuit breaker ends the run. See `process/service/scheduler/ProcessEventRelay.java`.
+4. A row still waiting after `scheduler.process-event.max-age` is dropped and logged as an error. The relay's health
+   indicator goes `RESTRICTED` while the oldest waiting row is older than `scheduler.process-event.unhealthy-after`.
+5. `process-event-cleanup` removes delivered rows nightly, once they are older than
+   `scheduler.process-cleanup.delivered-retention`.
+
+### pw-drakel reports on the process
+
+pw-drakel reports the state of each process instance back with `PUT …/errands/{errandId}/processes/{processInstanceId}`,
+handled by `process/service/ErrandProcessService.java`.
+
+1. The sender (`X-Sent-By`) must be `pw-drakel` and not an ad account, and `processService` must be `pw-drakel`,
+   otherwise `400`. A
+   process instance id in the body that differs from the path is `400` as well; normally the body carries none.
+2. The errand row is locked for the rest of the transaction, so reports on one errand run one at a time. An unknown
+   errand is `404`.
+3. The first report on an instance creates its `errand_process` row (`201` with a `Location`); later reports update it
+   (`200`). An instance of another errand, a different process key, a second live instance or a new instance after a
+   completed one is `409`. A completed instance stays completed whatever is reported, and so does a failed one once
+   another instance of the errand has completed. A report that loses the race for its instance id to a report on another
+   errand is tried once more; any other integrity violation fails it.
+4. The activities in the report are appended to `errand_process_activity`. An activity already logged for the same
+   instance, external task and activity id is left out, so a replayed report adds nothing. A second external task
+   reporting `RUNNING` while another still works is logged once per instance as a `CONCURRENCY` warning.
+5. The first report sets the errand's `processInstanceId` if it is still empty; one already set is kept.
+6. `errandVersion` is accepted but not checked, since errands have no version.
+
+`process-event-cleanup` also removes process activities older than `scheduler.process-cleanup.activity-retention`.
 
 ### A closed errand's conversation is archived
 
@@ -95,12 +154,13 @@ upload is tried again the next night. See `types/financialassistance/archive/Mes
 
 ### Scheduled jobs
 
-|           Job           |                                            Class                                             |                        Does                        |
-|-------------------------|----------------------------------------------------------------------------------------------|----------------------------------------------------|
-| `process-message-retry` | `operaton/service/scheduler/processmessageretry/ProcessMessageRetryScheduler.java`           | Delivers queued process messages                   |
-| `process-start-retry`   | `types/financialassistance/service/event/FinancialAssistanceProcessStartRetryScheduler.java` | Starts processes whose first start failed          |
-| `notification-cleanup`  | `notifications/service/scheduler/NotificationCleanupScheduler.java`                          | Removes expired notifications                      |
-| `message-archive`       | `types/financialassistance/archive/MessageArchiveScheduler.java`                             | Archives closed errands' conversations to Lifecare |
+|           Job           |                                            Class                                             |                             Does                             |
+|-------------------------|----------------------------------------------------------------------------------------------|--------------------------------------------------------------|
+| `process-event-relay`   | `process/service/scheduler/ProcessEventScheduler.java`                                       | Delivers the process event outbox to pw-drakel               |
+| `process-event-cleanup` | `process/service/scheduler/ProcessEventScheduler.java`                                       | Removes delivered process events and old process activities  |
+| `process-start-retry`   | `types/financialassistance/service/event/FinancialAssistanceProcessStartRetryScheduler.java` | Writes the process start of errands the intake did not start |
+| `notification-cleanup`  | `notifications/service/scheduler/NotificationCleanupScheduler.java`                          | Removes expired notifications                                |
+| `message-archive`       | `types/financialassistance/archive/MessageArchiveScheduler.java`                             | Archives closed errands' conversations to Lifecare           |
 
 All are `@Dept44Scheduled` with ShedLock, so one instance runs each job at a time.
 
@@ -110,46 +170,48 @@ All paths are under `/{municipalityId}/{namespace}`, except user settings, which
 financial assistance paths are under `/errands/financial-assistance`, shortened to `…/fa` below. "Database" means the
 module's own tables.
 
-|                                         Endpoint                                         |                                         Resource                                          |                                                Source                                                |
-|------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
-| `/errands`, `/errands/{errandId}`, `/errands/count`                                      | `core/api/ErrandResource.java`                                                            | Database                                                                                             |
-| `/errands/{errandId}/attachments/**`                                                     | `attachments/api/AttachmentResource.java`                                                 | Database                                                                                             |
-| `/errands/{errandId}/co-caseworkers/**`                                                  | `cocaseworkers/api/CoCaseworkerResource.java`                                             | Database                                                                                             |
-| `/errands/{errandId}/messages/**`                                                        | `conversation/api/MessageResource.java`                                                   | Database                                                                                             |
-| `/errands/{errandId}/decisions/**`                                                       | `decisions/api/DecisionResource.java`                                                     | Database                                                                                             |
-| `/errands/{errandId}/notes/**`                                                           | `notes/api/NoteResource.java`                                                             | Database                                                                                             |
-| `/errands/{errandId}/notifications/**`, `/notifications`                                 | `notifications/api/NotificationResource.java`                                             | Database                                                                                             |
-| `/errands/{errandId}/permits/**`                                                         | `permit/api/PermitResource.java`                                                          | Database                                                                                             |
-| `/errands/{errandId}/referrals/**`                                                       | `referral/api/ReferralResource.java`                                                      | Database                                                                                             |
-| `/errands/{errandId}/stakeholders/**`                                                    | `stakeholders/api/StakeholderResource.java`                                               | Database                                                                                             |
-| `/errands/{errandId}/status-history`                                                     | `statushistory/api/StatusHistoryResource.java`                                            | Database                                                                                             |
-| `/errands/{errandId}/events/**`, `/events`                                               | `eventlog/api/ErrandEventResource.java`, `ActorEventResource.java`                        | Database                                                                                             |
-| `/errands/{errandId}/process-messages`                                                   | `operaton/api/ProcessMessageResource.java`                                                | [Operaton](integrations/operaton.md) message correlation                                             |
-| `/errands/documents/metadata`, `/errands/journal-entries/metadata`                       | `document/api/`, `journal/api/`                                                           | Database lookups, with a built-in fallback                                                           |
-| `/errand-types/**`                                                                       | `errandtypes/api/ErrandTypeResource.java`                                                 | The type registries in memory                                                                        |
-| `/metadata/**`                                                                           | `metadata/api/MetadataResource.java`                                                      | Database                                                                                             |
-| `/namespace-config`                                                                      | `namespaceconfig/api/NamespaceConfigResource.java`                                        | Database                                                                                             |
-| `/statistics`                                                                            | `statistics/api/StatisticsResource.java`                                                  | Database                                                                                             |
-| `/user-settings/{adAccount}`                                                             | `usersettings/api/UserSettingsResource.java`                                              | Database                                                                                             |
-| `POST /errands/{typeSlug}`, `…/fa/{errandId}`, `…/form-snapshot`, `…/data`               | `FinancialAssistanceErrandResource.java`                                                  | Database. Creating starts the flow above                                                             |
-| `…/fa/eligibility`, `…/fa/prefill`                                                       | `FinancialAssistanceIntakeResource.java`                                                  | [Citizen](integrations/citizen.md) and [FamilyCare](integrations/lifecare-familycare.md)             |
-| `…/fa/actualisation`, `…/fa/actualisations/**`                                           | `FinancialAssistanceIntakeResource.java`                                                  | [FamilyCare](integrations/lifecare-familycare.md) actualisations: create, list, upload an attachment |
-| `…/fa/metadata`                                                                          | `FinancialAssistanceIntakeResource.java`                                                  | Constants in `FinancialAssistanceTypes.java`                                                         |
-| `…/fa/calculation/prepare`, `…/fa/{errandId}/calculation/draft/**`                       | `FinancialAssistanceCalculationResource.java`, `FinancialAssistanceDraftRowResource.java` | Database draft, seeded from FamilyCare and Citizen                                                   |
-| `…/fa/{errandId}/calculation/ssbtek-changes/**`                                          | `FinancialAssistanceCalculationSyncResource.java`                                         | Database, against FamilyCare history                                                                 |
-| `…/fa/{errandId}/decision-proposal`                                                      | `FinancialAssistanceProposalResource.java`                                                | FamilyCare decisions and calculations, and the database                                              |
-| `…/fa/payment-status`                                                                    | `FinancialAssistancePaymentResource.java`                                                 | FamilyCare payments                                                                                  |
-| `…/fa/{errandId}/ssbtek`                                                                 | `FinancialAssistanceSsbtekResource.java`                                                  | [Financial aid](integrations/financial-aid.md) (SSBTEK) and Citizen                                  |
-| `…/fa/{errandId}/household-identifiers`                                                  | `HouseholdIdentifiersResource.java`                                                       | Citizen                                                                                              |
-| `…/fa/{errandId}/warnings/**`                                                            | `FinancialAssistanceWarningResource.java`                                                 | Database                                                                                             |
-| `…/fa/{errandId}/finalize`                                                               | `FinancialAssistanceFinalizeResource.java`                                                | [ProfessionalWeb](integrations/lifecare-professionalweb.md) decision, then Operaton                  |
-| `…/fa/{errandId}/lifecare/calculation/**`, `…/lifecare/normberakning/**`                 | `FinancialAssistanceLifecareCalculationResource.java`                                     | ProfessionalWeb calculations                                                                         |
-| `…/fa/{errandId}/lifecare/decision/**`, `…/fa/lifecare/decision-types/**`                | `FinancialAssistanceLifecareDecisionResource.java`                                        | ProfessionalWeb decisions                                                                            |
-| `…/fa/{errandId}/lifecare/job-stimulus-periods/**`                                       | `FinancialAssistanceLifecareJobStimulusResource.java`                                     | ProfessionalWeb job stimulus                                                                         |
-| `…/fa/{errandId}/lifecare/payment-options`, `…/payment-status`, `…/payments`, `…/payees` | `FinancialAssistanceLifecarePaymentResource.java`                                         | ProfessionalWeb payments and payees                                                                  |
-| `…/fa/{errandId}/lifecare/documents/**`, `…/journal-note-bodies`, `…/document-bodies`    | `FinancialAssistanceLifecareRecordResource.java`                                          | ProfessionalWeb journal notes and documents                                                          |
-| `…/fa/{errandId}/lifecare/reminders/**`                                                  | `FinancialAssistanceLifecareReminderResource.java`                                        | ProfessionalWeb reminders                                                                            |
-| `…/fa/{errandId}/lifecare/section-status`                                                | `FinancialAssistanceLifecareSectionStatusResource.java`                                   | ProfessionalWeb                                                                                      |
+|                                           Endpoint                                           |                                         Resource                                          |                                                 Source                                                  |
+|----------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
+| `/errands`, `/errands/{errandId}`, `/errands/count`                                          | `core/api/ErrandResource.java`                                                            | Database                                                                                                |
+| `/errands/{errandId}/attachments/**`                                                         | `attachments/api/AttachmentResource.java`                                                 | Database                                                                                                |
+| `/errands/{errandId}/co-caseworkers/**`                                                      | `cocaseworkers/api/CoCaseworkerResource.java`                                             | Database                                                                                                |
+| `/errands/{errandId}/messages/**`                                                            | `conversation/api/MessageResource.java`                                                   | Database                                                                                                |
+| `/errands/{errandId}/decisions/**`                                                           | `decisions/api/DecisionResource.java`                                                     | Database                                                                                                |
+| `/errands/{errandId}/notes/**`                                                               | `notes/api/NoteResource.java`                                                             | Database                                                                                                |
+| `/errands/{errandId}/notifications/**`, `/notifications`                                     | `notifications/api/NotificationResource.java`                                             | Database                                                                                                |
+| `/errands/{errandId}/permits/**`                                                             | `permit/api/PermitResource.java`                                                          | Database                                                                                                |
+| `/errands/{errandId}/referrals/**`                                                           | `referral/api/ReferralResource.java`                                                      | Database                                                                                                |
+| `/errands/{errandId}/stakeholders/**`                                                        | `stakeholders/api/StakeholderResource.java`                                               | Database                                                                                                |
+| `/errands/{errandId}/status-history`                                                         | `statushistory/api/StatusHistoryResource.java`                                            | Database                                                                                                |
+| `/errands/{errandId}/events/**`, `/events`                                                   | `eventlog/api/ErrandEventResource.java`, `ActorEventResource.java`                        | Database                                                                                                |
+| `PUT /errands/{errandId}/processes/{processInstanceId}`, `GET /errands/{errandId}/processes` | `process/api/ErrandProcessResource.java`                                                  | Database                                                                                                |
+| `GET /errands/{errandId}/process-activities`                                                 | `process/api/ErrandProcessResource.java`                                                  | Database                                                                                                |
+| `POST /errands/{errandId}/processes/retry`                                                   | `process/api/ErrandProcessResource.java`                                                  | Database, then the process event outbox                                                                 |
+| `/errands/documents/metadata`, `/errands/journal-entries/metadata`                           | `document/api/`, `journal/api/`                                                           | Database lookups, with a built-in fallback                                                              |
+| `/errand-types/**`                                                                           | `errandtypes/api/ErrandTypeResource.java`                                                 | The type registries in memory                                                                           |
+| `/metadata/**`                                                                               | `metadata/api/MetadataResource.java`                                                      | Database                                                                                                |
+| `/namespace-config`                                                                          | `namespaceconfig/api/NamespaceConfigResource.java`                                        | Database                                                                                                |
+| `/statistics`                                                                                | `statistics/api/StatisticsResource.java`                                                  | Database                                                                                                |
+| `/user-settings/{adAccount}`                                                                 | `usersettings/api/UserSettingsResource.java`                                              | Database                                                                                                |
+| `POST /errands/{typeSlug}`, `…/fa/{errandId}`, `…/form-snapshot`, `…/data`                   | `FinancialAssistanceErrandResource.java`                                                  | Database. Creating starts the flow above                                                                |
+| `…/fa/eligibility`, `…/fa/prefill`                                                           | `FinancialAssistanceIntakeResource.java`                                                  | [Citizen](integrations/citizen.md) and [FamilyCare](integrations/lifecare-familycare.md)                |
+| `…/fa/actualisation`, `…/fa/actualisations/**`                                               | `FinancialAssistanceIntakeResource.java`                                                  | [FamilyCare](integrations/lifecare-familycare.md) actualisations: create, list, upload an attachment    |
+| `…/fa/metadata`                                                                              | `FinancialAssistanceIntakeResource.java`                                                  | Constants in `FinancialAssistanceTypes.java`                                                            |
+| `…/fa/calculation/prepare`, `…/fa/{errandId}/calculation/draft/**`                           | `FinancialAssistanceCalculationResource.java`, `FinancialAssistanceDraftRowResource.java` | Database draft, seeded from FamilyCare and Citizen                                                      |
+| `…/fa/{errandId}/calculation/ssbtek-changes/**`                                              | `FinancialAssistanceCalculationSyncResource.java`                                         | Database, against FamilyCare history                                                                    |
+| `…/fa/{errandId}/decision-proposal`                                                          | `FinancialAssistanceProposalResource.java`                                                | FamilyCare decisions and calculations, and the database                                                 |
+| `…/fa/payment-status`                                                                        | `FinancialAssistancePaymentResource.java`                                                 | FamilyCare payments                                                                                     |
+| `…/fa/{errandId}/ssbtek`                                                                     | `FinancialAssistanceSsbtekResource.java`                                                  | [Financial aid](integrations/financial-aid.md) (SSBTEK) and Citizen                                     |
+| `…/fa/{errandId}/household-identifiers`                                                      | `HouseholdIdentifiersResource.java`                                                       | Citizen                                                                                                 |
+| `…/fa/{errandId}/warnings/**`                                                                | `FinancialAssistanceWarningResource.java`                                                 | Database                                                                                                |
+| `…/fa/{errandId}/finalize`                                                                   | `FinancialAssistanceFinalizeResource.java`                                                | [ProfessionalWeb](integrations/lifecare-professionalweb.md) decision, then pw-drakel through the outbox |
+| `…/fa/{errandId}/lifecare/calculation/**`, `…/lifecare/normberakning/**`                     | `FinancialAssistanceLifecareCalculationResource.java`                                     | ProfessionalWeb calculations                                                                            |
+| `…/fa/{errandId}/lifecare/decision/**`, `…/fa/lifecare/decision-types/**`                    | `FinancialAssistanceLifecareDecisionResource.java`                                        | ProfessionalWeb decisions                                                                               |
+| `…/fa/{errandId}/lifecare/job-stimulus-periods/**`                                           | `FinancialAssistanceLifecareJobStimulusResource.java`                                     | ProfessionalWeb job stimulus                                                                            |
+| `…/fa/{errandId}/lifecare/payment-options`, `…/payment-status`, `…/payments`, `…/payees`     | `FinancialAssistanceLifecarePaymentResource.java`                                         | ProfessionalWeb payments and payees                                                                     |
+| `…/fa/{errandId}/lifecare/documents/**`, `…/journal-note-bodies`, `…/document-bodies`        | `FinancialAssistanceLifecareRecordResource.java`                                          | ProfessionalWeb journal notes and documents                                                             |
+| `…/fa/{errandId}/lifecare/reminders/**`                                                      | `FinancialAssistanceLifecareReminderResource.java`                                        | ProfessionalWeb reminders                                                                               |
+| `…/fa/{errandId}/lifecare/section-status`                                                    | `FinancialAssistanceLifecareSectionStatusResource.java`                                   | ProfessionalWeb                                                                                         |
 
 The financial assistance resources are in `types/financialassistance/api/`. Every `…/fa/{errandId}/lifecare/…`
 endpoint takes its Lifecare keys from the errand through `LifecareErrandService`, never from the caller. Citizen is

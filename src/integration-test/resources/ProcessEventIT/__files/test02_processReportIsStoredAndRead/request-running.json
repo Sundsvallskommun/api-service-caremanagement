@@ -1,0 +1,6 @@
+{
+	"processService": "pw-drakel",
+	"processKey": "rakel-ekonomiskt-bistand",
+	"processStatus": "RUNNING",
+	"currentActivityId": "handlaggare_decision"
+}

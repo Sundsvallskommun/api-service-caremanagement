@@ -63,7 +63,6 @@ class FinancialAssistanceFinalizeResourceTest {
 		final var request = validRequest();
 		final var expected = FinalizeResponse.create()
 			.withDecisionId("decision-1")
-			.withProcessMessageCorrelated(true)
 			.withCommunication(request.getCommunication());
 		when(finalizeServiceMock.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request, "jane02doe")).thenReturn(expected);
 
@@ -128,7 +127,6 @@ class FinancialAssistanceFinalizeResourceTest {
 			.withCommunication(CommunicationChannels.create().withMinaSidor(true).withDigitalMailbox(false).withLetter(false));
 		final var expected = FinalizeResponse.create()
 			.withDecisionId("decision-1")
-			.withProcessMessageCorrelated(true)
 			.withLifecareDecision(new LifecareDecisionRegistration("decision-1", "REGISTERED", "98", null));
 		when(finalizeServiceMock.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request, "jane02doe")).thenReturn(expected);
 

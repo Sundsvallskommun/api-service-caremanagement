@@ -168,7 +168,7 @@ class WarningServiceTest {
 			.map(WarningServiceTest::readConstant)
 			.toList();
 
-		assertThat(types).hasSize(43).allSatisfy(type -> {
+		assertThat(types).hasSize(44).allSatisfy(type -> {
 			assertThat(displayNames).as("display name for %s", type).containsKey(type);
 			assertThat(displayNames.get(type)).as("display name for %s", type).isNotBlank();
 			assertThat(allowableValues).as("Warning.type allowableValues must contain %s", type).contains(type);
@@ -342,6 +342,17 @@ class WarningServiceTest {
 
 		assertThat(inserted()).extracting(FaWarningEntity::getType, FaWarningEntity::getSourceKey)
 			.containsExactly(tuple("INCOME_CHANGE", "Bostadsbidrag"));
+	}
+
+	@Test
+	void processRuleTextsAreKeyedOnTheWholeText() {
+		final var september = "Studiehjälp utbetalades i juni men utbetalning saknas i september – kontrollera om ungdom ska ha studiehjälp";
+		final var longText = "x".repeat(300);
+
+		assertThat(WarningService.toProcessRuleWarnings(Arrays.asList(september, " ", null, longText)))
+			.extracting(WarningService.WarningInput::type, WarningService.WarningInput::sourceKey, WarningService.WarningInput::message)
+			.containsExactly(tuple("PROCESS_RULE", september, september), tuple("PROCESS_RULE", "x".repeat(255), longText));
+		assertThat(WarningService.toProcessRuleWarnings(null)).isEmpty();
 	}
 
 	@Test

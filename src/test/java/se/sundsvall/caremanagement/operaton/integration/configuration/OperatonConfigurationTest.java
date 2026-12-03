@@ -65,7 +65,6 @@ class OperatonConfigurationTest {
 			verify(feignMultiCustomizerSpy).composeCustomizersToOne();
 
 			assertThat(errorDecoderCaptor.getValue()).hasFieldOrPropertyWithValue("integrationName", CLIENT_ID);
-			// The engine's "no process instance is waiting" stays a 404 instead of becoming a 502.
 			assertThat(errorDecoderCaptor.getValue()).hasFieldOrPropertyWithValue("bypassResponseCodes", List.of(404));
 			assertThat(customizer).isSameAs(feignBuilderCustomizerMock);
 		}
