@@ -12,7 +12,7 @@ import generated.se.sundsvall.lifecarefamilycare.PersonBasedPersonDTO;
 import generated.se.sundsvall.lifecarefamilycare.PostAktualiseringsBodyRequest;
 import generated.se.sundsvall.lifecarefamilycare.PostCalculationBodyRequest;
 import generated.se.sundsvall.lifecarefamilycare.User;
-import generated.se.sundsvall.lifecareintegrator.CreatedResource;
+import generated.se.sundsvall.lifecareintegrator.CreateResponse;
 import generated.se.sundsvall.lifecareintegrator.Person;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -193,8 +193,8 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 		}
 	}
 
-	private static Integer createdId(final CreatedResource created) {
-		return ofNullable(created).map(CreatedResource::getId).orElse(null);
+	private static Integer createdId(final CreateResponse created) {
+		return ofNullable(created).map(CreateResponse::getId).orElse(null);
 	}
 
 	/**

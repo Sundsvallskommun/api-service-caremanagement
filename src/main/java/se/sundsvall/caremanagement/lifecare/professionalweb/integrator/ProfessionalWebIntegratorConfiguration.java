@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import se.sundsvall.caremanagement.lifecare.integration.integrator.configuration.LifecareIntegratorConfiguration;
 import se.sundsvall.caremanagement.lifecare.integration.integrator.configuration.LifecareIntegratorProperties;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.configuration.SystemSenderInterceptor;
 import se.sundsvall.dept44.configuration.feign.FeignConfiguration;
 import se.sundsvall.dept44.configuration.feign.FeignMultiCustomizer;
 
@@ -28,6 +29,7 @@ public class ProfessionalWebIntegratorConfiguration {
 			.withCustomizer(builder -> builder.logLevel(Logger.Level.NONE))
 			.withRequestTimeoutsInSeconds(properties.connectTimeout(), properties.readTimeout())
 			.withRetryableOAuth2InterceptorForClientRegistration(clientRegistrationRepository.findByRegistrationId(LifecareIntegratorConfiguration.CLIENT_ID))
+			.withRequestInterceptor(new SystemSenderInterceptor())
 			.composeCustomizersToOne();
 	}
 }

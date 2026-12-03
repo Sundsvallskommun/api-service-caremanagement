@@ -49,6 +49,14 @@ client and `ProfessionalWebIntegratorConfiguration` for the ProfessionalWeb clie
 decoder. The url, client id, client secret and token uri have no defaults. The application does not start without
 `INTEGRATION_LIFECARE_INTEGRATOR_URL`, `_CLIENT_ID`, `_CLIENT_SECRET` and `_TOKEN_URI`.
 
+## Headers
+
+The integrator logs who read or changed which Lifecare object, and refuses a call without `X-Sent-By` with 400.
+
+- `X-Sent-By`: on a request thread dept44 sends the caller's identity. Event listeners and scheduled jobs have none, so
+  `SystemSenderInterceptor` sends `caremanagement; type=custom` on both clients. Without it the protected identity
+  check of a new errand and the nightly message archive would fail.
+
 ## Code and configuration
 
 - FamilyCare: `src/main/java/se/sundsvall/caremanagement/lifecare/integration/integrator/`.

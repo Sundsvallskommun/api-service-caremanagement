@@ -34,6 +34,7 @@ public class LifecareIntegratorConfiguration {
 			.withCustomizer(builder -> builder.logLevel(Logger.Level.NONE))
 			.withRequestTimeoutsInSeconds(properties.connectTimeout(), properties.readTimeout())
 			.withRetryableOAuth2InterceptorForClientRegistration(clientRegistrationRepository.findByRegistrationId(CLIENT_ID))
+			.withRequestInterceptor(new SystemSenderInterceptor())
 			.composeCustomizersToOne();
 	}
 }

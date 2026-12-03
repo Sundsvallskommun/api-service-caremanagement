@@ -153,11 +153,13 @@ class ProfessionalWebIntegratorContractTest {
 		return result;
 	}
 
+	/** X-Sent-By is required, but the client's interceptors send it rather than the method. */
 	@SuppressWarnings("unchecked")
 	private static Map<String, String> requiredParameters(final Map<String, Object> operation) {
 		final var result = new TreeMap<String, String>();
 		((List<Map<String, Object>>) operation.getOrDefault("parameters", List.of())).stream()
 			.filter(parameter -> Boolean.TRUE.equals(parameter.get("required")))
+			.filter(parameter -> !"X-Sent-By".equals(parameter.get("name")))
 			.forEach(parameter -> result.put((String) parameter.get("name"), (String) parameter.get("in")));
 		return result;
 	}

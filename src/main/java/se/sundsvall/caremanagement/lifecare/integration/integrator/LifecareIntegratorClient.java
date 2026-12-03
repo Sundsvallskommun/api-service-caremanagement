@@ -5,7 +5,7 @@ import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
 import generated.se.sundsvall.lifecareintegrator.Caseworker;
 import generated.se.sundsvall.lifecareintegrator.CreateActualisationRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateCalculationRequest;
-import generated.se.sundsvall.lifecareintegrator.CreatedResource;
+import generated.se.sundsvall.lifecareintegrator.CreateResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionsResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedActualisationResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedCalculationResponse;
@@ -109,10 +109,10 @@ public interface LifecareIntegratorClient {
 	// the upload.
 
 	@PostMapping(path = "/{municipalityId}/calculations", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	CreatedResource createCalculation(@PathVariable final String municipalityId, @RequestBody final CreateCalculationRequest body);
+	CreateResponse createCalculation(@PathVariable final String municipalityId, @RequestBody final CreateCalculationRequest body);
 
 	@PostMapping(path = "/{municipalityId}/actualisations", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	CreatedResource createActualisation(@PathVariable final String municipalityId, @RequestBody final CreateActualisationRequest body);
+	CreateResponse createActualisation(@PathVariable final String municipalityId, @RequestBody final CreateActualisationRequest body);
 
 	/**
 	 * The part names are the integrator's own ({@code documentType}, {@code senderType}, {@code title},

@@ -19,7 +19,7 @@ import generated.se.sundsvall.lifecareintegrator.CaseService;
 import generated.se.sundsvall.lifecareintegrator.Caseworker;
 import generated.se.sundsvall.lifecareintegrator.CreateActualisationRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateCalculationRequest;
-import generated.se.sundsvall.lifecareintegrator.CreatedResource;
+import generated.se.sundsvall.lifecareintegrator.CreateResponse;
 import generated.se.sundsvall.lifecareintegrator.Decision;
 import generated.se.sundsvall.lifecareintegrator.DecisionsResponse;
 import generated.se.sundsvall.lifecareintegrator.DocumentMetadata;
@@ -394,7 +394,7 @@ class LifecareIntegratorIntegrationTest {
 
 	@Test
 	void createCalculationPassesTheApplicantsPartyIdAndReturnsTheCreatedId() {
-		when(clientMock.createCalculation(eq(MUNICIPALITY_ID), any())).thenReturn(new CreatedResource().id(5012));
+		when(clientMock.createCalculation(eq(MUNICIPALITY_ID), any())).thenReturn(new CreateResponse().id(5012));
 
 		final var created = integration.createCalculation(MUNICIPALITY_ID, completeCalculationBody());
 
@@ -438,7 +438,7 @@ class LifecareIntegratorIntegrationTest {
 
 	@Test
 	void createActualisationPassesTheApplicantsPartyIdAndReturnsTheCreatedId() {
-		when(clientMock.createActualisation(eq(MUNICIPALITY_ID), any())).thenReturn(new CreatedResource().id(88));
+		when(clientMock.createActualisation(eq(MUNICIPALITY_ID), any())).thenReturn(new CreateResponse().id(88));
 
 		final var body = new PostAktualiseringsBodyRequest().personId(PARTY_ID).date("2026-06-12T00:00:00").type(1);
 
@@ -464,7 +464,7 @@ class LifecareIntegratorIntegrationTest {
 	/** A create that answers without an id yields null rather than an exception; the caller decides what that means. */
 	@Test
 	void aCreateWithNoIdInTheResponseYieldsNull() {
-		when(clientMock.createCalculation(eq(MUNICIPALITY_ID), any())).thenReturn(new CreatedResource());
+		when(clientMock.createCalculation(eq(MUNICIPALITY_ID), any())).thenReturn(new CreateResponse());
 
 		assertThat(integration.createCalculation(MUNICIPALITY_ID, completeCalculationBody())).isNull();
 	}
