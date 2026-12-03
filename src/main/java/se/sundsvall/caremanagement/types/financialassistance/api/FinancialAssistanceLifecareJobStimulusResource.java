@@ -58,7 +58,7 @@ class FinancialAssistanceLifecareJobStimulusResource {
 
 	@GetMapping(produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "The jobbstimulans periods on the errand's insats, read from Lifecare",
-		description = "The sökandes and the medsökandes periods, each marked with whose it is. Periods marked for removal are left out. The read is logged on the errand.",
+		description = "The sökandes and the medsökandes periods, each marked with whose it is. Periods marked for removal are left out.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true)
 		})

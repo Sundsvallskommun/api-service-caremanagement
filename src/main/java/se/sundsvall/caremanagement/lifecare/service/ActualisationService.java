@@ -77,10 +77,10 @@ public class ActualisationService {
 	 * @return                  the created actualisation id and the errand assignee ({@code null} when no caseworker was
 	 *                          found)
 	 */
-	public ActualisationResult createActualisation(final String municipalityId, final String applicantPartyId, final LocalDate date,
+	public ActualisationResult createActualisation(final String municipalityId, final String errandId, final String applicantPartyId, final LocalDate date,
 		final boolean newApplication) {
 
-		return create(municipalityId, plan(municipalityId, applicantPartyId, date, newApplication));
+		return create(municipalityId, errandId, plan(municipalityId, errandId, applicantPartyId, date, newApplication));
 	}
 
 	/**
@@ -106,13 +106,13 @@ public class ActualisationService {
 	 * @return                        the adopted or created actualisation; {@link ActualisationResult#adopted()} tells
 	 *                                which
 	 */
-	public ActualisationResult createOrAdoptActualisation(final String municipalityId, final String applicantPartyId, final LocalDate date,
+	public ActualisationResult createOrAdoptActualisation(final String municipalityId, final String errandId, final String applicantPartyId, final LocalDate date,
 		final boolean newApplication, final IntPredicate claimedByAnotherErrand) {
 
-		final var plan = plan(municipalityId, applicantPartyId, date, newApplication);
-		final var earlier = findEarlierAttempt(municipalityId, applicantPartyId, date, plan.typeName(), claimedByAnotherErrand);
+		final var plan = plan(municipalityId, errandId, applicantPartyId, date, newApplication);
+		final var earlier = findEarlierAttempt(municipalityId, errandId, applicantPartyId, date, plan.typeName(), claimedByAnotherErrand);
 		if (earlier.isEmpty()) {
-			return create(municipalityId, plan);
+			return create(municipalityId, errandId, plan);
 		}
 
 		final var actualisation = earlier.get();
@@ -122,11 +122,11 @@ public class ActualisationService {
 	}
 
 	/** Resolve the caseworker, fetch the proposal and assemble the body — everything short of writing to Lifecare. */
-	private Plan plan(final String municipalityId, final String applicantPartyId, final LocalDate date, final boolean newApplication) {
-		final var caseworker = resolveCaseworker(municipalityId, applicantPartyId, date);
+	private Plan plan(final String municipalityId, final String errandId, final String applicantPartyId, final LocalDate date, final boolean newApplication) {
+		final var caseworker = resolveCaseworker(municipalityId, errandId, applicantPartyId, date);
 
 		final var names = namesFor(newApplication);
-		final var proposal = lifecareFamilyCareIntegration.getActualisationProposal(municipalityId, applicantPartyId);
+		final var proposal = lifecareFamilyCareIntegration.getActualisationProposal(municipalityId, errandId, applicantPartyId);
 		final var selection = ActualisationAssembler.assemble(applicantPartyId, proposal, date,
 			caseworker.map(ResolvedCaseworker::caseworkerId).orElse(null), names, !newApplication);
 		// A name that is not in the catalogue falls back to the first offered value, which is the guess the
@@ -139,8 +139,8 @@ public class ActualisationService {
 		return new Plan(caseworker.map(ResolvedCaseworker::assignedUserId).orElse(null), typeNameOf(proposal, selection.body().getType()), selection.body());
 	}
 
-	private ActualisationResult create(final String municipalityId, final Plan plan) {
-		final var actualisationId = lifecareFamilyCareIntegration.createActualisation(municipalityId, plan.body());
+	private ActualisationResult create(final String municipalityId, final String errandId, final Plan plan) {
+		final var actualisationId = lifecareFamilyCareIntegration.createActualisation(municipalityId, errandId, plan.body());
 
 		return new ActualisationResult(actualisationId, plan.assignedUserId(), plan.body().getServiceId());
 	}
@@ -149,7 +149,7 @@ public class ActualisationService {
 	 * The person's actualisation an earlier attempt created, if there is one: on the intake date, of the type the write
 	 * used, and not recorded on another errand.
 	 */
-	private Optional<ActualisationSummary> findEarlierAttempt(final String municipalityId, final String applicantPartyId, final LocalDate date,
+	private Optional<ActualisationSummary> findEarlierAttempt(final String municipalityId, final String errandId, final String applicantPartyId, final LocalDate date,
 		final String typeName, final IntPredicate claimedByAnotherErrand) {
 
 		// A type name that is not in the proposal identifies nothing; the write that follows fails on the missing type anyway.
@@ -158,7 +158,7 @@ public class ActualisationService {
 		}
 
 		// FamilyCare filters on the actualisation's own date, which is the intake date the write set, so the window is the day.
-		final var candidates = listActualisations(municipalityId, applicantPartyId, date, date).stream()
+		final var candidates = listActualisations(municipalityId, errandId, applicantPartyId, date, date).stream()
 			.filter(actualisation -> actualisation.id() != null)
 			.filter(actualisation -> normalize(actualisation.type()).equals(normalize(typeName)))
 			.filter(actualisation -> isOn(actualisation.date(), date))
@@ -209,15 +209,15 @@ public class ActualisationService {
 	 * @param  partyId the person's partyId
 	 * @return         the service id, or empty when the person has no open EB insats
 	 */
-	public Optional<Integer> findFinancialAssistanceServiceId(final String municipalityId, final String partyId) {
-		final var proposal = lifecareFamilyCareIntegration.getActualisationProposal(municipalityId, partyId);
+	public Optional<Integer> findFinancialAssistanceServiceId(final String municipalityId, final String errandId, final String partyId) {
+		final var proposal = lifecareFamilyCareIntegration.getActualisationProposal(municipalityId, errandId, partyId);
 		return ActualisationAssembler.linkedServiceId(proposal, actualisationProperties);
 	}
 
 	/** Best-effort caseworker resolution — never blocks intake creation; a lookup failure resolves to no caseworker. */
-	private Optional<ResolvedCaseworker> resolveCaseworker(final String municipalityId, final String applicantPartyId, final LocalDate date) {
+	private Optional<ResolvedCaseworker> resolveCaseworker(final String municipalityId, final String errandId, final String applicantPartyId, final LocalDate date) {
 		try {
-			return caseworkerResolver.resolve(municipalityId, applicantPartyId, date);
+			return caseworkerResolver.resolve(municipalityId, errandId, applicantPartyId, date);
 		} catch (final RuntimeException e) {
 			LOG.warn("Could not resolve caseworker for actualisation; creating intake without one: {}", e.getMessage());
 			return Optional.empty();
@@ -235,8 +235,8 @@ public class ActualisationService {
 	 * @param  toDate   the inclusive end of the listing period
 	 * @return          the person's actualisations in the period (newest-first as Lifecare returns them)
 	 */
-	public List<ActualisationSummary> listActualisations(final String municipalityId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
-		return ofNullable(lifecareFamilyCareIntegration.getActualisations(municipalityId, partyId, fromDate, toDate))
+	public List<ActualisationSummary> listActualisations(final String municipalityId, final String errandId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
+		return ofNullable(lifecareFamilyCareIntegration.getActualisations(municipalityId, errandId, partyId, fromDate, toDate))
 			.map(ApiPaginationCompositePersonBasedAktualiseringDTO::getResult)
 			.orElseGet(List::of)
 			.stream()
@@ -260,7 +260,7 @@ public class ActualisationService {
 	 * @param actualisationId the Lifecare actualisation the document is bound to
 	 * @param attachment      the document's type codes, title, sender and PDF content
 	 */
-	public void uploadAttachment(final String municipalityId, final Integer actualisationId, final AttachmentUpload attachment) {
-		lifecareFamilyCareIntegration.postActualisationAttachment(municipalityId, actualisationId, attachment);
+	public void uploadAttachment(final String municipalityId, final String errandId, final Integer actualisationId, final AttachmentUpload attachment) {
+		lifecareFamilyCareIntegration.postActualisationAttachment(municipalityId, errandId, actualisationId, attachment);
 	}
 }

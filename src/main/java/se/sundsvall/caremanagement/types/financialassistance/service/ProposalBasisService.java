@@ -108,7 +108,7 @@ public class ProposalBasisService {
 				Optional.of(AMOUNT_BASIS_LIFECARE_CALCULATION), lifecareServiceId, savedCalculation);
 		}
 		final var normSum = household.applicantPartyId()
-			.flatMap(applicant -> applicationMonth.flatMap(month -> previousNormSum(municipalityId, applicant, month)));
+			.flatMap(applicant -> applicationMonth.flatMap(month -> previousNormSum(municipalityId, errandId, applicant, month)));
 		final var estimatedAmount = normSum.map(norm -> ProposalMapper.estimatedAmount(draft, norm));
 		return new ProposalBasis(draft, household, applicationMonth, normSum, estimatedAmount, estimatedAmount.map(amount -> AMOUNT_BASIS_ESTIMATE), lifecareServiceId,
 			Optional.empty());
@@ -133,7 +133,7 @@ public class ProposalBasisService {
 		final var from = periodFrom.minusMonths(SAVED_CALCULATION_WINDOW_MONTHS);
 		final var to = periodTo.plusMonths(SAVED_CALCULATION_WINDOW_MONTHS);
 		try {
-			final var match = lifecareCaseHistoryService.listCalculations(municipalityId, applicant, from, to).stream()
+			final var match = lifecareCaseHistoryService.listCalculations(municipalityId, errandId, applicant, from, to).stream()
 				.filter(calculation -> Objects.equals(calculation.id(), calculationId.get()))
 				.filter(calculation -> calculation.balance() != null)
 				.findFirst();
@@ -153,9 +153,9 @@ public class ProposalBasisService {
 	 * The previous calculation's norm sum as a positive cost, best-effort — a failed Lifecare read degrades to "unknown".
 	 * FamilyCare carries it negated, and added as it came it turned every estimate into an avslag.
 	 */
-	private Optional<BigDecimal> previousNormSum(final String municipalityId, final String applicant, final YearMonth applicationMonth) {
+	private Optional<BigDecimal> previousNormSum(final String municipalityId, final String errandId, final String applicant, final YearMonth applicationMonth) {
 		try {
-			return ofNullable(lifecareCaseService.previousHousehold(municipalityId, applicant, applicationMonth).normSum()).map(BigDecimal::abs);
+			return ofNullable(lifecareCaseService.previousHousehold(municipalityId, errandId, applicant, applicationMonth).normSum()).map(BigDecimal::abs);
 		} catch (final RuntimeException e) {
 			LOG.warn("Could not read the previous calculation household — the proposal amount is left unknown ({})", e.getClass().getSimpleName());
 			return Optional.empty();

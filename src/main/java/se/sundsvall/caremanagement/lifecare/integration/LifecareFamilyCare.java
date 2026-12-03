@@ -35,37 +35,37 @@ public interface LifecareFamilyCare {
 	 * @return the person, or {@code null} when Lifecare holds no such person (a first-time applicant). Every other failure
 	 *         is a {@code BAD_GATEWAY} problem.
 	 */
-	PersonBasedPersonDTO getPerson(String municipalityId, String partyId);
+	PersonBasedPersonDTO getPerson(String municipalityId, String errandId, String partyId);
 
-	ApiPaginationCompositePersonBasedAktualiseringDTO getActualisations(String municipalityId, String partyId, LocalDate startDate, LocalDate endDate);
+	ApiPaginationCompositePersonBasedAktualiseringDTO getActualisations(String municipalityId, String errandId, String partyId, LocalDate startDate, LocalDate endDate);
 
-	ApiPaginationCompositePersonBasedCalculationDTO getCalculations(String municipalityId, String partyId, LocalDate startDate, LocalDate endDate);
+	ApiPaginationCompositePersonBasedCalculationDTO getCalculations(String municipalityId, String errandId, String partyId, LocalDate startDate, LocalDate endDate);
 
-	ApiPaginationCompositePersonBasedDecisionDTO getDecisions(String municipalityId, String partyId, LocalDate startDate, LocalDate endDate);
+	ApiPaginationCompositePersonBasedDecisionDTO getDecisions(String municipalityId, String errandId, String partyId, LocalDate startDate, LocalDate endDate);
 
-	ApiPaginationCompositePersonBasedPaymentDTO getPayments(String municipalityId, String partyId, LocalDate startDate, LocalDate endDate);
+	ApiPaginationCompositePersonBasedPaymentDTO getPayments(String municipalityId, String errandId, String partyId, LocalDate startDate, LocalDate endDate);
 
-	ApiPaginationCompositePersonBasedServiceDTO getServices(String municipalityId, String partyId, LocalDate startDate, LocalDate endDate);
+	ApiPaginationCompositePersonBasedServiceDTO getServices(String municipalityId, String errandId, String partyId, LocalDate startDate, LocalDate endDate);
 
-	List<User> getUsers(String municipalityId, Integer limit, Integer offset, String modifiedAfter, String modifiedBefore);
+	List<User> getUsers(String municipalityId, String errandId, Integer limit, Integer offset, String modifiedAfter, String modifiedBefore);
 
-	ApiPaginationCompositePersonBasedDocumentDTO getDocuments(String municipalityId, String partyId, LocalDate startDate, LocalDate endDate);
+	ApiPaginationCompositePersonBasedDocumentDTO getDocuments(String municipalityId, String errandId, String partyId, LocalDate startDate, LocalDate endDate);
 
-	byte[] getDocumentContent(String municipalityId, String id);
+	byte[] getDocumentContent(String municipalityId, String errandId, String id);
 
 	// ---- Write-back (actualisation + calculation) and the proposals that drive it ----------------------------------
 
-	PersonBasedAktualiseringProposalDTO getActualisationProposal(String municipalityId, String partyId);
+	PersonBasedAktualiseringProposalDTO getActualisationProposal(String municipalityId, String errandId, String partyId);
 
-	Integer createActualisation(String municipalityId, PostAktualiseringsBodyRequest body);
+	Integer createActualisation(String municipalityId, String errandId, PostAktualiseringsBodyRequest body);
 
-	PersonBasedCalculationProposalDTO getCalculationProposal(String municipalityId, String partyId);
+	PersonBasedCalculationProposalDTO getCalculationProposal(String municipalityId, String errandId, String partyId);
 
 	/**
 	 * Create a calculation. The body's own {@code personId} and every {@code calculationPersons} row carry a
 	 * {@code partyId}, as everywhere else on this interface.
 	 */
-	Integer createCalculation(String municipalityId, PostCalculationBodyRequest body);
+	Integer createCalculation(String municipalityId, String errandId, PostCalculationBodyRequest body);
 
-	void postActualisationAttachment(String municipalityId, Integer actualisationId, AttachmentUpload attachment);
+	void postActualisationAttachment(String municipalityId, String errandId, Integer actualisationId, AttachmentUpload attachment);
 }

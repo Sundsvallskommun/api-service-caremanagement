@@ -34,6 +34,7 @@ import static org.mockito.Mockito.when;
 class LifecareSettingsBindingTest {
 
 	private static final String MUNICIPALITY_ID = "2281";
+	private static final String ERRAND_ID = "b82bd8ac-1507-4d9a-958d-369261eecc15";
 	private static final String PARTY_ID = "6a5c3d18-1f2b-4e77-9c0a-2b3d4e5f6a7b";
 	private static final LocalDate REFERENCE_DATE = LocalDate.of(2026, JUNE, 15);
 
@@ -56,33 +57,33 @@ class LifecareSettingsBindingTest {
 
 		@Test
 		void lookbackIsThirteenMonths() {
-			lifecareCaseService.summarize(MUNICIPALITY_ID, PARTY_ID, REFERENCE_DATE);
+			lifecareCaseService.summarize(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, REFERENCE_DATE);
 
-			verify(familyCare).getActualisations(MUNICIPALITY_ID, PARTY_ID, LocalDate.of(2025, MAY, 15), REFERENCE_DATE);
+			verify(familyCare).getActualisations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, LocalDate.of(2025, MAY, 15), REFERENCE_DATE);
 		}
 
 		@Test
 		void aktuellIsAnOpenActualisation() {
 			whenActualisationStatusIs("aktuell");
 
-			assertThat(lifecareCaseService.summarize(MUNICIPALITY_ID, PARTY_ID, REFERENCE_DATE).hasOpenCase()).isTrue();
+			assertThat(lifecareCaseService.summarize(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, REFERENCE_DATE).hasOpenCase()).isTrue();
 		}
 
 		@Test
 		void anyOtherStatusIsNotAnOpenActualisation() {
 			whenActualisationStatusIs("Avslutad");
 
-			assertThat(lifecareCaseService.summarize(MUNICIPALITY_ID, PARTY_ID, REFERENCE_DATE).hasOpenCase()).isFalse();
+			assertThat(lifecareCaseService.summarize(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, REFERENCE_DATE).hasOpenCase()).isFalse();
 		}
 
 		@Test
 		void caseworkerLookbackIsThirtySixMonthsAndUsersLimitIsAThousand() {
 			whenAnOpenServiceHasACaseworker();
 
-			caseworkerResolver.resolve(MUNICIPALITY_ID, PARTY_ID, REFERENCE_DATE);
+			caseworkerResolver.resolve(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, REFERENCE_DATE);
 
-			verify(familyCare).getServices(MUNICIPALITY_ID, PARTY_ID, LocalDate.of(2023, JUNE, 15), REFERENCE_DATE);
-			verify(familyCare).getUsers(MUNICIPALITY_ID, 1000, null, null, null);
+			verify(familyCare).getServices(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, LocalDate.of(2023, JUNE, 15), REFERENCE_DATE);
+			verify(familyCare).getUsers(MUNICIPALITY_ID, ERRAND_ID, 1000, null, null, null);
 		}
 
 		@Test
@@ -91,12 +92,12 @@ class LifecareSettingsBindingTest {
 		}
 
 		private void whenActualisationStatusIs(final String status) {
-			when(familyCare.getActualisations(eq(MUNICIPALITY_ID), eq(PARTY_ID), any(), any()))
+			when(familyCare.getActualisations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(PARTY_ID), any(), any()))
 				.thenReturn(new ApiPaginationCompositePersonBasedAktualiseringDTO().addResultItem(new PersonBasedAktualiseringDTO().status(status)));
 		}
 
 		private void whenAnOpenServiceHasACaseworker() {
-			when(familyCare.getServices(eq(MUNICIPALITY_ID), eq(PARTY_ID), any(), any()))
+			when(familyCare.getServices(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(PARTY_ID), any(), any()))
 				.thenReturn(new ApiPaginationCompositePersonBasedServiceDTO().addResultItem(new PersonBasedServiceDTO().startDate("2026-01-01").caseworker("Anna Andersson")));
 		}
 	}
@@ -126,36 +127,36 @@ class LifecareSettingsBindingTest {
 
 		@Test
 		void theSetLookbackIsUsed() {
-			lifecareCaseService.summarize(MUNICIPALITY_ID, PARTY_ID, REFERENCE_DATE);
+			lifecareCaseService.summarize(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, REFERENCE_DATE);
 
-			verify(familyCare).getActualisations(MUNICIPALITY_ID, PARTY_ID, LocalDate.of(2026, APRIL, 15), REFERENCE_DATE);
+			verify(familyCare).getActualisations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, LocalDate.of(2026, APRIL, 15), REFERENCE_DATE);
 		}
 
 		@Test
 		void theSetOpenStatusesAreUsed() {
-			when(familyCare.getActualisations(eq(MUNICIPALITY_ID), eq(PARTY_ID), any(), any()))
+			when(familyCare.getActualisations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(PARTY_ID), any(), any()))
 				.thenReturn(new ApiPaginationCompositePersonBasedAktualiseringDTO().addResultItem(new PersonBasedAktualiseringDTO().status("Vilande")));
 
-			assertThat(lifecareCaseService.summarize(MUNICIPALITY_ID, PARTY_ID, REFERENCE_DATE).hasOpenCase()).isTrue();
+			assertThat(lifecareCaseService.summarize(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, REFERENCE_DATE).hasOpenCase()).isTrue();
 		}
 
 		@Test
 		void aktuellIsNoLongerOpenWhenTheStatusesAreSet() {
-			when(familyCare.getActualisations(eq(MUNICIPALITY_ID), eq(PARTY_ID), any(), any()))
+			when(familyCare.getActualisations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(PARTY_ID), any(), any()))
 				.thenReturn(new ApiPaginationCompositePersonBasedAktualiseringDTO().addResultItem(new PersonBasedAktualiseringDTO().status("Aktuell")));
 
-			assertThat(lifecareCaseService.summarize(MUNICIPALITY_ID, PARTY_ID, REFERENCE_DATE).hasOpenCase()).isFalse();
+			assertThat(lifecareCaseService.summarize(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, REFERENCE_DATE).hasOpenCase()).isFalse();
 		}
 
 		@Test
 		void theSetCaseworkerLookbackAndUsersLimitAreUsed() {
-			when(familyCare.getServices(eq(MUNICIPALITY_ID), eq(PARTY_ID), any(), any()))
+			when(familyCare.getServices(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(PARTY_ID), any(), any()))
 				.thenReturn(new ApiPaginationCompositePersonBasedServiceDTO().addResultItem(new PersonBasedServiceDTO().startDate("2026-01-01").caseworker("Anna Andersson")));
 
-			caseworkerResolver.resolve(MUNICIPALITY_ID, PARTY_ID, REFERENCE_DATE);
+			caseworkerResolver.resolve(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, REFERENCE_DATE);
 
-			verify(familyCare).getServices(MUNICIPALITY_ID, PARTY_ID, LocalDate.of(2026, JANUARY, 15), REFERENCE_DATE);
-			verify(familyCare).getUsers(eq(MUNICIPALITY_ID), eq(25), any(), any(), any());
+			verify(familyCare).getServices(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, LocalDate.of(2026, JANUARY, 15), REFERENCE_DATE);
+			verify(familyCare).getUsers(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(25), any(), any(), any());
 		}
 
 		@Test

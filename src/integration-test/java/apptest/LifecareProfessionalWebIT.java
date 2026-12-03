@@ -5,8 +5,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.jdbc.Sql;
 import se.sundsvall.caremanagement.Application;
-import se.sundsvall.caremanagement.eventlog.integration.db.ErrandEventRepository;
-import se.sundsvall.caremanagement.eventlog.integration.db.model.ErrandEventEntity;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
 import se.sundsvall.dept44.test.AbstractAppTest;
@@ -18,7 +16,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
@@ -44,9 +41,6 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 	private static final String RESPONSE_FILE = "response.json";
 
 	@Autowired
-	private ErrandEventRepository errandEventRepository;
-
-	@Autowired
 	private FinancialAssistanceRepository financialAssistanceRepository;
 
 	@Test
@@ -68,10 +62,6 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 			.withExpectedResponseStatus(OK)
 			.withExpectedBinaryResponse("decision.pdf")
 			.sendRequestAndVerifyResponse();
-
-		assertThat(errandEventRepository.findAll())
-			.extracting(ErrandEventEntity::getErrandId, ErrandEventEntity::getAction, ErrandEventEntity::getTarget, ErrandEventEntity::getLifecareId)
-			.contains(tuple(ERRAND_ID, "READ", "DECISION", "815"));
 	}
 
 	@Test
@@ -92,9 +82,6 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 		assertThat(financialAssistanceRepository.findWithLifecarePaymentIdsByErrandId(ERRAND_ID))
 			.map(FinancialAssistanceEntity::getLifecarePaymentIds)
 			.hasValueSatisfying(paymentIds -> assertThat(paymentIds).containsExactly("4242"));
-		assertThat(errandEventRepository.findAll())
-			.extracting(ErrandEventEntity::getErrandId, ErrandEventEntity::getAction, ErrandEventEntity::getTarget, ErrandEventEntity::getLifecareId)
-			.contains(tuple(ERRAND_ID, "READ", "PAYEES", null), tuple(ERRAND_ID, "CREATE", "PAYMENT", "4242"));
 	}
 
 	@Test
@@ -114,9 +101,6 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 
 		assertThat(financialAssistanceRepository.findByErrandId(ERRAND_WITHOUT_DECISION_ID))
 			.hasValueSatisfying(entity -> assertThat(entity.getLifecareDecisionId()).isEqualTo(9900));
-		assertThat(errandEventRepository.findAll())
-			.extracting(ErrandEventEntity::getErrandId, ErrandEventEntity::getAction, ErrandEventEntity::getTarget, ErrandEventEntity::getLifecareId)
-			.contains(tuple(ERRAND_WITHOUT_DECISION_ID, "CREATE", "DECISION", "9900"));
 	}
 
 	@Test
@@ -131,8 +115,5 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 
 		wiremock.verify(1, getRequestedFor(urlPathEqualTo(APPLICANT_DOCUMENTS)));
 		wiremock.verify(0, anyRequestedFor(urlPathMatching("/api-citizen/.*")));
-		assertThat(errandEventRepository.findAll())
-			.extracting(ErrandEventEntity::getErrandId, ErrandEventEntity::getAction, ErrandEventEntity::getTarget)
-			.contains(tuple(ERRAND_ID, "READ", "JOURNAL_AND_DOCUMENTS"));
 	}
 }

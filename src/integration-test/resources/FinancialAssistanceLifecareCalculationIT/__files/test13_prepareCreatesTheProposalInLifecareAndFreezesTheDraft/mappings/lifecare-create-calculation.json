@@ -2,6 +2,14 @@
 	"request": {
 		"method": "POST",
 		"urlPath": "/api-lifecare-integrator/2281/calculations",
+		"headers": {
+			"X-Reference": {
+				"equalTo": "77777777-7777-7777-7777-777777777777"
+			},
+			"X-Sent-By": {
+				"equalTo": "pw-drakel; type=processEngine"
+			}
+		},
 		"bodyPatterns": [
 			{
 				"matchesJsonPath": "$[?(@.partyId == 'aaaaaaaa-0000-4000-8000-000000000001')]"

@@ -281,7 +281,7 @@ class FinancialAssistanceErrandCreatedProcessorTest {
 			new ProtectedIdentityGate(citizenServiceMock, lifecareCaseServiceMock), recentlyClosedErrandServiceMock, processStarterMock);
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity()));
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(false);
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID)).thenReturn(false);
 		when(recentlyClosedErrandServiceMock.findRecentlyClosed(eq(MUNICIPALITY_ID), eq(NAMESPACE), any())).thenReturn(Optional.empty());
 
 		assertThat(clearedProcessor.assignAndClassify(event(SLUG_NEW))).isEqualTo(Outcome.PROCEED);

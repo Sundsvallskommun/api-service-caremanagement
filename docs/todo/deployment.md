@@ -48,6 +48,13 @@ integrator: careM no longer reads `INTEGRATION_LIFECARE_PROFESSIONALWEB_DECISION
 Done when every environment runs an integrator with the resources and its print templates before this version is
 deployed there, and the three unused variables are removed from careM's configuration.
 
+## Deploy careM before lifecare-integrator's access log
+
+lifecare-integrator's access log version answers 400 to a call without `X-Sent-By`. careM sends it from event
+listeners and scheduled jobs only from this version on. An integrator without the access log ignores the header.
+
+Done when every environment runs this careM version before the integrator's access log version is deployed there.
+
 ## Financial assistance errands with a process in Operaton at cutover
 
 An errand whose process started in Operaton before this version has an instance without a tenant, which pw-drakel

@@ -10,8 +10,6 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.
 import se.sundsvall.dept44.problem.Problem;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
@@ -42,9 +40,6 @@ class LifecareSectionStatusServiceTest {
 	@Mock
 	private ProfessionalWebClient clientMock;
 
-	@Mock
-	private LifecareAccessRecorder accessRecorderMock;
-
 	@InjectMocks
 	private LifecareSectionStatusService service;
 
@@ -56,20 +51,18 @@ class LifecareSectionStatusServiceTest {
 
 	@Test
 	void checksEachSectionByItsStateInLifecare() {
-		final var errand = errand(1, 31, 98, 2026, 9);
-		when(clientMock.listLatestCalculations(1)).thenReturn(tree(CALCULATIONS));
-		when(clientMock.readLatestPayments(1)).thenReturn(tree(PAYMENTS));
+		errand(1, 31, 98, 2026, 9);
+		when(clientMock.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(CALCULATIONS));
+		when(clientMock.readLatestPayments(ERRAND_ID, 1)).thenReturn(tree(PAYMENTS));
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareSectionStatus(true, true, true));
-		verify(accessRecorderMock).read(errand, "CALCULATION", "Läste insatsens normberäkningar i Lifecare");
-		verify(accessRecorderMock).read(errand, "PAYMENTS", "Läste utbetalningar i Lifecare");
 	}
 
 	@Test
 	void leavesABerakningStillBeingWorkedOnABeslutNotYetSavedAndAnotherMonthUnchecked() {
 		errand(1, 29, null, 2026, 10);
-		when(clientMock.listLatestCalculations(1)).thenReturn(tree(CALCULATIONS));
-		when(clientMock.readLatestPayments(1)).thenReturn(tree(PAYMENTS));
+		when(clientMock.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(CALCULATIONS));
+		when(clientMock.readLatestPayments(ERRAND_ID, 1)).thenReturn(tree(PAYMENTS));
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareSectionStatus(false, false, false));
 	}
@@ -77,7 +70,7 @@ class LifecareSectionStatusServiceTest {
 	@Test
 	void doesNotCountAMakuleradUtbetalningOrOneForAnotherMonth() {
 		errand(1, null, null, 2026, 9);
-		when(clientMock.readLatestPayments(1)).thenReturn(tree("""
+		when(clientMock.readLatestPayments(ERRAND_ID, 1)).thenReturn(tree("""
 			[{"paymentId": 1, "payDate": "2026-09-25", "concernedMonth": "202609", "cancellationDate": "2026-09-26"},
 			 {"paymentId": 3, "payDate": "2026-09-25", "concernedMonth": null, "cancellationDate": ""}]"""));
 
@@ -87,12 +80,12 @@ class LifecareSectionStatusServiceTest {
 	@Test
 	void countsAnUtbetalningWithANullOrMissingCancellationDateAsStanding() {
 		errand(1, null, null, 2026, 9);
-		when(clientMock.readLatestPayments(1)).thenReturn(tree("""
+		when(clientMock.readLatestPayments(ERRAND_ID, 1)).thenReturn(tree("""
 			[{"paymentId": 2, "payDate": "2026-09-25", "concernedMonth": "202609", "cancellationDate": null}]"""));
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).paymentRegistered()).isTrue();
 
-		when(clientMock.readLatestPayments(1)).thenReturn(tree("""
+		when(clientMock.readLatestPayments(ERRAND_ID, 1)).thenReturn(tree("""
 			[{"paymentId": 4, "payDate": "2026-09-25", "concernedMonth": "202609"}]"""));
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).paymentRegistered()).isTrue();
@@ -101,29 +94,10 @@ class LifecareSectionStatusServiceTest {
 	@Test
 	void leavesACheckOffWhenLifecareCannotBeReadWithoutFailingTheOthers() {
 		errand(1, 31, 98, 2026, 9);
-		when(clientMock.listLatestCalculations(1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
-		when(clientMock.readLatestPayments(1)).thenReturn(tree(PAYMENTS));
+		when(clientMock.listLatestCalculations(ERRAND_ID, 1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
+		when(clientMock.readLatestPayments(ERRAND_ID, 1)).thenReturn(tree(PAYMENTS));
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareSectionStatus(false, true, true));
-	}
-
-	@Test
-	void leavesTheBerakningOffWhenItsReadCannotBeLogged() {
-		final var errand = errand(1, 31, null, null, null);
-		when(clientMock.listLatestCalculations(1)).thenReturn(tree(CALCULATIONS));
-		doThrow(new IllegalStateException("log down")).when(accessRecorderMock).read(errand, "CALCULATION", "Läste insatsens normberäkningar i Lifecare");
-
-		// Calculation 31 is slutlig in Lifecare, and the check stays off because the read that showed it was not logged.
-		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareSectionStatus(false, false, false));
-	}
-
-	@Test
-	void leavesTheUtbetalningOffWhenItsReadCannotBeLogged() {
-		final var errand = errand(1, null, null, 2026, 9);
-		when(clientMock.readLatestPayments(1)).thenReturn(tree(PAYMENTS));
-		doThrow(new IllegalStateException("log down")).when(accessRecorderMock).read(errand, "PAYMENTS", "Läste utbetalningar i Lifecare");
-
-		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareSectionStatus(false, false, false));
 	}
 
 	@Test
@@ -131,7 +105,7 @@ class LifecareSectionStatusServiceTest {
 		errand(null, 31, 98, null, null);
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareSectionStatus(false, true, false));
-		verifyNoInteractions(clientMock, accessRecorderMock);
+		verifyNoInteractions(clientMock);
 	}
 
 	@Test

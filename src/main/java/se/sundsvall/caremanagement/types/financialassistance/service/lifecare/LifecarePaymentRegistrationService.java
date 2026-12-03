@@ -7,7 +7,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
-import se.sundsvall.caremanagement.eventlog.spi.LifecareAccessEntry;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebErrors;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentCreated;
@@ -39,21 +38,17 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 @Service
 public class LifecarePaymentRegistrationService {
 
-	static final String TARGET_PAYEES = "PAYEES";
-	static final String TARGET_PAYMENT = "PAYMENT";
 	static final String NO_ANSWER = "Lifecare svarade inte. Kontrollera utbetalningarna i Lifecare innan du försöker igen — en som ändå kom fram känns igen och skapas inte två gånger.";
 
 	private static final Logger LOG = LoggerFactory.getLogger(LifecarePaymentRegistrationService.class);
 
 	private final LifecareErrandService errandService;
-	private final LifecareAccessRecorder accessRecorder;
 	private final ProfessionalWebClient client;
 	private final TransactionTemplate transactionTemplate;
 
-	LifecarePaymentRegistrationService(final LifecareErrandService errandService, final LifecareAccessRecorder accessRecorder, final ProfessionalWebClient client,
+	LifecarePaymentRegistrationService(final LifecareErrandService errandService, final ProfessionalWebClient client,
 		final PlatformTransactionManager transactionManager) {
 		this.errandService = errandService;
-		this.accessRecorder = accessRecorder;
 		this.client = client;
 		this.transactionTemplate = new TransactionTemplate(transactionManager);
 	}
@@ -71,14 +66,13 @@ public class LifecarePaymentRegistrationService {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var serviceId = errand.requireServiceId();
 		// A fresh underlag every time: the saldo it carries changes with each utbetalning registered.
-		final var underlag = client.readPaymentProposal(serviceId);
-		accessRecorder.read(errand, TARGET_PAYEES, "Läste utbetalningsunderlag i Lifecare");
+		final var underlag = client.readPaymentProposal(errand.errandId(), serviceId);
 
 		final var body = buildPaymentCreate(underlag, request);
 		// Lifecare's web app checks the person has a hushåll on the payment date before it saves; so does this.
 		final var personId = text(field(underlag, "payment"), "susPersonId");
 		final var payDate = text(body, "payDate");
-		if (!StringUtils.hasText(personId) || !StringUtils.hasText(payDate) || !client.hasHousehold(serviceId, payDate).asBoolean(false)) {
+		if (!StringUtils.hasText(personId) || !StringUtils.hasText(payDate) || !client.hasHousehold(errand.errandId(), serviceId, payDate).asBoolean(false)) {
 			throw refuse("Personen har inget hushåll i Lifecare på utbetalningsdagen.");
 		}
 
@@ -87,22 +81,21 @@ public class LifecarePaymentRegistrationService {
 		// outside, so a link that fails cannot roll back the answer for a payment already made.
 		final var lifecareId = transactionTemplate.execute(_ -> {
 			errandService.lock(errand);
-			final var duplicate = findRegisteredPayment(client.readLatestPayments(serviceId), body);
+			final var duplicate = findRegisteredPayment(client.readLatestPayments(errand.errandId(), serviceId), body);
 			if (duplicate.isPresent()) {
 				throw Problem.valueOf(CONFLICT, "En likadan utbetalning finns redan i Lifecare (id %s): samma belopp, månad, konto och datum."
 					.formatted(integer(duplicate.get(), "paymentId")));
 			}
-			return create(serviceId, body);
+			return create(errand.errandId(), serviceId, body);
 		});
 		final var linked = link(errand, lifecareId);
-		accessRecorder.written(errand, LifecareAccessEntry.CREATE, TARGET_PAYMENT, "Registrerade en utbetalning i Lifecare", lifecareId);
 		return new LifecarePaymentCreated(lifecareId, linked);
 	}
 
-	private String create(final int serviceId, final JsonNode body) {
+	private String create(final String errandId, final int serviceId, final JsonNode body) {
 		final JsonNode created;
 		try {
-			created = client.createPayment(serviceId, body);
+			created = client.createPayment(errandId, serviceId, body);
 		} catch (final RuntimeException e) {
 			if (ProfessionalWebErrors.isPassedOn(e)) {
 				throw e;

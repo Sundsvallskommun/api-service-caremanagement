@@ -1,7 +1,15 @@
 {
 	"request": {
 		"method": "GET",
-		"urlPath": "/api-lifecare-integrator/2281/professional-web/persons/aaaaaaaa-0000-4000-8000-000000000001/documents"
+		"urlPath": "/api-lifecare-integrator/2281/professional-web/persons/aaaaaaaa-0000-4000-8000-000000000001/documents",
+		"headers": {
+			"X-Reference": {
+				"equalTo": "77777777-7777-7777-7777-777777777777"
+			},
+			"X-Sent-By": {
+				"equalTo": "joe01doe; type=adAccount"
+			}
+		}
 	},
 	"response": {
 		"headers": {

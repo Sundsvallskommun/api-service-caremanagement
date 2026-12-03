@@ -72,7 +72,7 @@ public class ProtectedIdentityGate {
 
 	private boolean lifecareProtectedOrUnknown(final String municipalityId, final String errandId, final String partyId) {
 		try {
-			return lifecareCaseService.hasProtectedIdentity(municipalityId, partyId);
+			return lifecareCaseService.hasProtectedIdentity(municipalityId, errandId, partyId);
 		} catch (final RuntimeException e) {
 			logUnknown("Lifecare", errandId, e);
 			return true;

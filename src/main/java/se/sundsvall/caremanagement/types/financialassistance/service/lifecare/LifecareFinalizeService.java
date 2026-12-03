@@ -21,7 +21,6 @@ import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 import static org.springframework.util.StringUtils.hasText;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.outcomeCarriesAmount;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareDecisionMapper.toView;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareDecisionService.TARGET_DECISION;
 
 /**
  * Besluta och utbetala with the beslut read from Lifecare by careM itself.
@@ -44,15 +43,13 @@ public class LifecareFinalizeService {
 
 	private final LifecareErrandService errandService;
 	private final ProfessionalWebClient client;
-	private final LifecareAccessRecorder accessRecorder;
 	private final FinancialAssistanceFinalizeService finalizeService;
 	private final Validator validator;
 
-	LifecareFinalizeService(final LifecareErrandService errandService, final ProfessionalWebClient client, final LifecareAccessRecorder accessRecorder,
+	LifecareFinalizeService(final LifecareErrandService errandService, final ProfessionalWebClient client,
 		final FinancialAssistanceFinalizeService finalizeService, final Validator validator) {
 		this.errandService = errandService;
 		this.client = client;
-		this.accessRecorder = accessRecorder;
 		this.finalizeService = finalizeService;
 		this.validator = validator;
 	}
@@ -86,8 +83,7 @@ public class LifecareFinalizeService {
 	private FinalizeDecision decisionFromLifecare(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var decisionId = errand.decision().orElseThrow(() -> Problem.valueOf(BAD_REQUEST, ERROR_NOT_SAVED));
-		final var saved = client.readDecision(decisionId);
-		accessRecorder.read(errand, TARGET_DECISION, "Läste beslutet i Lifecare", String.valueOf(decisionId));
+		final var saved = client.readDecision(errand.errandId(), decisionId);
 
 		final var view = toView(saved);
 		final var outcome = Optional.ofNullable(view.outcome()).orElseThrow(() -> Problem.valueOf(BAD_REQUEST, ERROR_NOT_FINALIZABLE));

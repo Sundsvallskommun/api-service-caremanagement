@@ -24,6 +24,7 @@ import se.sundsvall.dept44.configuration.feign.FeignMultiCustomizer;
 public class LifecareIntegratorConfiguration {
 
 	public static final String CLIENT_ID = "lifecare-integrator";
+	public static final String REFERENCE_HEADER = "X-Reference";
 
 	@Bean
 	FeignBuilderCustomizer lifecareIntegratorFeignBuilderCustomizer(final LifecareIntegratorProperties properties,

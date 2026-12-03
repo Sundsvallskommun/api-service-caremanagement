@@ -47,6 +47,7 @@ import static org.mockito.Mockito.when;
 class CalculationServiceTest {
 
 	private static final String MUNICIPALITY_ID = "2281";
+	private static final String ERRAND_ID = "b82bd8ac-1507-4d9a-958d-369261eecc15";
 
 	private static final String APPLICANT = "199001011234";
 	private static final YearMonth MONTH = YearMonth.of(2026, JUNE);
@@ -80,9 +81,9 @@ class CalculationServiceTest {
 		final var proposal = proposal().addCalculationIncomeTypesItem(new PersonBasedCalculationCalculationIncomeTypeDTO().id(30).name("Swish/Insättningar/Överföringar"));
 		final var swish = new ApplicationIncome("SWISH_DEPOSITS", null, new BigDecimal("599"), null, "Swish/kontoinsättningar");
 		final var salary = new ApplicationIncome("SALARY", null, new BigDecimal("6788"), null, "Lön");
-		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, APPLICANT)).thenReturn(proposal);
+		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(proposal);
 
-		final var result = service.applicationIncomeLines(MUNICIPALITY_ID, APPLICANT, List.of(swish, salary));
+		final var result = service.applicationIncomeLines(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, List.of(swish, salary));
 
 		assertThat(result.lines()).singleElement().satisfies(line -> {
 			assertThat(line.typeId()).isEqualTo(30);
@@ -97,10 +98,10 @@ class CalculationServiceTest {
 		when(objectMapperMock.readValue("[json]", ClassifiedIncome[].class)).thenReturn(new ClassifiedIncome[] {
 			bostadsbidrag()
 		});
-		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, APPLICANT)).thenReturn(proposal());
-		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, APPLICANT, MONTH)).thenReturn(List.of());
+		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(proposal());
+		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH)).thenReturn(List.of());
 
-		final var lines = service.incomeLines(MUNICIPALITY_ID, APPLICANT, MONTH, "[json]", Map.of());
+		final var lines = service.incomeLines(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, "[json]", Map.of());
 
 		assertThat(lines).singleElement().satisfies(line -> {
 			assertThat(line.typeId()).isEqualTo(20);
@@ -121,10 +122,10 @@ class CalculationServiceTest {
 		when(objectMapperMock.readValue("[json]", ClassifiedIncome[].class)).thenReturn(new ClassifiedIncome[] {
 			bostadsbidrag(), coApplicant, alreadyTaken
 		});
-		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, APPLICANT)).thenReturn(proposal());
-		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, APPLICANT, MONTH)).thenReturn(List.of("Bostadsbidrag"));
+		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(proposal());
+		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH)).thenReturn(List.of("Bostadsbidrag"));
 
-		final var totals = service.incomeTypeTotals(MUNICIPALITY_ID, APPLICANT, MONTH, "[json]");
+		final var totals = service.incomeTypeTotals(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, "[json]");
 
 		// Applicant and co-applicant together; the comparison-period income the previous month already took is not counted.
 		assertThat(totals).singleElement().satisfies(total -> {
@@ -142,9 +143,9 @@ class CalculationServiceTest {
 		when(objectMapperMock.readValue("[json]", ClassifiedIncome[].class)).thenReturn(new ClassifiedIncome[] {
 			comparisonPeriod, bostadsbidrag()
 		});
-		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, APPLICANT, MONTH)).thenReturn(List.of());
+		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH)).thenReturn(List.of());
 
-		final var late = service.lateTransferredComparisonIncomes(MUNICIPALITY_ID, APPLICANT, MONTH, "[json]");
+		final var late = service.lateTransferredComparisonIncomes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, "[json]");
 
 		// Only the comparison-period income the previous calculation lacked — the control-period one is not a late arrival.
 		assertThat(late).singleElement().satisfies(income -> assertThat(income.income().benefit()).isEqualTo("Underhållsstöd"));
@@ -158,11 +159,11 @@ class CalculationServiceTest {
 		when(objectMapperMock.readValue("[json]", ClassifiedIncome[].class)).thenReturn(new ClassifiedIncome[] {
 			bostadsbidrag(), barnbidrag
 		});
-		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, APPLICANT)).thenReturn(proposal());
-		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, APPLICANT, MONTH)).thenReturn(List.of());
+		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(proposal());
+		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH)).thenReturn(List.of());
 
 		// proposal() offers only Bostadsbidrag, so the barnbidrag is exactly what incomeLines leaves out.
-		assertThat(service.untransferableIncomes(MUNICIPALITY_ID, APPLICANT, MONTH, "[json]"))
+		assertThat(service.untransferableIncomes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, "[json]"))
 			.singleElement().satisfies(income -> assertThat(income.income().benefit()).isEqualTo("Allmänt barnbidrag"));
 	}
 
@@ -174,11 +175,11 @@ class CalculationServiceTest {
 		when(objectMapperMock.readValue("[json]", ClassifiedIncome[].class)).thenReturn(new ClassifiedIncome[] {
 			comparisonPeriod
 		});
-		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, APPLICANT)).thenReturn(proposal());
-		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, APPLICANT, MONTH)).thenReturn(List.of("Studiemedel"));
+		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(proposal());
+		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH)).thenReturn(List.of("Studiemedel"));
 
 		// Not transferred this month at all, so it is not missing from the draft either.
-		assertThat(service.untransferableIncomes(MUNICIPALITY_ID, APPLICANT, MONTH, "[json]")).isEmpty();
+		assertThat(service.untransferableIncomes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, "[json]")).isEmpty();
 	}
 
 	@Test
@@ -189,10 +190,10 @@ class CalculationServiceTest {
 		when(objectMapperMock.readValue("[json]", ClassifiedIncome[].class)).thenReturn(new ClassifiedIncome[] {
 			comparisonPeriod
 		});
-		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, APPLICANT, MONTH)).thenReturn(List.of("Underhållsstöd"));
+		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH)).thenReturn(List.of("Underhållsstöd"));
 
 		// Nothing moved, so there is nothing to warn about — the money was already counted last month.
-		assertThat(service.lateTransferredComparisonIncomes(MUNICIPALITY_ID, APPLICANT, MONTH, "[json]")).isEmpty();
+		assertThat(service.lateTransferredComparisonIncomes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, "[json]")).isEmpty();
 	}
 
 	@Test
@@ -200,12 +201,12 @@ class CalculationServiceTest {
 		when(objectMapperMock.readValue("[json]", ClassifiedIncome[].class)).thenReturn(new ClassifiedIncome[] {
 			bostadsbidrag()
 		});
-		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, APPLICANT)).thenReturn(proposal());
-		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, APPLICANT, MONTH))
+		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(proposal());
+		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH))
 			.thenThrow(new IllegalStateException("Lifecare unavailable"));
 
 		// an income counted twice surfaces as a duplicate warning; one silently withheld surfaces as nothing
-		assertThat(service.incomeLines(MUNICIPALITY_ID, APPLICANT, MONTH, "[json]", Map.of())).hasSize(1);
+		assertThat(service.incomeLines(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, "[json]", Map.of())).hasSize(1);
 	}
 
 	@Test
@@ -214,10 +215,10 @@ class CalculationServiceTest {
 		when(objectMapperMock.readValue("[json]", ClassifiedIncome[].class)).thenReturn(new ClassifiedIncome[] {
 			bostadsbidrag()
 		});
-		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, APPLICANT)).thenReturn(proposal());
-		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, APPLICANT, MONTH)).thenThrow(new RuntimeException("FamilyCare down"));
+		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(proposal());
+		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH)).thenThrow(new RuntimeException("FamilyCare down"));
 
-		final var completeness = service.completeness(MUNICIPALITY_ID, APPLICANT, MONTH, "[json]");
+		final var completeness = service.completeness(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, "[json]");
 
 		assertThat(completeness.informationComplete()).isTrue();
 		assertThat(completeness.missingIncomeTypes()).isEmpty();
@@ -228,10 +229,10 @@ class CalculationServiceTest {
 		when(objectMapperMock.readValue("[json]", ClassifiedIncome[].class)).thenReturn(new ClassifiedIncome[] {
 			bostadsbidrag()
 		});
-		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, APPLICANT)).thenReturn(proposal());
-		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, APPLICANT, MONTH)).thenReturn(List.of("Bostadsbidrag", "Dagersättning"));
+		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(proposal());
+		when(lifecareCaseServiceMock.previousCalculationIncomeTypes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH)).thenReturn(List.of("Bostadsbidrag", "Dagersättning"));
 
-		final var completeness = service.completeness(MUNICIPALITY_ID, APPLICANT, MONTH, "[json]");
+		final var completeness = service.completeness(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, "[json]");
 
 		assertThat(completeness.informationComplete()).isFalse();
 		assertThat(completeness.missingIncomeTypes()).containsExactly("Dagersättning");
@@ -239,74 +240,74 @@ class CalculationServiceTest {
 
 	@Test
 	void selectNormIdPicksTheNormCoveringTheMonth() {
-		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, APPLICANT)).thenReturn(proposal()
+		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(proposal()
 			.addNormsItem(new PersonBasedCalculationNormDTO().id(99).fromDate("2026-01-01").toDate("2026-12-31")));
 
-		assertThat(service.selectNormId(MUNICIPALITY_ID, APPLICANT, MONTH, List.of(), List.of()))
+		assertThat(service.selectNormId(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, List.of(), List.of()))
 			.isEqualTo(new CalculationService.NormChoice(99, false));
 	}
 
 	@Test
 	void selectNormIdPrefersThePreviousNormAndSaysSo() {
-		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, APPLICANT)).thenReturn(proposal()
+		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(proposal()
 			.addNormsItem(new PersonBasedCalculationNormDTO().id(4).name("Matnorm 2026").fromDate("2026-01-01").toDate("2026-12-31"))
 			.addNormsItem(new PersonBasedCalculationNormDTO().id(1).name("Riksnorm 2026").fromDate("2026-01-01").toDate("2026-12-31")));
 
-		assertThat(service.selectNormId(MUNICIPALITY_ID, APPLICANT, MONTH, List.of("Matnorm"), List.of("Riksnorm")))
+		assertThat(service.selectNormId(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, List.of("Matnorm"), List.of("Riksnorm")))
 			.isEqualTo(new CalculationService.NormChoice(4, true));
 		// a previous norm the month does not offer: the application's is chosen, and the choice says it was not preferred
-		assertThat(service.selectNormId(MUNICIPALITY_ID, APPLICANT, MONTH, List.of("Specnorm"), List.of("Riksnorm")))
+		assertThat(service.selectNormId(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, List.of("Specnorm"), List.of("Riksnorm")))
 			.isEqualTo(new CalculationService.NormChoice(1, false));
-		verify(lifecareFamilyCareIntegrationMock, times(2)).getCalculationProposal(MUNICIPALITY_ID, APPLICANT);
+		verify(lifecareFamilyCareIntegrationMock, times(2)).getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT);
 	}
 
 	@Test
 	void commitEffectiveCutsANoteToWhatLifecareAccepts() {
 		// FamilyCare refuses the whole calculation (400) when a row's note is longer than 80 characters.
-		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, APPLICANT)).thenReturn(proposal());
-		when(lifecareFamilyCareIntegrationMock.createCalculation(eq(MUNICIPALITY_ID), any(PostCalculationBodyRequest.class))).thenReturn(5000);
+		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(proposal());
+		when(lifecareFamilyCareIntegrationMock.createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(PostCalculationBodyRequest.class))).thenReturn(5000);
 		final var longNote = "Ansökan: Annan inkomst (lån, spelvinst, försörjning av tillgång, gåva, kontanter)";
 		final var incomes = List.of(new EffectiveIncome(20, "Bostadsbidrag", BigDecimal.valueOf(250.0), null, null, null, longNote));
 
-		service.commitEffective(MUNICIPALITY_ID, APPLICANT, MONTH, new CalculationHeader(7, null, null, null, null, null, null), incomes, List.of(), List.of());
+		service.commitEffective(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, new CalculationHeader(7, null, null, null, null, null, null), incomes, List.of(), List.of());
 
 		final ArgumentCaptor<PostCalculationBodyRequest> captor = ArgumentCaptor.forClass(PostCalculationBodyRequest.class);
-		verify(lifecareFamilyCareIntegrationMock).createCalculation(eq(MUNICIPALITY_ID), captor.capture());
+		verify(lifecareFamilyCareIntegrationMock).createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), captor.capture());
 		assertThat(captor.getValue().getCalculationIncomes()).singleElement()
 			.satisfies(income -> assertThat(income.getNote()).hasSize(80).isEqualTo(longNote.substring(0, 80)));
 	}
 
 	@Test
 	void commitEffectiveResolvesACaseworkerIncomeWithoutTypeIdByItsName() {
-		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, APPLICANT)).thenReturn(proposal()
+		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(proposal()
 			.addCalculationIncomeTypesItem(new PersonBasedCalculationCalculationIncomeTypeDTO().id(11).name("Lön efter skatt")));
-		when(lifecareFamilyCareIntegrationMock.createCalculation(eq(MUNICIPALITY_ID), any(PostCalculationBodyRequest.class))).thenReturn(5000);
+		when(lifecareFamilyCareIntegrationMock.createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(PostCalculationBodyRequest.class))).thenReturn(5000);
 		final var incomes = List.of(new EffectiveIncome(null, " lön EFTER skatt ", BigDecimal.valueOf(5000.0), null, null, null, null));
 
-		service.commitEffective(MUNICIPALITY_ID, APPLICANT, MONTH, new CalculationHeader(7, null, null, null, null, null, null), incomes, List.of(), List.of());
+		service.commitEffective(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, new CalculationHeader(7, null, null, null, null, null, null), incomes, List.of(), List.of());
 
 		final ArgumentCaptor<PostCalculationBodyRequest> captor = ArgumentCaptor.forClass(PostCalculationBodyRequest.class);
-		verify(lifecareFamilyCareIntegrationMock).createCalculation(eq(MUNICIPALITY_ID), captor.capture());
+		verify(lifecareFamilyCareIntegrationMock).createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), captor.capture());
 		assertThat(captor.getValue().getCalculationIncomes()).singleElement().satisfies(income -> assertThat(income.getId()).isEqualTo(11));
 	}
 
 	@Test
 	void commitEffectiveRefusesAnIncomeWhoseTypeCannotBeResolved() {
-		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, APPLICANT)).thenReturn(proposal());
+		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(proposal());
 		final var incomes = List.of(new EffectiveIncome(null, "Okänd inkomst", BigDecimal.valueOf(5000.0), null, null, null, null));
 		final var header = new CalculationHeader(7, null, null, null, null, null, null);
 
-		assertThatThrownBy(() -> service.commitEffective(MUNICIPALITY_ID, APPLICANT, MONTH, header, incomes, List.of(), List.of()))
+		assertThatThrownBy(() -> service.commitEffective(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, header, incomes, List.of(), List.of()))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasMessage("Bad Request: Income row 'Okänd inkomst' has no Lifecare income type id and its name matches none of Lifecare's income types");
-		verify(lifecareFamilyCareIntegrationMock, never()).createCalculation(any(), any());
+		verify(lifecareFamilyCareIntegrationMock, never()).createCalculation(any(), any(), any());
 	}
 
 	@Test
 	void commitEffectiveAssemblesIncomesExpensesAndPersonsAndPosts() {
-		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, APPLICANT)).thenReturn(proposal()
+		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(proposal()
 			.addCalculationExpenseTypesItem(new PersonBasedCalculationExpenseTypeDTO().id(42).name("Boendekostnad")));
-		when(lifecareFamilyCareIntegrationMock.createCalculation(eq(MUNICIPALITY_ID), any(PostCalculationBodyRequest.class))).thenReturn(5000);
+		when(lifecareFamilyCareIntegrationMock.createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(PostCalculationBodyRequest.class))).thenReturn(5000);
 
 		final var incomes = List.of(new EffectiveIncome(20, "Bostadsbidrag", BigDecimal.valueOf(1850.0), null, null, null, "SSBTEK"));
 		final var expenses = List.of(
@@ -314,11 +315,11 @@ class CalculationServiceTest {
 			new EffectiveExpense("UNMAPPED_NONSENSE", "EXPENSE", BigDecimal.valueOf(100.0), BigDecimal.valueOf(100.0), null)); // skipped (no FamilyCare id)
 		final var persons = List.of(new EffectivePerson("p1", 30, null, null), new EffectivePerson("p2", 12, null, null));
 
-		final var calculationId = service.commitEffective(MUNICIPALITY_ID, APPLICANT, MONTH, new CalculationHeader(7, null, null, null, null, null, null), incomes, expenses, persons);
+		final var calculationId = service.commitEffective(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, new CalculationHeader(7, null, null, null, null, null, null), incomes, expenses, persons);
 
 		assertThat(calculationId).isEqualTo(5000);
 		final ArgumentCaptor<PostCalculationBodyRequest> captor = ArgumentCaptor.forClass(PostCalculationBodyRequest.class);
-		verify(lifecareFamilyCareIntegrationMock).createCalculation(eq(MUNICIPALITY_ID), captor.capture());
+		verify(lifecareFamilyCareIntegrationMock).createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), captor.capture());
 		final var body = captor.getValue();
 		assertThat(body.getNormId()).isEqualTo(7); // override applied
 		assertThat(body.getCalculationIncomes()).singleElement().satisfies(income -> assertThat(income.getId()).isEqualTo(20));
@@ -339,14 +340,14 @@ class CalculationServiceTest {
 
 	@Test
 	void commitEffectiveKeepsTheDraftsCustomHouseholdSize() {
-		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, APPLICANT)).thenReturn(proposal());
-		when(lifecareFamilyCareIntegrationMock.createCalculation(eq(MUNICIPALITY_ID), any(PostCalculationBodyRequest.class))).thenReturn(5001);
+		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(proposal());
+		when(lifecareFamilyCareIntegrationMock.createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(PostCalculationBodyRequest.class))).thenReturn(5001);
 		final var persons = List.of(new EffectivePerson("p1", 30, null, null));
 
-		service.commitEffective(MUNICIPALITY_ID, APPLICANT, MONTH, new CalculationHeader(7, null, null, null, true, 3, null), List.of(), List.of(), persons);
+		service.commitEffective(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, MONTH, new CalculationHeader(7, null, null, null, true, 3, null), List.of(), List.of(), persons);
 
 		final ArgumentCaptor<PostCalculationBodyRequest> captor = ArgumentCaptor.forClass(PostCalculationBodyRequest.class);
-		verify(lifecareFamilyCareIntegrationMock).createCalculation(eq(MUNICIPALITY_ID), captor.capture());
+		verify(lifecareFamilyCareIntegrationMock).createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), captor.capture());
 		assertThat(captor.getValue().getHasCustomHouseholdSize()).isTrue();
 		assertThat(captor.getValue().getHouseholdSize()).isEqualTo(3);
 	}
@@ -358,8 +359,8 @@ class CalculationServiceTest {
 	 */
 	@Test
 	void sendsNoDaysForAFullMonthAndCapsAPartMonth() {
-		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, APPLICANT)).thenReturn(proposal());
-		when(lifecareFamilyCareIntegrationMock.createCalculation(eq(MUNICIPALITY_ID), any(PostCalculationBodyRequest.class))).thenReturn(6000);
+		when(lifecareFamilyCareIntegrationMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(proposal());
+		when(lifecareFamilyCareIntegrationMock.createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(PostCalculationBodyRequest.class))).thenReturn(6000);
 
 		final var february = YearMonth.of(2026, FEBRUARY); // 2026-02-01–2026-02-28 is 27
 		final var persons = List.of(
@@ -368,10 +369,10 @@ class CalculationServiceTest {
 			new EffectivePerson("capped", 29, null, null),
 			new EffectivePerson("unknown", null, null, null));
 
-		service.commitEffective(MUNICIPALITY_ID, APPLICANT, february, new CalculationHeader(7, null, null, null, null, null, null), List.of(), List.of(), persons);
+		service.commitEffective(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, february, new CalculationHeader(7, null, null, null, null, null, null), List.of(), List.of(), persons);
 
 		final ArgumentCaptor<PostCalculationBodyRequest> captor = ArgumentCaptor.forClass(PostCalculationBodyRequest.class);
-		verify(lifecareFamilyCareIntegrationMock).createCalculation(eq(MUNICIPALITY_ID), captor.capture());
+		verify(lifecareFamilyCareIntegrationMock).createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), captor.capture());
 		assertThat(captor.getValue().getCalculationPersons())
 			.extracting(person -> person.getPersonId(), person -> person.getNumberOfDays())
 			.containsExactly(tuple("full", null), tuple("partial", 12), tuple("capped", 27), tuple("unknown", null));

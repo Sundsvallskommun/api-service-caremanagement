@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.yaml.snakeyaml.Yaml;
 
@@ -115,6 +116,7 @@ class ProfessionalWebIntegratorContractTest {
 			for (final var parameter : method.getParameters()) {
 				parameterName(parameter, PathVariable.class).ifPresent(name -> assertThat(specParameters).as(method.getName()).containsEntry(name, "path"));
 				parameterName(parameter, RequestParam.class).ifPresent(name -> assertThat(specParameters).as(method.getName()).containsEntry(name, "query"));
+				parameterName(parameter, RequestHeader.class).ifPresent(name -> assertThat(specParameters).as(method.getName()).containsEntry(name, "header"));
 			}
 		});
 	}
@@ -122,6 +124,14 @@ class ProfessionalWebIntegratorContractTest {
 	@Test
 	void eachParameterTheSpecRequiresIsOnTheMethod() {
 		resourceMethods().forEach(method -> assertThat(methodParameters(method)).as(method.getName()).containsAllEntriesOf(requiredParameters(operation(method))));
+	}
+
+	@Test
+	void eachMethodSendsTheReferenceTheSpecTakes() {
+		resourceMethods().forEach(method -> {
+			assertThat(methodParameters(method)).as(method.getName()).containsEntry("X-Reference", "header");
+			assertThat(parameters(operation(method))).as(method.getName()).containsEntry("X-Reference", "header");
+		});
 	}
 
 	@Test
@@ -153,6 +163,7 @@ class ProfessionalWebIntegratorContractTest {
 		return result;
 	}
 
+	/** The parameters the spec requires, X-Sent-By among them, which each method sends as a header. */
 	@SuppressWarnings("unchecked")
 	private static Map<String, String> requiredParameters(final Map<String, Object> operation) {
 		final var result = new TreeMap<String, String>();
@@ -167,6 +178,7 @@ class ProfessionalWebIntegratorContractTest {
 		for (final var parameter : method.getParameters()) {
 			parameterName(parameter, PathVariable.class).ifPresent(name -> result.put(name, "path"));
 			parameterName(parameter, RequestParam.class).ifPresent(name -> result.put(name, "query"));
+			parameterName(parameter, RequestHeader.class).ifPresent(name -> result.put(name, "header"));
 		}
 		return result;
 	}
@@ -178,8 +190,10 @@ class ProfessionalWebIntegratorContractTest {
 		final String value;
 		if (type == PathVariable.class) {
 			value = parameter.getAnnotation(PathVariable.class).value();
-		} else {
+		} else if (type == RequestParam.class) {
 			value = parameter.getAnnotation(RequestParam.class).value();
+		} else {
+			value = parameter.getAnnotation(RequestHeader.class).name();
 		}
 		if (value.isEmpty()) {
 			return Optional.of(parameter.getName());

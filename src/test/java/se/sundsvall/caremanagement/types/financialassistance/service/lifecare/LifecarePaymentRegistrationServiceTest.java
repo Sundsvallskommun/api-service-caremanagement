@@ -60,8 +60,6 @@ class LifecarePaymentRegistrationServiceTest {
 	@Mock
 	private LifecareErrandService errandService;
 	@Mock
-	private LifecareAccessRecorder accessRecorder;
-	@Mock
 	private ProfessionalWebClient client;
 	@Mock
 	private PlatformTransactionManager transactionManager;
@@ -82,51 +80,40 @@ class LifecarePaymentRegistrationServiceTest {
 	@BeforeEach
 	void setUp() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readPaymentProposal(1)).thenReturn(underlag());
-		when(client.readLatestPayments(1)).thenReturn(json("[]"));
-		when(client.hasHousehold(1, "2026-09-21")).thenReturn(BooleanNode.TRUE);
+		when(client.readPaymentProposal(ERRAND_ID, 1)).thenReturn(underlag());
+		when(client.readLatestPayments(ERRAND_ID, 1)).thenReturn(json("[]"));
+		when(client.hasHousehold(ERRAND_ID, 1, "2026-09-21")).thenReturn(BooleanNode.TRUE);
 	}
 
 	@Test
 	void registersTheUtbetalningInLifecareLinksItAndAnswersWithItsId() {
-		when(client.createPayment(eq(1), any())).thenReturn(json("{ \"paymentId\": 4 }"));
+		when(client.createPayment(eq(ERRAND_ID), eq(1), any())).thenReturn(json("{ \"paymentId\": 4 }"));
 
 		final var created = service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment());
 
 		assertThat(created).isEqualTo(new LifecarePaymentCreated("4", true));
-		verify(client).createPayment(eq(1), bodyCaptor.capture());
+		verify(client).createPayment(eq(ERRAND_ID), eq(1), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().get("amount").decimalValue()).isEqualByComparingTo(BigDecimal.ONE);
 		assertThat(bodyCaptor.getValue().get("concernedMonth").asString()).isEqualTo("202609");
 		assertThat(bodyCaptor.getValue().get("billingNumber").asString()).isEqualTo("123");
 		verify(errandService).linkPayment(ERRAND, "4");
-		verify(accessRecorder).read(ERRAND, "PAYEES", "Läste utbetalningsunderlag i Lifecare");
-		verify(client).hasHousehold(1, "2026-09-21");
+		verify(client).hasHousehold(ERRAND_ID, 1, "2026-09-21");
 		// The errand is locked before the duplicate check and held over the create, and released before the link.
 		final var order = inOrder(transactionManager, errandService, client);
 		order.verify(transactionManager).getTransaction(any());
 		order.verify(errandService).lock(ERRAND);
-		order.verify(client).readLatestPayments(1);
-		order.verify(client).createPayment(eq(1), any());
+		order.verify(client).readLatestPayments(ERRAND_ID, 1);
+		order.verify(client).createPayment(eq(ERRAND_ID), eq(1), any());
 		order.verify(transactionManager).commit(any());
 		order.verify(errandService).linkPayment(ERRAND, "4");
-		verify(accessRecorder).written(ERRAND, "CREATE", "PAYMENT", "Registrerade en utbetalning i Lifecare", "4");
-	}
-
-	@Test
-	void registersNothingWhenTheUnderlagReadCannotBeLogged() {
-		doThrow(new IllegalStateException("log down")).when(accessRecorder).read(any(), anyString(), anyString());
-		final var payment = payment();
-
-		assertThatThrownBy(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment)).isInstanceOf(IllegalStateException.class);
-		verify(client, never()).createPayment(anyInt(), any());
 	}
 
 	@Test
 	void refusesAnUtbetalningLifecareAlreadyHoldsInsteadOfPayingItTwice() {
-		when(client.readLatestPayments(1)).thenReturn(json("[" + EXISTING + "]"));
+		when(client.readLatestPayments(ERRAND_ID, 1)).thenReturn(json("[" + EXISTING + "]"));
 
 		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())), CONFLICT, "id 4");
-		verify(client, never()).createPayment(anyInt(), any());
+		verify(client, never()).createPayment(eq(ERRAND_ID), anyInt(), any());
 		verify(errandService).lock(ERRAND);
 		verify(transactionManager).rollback(any());
 	}
@@ -134,43 +121,43 @@ class LifecarePaymentRegistrationServiceTest {
 	@Test
 	void doesNotTakeAMakuleradOrDifferentUtbetalningForTheSameOne() {
 		final var existing = (ObjectNode) json(EXISTING);
-		when(client.readLatestPayments(1)).thenReturn(json("[%s, %s, %s]".formatted(
+		when(client.readLatestPayments(ERRAND_ID, 1)).thenReturn(json("[%s, %s, %s]".formatted(
 			existing.deepCopy().put("cancellationDate", "2026-09-22"),
 			existing.deepCopy().put("paymentId", 5).put("amount", 2),
 			existing.deepCopy().put("paymentId", 6).put("payDate", "2026-09-08"))));
-		when(client.createPayment(eq(1), any())).thenReturn(json("{ \"paymentId\": 7 }"));
+		when(client.createPayment(eq(ERRAND_ID), eq(1), any())).thenReturn(json("{ \"paymentId\": 7 }"));
 
 		assertThat(service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment()).lifecareId()).isEqualTo("7");
 	}
 
 	@Test
 	void doesNotSendAnUtbetalningForAPersonWithoutHushallOnThePaymentDate() {
-		when(client.hasHousehold(1, "2026-09-21")).thenReturn(BooleanNode.FALSE);
+		when(client.hasHousehold(ERRAND_ID, 1, "2026-09-21")).thenReturn(BooleanNode.FALSE);
 
 		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())), UNPROCESSABLE_CONTENT,
 			"inget hushåll");
-		verify(client, never()).createPayment(anyInt(), any());
+		verify(client, never()).createPayment(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
 	void doesNotSendAnUtbetalningWhenTheHushallAnswerIsEmpty() {
-		when(client.hasHousehold(1, "2026-09-21")).thenReturn(MissingNode.getInstance());
+		when(client.hasHousehold(ERRAND_ID, 1, "2026-09-21")).thenReturn(MissingNode.getInstance());
 
 		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())), UNPROCESSABLE_CONTENT,
 			"inget hushåll");
-		verify(client, never()).createPayment(anyInt(), any());
+		verify(client, never()).createPayment(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
 	void doesNotSendAnUtbetalningWhenLifecareNamesNoPerson() {
 		final var underlag = underlag();
 		((ObjectNode) underlag.get("payment")).put("susPersonId", "");
-		when(client.readPaymentProposal(1)).thenReturn(underlag);
+		when(client.readPaymentProposal(ERRAND_ID, 1)).thenReturn(underlag);
 
 		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())), UNPROCESSABLE_CONTENT,
 			"inget hushåll");
-		verify(client, never()).hasHousehold(anyInt(), anyString());
-		verify(client, never()).createPayment(anyInt(), any());
+		verify(client, never()).hasHousehold(eq(ERRAND_ID), anyInt(), anyString());
+		verify(client, never()).createPayment(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
@@ -179,21 +166,21 @@ class LifecarePaymentRegistrationServiceTest {
 
 		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, tooMuch)), UNPROCESSABLE_CONTENT,
 			"räcker inte");
-		verify(client, never()).createPayment(anyInt(), any());
+		verify(client, never()).createPayment(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
 	void doesNotSendAnUtbetalningWithoutAPaymentDate() {
 		final var underlag = underlag();
 		((ObjectNode) underlag.get("payment")).put("payDate", "");
-		when(client.readPaymentProposal(1)).thenReturn(underlag);
+		when(client.readPaymentProposal(ERRAND_ID, 1)).thenReturn(underlag);
 		final var withoutDate = new LifecarePaymentRequest(null, BigDecimal.ONE, "2026-09", "Bankgiro via Plusgiro", "Kontoinnehavare A", null, null, null, "Sundsvall", "",
 			"11111111", null, null, "123", null, null);
 
 		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, withoutDate)), UNPROCESSABLE_CONTENT,
 			"inget hushåll");
-		verify(client, never()).hasHousehold(anyInt(), anyString());
-		verify(client, never()).createPayment(anyInt(), any());
+		verify(client, never()).hasHousehold(eq(ERRAND_ID), anyInt(), anyString());
+		verify(client, never()).createPayment(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@ParameterizedTest
@@ -202,7 +189,7 @@ class LifecarePaymentRegistrationServiceTest {
 	})
 	void passesLifecaresAnswerToTheCreateOnWithItsStatusAndDetail(final int status) {
 		final var answer = Problem.valueOf(HttpStatus.valueOf(status), "Lifecare godtog inte uppgifterna.");
-		when(client.createPayment(eq(1), any())).thenThrow(answer);
+		when(client.createPayment(eq(ERRAND_ID), eq(1), any())).thenThrow(answer);
 
 		assertThatThrownBy(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())).isSameAs(answer);
 		verify(errandService, never()).linkPayment(any(), anyString());
@@ -210,23 +197,22 @@ class LifecarePaymentRegistrationServiceTest {
 
 	@Test
 	void saysToCheckLifecareWhenItDidNotAnswerAndNeverRetries() {
-		when(client.createPayment(eq(1), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare could not be reached (HttpTimeoutException)"));
+		when(client.createPayment(eq(ERRAND_ID), eq(1), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare could not be reached (HttpTimeoutException)"));
 
 		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())), BAD_GATEWAY, "Kontrollera");
-		verify(client, times(1)).createPayment(anyInt(), any());
-		verify(accessRecorder, never()).written(any(), anyString(), anyString(), anyString(), any());
+		verify(client, times(1)).createPayment(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
 	void saysToCheckLifecareOnAnyOtherFailureOfTheCreate() {
-		when(client.createPayment(eq(1), any())).thenThrow(new IllegalStateException("boom"));
+		when(client.createPayment(eq(ERRAND_ID), eq(1), any())).thenThrow(new IllegalStateException("boom"));
 
 		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())), BAD_GATEWAY, "Kontrollera");
 	}
 
 	@Test
 	void saysToCheckLifecareWhenItsAnswerCarriesNoId() {
-		when(client.createPayment(eq(1), any())).thenReturn(json("{}"));
+		when(client.createPayment(eq(ERRAND_ID), eq(1), any())).thenReturn(json("{}"));
 
 		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())), BAD_GATEWAY, "Kontrollera");
 		verify(errandService, never()).linkPayment(any(), anyString());
@@ -234,11 +220,10 @@ class LifecarePaymentRegistrationServiceTest {
 
 	@Test
 	void keepsTheRegistrationAndSaysSoWhenTheErrandCannotBeLinked() {
-		when(client.createPayment(eq(1), any())).thenReturn(json("{ \"paymentId\": 4 }"));
+		when(client.createPayment(eq(ERRAND_ID), eq(1), any())).thenReturn(json("{ \"paymentId\": 4 }"));
 		doThrow(new IllegalStateException("db down")).when(errandService).linkPayment(ERRAND, "4");
 
 		assertThat(service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())).isEqualTo(new LifecarePaymentCreated("4", false));
 		verify(errandService, times(1)).linkPayment(ERRAND, "4");
-		verify(accessRecorder).written(ERRAND, "CREATE", "PAYMENT", "Registrerade en utbetalning i Lifecare", "4");
 	}
 }

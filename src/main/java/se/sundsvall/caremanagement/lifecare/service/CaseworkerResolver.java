@@ -51,9 +51,9 @@ public class CaseworkerResolver {
 	 * @param  referenceDate the intake date (bounds the Service lookback window)
 	 * @return               the resolved caseworker, or empty when none can be determined
 	 */
-	public Optional<ResolvedCaseworker> resolve(final String municipalityId, final String partyId, final LocalDate referenceDate) {
-		return mostRecentServiceCaseworker(municipalityId, partyId, referenceDate)
-			.flatMap(name -> findUserByFullName(municipalityId, name))
+	public Optional<ResolvedCaseworker> resolve(final String municipalityId, final String errandId, final String partyId, final LocalDate referenceDate) {
+		return mostRecentServiceCaseworker(municipalityId, errandId, partyId, referenceDate)
+			.flatMap(name -> findUserByFullName(municipalityId, errandId, name))
 			.map(CaseworkerResolver::toResolvedCaseworker);
 	}
 
@@ -67,10 +67,10 @@ public class CaseworkerResolver {
 	 * the wording. So a closed insats no longer places an errand; a returnee whose case ended last year now reaches
 	 * the default assignee instead of their old caseworker.
 	 */
-	private Optional<String> mostRecentServiceCaseworker(final String municipalityId, final String partyId, final LocalDate referenceDate) {
+	private Optional<String> mostRecentServiceCaseworker(final String municipalityId, final String errandId, final String partyId, final LocalDate referenceDate) {
 		final var start = referenceDate.minusMonths(lookbackMonths);
 
-		return ofNullable(lifecareFamilyCareIntegration.getServices(municipalityId, partyId, start, referenceDate))
+		return ofNullable(lifecareFamilyCareIntegration.getServices(municipalityId, errandId, partyId, start, referenceDate))
 			.map(ApiPaginationCompositePersonBasedServiceDTO::getResult)
 			.orElseGet(List::of).stream()
 			.filter(Objects::nonNull)
@@ -98,8 +98,8 @@ public class CaseworkerResolver {
 	}
 
 	/** The first enabled FamilyCare user whose full name matches the given caseworker name (case-insensitive, trimmed). */
-	private Optional<User> findUserByFullName(final String municipalityId, final String caseworkerName) {
-		return ofNullable(lifecareFamilyCareIntegration.getUsers(municipalityId, usersLimit, null, null, null))
+	private Optional<User> findUserByFullName(final String municipalityId, final String errandId, final String caseworkerName) {
+		return ofNullable(lifecareFamilyCareIntegration.getUsers(municipalityId, errandId, usersLimit, null, null, null))
 			.orElseGet(List::of).stream()
 			.filter(Objects::nonNull)
 			.filter(user -> !Boolean.TRUE.equals(user.getDisabled()))

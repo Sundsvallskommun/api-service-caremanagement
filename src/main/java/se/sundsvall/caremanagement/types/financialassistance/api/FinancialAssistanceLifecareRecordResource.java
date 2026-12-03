@@ -72,7 +72,7 @@ class FinancialAssistanceLifecareRecordResource {
 
 	@GetMapping(path = "/documents", produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "List the applicant's journalanteckningar and documents in Lifecare",
-		description = "The applicant's Lifecare record, split into journalanteckningar and documents, read live from Lifecare. Lifecare's list is person-wide, so it spans all of the applicant's akter, not only this errand. The applicant is resolved from the errand. The read is logged in the errand's access log.",
+		description = "The applicant's Lifecare record, split into journalanteckningar and documents, read live from Lifecare. Lifecare's list is person-wide, so it spans all of the applicant's akter, not only this errand. The applicant is resolved from the errand.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "409", description = "Conflict - the errand has no applicant", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
@@ -229,7 +229,7 @@ class FinancialAssistanceLifecareRecordResource {
 
 	@GetMapping(path = "/documents/documents/{id}/pdf", produces = APPLICATION_PDF_VALUE)
 	@Operation(summary = "Read a document as a PDF file",
-		description = "One of the applicant's documents as a PDF file, for sending it on as a bilaga. A written document or a blankett is printed by Lifecare with the configured print template, the way Lifecare's own Skriv ut does, and nothing is saved in Lifecare. Any other document is the file Lifecare's FC API holds for it, matched on the document's title and date. 404 when the record is not in the applicant's Lifecare record or Lifecare holds no PDF for it; 409 when several Lifecare documents share its title and date; 502 when Lifecare refuses the print, for example because the print template is not available for the document's owner. The read is logged.",
+		description = "One of the applicant's documents as a PDF file, for sending it on as a bilaga. A written document or a blankett is printed by Lifecare with the configured print template, the way Lifecare's own Skriv ut does, and nothing is saved in Lifecare. Any other document is the file Lifecare's FC API holds for it, matched on the document's title and date. 404 when the record is not in the applicant's Lifecare record or Lifecare holds no PDF for it; 409 when several Lifecare documents share its title and date; 502 when Lifecare refuses the print, for example because the print template is not available for the document's owner.",
 
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", content = @Content(mediaType = APPLICATION_PDF_VALUE, schema = @Schema(type = "string", format = "binary"))),

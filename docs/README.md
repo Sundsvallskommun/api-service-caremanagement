@@ -9,6 +9,7 @@ Getting started and configuration are in the [root README](../README.md). The AP
 | [architecture.md](architecture.md)                                                                   | Modules, flows, scheduled jobs, cross-cutting rules, and which endpoint reads which source |
 | [data-model.md](data-model.md)                                                                       | Tables, the entities that map them, and how the schema is changed                          |
 | [adr/0001-pw-drakel-outbox-and-process-reports.md](adr/0001-pw-drakel-outbox-and-process-reports.md) | Why careM talks to pw-drakel through an outbox and process reports                         |
+| [adr/0002-lifecare-access-logged-by-integrator.md](adr/0002-lifecare-access-logged-by-integrator.md) | Why lifecare-integrator, not careM, logs each Lifecare access                              |
 | [integrations/operaton.md](integrations/operaton.md)                                                 | The engine that evaluates the DMN rule tables                                              |
 | [integrations/pw-drakel.md](integrations/pw-drakel.md)                                               | The process worker that runs the financial assistance processes                            |
 | [integrations/lifecare-familycare.md](integrations/lifecare-familycare.md)                           | Lifecare's public API: case history, actualisations, calculations, payments                |

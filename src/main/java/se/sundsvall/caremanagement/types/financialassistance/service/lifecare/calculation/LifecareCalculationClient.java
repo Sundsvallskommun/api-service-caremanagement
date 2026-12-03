@@ -31,13 +31,13 @@ class LifecareCalculationClient {
 	 * @param  endDate   the end of the period
 	 * @return           the amount, as Lifecare answered it
 	 */
-	JsonNode amountFor(final JsonNode person, final JsonNode normRow, final JsonNode startDate, final JsonNode endDate) {
+	JsonNode amountFor(final String errandId, final JsonNode person, final JsonNode normRow, final JsonNode startDate, final JsonNode endDate) {
 		final var body = JsonNodeFactory.instance.objectNode();
 		body.set("person", person);
 		body.set("normRow", normRow);
 		body.set(START_DATE, startDate);
 		body.set(END_DATE, endDate);
-		return client.readAmount(body).path("amount");
+		return client.readAmount(errandId, body).path("amount");
 	}
 
 	/**
@@ -48,12 +48,12 @@ class LifecareCalculationClient {
 	 * @param  normShared the norm's shared row for the household size
 	 * @return            the amount, a bare number
 	 */
-	JsonNode sharedCost(final JsonNode startDate, final JsonNode endDate, final JsonNode normShared) {
+	JsonNode sharedCost(final String errandId, final JsonNode startDate, final JsonNode endDate, final JsonNode normShared) {
 		final var body = JsonNodeFactory.instance.objectNode();
 		body.set(START_DATE, startDate);
 		body.set(END_DATE, endDate);
 		body.set("normShared", normShared);
-		return client.readSharedCost(body);
+		return client.readSharedCost(errandId, body);
 	}
 
 	/**
@@ -63,10 +63,10 @@ class LifecareCalculationClient {
 	 * @param  jobStimulus the insats's jobbstimulans periods
 	 * @return             the beräkning with hasApplicantJobStimuli and hasCoApplicantJobStimuli set
 	 */
-	JsonNode withJobStimuli(final JsonNode calculation, final JsonNode jobStimulus) {
+	JsonNode withJobStimuli(final String errandId, final JsonNode calculation, final JsonNode jobStimulus) {
 		final var body = JsonNodeFactory.instance.objectNode();
 		body.set("calculation", calculation);
 		body.set("jobStimulus", jobStimulus);
-		return client.readJobStimuliForCalculation(body);
+		return client.readJobStimuliForCalculation(errandId, body);
 	}
 }

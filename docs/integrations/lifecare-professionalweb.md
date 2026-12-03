@@ -86,6 +86,6 @@ the session, and does the session escalation. careM authenticates only to the in
   open it. The municipality id is fixed at 2281.
 - **Payment/Create is not idempotent.** careM never sends it again. `LifecarePaymentRegistrationService` refuses a
   payment Lifecare already holds (409) instead of making it again.
-- **Lifecare accesses are logged per errand** by `LifecareAccessRecorder`. A read whose access cannot be logged is not
-  served; a write whose access cannot be logged stands.
+- **lifecare-integrator logs each access**, with the errand as `X-Reference`. careM writes no log rows of its own for
+  these calls. See [lifecare-integrator.md](lifecare-integrator.md#headers).
 

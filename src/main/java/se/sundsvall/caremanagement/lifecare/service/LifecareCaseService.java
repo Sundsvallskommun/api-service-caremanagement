@@ -80,18 +80,18 @@ public class LifecareCaseService {
 	 * @param  referenceDate the date the routing is evaluated against (bounds the lookback window)
 	 * @return               the distilled summary; never {@code null}
 	 */
-	public LifecareCaseSummary summarize(final String municipalityId, final String partyId, final LocalDate referenceDate) {
+	public LifecareCaseSummary summarize(final String municipalityId, final String errandId, final String partyId, final LocalDate referenceDate) {
 		final var start = referenceDate.minusMonths(lookbackMonths);
 
-		final var actualisations = ofNullable(lifecareFamilyCareIntegration.getActualisations(municipalityId, partyId, start, referenceDate))
+		final var actualisations = ofNullable(lifecareFamilyCareIntegration.getActualisations(municipalityId, errandId, partyId, start, referenceDate))
 			.map(ApiPaginationCompositePersonBasedAktualiseringDTO::getResult)
 			.orElseGet(List::of);
 
-		final var decisions = ofNullable(lifecareFamilyCareIntegration.getDecisions(municipalityId, partyId, start, referenceDate))
+		final var decisions = ofNullable(lifecareFamilyCareIntegration.getDecisions(municipalityId, errandId, partyId, start, referenceDate))
 			.map(ApiPaginationCompositePersonBasedDecisionDTO::getResult)
 			.orElseGet(List::of);
 
-		final var calculations = ofNullable(lifecareFamilyCareIntegration.getCalculations(municipalityId, partyId, start, referenceDate))
+		final var calculations = ofNullable(lifecareFamilyCareIntegration.getCalculations(municipalityId, errandId, partyId, start, referenceDate))
 			.map(ApiPaginationCompositePersonBasedCalculationDTO::getResult)
 			.orElseGet(List::of);
 
@@ -153,8 +153,8 @@ public class LifecareCaseService {
 	 * @return         {@code true} when either protection flag is set; {@code false} when neither is, or when Lifecare
 	 *                 holds no such person
 	 */
-	public boolean hasProtectedIdentity(final String municipalityId, final String partyId) {
-		return ofNullable(lifecareFamilyCareIntegration.getPerson(municipalityId, partyId))
+	public boolean hasProtectedIdentity(final String municipalityId, final String errandId, final String partyId) {
+		return ofNullable(lifecareFamilyCareIntegration.getPerson(municipalityId, errandId, partyId))
 			.map(person -> TRUE.equals(person.getAddressProtection()) || TRUE.equals(person.getProtectedRegistration()))
 			.orElse(false);
 	}
@@ -172,14 +172,14 @@ public class LifecareCaseService {
 	 * @param  referenceDate the date the lookup is evaluated against (bounds the lookback window)
 	 * @return               the roster (applicant, co-applicant and the calculation members); members empty when none
 	 */
-	public LifecareRoster latestRoster(final String municipalityId, final String partyId, final LocalDate referenceDate) {
+	public LifecareRoster latestRoster(final String municipalityId, final String errandId, final String partyId, final LocalDate referenceDate) {
 		final var start = referenceDate.minusMonths(lookbackMonths);
 
-		final var calculations = ofNullable(lifecareFamilyCareIntegration.getCalculations(municipalityId, partyId, start, referenceDate))
+		final var calculations = ofNullable(lifecareFamilyCareIntegration.getCalculations(municipalityId, errandId, partyId, start, referenceDate))
 			.map(ApiPaginationCompositePersonBasedCalculationDTO::getResult)
 			.orElseGet(List::of);
 
-		final var decisions = ofNullable(lifecareFamilyCareIntegration.getDecisions(municipalityId, partyId, start, referenceDate))
+		final var decisions = ofNullable(lifecareFamilyCareIntegration.getDecisions(municipalityId, errandId, partyId, start, referenceDate))
 			.map(ApiPaginationCompositePersonBasedDecisionDTO::getResult)
 			.orElseGet(List::of);
 
@@ -208,8 +208,8 @@ public class LifecareCaseService {
 	 * @param  applicationMonth the month being applied for; only calculations before it are considered
 	 * @return                  the previous calculation's distinct income-type names, or empty
 	 */
-	public List<String> previousCalculationIncomeTypes(final String municipalityId, final String partyId, final YearMonth applicationMonth) {
-		return latestCalculationBefore(municipalityId, partyId, applicationMonth)
+	public List<String> previousCalculationIncomeTypes(final String municipalityId, final String errandId, final String partyId, final YearMonth applicationMonth) {
+		return latestCalculationBefore(municipalityId, errandId, partyId, applicationMonth)
 			.map(PersonBasedCalculationDTO::getCalculationIncomesDTOs)
 			.orElseGet(List::of).stream()
 			.map(CommonCalculationIncomeDTO::getType)
@@ -232,9 +232,9 @@ public class LifecareCaseService {
 	 * @param  applicationMonth the month being applied for; only calculations before it are considered
 	 * @return                  the summed amount keyed by financial assistance income type (empty when none)
 	 */
-	public Map<String, BigDecimal> previousCalculationIncomeAmounts(final String municipalityId, final String partyId, final YearMonth applicationMonth) {
+	public Map<String, BigDecimal> previousCalculationIncomeAmounts(final String municipalityId, final String errandId, final String partyId, final YearMonth applicationMonth) {
 		final var amounts = new HashMap<String, BigDecimal>();
-		latestCalculationBefore(municipalityId, partyId, applicationMonth)
+		latestCalculationBefore(municipalityId, errandId, partyId, applicationMonth)
 			.map(PersonBasedCalculationDTO::getCalculationIncomesDTOs)
 			.orElseGet(List::of)
 			.forEach(income -> IncomeTypeMapper.incomeTypeForFamilyCareName(income.getType())
@@ -256,8 +256,8 @@ public class LifecareCaseService {
 	 * @return                  empty when there is no previous calculation at all, otherwise its amounts by normalised
 	 *                          type name (possibly an empty map)
 	 */
-	public Optional<Map<String, BigDecimal>> previousCalculationIncomeTypeAmounts(final String municipalityId, final String partyId, final YearMonth applicationMonth) {
-		return latestCalculationBefore(municipalityId, partyId, applicationMonth)
+	public Optional<Map<String, BigDecimal>> previousCalculationIncomeTypeAmounts(final String municipalityId, final String errandId, final String partyId, final YearMonth applicationMonth) {
+		return latestCalculationBefore(municipalityId, errandId, partyId, applicationMonth)
 			.map(calculation -> {
 				final var amounts = new HashMap<String, BigDecimal>();
 				ofNullable(calculation.getCalculationIncomesDTOs()).orElseGet(List::of).stream()
@@ -278,11 +278,11 @@ public class LifecareCaseService {
 	 * The person's most recent calculation strictly before {@code applicationMonth} over the lookback window — the
 	 * shared "föregående normberäkning" read the income/household/expense baselines are all taken from.
 	 */
-	private Optional<PersonBasedCalculationDTO> latestCalculationBefore(final String municipalityId, final String partyId, final YearMonth applicationMonth) {
+	private Optional<PersonBasedCalculationDTO> latestCalculationBefore(final String municipalityId, final String errandId, final String partyId, final YearMonth applicationMonth) {
 		final var referenceDate = applicationMonth.atDay(1);
 		final var start = referenceDate.minusMonths(lookbackMonths);
 
-		final var calculations = ofNullable(lifecareFamilyCareIntegration.getCalculations(municipalityId, partyId, start, referenceDate))
+		final var calculations = ofNullable(lifecareFamilyCareIntegration.getCalculations(municipalityId, errandId, partyId, start, referenceDate))
 			.map(ApiPaginationCompositePersonBasedCalculationDTO::getResult)
 			.orElseGet(List::of).stream()
 			.filter(calculation -> (periodOf(calculation) != null) && periodOf(calculation).isBefore(applicationMonth))
@@ -302,8 +302,8 @@ public class LifecareCaseService {
 	 * @param  applicationMonth the month being applied for; only calculations before it are considered
 	 * @return                  the previous household (empty when none)
 	 */
-	public PreviousHousehold previousHousehold(final String municipalityId, final String partyId, final YearMonth applicationMonth) {
-		final var latest = latestCalculationBefore(municipalityId, partyId, applicationMonth);
+	public PreviousHousehold previousHousehold(final String municipalityId, final String errandId, final String partyId, final YearMonth applicationMonth) {
+		final var latest = latestCalculationBefore(municipalityId, errandId, partyId, applicationMonth);
 		final var persons = latest
 			.map(PersonBasedCalculationDTO::getCalculationPersonDTOs)
 			.orElseGet(List::of);
@@ -336,8 +336,8 @@ public class LifecareCaseService {
 	 * @param  applicationMonth the month being applied for; only calculations before it are considered
 	 * @return                  the previous family (empty when none)
 	 */
-	public PreviousFamily previousFamily(final String municipalityId, final String partyId, final YearMonth applicationMonth) {
-		final var latest = latestCalculationBefore(municipalityId, partyId, applicationMonth);
+	public PreviousFamily previousFamily(final String municipalityId, final String errandId, final String partyId, final YearMonth applicationMonth) {
+		final var latest = latestCalculationBefore(municipalityId, errandId, partyId, applicationMonth);
 		final var members = latest
 			.map(PersonBasedCalculationDTO::getCalculationPersonDTOs)
 			.orElseGet(List::of).stream()
@@ -365,9 +365,9 @@ public class LifecareCaseService {
 	 * @param  applicationMonth the month being applied for; only calculations before it are considered
 	 * @return                  the member's norm amount keyed by party id (empty when none)
 	 */
-	public Map<String, BigDecimal> previousPersonAmounts(final String municipalityId, final String partyId, final YearMonth applicationMonth) {
+	public Map<String, BigDecimal> previousPersonAmounts(final String municipalityId, final String errandId, final String partyId, final YearMonth applicationMonth) {
 		final var amounts = new HashMap<String, BigDecimal>();
-		latestCalculationBefore(municipalityId, partyId, applicationMonth)
+		latestCalculationBefore(municipalityId, errandId, partyId, applicationMonth)
 			.map(PersonBasedCalculationDTO::getCalculationPersonDTOs)
 			.orElseGet(List::of)
 			.forEach(person -> {
@@ -392,8 +392,8 @@ public class LifecareCaseService {
 	 * @param  applicationMonth the month being applied for; only calculations before it are considered
 	 * @return                  approved amount keyed by financial assistance cost type (empty when none)
 	 */
-	public Map<String, BigDecimal> previousExpenseAmounts(final String municipalityId, final String partyId, final YearMonth applicationMonth) {
-		final var latest = latestCalculationBefore(municipalityId, partyId, applicationMonth);
+	public Map<String, BigDecimal> previousExpenseAmounts(final String municipalityId, final String errandId, final String partyId, final YearMonth applicationMonth) {
+		final var latest = latestCalculationBefore(municipalityId, errandId, partyId, applicationMonth);
 		final var amounts = new HashMap<String, BigDecimal>();
 		latest.map(PersonBasedCalculationDTO::getCalculationExpensesDTOs).orElseGet(List::of)
 			.forEach(expense -> ExpenseTypeMapper.costTypeForFamilyCareName(expense.getType()).ifPresent(costType -> {

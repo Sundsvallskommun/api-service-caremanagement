@@ -117,7 +117,7 @@ public class MessageArchiveService {
 			// throws, so a "Failed to archive" log can no longer coincide with a document actually created in Lifecare.
 			attachmentService.createMessageHistoryAttachment(errand.getMunicipalityId(), errand.getNamespace(), errand.getId(), fileName, pdf);
 
-			actualisationService.uploadAttachment(municipalityId, actualisationId.get(),
+			actualisationService.uploadAttachment(municipalityId, errand.getId(), actualisationId.get(),
 				new AttachmentUpload(properties.lifecareDocumentType(), properties.lifecareDocumentSenderType(), title, properties.lifecareSenderName(), fileName, pdf));
 
 			LOG.info("Archived message history for errand {} ({} message(s)) to Lifecare actualisation {}", errand.getErrandNumber(), thread.size(), actualisationId.get());

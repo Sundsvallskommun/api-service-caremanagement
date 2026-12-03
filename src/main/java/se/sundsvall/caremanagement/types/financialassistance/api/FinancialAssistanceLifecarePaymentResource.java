@@ -65,7 +65,7 @@ class FinancialAssistanceLifecarePaymentResource {
 		description = """
 			Everything the utbetalning form needs, read from Lifecare's underlag for a new utbetalning on the errand's insats, \
 			plus a proposal to start from (Lifecare's date and first open month, what is left on the saldon, and the payee the \
-			latest standing utbetalning went to). The read is logged on the errand.""",
+			latest standing utbetalning went to).""",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "409", description = "The errand has no Lifecare insats yet", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
@@ -98,7 +98,7 @@ class FinancialAssistanceLifecarePaymentResource {
 
 	@GetMapping(path = "/payments", produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "The utbetalningar registered on the errand's insats, read from Lifecare",
-		description = "Lifecare's latest utbetalningar on the insats, newest payment date first. The read is logged on the errand.",
+		description = "Lifecare's latest utbetalningar on the insats, newest payment date first.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "409", description = "The errand has no Lifecare insats yet", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),

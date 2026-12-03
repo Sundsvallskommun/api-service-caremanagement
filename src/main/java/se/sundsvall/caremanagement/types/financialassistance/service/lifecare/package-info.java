@@ -5,8 +5,8 @@
  *
  * <p>
  * Every call derives its Lifecare keys from the errand (the insats id, the applicant, the linked calculation, decision
- * and payments) rather than taking them from the caller, logs itself in the errand's access log
- * ({@code LifecareAccessRecorder}), and links what it created back onto the errand in the same request.
+ * and payments) rather than taking them from the caller, and links what it created back onto the errand in the same
+ * request. lifecare-integrator logs each access, with the caseworker as X-Sent-By and the errand as X-Reference.
  * </p>
  */
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;

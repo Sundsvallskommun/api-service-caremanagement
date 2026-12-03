@@ -34,9 +34,9 @@ public class SurplusCalculationRemover {
 	 * @param  calculationId a beräkning careM created and lost the link race for
 	 * @return               true when Lifecare removed it, false when it is left in Lifecare unlinked
 	 */
-	public boolean remove(final int calculationId) {
+	public boolean remove(final String errandId, final int calculationId) {
 		try {
-			client.deleteCalculation(calculationId);
+			client.deleteCalculation(errandId, calculationId);
 			LOG.info("Removed the surplus normberäkning {} from Lifecare", calculationId);
 			return true;
 		} catch (final RuntimeException e) {

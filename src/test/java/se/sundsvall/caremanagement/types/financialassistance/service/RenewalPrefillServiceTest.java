@@ -14,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
@@ -40,7 +41,7 @@ class RenewalPrefillServiceTest {
 			new LifecareRoster.Member(PARTY_ID, "Anna Andersson"),
 			new LifecareRoster.Member(CO_APPLICANT_PARTY_ID, "Björn Andersson"),
 			new LifecareRoster.Member(CHILD_PARTY_ID, "Kid Andersson")));
-		when(lifecareCaseServiceMock.latestRoster(eq(MUNICIPALITY_ID), eq(PARTY_ID), any())).thenReturn(roster);
+		when(lifecareCaseServiceMock.latestRoster(eq(MUNICIPALITY_ID), isNull(), eq(PARTY_ID), any())).thenReturn(roster);
 
 		final var prefill = service().prefill(MUNICIPALITY_ID, PARTY_ID);
 
@@ -56,7 +57,7 @@ class RenewalPrefillServiceTest {
 		final var roster = new LifecareRoster(PARTY_ID, null, List.of(
 			new LifecareRoster.Member(PARTY_ID, "Anna Andersson"),
 			new LifecareRoster.Member(null, "Kid Andersson")));
-		when(lifecareCaseServiceMock.latestRoster(eq(MUNICIPALITY_ID), eq(PARTY_ID), any())).thenReturn(roster);
+		when(lifecareCaseServiceMock.latestRoster(eq(MUNICIPALITY_ID), isNull(), eq(PARTY_ID), any())).thenReturn(roster);
 
 		final var prefill = service().prefill(MUNICIPALITY_ID, PARTY_ID);
 
@@ -74,7 +75,7 @@ class RenewalPrefillServiceTest {
 		final var roster = new LifecareRoster(null, null, List.of(
 			new LifecareRoster.Member(null, "Kid Andersson"),
 			new LifecareRoster.Member(OTHER_CHILD_PARTY_ID, "Kid Two")));
-		when(lifecareCaseServiceMock.latestRoster(eq(MUNICIPALITY_ID), eq(PARTY_ID), any())).thenReturn(roster);
+		when(lifecareCaseServiceMock.latestRoster(eq(MUNICIPALITY_ID), isNull(), eq(PARTY_ID), any())).thenReturn(roster);
 
 		assertThat(service().prefill(MUNICIPALITY_ID, PARTY_ID).getChildren())
 			.extracting(PrefilledChild::getPartyId, PrefilledChild::getName)
@@ -83,7 +84,7 @@ class RenewalPrefillServiceTest {
 
 	@Test
 	void emptyRosterYieldsNoChildren() {
-		when(lifecareCaseServiceMock.latestRoster(eq(MUNICIPALITY_ID), eq(PARTY_ID), any()))
+		when(lifecareCaseServiceMock.latestRoster(eq(MUNICIPALITY_ID), isNull(), eq(PARTY_ID), any()))
 			.thenReturn(new LifecareRoster(PARTY_ID, null, List.of()));
 
 		final var prefill = service().prefill(MUNICIPALITY_ID, PARTY_ID);
@@ -94,7 +95,7 @@ class RenewalPrefillServiceTest {
 
 	@Test
 	void unknownApplicantPartyIdYieldsEmptyResult() {
-		when(lifecareCaseServiceMock.latestRoster(eq(MUNICIPALITY_ID), eq(PARTY_ID), any()))
+		when(lifecareCaseServiceMock.latestRoster(eq(MUNICIPALITY_ID), isNull(), eq(PARTY_ID), any()))
 			.thenThrow(Problem.valueOf(NOT_FOUND, "No citizen found for partyId " + PARTY_ID));
 
 		final var prefill = service().prefill(MUNICIPALITY_ID, PARTY_ID);
@@ -105,7 +106,7 @@ class RenewalPrefillServiceTest {
 
 	@Test
 	void lifecareFailureDegradesToEmptyResult() {
-		when(lifecareCaseServiceMock.latestRoster(eq(MUNICIPALITY_ID), eq(PARTY_ID), any()))
+		when(lifecareCaseServiceMock.latestRoster(eq(MUNICIPALITY_ID), isNull(), eq(PARTY_ID), any()))
 			.thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare unreachable"));
 
 		final var prefill = service().prefill(MUNICIPALITY_ID, PARTY_ID);

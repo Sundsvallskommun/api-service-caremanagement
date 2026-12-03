@@ -58,8 +58,8 @@ public class LifecareCaseHistoryService {
 	 * @param  toDate   the inclusive end of the listing period
 	 * @return          the person's calculations in the period (empty when none)
 	 */
-	public List<CalculationView> listCalculations(final String municipalityId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
-		return ofNullable(lifecareFamilyCareIntegration.getCalculations(municipalityId, partyId, fromDate, toDate))
+	public List<CalculationView> listCalculations(final String municipalityId, final String errandId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
+		return ofNullable(lifecareFamilyCareIntegration.getCalculations(municipalityId, errandId, partyId, fromDate, toDate))
 			.map(ApiPaginationCompositePersonBasedCalculationDTO::getResult)
 			.orElseGet(List::of)
 			.stream()
@@ -75,8 +75,8 @@ public class LifecareCaseHistoryService {
 	 * @param  toDate   the inclusive end of the listing period
 	 * @return          the person's decisions in the period (empty when none)
 	 */
-	public List<DecisionView> listDecisions(final String municipalityId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
-		return ofNullable(lifecareFamilyCareIntegration.getDecisions(municipalityId, partyId, fromDate, toDate))
+	public List<DecisionView> listDecisions(final String municipalityId, final String errandId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
+		return ofNullable(lifecareFamilyCareIntegration.getDecisions(municipalityId, errandId, partyId, fromDate, toDate))
 			.map(ApiPaginationCompositePersonBasedDecisionDTO::getResult)
 			.orElseGet(List::of)
 			.stream()
@@ -93,8 +93,8 @@ public class LifecareCaseHistoryService {
 	 * @param  toDate   the inclusive end of the listing period
 	 * @return          the person's documents in the period (empty when none)
 	 */
-	public List<DocumentView> listDocuments(final String municipalityId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
-		return ofNullable(lifecareFamilyCareIntegration.getDocuments(municipalityId, partyId, fromDate, toDate))
+	public List<DocumentView> listDocuments(final String municipalityId, final String errandId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
+		return ofNullable(lifecareFamilyCareIntegration.getDocuments(municipalityId, errandId, partyId, fromDate, toDate))
 			.map(ApiPaginationCompositePersonBasedDocumentDTO::getResult)
 			.orElseGet(List::of)
 			.stream()
@@ -111,8 +111,8 @@ public class LifecareCaseHistoryService {
 	 * @param  toDate   the inclusive end of the listing period
 	 * @return          the person's payments in the period (empty when none)
 	 */
-	public List<PaymentView> listPayments(final String municipalityId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
-		return ofNullable(lifecareFamilyCareIntegration.getPayments(municipalityId, partyId, fromDate, toDate))
+	public List<PaymentView> listPayments(final String municipalityId, final String errandId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
+		return ofNullable(lifecareFamilyCareIntegration.getPayments(municipalityId, errandId, partyId, fromDate, toDate))
 			.map(ApiPaginationCompositePersonBasedPaymentDTO::getResult)
 			.orElseGet(List::of)
 			.stream()
@@ -126,8 +126,8 @@ public class LifecareCaseHistoryService {
 	 * @param  id the document id ({@code DocumentView.id})
 	 * @return    the raw document bytes (PDF)
 	 */
-	public byte[] documentContent(final String municipalityId, final String id) {
-		return lifecareFamilyCareIntegration.getDocumentContent(municipalityId, id);
+	public byte[] documentContent(final String municipalityId, final String errandId, final String id) {
+		return lifecareFamilyCareIntegration.getDocumentContent(municipalityId, errandId, id);
 	}
 
 	private static CalculationView toCalculation(final PersonBasedCalculationDTO dto) {

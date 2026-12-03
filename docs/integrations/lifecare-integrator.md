@@ -49,6 +49,24 @@ client and `ProfessionalWebIntegratorConfiguration` for the ProfessionalWeb clie
 decoder. The url, client id, client secret and token uri have no defaults. The application does not start without
 `INTEGRATION_LIFECARE_INTEGRATOR_URL`, `_CLIENT_ID`, `_CLIENT_SECRET` and `_TOKEN_URI`.
 
+## Headers
+
+The integrator logs who read or changed which Lifecare object, and refuses a call without `X-Sent-By` with 400. A read
+it cannot log is refused with 503, which careM passes on as 502 like any other integrator failure. This log is the only
+one of careM's Lifecare accesses, and careM does not read it, see
+[adr/0002](../adr/0002-lifecare-access-logged-by-integrator.md).
+
+- `X-Sent-By`: a parameter on each method of both clients, filled in by `IntegratorSender` when
+  `LifecareIntegratorIntegration` and `ProfessionalWebClient` call them. On a request thread dept44's own Feign
+  interceptor already sends the caller's identity, so careM passes `null` and the header goes out once. Event
+  listeners and scheduled jobs have no caller, so careM passes `caremanagement; type=custom`. Without it the protected
+  identity check of a new errand and the nightly message archive would fail.
+- `X-Reference`: the errand id, which the integrator stores on each log row so the rows can be found per errand.
+  careM sends it on every call made for an errand, as a parameter on each method of both clients. Calls with no
+  errand send no header. On FamilyCare those are the eligibility check, the renewal prefill, the actualisation
+  listing, an actualisation created or archived without an errand id, and the payment status check without one. On
+  ProfessionalWeb it is only the decision reasons catalogue, which belongs to a decision type and not to an errand.
+
 ## Code and configuration
 
 - FamilyCare: `src/main/java/se/sundsvall/caremanagement/lifecare/integration/integrator/`.

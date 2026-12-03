@@ -25,7 +25,6 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -93,7 +92,7 @@ class MessageArchiveServiceTest {
 
 		// messages page + 1 separator + 1 attachment = 3 combine sources
 		verify(attachmentServiceMock).combineToPdf(argThatHasSize(3));
-		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, 5012, new AttachmentUpload("1", "1", EXPECTED_TITLE, "Sundsvalls kommun", EXPECTED_FILE_NAME, MERGED));
+		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, ERRAND_ID, 5012, new AttachmentUpload("1", "1", EXPECTED_TITLE, "Sundsvalls kommun", EXPECTED_FILE_NAME, MERGED));
 		verify(attachmentServiceMock).createMessageHistoryAttachment(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, EXPECTED_FILE_NAME, MERGED);
 	}
 
@@ -162,13 +161,13 @@ class MessageArchiveServiceTest {
 		when(attachmentServiceMock.combineToPdf(any())).thenReturn(MERGED);
 		final var failingFileName = LABEL + "_EB-26060002_2026-05-12--2026-05-13.pdf";
 		doThrow(new RuntimeException("Lifecare down")).when(actualisationServiceMock)
-			.uploadAttachment(eq(MUNICIPALITY_ID), any(), argThat(attachment -> failingFileName.equals(attachment.fileName())));
+			.uploadAttachment(eq(MUNICIPALITY_ID), eq("22222222-2222-2222-2222-222222222222"), any(), argThat(attachment -> failingFileName.equals(attachment.fileName())));
 
 		service.archiveClosedErrands();
 
 		// The second (healthy) errand is still archived despite the first throwing.
 		verify(attachmentServiceMock).createMessageHistoryAttachment(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, EXPECTED_FILE_NAME, MERGED);
-		verify(actualisationServiceMock, times(2)).uploadAttachment(eq(MUNICIPALITY_ID), any(), any());
+		verify(actualisationServiceMock).uploadAttachment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any());
 	}
 
 	@Test

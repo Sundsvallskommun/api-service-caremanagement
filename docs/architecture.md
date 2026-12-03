@@ -28,7 +28,7 @@ module with its own `api`, `service` and `integration` layers, described in its 
 | `cocaseworkers`                                                              | Co-caseworkers besides the assignee                                                                                                                    |
 | `notifications`                                                              | Notifications to caseworkers, raised from events                                                                                                       |
 | `statushistory`                                                              | Every status change, recorded from `ErrandStatusChanged`                                                                                               |
-| `eventlog`                                                                   | Who did what on which errand, for every errand-scoped request, every Lifecare access and every SSBTEK read                                             |
+| `eventlog`                                                                   | Who did what on which errand, for every errand-scoped request and every SSBTEK read                                                                    |
 | `formsnapshot`                                                               | The application form exactly as the citizen saw and answered it, stored once per errand                                                                |
 | `errandtypes`                                                                | The catalogue of errand types and their form fields                                                                                                    |
 | `metadata`, `namespaceconfig`, `document`, `journal`                         | Lookup values, per-namespace settings, and the catalogues of Lifecare document and journal types                                                       |
@@ -50,9 +50,10 @@ Tables and migrations: [data-model.md](data-model.md).
   included. A search writes one row per errand on the returned page. Counts, the unread count, mark-as-read and reads
   of the event log itself are not logged, nor are pw-drakel's process reports, nor a served SSBTEK read, which logs
   itself. A failed log write never fails the request.
-- **Lifecare accesses are logged on the errand.** A Lifecare read that cannot be logged is not served. A Lifecare
-  write that cannot be logged stands, and the failure is logged. See
-  `types/financialassistance/service/lifecare/LifecareAccessRecorder.java`.
+- **lifecare-integrator logs Lifecare accesses, careM does not.** The integrator logs each read and write with the
+  caller (`X-Sent-By`) and the errand (`X-Reference`), see
+  [lifecare-integrator.md](integrations/lifecare-integrator.md#headers). careM's event log writes no `LIFECARE` rows
+  any more, and the ones written before stay. See [adr/0002](adr/0002-lifecare-access-logged-by-integrator.md).
 - **SSBTEK reads are logged on the errand.** `…/fa/{errandId}/ssbtek` writes a `FINANCIAL_AID` row with the person
   and the period before it answers, and a read that cannot be logged is not served. See
   [financial-aid.md](integrations/financial-aid.md).

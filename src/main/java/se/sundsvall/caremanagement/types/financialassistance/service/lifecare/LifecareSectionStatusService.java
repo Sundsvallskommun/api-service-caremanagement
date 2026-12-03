@@ -25,12 +25,10 @@ public class LifecareSectionStatusService {
 
 	private final LifecareErrandService errandService;
 	private final ProfessionalWebClient client;
-	private final LifecareAccessRecorder accessRecorder;
 
-	LifecareSectionStatusService(final LifecareErrandService errandService, final ProfessionalWebClient client, final LifecareAccessRecorder accessRecorder) {
+	LifecareSectionStatusService(final LifecareErrandService errandService, final ProfessionalWebClient client) {
 		this.errandService = errandService;
 		this.client = client;
-		this.accessRecorder = accessRecorder;
 	}
 
 	/**
@@ -52,8 +50,7 @@ public class LifecareSectionStatusService {
 			return false;
 		}
 		try {
-			final var listed = client.listLatestCalculations(errand.serviceId());
-			accessRecorder.read(errand, "CALCULATION", "Läste insatsens normberäkningar i Lifecare");
+			final var listed = client.listLatestCalculations(errand.errandId(), errand.serviceId());
 			return elements(listed).stream()
 				.anyMatch(calculation -> Objects.equals(integer(calculation.path("calculationId")).orElse(null), errand.calculationId())
 					&& isTrue(calculation.path("isFinalized")));
@@ -73,8 +70,7 @@ public class LifecareSectionStatusService {
 		}
 		final var month = "%04d%02d".formatted(errand.periodYear(), errand.periodMonth());
 		try {
-			final var registered = client.readLatestPayments(errand.serviceId());
-			accessRecorder.read(errand, "PAYMENTS", "Läste utbetalningar i Lifecare");
+			final var registered = client.readLatestPayments(errand.errandId(), errand.serviceId());
 			return elements(registered).stream()
 				.filter(payment -> month.equals(LifecarePaymentNodes.text(payment, "concernedMonth")))
 				// The same rule every other payment read uses: standing until Lifecare gives it a cancellationDate, so an

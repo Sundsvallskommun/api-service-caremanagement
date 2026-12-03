@@ -1,11 +1,9 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation;
 
 import org.springframework.stereotype.Service;
-import se.sundsvall.caremanagement.eventlog.spi.LifecareAccessEntry;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.NormberakningDraft;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.NormberakningTypes;
-import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareAccessRecorder;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import se.sundsvall.dept44.problem.Problem;
 import tools.jackson.databind.JsonNode;
@@ -44,14 +42,10 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.life
  * The errand's beräkning once it is saved in Lifecare, read and changed there directly: Lifecare owns it from then on.
  * Every change goes the way Lifecare's web app saves one: read for edit, change, have Lifecare place the members on
  * the norm and mark jobbstimulans, count the amounts that changed and the gemensamma kostnader, count jobbstimulans on
- * the incomes, then Calculation/Update. Reads and writes are logged on the errand.
+ * the incomes, then Calculation/Update.
  */
 @Service
 class LifecareCalculationEditService {
-
-	static final String TARGET = "CALCULATION";
-	static final String READ_UNDERLAG = "Läste beräkningsunderlag i Lifecare";
-	static final String READ_CALCULATION = "Läste normberäkningen i Lifecare";
 
 	private static final String CALCULATION = "calculation";
 	private static final String INCOME_TYPES = "incomeTypes";
@@ -60,12 +54,10 @@ class LifecareCalculationEditService {
 
 	private final LifecareCalculationClient calculationClient;
 	private final ProfessionalWebClient client;
-	private final LifecareAccessRecorder recorder;
 
-	LifecareCalculationEditService(final LifecareCalculationClient calculationClient, final ProfessionalWebClient client, final LifecareAccessRecorder recorder) {
+	LifecareCalculationEditService(final LifecareCalculationClient calculationClient, final ProfessionalWebClient client) {
 		this.calculationClient = calculationClient;
 		this.client = client;
-		this.recorder = recorder;
 	}
 
 	/**
@@ -78,28 +70,26 @@ class LifecareCalculationEditService {
 	}
 
 	/**
-	 * The saved beräkning in the tab's draft shape. The read is logged.
+	 * The saved beräkning in the tab's draft shape.
 	 *
 	 * @param  errand        the errand
 	 * @param  calculationId the linked beräkning
 	 * @return               the view
 	 */
 	NormberakningDraft readDraftView(final LifecareErrand errand, final int calculationId) {
-		final var forEdit = client.readCalculationForEdit(calculationId);
-		recorder.read(errand, TARGET, READ_CALCULATION, String.valueOf(calculationId));
+		final var forEdit = client.readCalculationForEdit(errand.errandId(), calculationId);
 		return toLifecareDraftView(forEdit, applicationMonthOf(errand));
 	}
 
 	/**
-	 * Lifecare's own norms, income, utgift and levnadskostnad types for the beräkning. The read is logged.
+	 * Lifecare's own norms, income, utgift and levnadskostnad types for the beräkning.
 	 *
 	 * @param  errand        the errand
 	 * @param  calculationId the linked beräkning
 	 * @return               the catalogues
 	 */
 	NormberakningTypes readTypes(final LifecareErrand errand, final int calculationId) {
-		final var forEdit = client.readCalculationForEdit(calculationId);
-		recorder.read(errand, TARGET, READ_CALCULATION, String.valueOf(calculationId));
+		final var forEdit = client.readCalculationForEdit(errand.errandId(), calculationId);
 		return NormberakningTypes.create()
 			.withNorms(toNormOptions(forEdit.path("norms")))
 			.withIncomeTypes(toTypeOptions(forEdit.path(INCOME_TYPES)))
@@ -119,30 +109,21 @@ class LifecareCalculationEditService {
 	 */
 	JsonNode change(final LifecareErrand errand, final int calculationId, final CalculationChange change, final boolean finalize) {
 		final var serviceId = errand.requireServiceId();
-		final var forEdit = client.readCalculationForEdit(calculationId);
+		final var forEdit = client.readCalculationForEdit(errand.errandId(), calculationId);
 		final var before = asObject(forEdit.path(CALCULATION));
 		if (truthy(before, "isFinalized")) {
 			throw Problem.valueOf(UNPROCESSABLE_CONTENT, "Normberäkningen är sparad som slutlig i Lifecare och kan inte ändras.");
 		}
-		final var jobStimulus = client.readJobStimulus(serviceId);
-		recorder.read(errand, TARGET, READ_UNDERLAG);
+		final var jobStimulus = client.readJobStimulus(errand.errandId(), serviceId);
 
 		final var types = forEdit.path(INCOME_TYPES);
 		final var changed = change.apply(withEnteredIncomes(before.deepCopy(), types), forEdit);
 		// On a new norm Lifecare decides afresh which normintervall each member is on.
 		final var keepPlacements = same(changed.path(NORM_ID), before.path(NORM_ID));
-		final var counted = withCountedAmounts(before, placeAndMark(changed, jobStimulus, keepPlacements));
-		final var calculation = withJobStimulusIncomes(withSharedCost(before, counted), types);
+		final var counted = withCountedAmounts(errand.errandId(), before, placeAndMark(errand.errandId(), changed, jobStimulus, keepPlacements));
+		final var calculation = withJobStimulusIncomes(withSharedCost(errand.errandId(), before, counted), types);
 
-		final var updated = client.updateCalculation(calculationId, CalculationBodyBuilder.update(calculation, householdSizeOfSaved(calculation), finalize));
-		final String description;
-		if (finalize) {
-			description = "Sparade normberäkningen som slutlig i Lifecare";
-		} else {
-			description = "Ändrade normberäkningen i Lifecare";
-		}
-		recorder.written(errand, LifecareAccessEntry.UPDATE, TARGET, description, String.valueOf(calculationId));
-		return updated;
+		return client.updateCalculation(errand.errandId(), calculationId, CalculationBodyBuilder.update(calculation, householdSizeOfSaved(calculation), finalize));
 	}
 
 	/**
@@ -154,13 +135,13 @@ class LifecareCalculationEditService {
 	 * @param  keepPlacements false on a new norm: every member then takes what Lifecare placed it on
 	 * @return                the beräkning
 	 */
-	ObjectNode placeAndMark(final ObjectNode calculation, final JsonNode jobStimulus, final boolean keepPlacements) {
+	ObjectNode placeAndMark(final String errandId, final ObjectNode calculation, final JsonNode jobStimulus, final boolean keepPlacements) {
 		final var body = CalculationJson.NODES.objectNode();
 		body.set(START_DATE, calculation.path(START_DATE).deepCopy());
 		body.set(END_DATE, calculation.path(END_DATE).deepCopy());
 		body.set(NORM_ID, calculation.path(NORM_ID).deepCopy());
 		body.set(PERSONS, array(objects(calculation, PERSONS).stream().filter(person -> truthy(person, INCLUDED)).map(ObjectNode::deepCopy).toList()));
-		final var placed = client.placePersons(body);
+		final var placed = client.placePersons(errandId, body);
 
 		withPlacedPersons(calculation, objects(placed, PERSONS), keepPlacements);
 		// The norm comes back with its rows and gemensamma kostnader: the new one's, when the norm was changed.
@@ -170,7 +151,7 @@ class LifecareCalculationEditService {
 		}
 		withNormRowNames(calculation);
 
-		final var marked = calculationClient.withJobStimuli(calculation.deepCopy(), jobStimulus);
+		final var marked = calculationClient.withJobStimuli(errandId, calculation.deepCopy(), jobStimulus);
 		setOrRemove(calculation, "hasApplicantJobStimuli", marked.path("hasApplicantJobStimuli"));
 		setOrRemove(calculation, "hasCoApplicantJobStimuli", marked.path("hasCoApplicantJobStimuli"));
 		return calculation;
@@ -183,11 +164,11 @@ class LifecareCalculationEditService {
 	 * @param  calculation the placed beräkning, changed in place
 	 * @return             the beräkning
 	 */
-	ObjectNode withCountedDays(final ObjectNode calculation) {
+	ObjectNode withCountedDays(final String errandId, final ObjectNode calculation) {
 		objects(calculation, PERSONS).stream()
 			.filter(member -> truthy(member, INCLUDED) && integer(member, NORM_ROW_ID) > 0 && integer(member, DEVIATION_DAYS) > 0)
 			.forEach(member -> normRow(calculation, member.path(NORM_ROW_ID)).ifPresent(row -> setOrRemove(member, AMOUNT,
-				calculationClient.amountFor(member.deepCopy(), row.deepCopy(), calculation.path(START_DATE), calculation.path(END_DATE)))));
+				calculationClient.amountFor(errandId, member.deepCopy(), row.deepCopy(), calculation.path(START_DATE), calculation.path(END_DATE)))));
 		return calculation;
 	}
 
@@ -196,14 +177,14 @@ class LifecareCalculationEditService {
 	 * follows both, by Lifecare's own rules. On a new norm every member was just placed afresh, with the amount Lifecare
 	 * placed it with.
 	 */
-	private ObjectNode withCountedAmounts(final JsonNode before, final ObjectNode calculation) {
+	private ObjectNode withCountedAmounts(final String errandId, final JsonNode before, final ObjectNode calculation) {
 		if (!same(before.path(NORM_ID), calculation.path(NORM_ID))) {
 			return calculation;
 		}
 		objects(calculation, PERSONS).stream()
 			.filter(member -> needsRecount(before, member))
 			.forEach(member -> normRow(calculation, member.path(NORM_ROW_ID)).ifPresent(row -> setOrRemove(member, AMOUNT,
-				calculationClient.amountFor(member.deepCopy(), row.deepCopy(), calculation.path(START_DATE), calculation.path(END_DATE)))));
+				calculationClient.amountFor(errandId, member.deepCopy(), row.deepCopy(), calculation.path(START_DATE), calculation.path(END_DATE)))));
 		return calculation;
 	}
 
@@ -211,12 +192,12 @@ class LifecareCalculationEditService {
 	 * Has Lifecare count the gemensamma kostnader again when the norm, the household size or the members counted changed,
 	 * and takes the members' share of them.
 	 */
-	private ObjectNode withSharedCost(final JsonNode before, final ObjectNode calculation) {
+	private ObjectNode withSharedCost(final String errandId, final JsonNode before, final ObjectNode calculation) {
 		if (!householdSizeChanged(before, calculation)) {
 			return calculation;
 		}
 		sharedCostShare(calculation).ifPresent(shared -> {
-			final var amount = calculationClient.sharedCost(calculation.path(START_DATE), calculation.path(END_DATE), shared.normShared());
+			final var amount = calculationClient.sharedCost(errandId, calculation.path(START_DATE), calculation.path(END_DATE), shared.normShared());
 			if (!amount.isNumber()) {
 				throw Problem.valueOf(BAD_GATEWAY, "Lifecare did not count the gemensamma kostnader");
 			}

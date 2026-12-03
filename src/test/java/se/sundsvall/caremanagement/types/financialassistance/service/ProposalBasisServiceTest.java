@@ -79,7 +79,7 @@ class ProposalBasisServiceTest {
 		final var draft = CalculationDraft.create().withApplicationMonth("2026-06").withIncomeSum(new BigDecimal("3000")).withExpenseSum(new BigDecimal("800")).withSpecialExpenseSum(new BigDecimal("250"));
 		when(draftServiceMock.get(ERRAND_ID)).thenReturn(draft);
 		when(householdPartyServiceMock.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(household(Optional.of(APPLICANT)));
-		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, APPLICANT, YearMonth.parse("2026-06"))).thenReturn(new PreviousHousehold(Set.of(), true, 1, new BigDecimal("-6200"), null, "Riksnorm"));
+		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, YearMonth.parse("2026-06"))).thenReturn(new PreviousHousehold(Set.of(), true, 1, new BigDecimal("-6200"), null, "Riksnorm"));
 
 		final var basis = service.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -91,7 +91,7 @@ class ProposalBasisServiceTest {
 		assertThat(basis.amountBasis()).contains(ProposalBasisService.AMOUNT_BASIS_ESTIMATE);
 		assertThat(basis.savedCalculation()).isEmpty();
 		assertThat(basis.lifecareServiceId()).isEmpty();
-		verify(lifecareCaseHistoryServiceMock, never()).listCalculations(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2026-04-01"), LocalDate.parse("2026-08-30"));
+		verify(lifecareCaseHistoryServiceMock, never()).listCalculations(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2026-04-01"), LocalDate.parse("2026-08-30"));
 	}
 
 	@Test
@@ -102,7 +102,7 @@ class ProposalBasisServiceTest {
 		when(householdPartyServiceMock.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(household(Optional.of(APPLICANT)));
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID))
 			.thenReturn(Optional.of(FinancialAssistanceEntity.create().withLifecareCalculationId(42).withLifecareServiceId(25)));
-		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2026-04-01"), LocalDate.parse("2026-08-30")))
+		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2026-04-01"), LocalDate.parse("2026-08-30")))
 			.thenReturn(List.of(calculation(41, new BigDecimal("-6000"), new BigDecimal("-100")), calculation(42, new BigDecimal("-6300"), new BigDecimal("-2820"))));
 
 		final var basis = service.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
@@ -120,7 +120,7 @@ class ProposalBasisServiceTest {
 		when(draftServiceMock.get(ERRAND_ID)).thenReturn(estimableDraft().withCalculationFromDate(LocalDate.parse("2026-06-15")).withCalculationToDate(LocalDate.parse("2026-06-30")));
 		when(householdPartyServiceMock.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(household(Optional.of(APPLICANT)));
 		linkCalculation(42);
-		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2026-04-15"), LocalDate.parse("2026-08-30")))
+		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2026-04-15"), LocalDate.parse("2026-08-30")))
 			.thenReturn(List.of(calculation(42, new BigDecimal("6300"), new BigDecimal("500"))));
 
 		final var basis = service.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
@@ -134,9 +134,9 @@ class ProposalBasisServiceTest {
 		when(draftServiceMock.get(ERRAND_ID)).thenReturn(estimableDraft());
 		when(householdPartyServiceMock.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(household(Optional.of(APPLICANT)));
 		linkCalculation(42);
-		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2026-04-01"), LocalDate.parse("2026-08-30")))
+		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2026-04-01"), LocalDate.parse("2026-08-30")))
 			.thenReturn(List.of(calculation(41, new BigDecimal("6000"), new BigDecimal("-100")), calculation(42, new BigDecimal("6300"), null)));
-		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, APPLICANT, YearMonth.parse("2026-06"))).thenReturn(new PreviousHousehold(Set.of(), true, 1, new BigDecimal("6200"), null, "Riksnorm"));
+		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, YearMonth.parse("2026-06"))).thenReturn(new PreviousHousehold(Set.of(), true, 1, new BigDecimal("6200"), null, "Riksnorm"));
 
 		final var basis = service.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -149,9 +149,9 @@ class ProposalBasisServiceTest {
 		when(draftServiceMock.get(ERRAND_ID)).thenReturn(estimableDraft());
 		when(householdPartyServiceMock.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(household(Optional.of(APPLICANT)));
 		linkCalculation(42);
-		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2026-04-01"), LocalDate.parse("2026-08-30")))
+		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2026-04-01"), LocalDate.parse("2026-08-30")))
 			.thenThrow(Problem.valueOf(BAD_GATEWAY, "down"));
-		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, APPLICANT, YearMonth.parse("2026-06"))).thenReturn(new PreviousHousehold(Set.of(), true, 1, new BigDecimal("6200"), null, "Riksnorm"));
+		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, YearMonth.parse("2026-06"))).thenReturn(new PreviousHousehold(Set.of(), true, 1, new BigDecimal("6200"), null, "Riksnorm"));
 
 		final var basis = service.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -163,7 +163,7 @@ class ProposalBasisServiceTest {
 	void basisWithoutPreviousNormLeavesTheAmountUnknown() {
 		when(draftServiceMock.get(ERRAND_ID)).thenReturn(CalculationDraft.create().withApplicationMonth("2026-06"));
 		when(householdPartyServiceMock.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(household(Optional.of(APPLICANT)));
-		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, APPLICANT, YearMonth.parse("2026-06"))).thenReturn(PreviousHousehold.empty());
+		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, YearMonth.parse("2026-06"))).thenReturn(PreviousHousehold.empty());
 
 		final var basis = service.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -176,7 +176,7 @@ class ProposalBasisServiceTest {
 	void basisToleratesAFailedLifecareRead() {
 		when(draftServiceMock.get(ERRAND_ID)).thenReturn(CalculationDraft.create().withApplicationMonth("2026-06"));
 		when(householdPartyServiceMock.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(household(Optional.of(APPLICANT)));
-		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, APPLICANT, YearMonth.parse("2026-06"))).thenThrow(Problem.valueOf(BAD_GATEWAY, "down"));
+		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, YearMonth.parse("2026-06"))).thenThrow(Problem.valueOf(BAD_GATEWAY, "down"));
 
 		assertThat(service.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).estimatedAmount()).isEmpty();
 	}

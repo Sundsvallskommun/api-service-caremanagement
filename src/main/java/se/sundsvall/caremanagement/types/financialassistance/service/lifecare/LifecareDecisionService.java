@@ -1,6 +1,5 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -8,7 +7,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-import se.sundsvall.caremanagement.eventlog.spi.LifecareAccessEntry;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebErrors;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebProperties;
@@ -47,7 +45,6 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 @Service
 public class LifecareDecisionService {
 
-	static final String TARGET_DECISION = "DECISION";
 	static final String ERROR_NOT_SAVED = "Beslutet är inte sparat i Lifecare ännu.";
 	static final String ERROR_CREATE_UNCERTAIN = "Lifecare svarade inte när beslutet sparades. Kontrollera i Lifecare om beslutet finns innan du sparar igen.";
 	static final String ERROR_ALREADY_LINKED = "Ärendet har redan ett annat beslut kopplat. Beslut %s som just skapades i Lifecare är överflödigt – makulera det i Lifecare och läs om ärendet.";
@@ -58,15 +55,13 @@ public class LifecareDecisionService {
 	private final LifecareErrandService errandService;
 	private final LifecareDecisionClient lifecare;
 	private final ProfessionalWebClient client;
-	private final LifecareAccessRecorder accessRecorder;
 	private final ProfessionalWebProperties properties;
 
-	LifecareDecisionService(final LifecareErrandService errandService, final LifecareDecisionClient lifecare, final ProfessionalWebClient client, final LifecareAccessRecorder accessRecorder,
+	LifecareDecisionService(final LifecareErrandService errandService, final LifecareDecisionClient lifecare, final ProfessionalWebClient client,
 		final ProfessionalWebProperties properties) {
 		this.errandService = errandService;
 		this.lifecare = lifecare;
 		this.client = client;
-		this.accessRecorder = accessRecorder;
 		this.properties = properties;
 	}
 
@@ -81,8 +76,7 @@ public class LifecareDecisionService {
 	public Optional<LifecareDecisionView> read(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		return errand.decision().map(decisionId -> {
-			final var saved = client.readDecision(decisionId);
-			accessRecorder.read(errand, TARGET_DECISION, "Läste beslutet i Lifecare", String.valueOf(decisionId));
+			final var saved = client.readDecision(errand.errandId(), decisionId);
 			return toView(saved);
 		});
 	}
@@ -97,8 +91,7 @@ public class LifecareDecisionService {
 	 */
 	public List<LifecareDecisionType> types(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		final var proposal = lifecare.readProposal(errand.requireServiceId());
-		accessRecorder.read(errand, TARGET_DECISION, "Läste beslutstyper i Lifecare");
+		final var proposal = lifecare.readProposal(errand.errandId(), errand.requireServiceId());
 		return toTypes(proposal);
 	}
 
@@ -117,8 +110,7 @@ public class LifecareDecisionService {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var serviceId = errand.requireServiceId();
 		return errand.calculation().map(calculationId -> {
-			final var proposal = lifecare.readProposal(serviceId, calculationId);
-			accessRecorder.read(errand, TARGET_DECISION, "Läste beslutsunderlag från normberäkningen i Lifecare", String.valueOf(calculationId));
+			final var proposal = lifecare.readProposal(errand.errandId(), serviceId, calculationId);
 			return toPrefill(proposal, calculationId)
 				.map(prefill -> new LifecareDecisionProposal(calculationId, true, prefill.amount(), prefill.periodFrom().toString(), Optional.ofNullable(prefill.periodTo()).map(
 					LocalDate::toString).orElse(null)))
@@ -133,7 +125,7 @@ public class LifecareDecisionService {
 	 * @return              the orsaker
 	 */
 	public List<LifecareDecisionReason> reasons(final int decisionCode) {
-		return toReasons(client.readDecisionReasons(decisionCode));
+		return toReasons(client.readDecisionReasons(null, decisionCode));
 	}
 
 	/**
@@ -144,8 +136,7 @@ public class LifecareDecisionService {
 	 * With a normberäkning linked to the errand the underlag is read with it, as Lifecare's calculation view reads it.
 	 * An amount or period the caseworker leaves out then comes from the normberäkning (when it is saved as final); one
 	 * the caseworker gives always wins, since Lifecare lets the beslut differ from the normberäkning. Lifecare keeps no
-	 * link between the two, so the access log records which normberäkning the beslut was made from and any amount that
-	 * differs from it.
+	 * link between the two.
 	 * </p>
 	 *
 	 * @param  municipalityId the municipality
@@ -160,26 +151,20 @@ public class LifecareDecisionService {
 		final var decisionMaker = decisionMaker();
 
 		final var calculationId = errand.calculation();
-		final var proposal = calculationId.map(id -> lifecare.readProposal(serviceId, id)).orElseGet(() -> lifecare.readProposal(serviceId));
-		final var saved = errand.decision().map(client::readDecision);
-		accessRecorder.read(errand, TARGET_DECISION, "Läste beslutsunderlag i Lifecare");
+		final var proposal = calculationId.map(id -> lifecare.readProposal(errand.errandId(), serviceId, id)).orElseGet(() -> lifecare.readProposal(errand.errandId(), serviceId));
+		final var saved = errand.decision().map(decisionId -> client.readDecision(errand.errandId(), decisionId));
 		final var prefill = calculationId.flatMap(id -> toPrefill(proposal, id));
 		final var input = toInput(prefill.map(basis -> basis.fillIn(request)).orElse(request), decisionMaker);
-		final var basisDescription = prefill.map(basis -> describeBasis(basis, input)).orElse("");
 
 		if (saved.isPresent()) {
 			final var decisionId = errand.decisionId();
-			final var updated = client.updateDecision(decisionId, buildUpdate(saved.get(), proposal, input));
-			accessRecorder.written(errand, LifecareAccessEntry.UPDATE, TARGET_DECISION, describeWrite(input, "Ändrade och skrivskyddade beslutet i Lifecare",
-				"Ändrade beslutet i Lifecare") + basisDescription, String.valueOf(decisionId));
+			final var updated = client.updateDecision(errand.errandId(), decisionId, buildUpdate(saved.get(), proposal, input));
 			return toView(updated);
 		}
 
-		final var created = createInLifecare(serviceId, buildCreate(proposal, input));
-		accessRecorder.written(errand, LifecareAccessEntry.CREATE, TARGET_DECISION, describeWrite(input, "Registrerade och skrivskyddade beslutet i Lifecare",
-			"Registrerade beslutet i Lifecare") + basisDescription, String.valueOf(created));
+		final var created = createInLifecare(errand.errandId(), serviceId, buildCreate(proposal, input));
 		link(errand, created);
-		return toView(client.readDecision(created));
+		return toView(client.readDecision(errand.errandId(), created));
 	}
 
 	/**
@@ -193,27 +178,12 @@ public class LifecareDecisionService {
 	public byte[] pdf(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var decisionId = errand.decision().orElseThrow(() -> Problem.valueOf(NOT_FOUND, ERROR_NOT_SAVED));
-		final var pdf = client.printDecision(decisionId);
-		accessRecorder.read(errand, TARGET_DECISION, "Hämtade beslutet som PDF från Lifecare", String.valueOf(decisionId));
-		return pdf;
+		return client.printDecision(errand.errandId(), decisionId);
 	}
 
 	private static LifecareDecisionInput toInput(final LifecareDecisionSaveRequest request, final String decisionMaker) {
 		return new LifecareDecisionInput(request.decisionCode(), request.date(), request.periodFrom(), request.periodTo(), request.amount(),
 			request.reasonCode(), request.decisionMessage(), Boolean.TRUE.equals(request.writeProtect()), decisionMaker, request.coApplicantReasonCode());
-	}
-
-	/**
-	 * Which normberäkning the beslut was made from, and the amount when the caseworker's differs from it. Lifecare keeps
-	 * neither, so the access log does.
-	 */
-	private static String describeBasis(final LifecareDecisionPrefill basis, final LifecareDecisionInput input) {
-		final var from = ", från normberäkning %d".formatted(basis.calculationId());
-		final var amount = Optional.ofNullable(input.amount()).orElse(BigDecimal.ZERO);
-		if (amount.compareTo(basis.amount()) == 0) {
-			return from;
-		}
-		return from + " (belopp %s i stället för normberäkningens %s)".formatted(amount.toPlainString(), basis.amount().toPlainString());
 	}
 
 	/** The configured test decision maker when there is one, otherwise the caseworker saving the beslut. */
@@ -223,21 +193,14 @@ public class LifecareDecisionService {
 			.orElseGet(errandService::caller);
 	}
 
-	private static String describeWrite(final LifecareDecisionInput input, final String writeProtected, final String plain) {
-		if (input.writeProtect()) {
-			return writeProtected;
-		}
-		return plain;
-	}
-
 	/**
 	 * Creates the beslut. A call Lifecare did not answer may still have written it, and saving again would then make a
 	 * second one, so that case is told apart from a plain refusal.
 	 */
-	private int createInLifecare(final int serviceId, final JsonNode body) {
+	private int createInLifecare(final String errandId, final int serviceId, final JsonNode body) {
 		final JsonNode created;
 		try {
-			created = client.createDecision(serviceId, body);
+			created = client.createDecision(errandId, serviceId, body);
 		} catch (final RuntimeException e) {
 			if (ProfessionalWebErrors.isPassedOn(e)) {
 				throw e;

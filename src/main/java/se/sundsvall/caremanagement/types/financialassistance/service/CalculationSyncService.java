@@ -238,7 +238,7 @@ public class CalculationSyncService {
 		final LocalDate fromDate, final LocalDate toDate) {
 		final Optional<CalculationView> calculation;
 		try {
-			calculation = findCalculation(municipalityId, applicantPartyId, calculationId, fromDate, toDate);
+			calculation = findCalculation(municipalityId, errandId, applicantPartyId, calculationId, fromDate, toDate);
 		} catch (final RuntimeException e) {
 			LOG.warn("Could not read Lifecare calculation {} for errand {} ({}) — the SSBTEK comparison is skipped", calculationId,
 				sanitizeForLogging(errandId), e.getClass().getSimpleName());
@@ -268,7 +268,7 @@ public class CalculationSyncService {
 		final var context = context(municipalityId, namespace, errandId);
 		final Optional<CalculationView> found;
 		try {
-			found = findCalculation(municipalityId, context.applicantPartyId(), context.calculationId(), context.fromDate(), context.toDate());
+			found = findCalculation(municipalityId, errandId, context.applicantPartyId(), context.calculationId(), context.fromDate(), context.toDate());
 		} catch (final RuntimeException e) {
 			LOG.warn("Could not read Lifecare calculation {} for errand {} ({})", context.calculationId(), sanitizeForLogging(errandId), e.getClass().getSimpleName());
 			throw Problem.valueOf(BAD_GATEWAY, "The normberäkning could not be read from Lifecare");
@@ -324,11 +324,11 @@ public class CalculationSyncService {
 	 * September — so the lookup reaches {@link ProposalBasisService#SAVED_CALCULATION_WINDOW_MONTHS} months either side of
 	 * the period, as the decision proposal's does.
 	 */
-	private Optional<CalculationView> findCalculation(final String municipalityId, final String applicantPartyId, final Integer calculationId,
+	private Optional<CalculationView> findCalculation(final String municipalityId, final String errandId, final String applicantPartyId, final Integer calculationId,
 		final LocalDate fromDate, final LocalDate toDate) {
 		final var from = fromDate.minusMonths(ProposalBasisService.SAVED_CALCULATION_WINDOW_MONTHS);
 		final var to = toDate.plusMonths(ProposalBasisService.SAVED_CALCULATION_WINDOW_MONTHS);
-		return lifecareCaseHistoryService.listCalculations(municipalityId, applicantPartyId, from, to).stream()
+		return lifecareCaseHistoryService.listCalculations(municipalityId, errandId, applicantPartyId, from, to).stream()
 			.filter(calculation -> Objects.equals(calculation.id(), calculationId))
 			.findFirst();
 	}

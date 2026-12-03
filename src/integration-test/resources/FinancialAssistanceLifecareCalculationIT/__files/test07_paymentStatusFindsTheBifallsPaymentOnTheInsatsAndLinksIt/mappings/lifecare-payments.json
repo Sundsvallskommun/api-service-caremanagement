@@ -2,6 +2,14 @@
 	"request": {
 		"method": "GET",
 		"urlPath": "/api-lifecare-integrator/2281/payments",
+		"headers": {
+			"X-Reference": {
+				"equalTo": "77777777-7777-7777-7777-777777777777"
+			},
+			"X-Sent-By": {
+				"equalTo": "pw-drakel; type=processEngine"
+			}
+		},
 		"queryParameters": {
 			"partyId": {
 				"equalTo": "aaaaaaaa-0000-4000-8000-000000000001"

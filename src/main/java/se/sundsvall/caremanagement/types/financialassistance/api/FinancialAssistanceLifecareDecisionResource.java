@@ -67,7 +67,7 @@ class FinancialAssistanceLifecareDecisionResource {
 	@Operation(summary = "Read the errand's beslut as it stands in Lifecare",
 		description = """
 			The beslut the errand is linked to in Lifecare (lifecareDecisionId), read from Lifecare. 204 while no beslut has \
-			been saved. The read is logged in the errand's Lifecare access log.""",
+			been saved.""",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "204", description = "No beslut saved in Lifecare yet"),
@@ -89,8 +89,7 @@ class FinancialAssistanceLifecareDecisionResource {
 			Writes the beslut to Lifecare: Decision/Create the first time, after which the errand is linked to it \
 			(lifecareDecisionId) in the same call, and Decision/Update of that same beslut every time after. With a \
 			normberäkning linked (lifecareCalculationId) the underlag is read with it, and an amount or period left out comes \
-			from it when it is saved as final (see the proposal route); the access log records the normberäkning and an \
-			amount that differs from it. The \
+			from it when it is saved as final (see the proposal route). The \
 			beslutsfattare is the caller (X-Sent-By), who must be one of Lifecare's beslutsfattare for the insats. Refused \
 			with 422, worded for the caseworker, when the beslutstyp is not active on the insats or cannot be registered from \
 			careM, the household has a medsökande and the beslut an orsak but no orsak for the medsökande \
@@ -130,7 +129,7 @@ class FinancialAssistanceLifecareDecisionResource {
 			period. Lifecare fills them in only when the normberäkning is saved as final (prefilled). Saving the beslut with \
 			amount or period left out takes them from here; a value the caseworker gives wins. Lifecare keeps no link \
 			between the beslut and the normberäkning, so compare the amounts here. Without a linked normberäkning nothing is \
-			read from Lifecare and calculationId is absent. The read is logged in the errand's Lifecare access log.""",
+			read from Lifecare and calculationId is absent.""",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
@@ -174,8 +173,7 @@ class FinancialAssistanceLifecareDecisionResource {
 	@Operation(summary = "List the orsaker a beslut of a Lifecare beslutstyp can carry",
 		description = """
 			Lifecare's orsak catalogue for the beslutstyp, flattened to its choosable orsaker, each with the heading it sits \
-			under. The catalogue belongs to the beslutstyp, not to an applicant, so it is not errand-scoped and not logged in \
-			an access log.""",
+			under. The catalogue belongs to the beslutstyp, not to an applicant, so it is not errand-scoped.""",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true)
 		})
@@ -191,8 +189,7 @@ class FinancialAssistanceLifecareDecisionResource {
 	@Operation(summary = "Read the errand's beslut as Lifecare prints it (PDF)",
 		description = """
 			The beslut the errand is linked to, rendered by Lifecare's own decision print template - for the preview and for \
-			what is sent to the applicant. 404 while no beslut is saved in Lifecare. The read is logged in the errand's \
-			Lifecare access log.""",
+			what is sent to the applicant. 404 while no beslut is saved in Lifecare.""",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", content = @Content(mediaType = APPLICATION_PDF_VALUE, schema = @Schema(type = "string", format = "binary"))),
 			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))

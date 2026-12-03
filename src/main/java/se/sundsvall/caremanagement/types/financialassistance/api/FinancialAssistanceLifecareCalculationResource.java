@@ -78,7 +78,7 @@ class FinancialAssistanceLifecareCalculationResource {
 
 	@GetMapping(path = "/calculation", produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Read the errand's normberäkning as it stands in Lifecare",
-		description = "Lifecare's own beräkning linked to the errand (lifecareCalculationId) with Lifecare's summering. 204 while none is saved in Lifecare. The read is logged in the errand's access log.",
+		description = "Lifecare's own beräkning linked to the errand (lifecareCalculationId) with Lifecare's summering. 204 while none is saved in Lifecare.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "204", description = "No beräkning saved in Lifecare yet")
@@ -112,7 +112,7 @@ class FinancialAssistanceLifecareCalculationResource {
 
 	@GetMapping(path = "/calculation/pdf", produces = APPLICATION_PDF_VALUE)
 	@Operation(summary = "Read the errand's normberäkning as Lifecare prints it (PDF)",
-		description = "Lifecare's print of the linked beräkning (RenderPdf/PrintContainer). 404 while none is saved in Lifecare. The read is logged.",
+		description = "Lifecare's print of the linked beräkning (RenderPdf/PrintContainer). 404 while none is saved in Lifecare.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", content = @Content(mediaType = APPLICATION_PDF_VALUE, schema = @Schema(type = "string", format = "binary")))
 		})
