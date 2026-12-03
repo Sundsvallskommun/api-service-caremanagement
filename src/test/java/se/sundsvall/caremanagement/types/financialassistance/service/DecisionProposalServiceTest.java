@@ -102,7 +102,7 @@ class DecisionProposalServiceTest {
 	void bifallWithPreviousReason() {
 		final var draft = draft();
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(basis(draft, Optional.of(APPLICANT), Optional.of(new BigDecimal("6200"))));
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
 			.thenReturn(List.of(decision("Bifall", "Boendekostnad"), decision("Avslag", "Äldre")));
 		when(warningServiceMock.reconcileByTypes(ERRAND_ID, DECISION_PROPOSAL_TYPES, Set.of(), List.of())).thenReturn(List.of());
 
@@ -133,7 +133,7 @@ class DecisionProposalServiceTest {
 		final var ownInsats = new DecisionView(3, "2026-05-28", "Bifall", "2026-06-01", "2026-06-30", "Arbetslös, ingen ersättning/stöd", "Anna", "IFO", 25,
 			new BigDecimal("5000"), null, null, List.of());
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(basis(draft(), Optional.of(APPLICANT), Optional.of(new BigDecimal("6200")), Optional.of(25)));
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
 			.thenReturn(List.of(otherDecision("Vux-beslut", 2, "2026-06-01"), ownInsats));
 		when(warningServiceMock.reconcileByTypes(ERRAND_ID, DECISION_PROPOSAL_TYPES, Set.of(), List.of())).thenReturn(List.of());
 
@@ -149,7 +149,7 @@ class DecisionProposalServiceTest {
 			NormExpenseRow.create().withCostType("RENT").withAppliedAmount(new BigDecimal("9000")).withEffectiveAmount(new BigDecimal("8000")),
 			NormExpenseRow.create().withCostType("OTHER").withOtherSubType("Busskort").withAppliedAmount(new BigDecimal("500"))));
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(basis(draft, Optional.of(APPLICANT), Optional.of(new BigDecimal("6200"))));
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
 			.thenReturn(List.of(decision("Förskott på förmån", "Arbetslös, ingen ersättning/stöd")));
 		final var reconciled = List.of(Warning.create().withType("EXPENSE_PARTIALLY_REJECTED"));
 		final var captor = ArgumentCaptor.forClass(List.class);
@@ -183,7 +183,7 @@ class DecisionProposalServiceTest {
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(new ProposalBasisService.ProposalBasis(draft, household, Optional.of(MONTH),
 			Optional.of(new BigDecimal("6200")), Optional.of(new BigDecimal("13200")), Optional.of(ProposalBasisService.AMOUNT_BASIS_LIFECARE_CALCULATION), Optional.empty(),
 			Optional.of(saved)));
-		when(lifecareCaseHistoryServiceMock.listDecisions(eq(MUNICIPALITY_ID), eq(APPLICANT), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of());
+		when(lifecareCaseHistoryServiceMock.listDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of());
 		final var captor = ArgumentCaptor.forClass(List.class);
 		when(warningServiceMock.reconcileByTypes(eq(ERRAND_ID), eq(DECISION_PROPOSAL_TYPES), eq(Set.of()), captor.capture())).thenReturn(List.of());
 
@@ -203,8 +203,8 @@ class DecisionProposalServiceTest {
 	void recoveryClaimsInLifecareAreShownOnTheDecisionTab() {
 		// FLAG-05: a decision mot återbetalning within 36 months is flagged; the eftergift and the ordinary bifall are not.
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(basis(draft(), Optional.of(APPLICANT), Optional.of(new BigDecimal("6200"))));
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30"))).thenReturn(List.of());
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2023-06-01"), LocalDate.parse("2026-06-30"))).thenReturn(List.of(
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30"))).thenReturn(List.of());
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2023-06-01"), LocalDate.parse("2026-06-30"))).thenReturn(List.of(
 			new DecisionView(41, "2024-02-10T00:00:00", "EK Bistånd mot återbetalning 9 kap 1 § SoL", "2024-02-01", "2024-02-29", "", "Anna", "IFO", 2, new BigDecimal("3200.00"), null, null,
 				List.of()),
 			new DecisionView(42, "2024-03-10", "EK Återkrav", null, null, "", "Anna", "IFO", 2, null, null, null, List.of()),
@@ -229,20 +229,20 @@ class DecisionProposalServiceTest {
 		final var configured = new DecisionProposalService(proposalBasisServiceMock, lifecareCaseHistoryServiceMock, warningServiceMock, lifecareDecisionFilterSpy,
 			new DecisionProposalProperties(24));
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(basis(draft(), Optional.of(APPLICANT), Optional.of(new BigDecimal("6200"))));
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30"))).thenReturn(List.of());
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2024-06-01"), LocalDate.parse("2026-06-30"))).thenReturn(List.of());
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30"))).thenReturn(List.of());
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2024-06-01"), LocalDate.parse("2026-06-30"))).thenReturn(List.of());
 
 		configured.get(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
 		// 24 months back from June 2026, not the default 36.
-		verify(lifecareCaseHistoryServiceMock).listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2024-06-01"), LocalDate.parse("2026-06-30"));
+		verify(lifecareCaseHistoryServiceMock).listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2024-06-01"), LocalDate.parse("2026-06-30"));
 	}
 
 	@Test
 	void aFailedRecoveryClaimReadRaisesTheReadFailureAndLeavesTheClaimsAsTheyWere() {
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(basis(draft(), Optional.of(APPLICANT), Optional.of(new BigDecimal("6200"))));
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30"))).thenReturn(List.of());
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2023-06-01"), LocalDate.parse("2026-06-30")))
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30"))).thenReturn(List.of());
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2023-06-01"), LocalDate.parse("2026-06-30")))
 			.thenThrow(Problem.valueOf(BAD_GATEWAY, "down"));
 		final var claim = Warning.create().withType("RECOVERY_CLAIM").withCreated(OffsetDateTime.parse("2026-06-01T08:00:00Z"));
 		final var readFailure = Warning.create().withType("LIFECARE_READ_FAILED").withCreated(OffsetDateTime.parse("2026-06-02T08:00:00Z"));
@@ -262,7 +262,7 @@ class DecisionProposalServiceTest {
 	@Test
 	void aBifallReasonIsNotProposedOnAnAvslag() {
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(basis(draft(), Optional.of(APPLICANT), Optional.of(new BigDecimal("1000"))));
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
 			.thenReturn(List.of(decision("EK Försörjningsstöd 4 kap 1 § SoL, bifall", "Boendekostnad", "Medsökande", "Sjukskriven")));
 		when(warningServiceMock.reconcileByTypes(ERRAND_ID, DECISION_PROPOSAL_TYPES, Set.of(), List.of())).thenReturn(List.of());
 
@@ -278,7 +278,7 @@ class DecisionProposalServiceTest {
 	@Test
 	void anAvslagReasonCarriesOverToAnAvslag() {
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(basis(draft(), Optional.of(APPLICANT), Optional.of(new BigDecimal("1000"))));
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
 			.thenReturn(List.of(decision("EK Försörjningsstöd 4 kap 1 § SoL, avslag", "Boendekostnad")));
 		when(warningServiceMock.reconcileByTypes(ERRAND_ID, DECISION_PROPOSAL_TYPES, Set.of(), List.of())).thenReturn(List.of());
 
@@ -291,7 +291,7 @@ class DecisionProposalServiceTest {
 	@Test
 	void avslagWhenTheEstimateIsNotPositive() {
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(basis(draft(), Optional.of(APPLICANT), Optional.of(new BigDecimal("1000"))));
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30"))).thenReturn(List.of());
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30"))).thenReturn(List.of());
 		when(warningServiceMock.reconcileByTypes(ERRAND_ID, DECISION_PROPOSAL_TYPES, Set.of(), List.of())).thenReturn(List.of());
 
 		final var proposal = service.get(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
@@ -319,7 +319,7 @@ class DecisionProposalServiceTest {
 	@Test
 	void aFailedLifecareDecisionReadRaisesTheReadFailureAndLeavesTheAdvanceWarningAsItWas() {
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(basis(draft(), Optional.of(APPLICANT), Optional.of(new BigDecimal("6200"))));
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30"))).thenThrow(Problem.valueOf(BAD_GATEWAY, "down"));
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30"))).thenThrow(Problem.valueOf(BAD_GATEWAY, "down"));
 		when(warningServiceMock.reconcileByTypes(ERRAND_ID, DECISION_PROPOSAL_TYPES, Set.of("PREVIOUS_DECISION_ADVANCE_ON_BENEFIT"), List.of())).thenReturn(List.of());
 
 		final var proposal = service.get(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
@@ -334,7 +334,7 @@ class DecisionProposalServiceTest {
 	@Test
 	void theCoApplicantsOrsakIsProposedFromTheSamePreviousDecision() {
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(basis(draft(), Optional.of(APPLICANT), Optional.of(new BigDecimal("6200"))));
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
 			.thenReturn(List.of(decision("Bifall", "Arbetslös, ingen ersättning/stöd", "Astrid Testsson", "Hemarbetande")));
 		when(warningServiceMock.reconcileByTypes(ERRAND_ID, DECISION_PROPOSAL_TYPES, Set.of(), List.of())).thenReturn(List.of());
 
@@ -350,7 +350,7 @@ class DecisionProposalServiceTest {
 	@Test
 	void aBlankCoApplicantReasonIsNoProposal() {
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(basis(draft(), Optional.of(APPLICANT), Optional.of(new BigDecimal("6200"))));
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
 			.thenReturn(List.of(decision("Bifall", "Utan försörjningshinder", "Astrid Testsson", "  ")));
 		when(warningServiceMock.reconcileByTypes(ERRAND_ID, DECISION_PROPOSAL_TYPES, Set.of(), List.of())).thenReturn(List.of());
 
@@ -363,7 +363,7 @@ class DecisionProposalServiceTest {
 	@Test
 	void thePreviousDecisionIsTheNewestEbDecisionCoveringAPeriod() {
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(basis(draft(), Optional.of(APPLICANT), Optional.of(new BigDecimal("6200"))));
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
 			.thenReturn(List.of(
 				otherDecision("Vux Individuellt behovsprövad öppenvård 11 kap 1 § SoL, bifall", 21, ""),
 				otherDecision("Utredning 14 Kap 2 § SoL inleds", 0, ""),
@@ -382,7 +382,7 @@ class DecisionProposalServiceTest {
 	@Test
 	void noEbDecisionMeansNoPreviousDecision() {
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(basis(draft(), Optional.of(APPLICANT), Optional.of(new BigDecimal("6200"))));
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30")))
 			.thenReturn(List.of(otherDecision("BoU Avgift förälder grundbeslut", 16, ""), otherDecision("EK Beslut om ekonomiskt bistånd under nuvarande förhållande", 2, "")));
 		when(warningServiceMock.reconcileByTypes(ERRAND_ID, DECISION_PROPOSAL_TYPES, Set.of(), List.of())).thenReturn(List.of());
 

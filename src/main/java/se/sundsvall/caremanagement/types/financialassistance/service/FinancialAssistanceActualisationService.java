@@ -160,7 +160,7 @@ public class FinancialAssistanceActualisationService {
 	 * type.
 	 */
 	private ActualisationResponse createStandalone(final String municipalityId, final ActualisationRequest request) {
-		final var result = actualisationService.createActualisation(municipalityId, request.getApplicant(), applicationMonthStart(request), false);
+		final var result = actualisationService.createActualisation(municipalityId, null, request.getApplicant(), applicationMonthStart(request), false);
 
 		return ActualisationResponse.create().withActualisationId(result.actualisationId());
 	}
@@ -180,10 +180,10 @@ public class FinancialAssistanceActualisationService {
 
 		final ActualisationResult result;
 		if (ofNullable(application).map(entity -> requestedBefore(entity, errandId)).orElse(false)) {
-			result = actualisationService.createOrAdoptActualisation(municipalityId, applicant, intakeDate, newApplication,
+			result = actualisationService.createOrAdoptActualisation(municipalityId, errandId, applicant, intakeDate, newApplication,
 				actualisationId -> decisionService.existsOnAnotherErrand(ACTUALISATION_TYPE, String.valueOf(actualisationId), errandId));
 		} else {
-			result = actualisationService.createActualisation(municipalityId, applicant, intakeDate, newApplication);
+			result = actualisationService.createActualisation(municipalityId, errandId, applicant, intakeDate, newApplication);
 		}
 		recordAccess(LifecareErrand.create(municipalityId, namespace, errandId), result);
 
@@ -383,7 +383,7 @@ public class FinancialAssistanceActualisationService {
 		final var fileName = fileNameTemplate.formatted(errandNumber);
 		final var title = titleTemplate.formatted(errandNumber);
 
-		actualisationService.uploadAttachment(errand.municipalityId(), actualisationId,
+		actualisationService.uploadAttachment(errand.municipalityId(), errand.errandId(), actualisationId,
 			new AttachmentUpload(DEFAULT_ARCHIVE_DOCUMENT_TYPE, DEFAULT_ARCHIVE_DOCUMENT_SENDER_TYPE, title, DEFAULT_ARCHIVE_SENDER_NAME, fileName, document.content()));
 		accessRecorder.written(errand, LifecareAccessEntry.CREATE, TARGET_DOCUMENT, "Arkiverade %s på aktualiseringen i Lifecare".formatted(fileName), String.valueOf(actualisationId));
 
@@ -408,7 +408,7 @@ public class FinancialAssistanceActualisationService {
 	 */
 	@Transactional(readOnly = true)
 	public List<Actualisation> listActualisations(final String municipalityId, final String partyId, final LocalDate from, final LocalDate to) {
-		return actualisationsFor(municipalityId, partyId, from, to);
+		return actualisationsFor(municipalityId, null, partyId, from, to);
 	}
 
 	/**
@@ -416,11 +416,11 @@ public class FinancialAssistanceActualisationService {
 	 * ({@link #archiveToActualisation}) can reuse it without a self-call to the {@code @Transactional} public method
 	 * (which would bypass the Spring proxy — Sonar S6809).
 	 */
-	private List<Actualisation> actualisationsFor(final String municipalityId, final String partyId, final LocalDate from, final LocalDate to) {
+	private List<Actualisation> actualisationsFor(final String municipalityId, final String errandId, final String partyId, final LocalDate from, final LocalDate to) {
 		final var toDate = ofNullable(to).orElseGet(LocalDate::now);
 		final var fromDate = ofNullable(from).orElseGet(() -> toDate.minusMonths(ACTUALISATION_LOOKBACK_MONTHS));
 
-		return actualisationService.listActualisations(municipalityId, partyId, fromDate, toDate).stream()
+		return actualisationService.listActualisations(municipalityId, errandId, partyId, fromDate, toDate).stream()
 			.map(FinancialAssistanceActualisationService::toActualisation)
 			.toList();
 	}
@@ -439,20 +439,20 @@ public class FinancialAssistanceActualisationService {
 	 * (sequential) Lifecare-global id — a foreign id yields 404 before anything is uploaded.
 	 */
 	public void archiveToActualisation(final String municipalityId, final String namespace, final String partyId, final Integer actualisationId, final MultipartFile file, final ArchiveActualisationRequest request) {
-		final var owned = actualisationsFor(municipalityId, partyId, null, null).stream()
+		final var meta = ofNullable(request).orElseGet(ArchiveActualisationRequest::create);
+		final var owned = actualisationsFor(municipalityId, meta.getErrandId(), partyId, null, null).stream()
 			.anyMatch(actualisation -> actualisationId.equals(actualisation.getId()));
 		if (!owned) {
 			throw Problem.valueOf(NOT_FOUND, ACTUALISATION_NOT_FOUND_MESSAGE.formatted(actualisationId));
 		}
 
-		final var meta = ofNullable(request).orElseGet(ArchiveActualisationRequest::create);
 		final var fileName = ofNullable(file.getOriginalFilename()).filter(StringUtils::hasText).orElse("dokument.pdf");
 		final var title = ofNullable(meta.getTitle()).filter(StringUtils::hasText).orElse(fileName);
 		final var documentType = ofNullable(meta.getDocumentType()).filter(StringUtils::hasText).orElse(DEFAULT_ARCHIVE_DOCUMENT_TYPE);
 		final var documentSenderType = ofNullable(meta.getDocumentSenderType()).filter(StringUtils::hasText).orElse(DEFAULT_ARCHIVE_DOCUMENT_SENDER_TYPE);
 		final var senderName = ofNullable(meta.getSenderName()).filter(StringUtils::hasText).orElse(DEFAULT_ARCHIVE_SENDER_NAME);
 
-		actualisationService.uploadAttachment(municipalityId, actualisationId,
+		actualisationService.uploadAttachment(municipalityId, meta.getErrandId(), actualisationId,
 			new AttachmentUpload(documentType, documentSenderType, title, senderName, fileName, readBytes(file)));
 
 		ofNullable(meta.getErrandId()).filter(StringUtils::hasText)

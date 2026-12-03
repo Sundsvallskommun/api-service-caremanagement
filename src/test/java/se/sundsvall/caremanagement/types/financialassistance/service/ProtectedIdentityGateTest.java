@@ -51,12 +51,12 @@ class ProtectedIdentityGateTest {
 	@Test
 	void notProtectedInEitherSourceIsNotProtected() {
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(false);
 
 		assertThat(check(APPLICANT)).isFalse();
 
 		verify(citizenServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT);
-		verify(lifecareCaseServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT);
+		verify(lifecareCaseServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT);
 	}
 
 	@Test
@@ -64,12 +64,12 @@ class ProtectedIdentityGateTest {
 		// A first-time applicant: Lifecare has no record of them (LifecareCaseService answers false for that), so the
 		// population register alone decides — and it is clear. Must not freeze the errand.
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(false);
 
 		final var events = capturingLogs(() -> check(APPLICANT));
 
 		assertThat(events).isEmpty();
-		verify(lifecareCaseServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT);
+		verify(lifecareCaseServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT);
 	}
 
 	@Test
@@ -91,7 +91,7 @@ class ProtectedIdentityGateTest {
 	@Test
 	void protectedInLifecareIsProtected() {
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(true);
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(true);
 
 		assertThat(check(APPLICANT)).isTrue();
 	}
@@ -116,7 +116,7 @@ class ProtectedIdentityGateTest {
 	@Test
 	void lifecareFailureIsTreatedAsProtected() {
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenThrow(Problem.valueOf(BAD_GATEWAY, "FamilyCare down"));
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenThrow(Problem.valueOf(BAD_GATEWAY, "FamilyCare down"));
 
 		assertThat(check(APPLICANT)).isTrue();
 	}
@@ -124,7 +124,7 @@ class ProtectedIdentityGateTest {
 	@Test
 	void lifecareFailureThatIsNotAProblemIsTreatedAsProtected() {
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenThrow(new IllegalStateException("circuit open"));
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenThrow(new IllegalStateException("circuit open"));
 
 		assertThat(check(APPLICANT)).isTrue();
 	}
@@ -155,11 +155,11 @@ class ProtectedIdentityGateTest {
 	@Test
 	void oneProtectedPartyAmongSeveralIsProtected() {
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(false);
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, CO_APPLICANT)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, CO_APPLICANT)).thenReturn(false);
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, CO_APPLICANT)).thenReturn(false);
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, CHILD)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, CHILD)).thenReturn(true);
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, CHILD)).thenReturn(true);
 
 		assertThat(check(APPLICANT, CO_APPLICANT, CHILD)).isTrue();
 	}
@@ -167,40 +167,40 @@ class ProtectedIdentityGateTest {
 	@Test
 	void everyPartyOfSeveralIsReadWhenNoneIsProtected() {
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(false);
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, CO_APPLICANT)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, CO_APPLICANT)).thenReturn(false);
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, CO_APPLICANT)).thenReturn(false);
 
 		assertThat(check(APPLICANT, CO_APPLICANT)).isFalse();
 
 		verify(citizenServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, CO_APPLICANT);
-		verify(lifecareCaseServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, CO_APPLICANT);
+		verify(lifecareCaseServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, CO_APPLICANT);
 	}
 
 	@Test
 	void stopsAtTheFirstProtectedParty() {
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(true);
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(true);
 
 		assertThat(check(APPLICANT, CO_APPLICANT)).isTrue();
 
 		// The outcome is settled by the applicant; nobody else's identity is read for it.
 		final InOrder order = inOrder(citizenServiceMock, lifecareCaseServiceMock);
 		order.verify(citizenServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT);
-		order.verify(lifecareCaseServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT);
+		order.verify(lifecareCaseServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT);
 		verify(citizenServiceMock, never()).hasProtectedIdentity(MUNICIPALITY_ID, CO_APPLICANT);
-		verify(lifecareCaseServiceMock, never()).hasProtectedIdentity(MUNICIPALITY_ID, CO_APPLICANT);
+		verify(lifecareCaseServiceMock, never()).hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, CO_APPLICANT);
 	}
 
 	@Test
 	void aRepeatedPartyIsReadOnce() {
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(false);
 
 		assertThat(check(APPLICANT, APPLICANT)).isFalse();
 
 		verify(citizenServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT);
-		verify(lifecareCaseServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT);
+		verify(lifecareCaseServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT);
 	}
 
 	@Test
@@ -226,7 +226,7 @@ class ProtectedIdentityGateTest {
 	@Test
 	void aFailedLifecareLookupIsLoggedOnceAndNamesTheSource() {
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT))
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT))
 			.thenThrow(Problem.valueOf(BAD_GATEWAY, "Error fetching person in Lifecare FamilyCare: " + APPLICANT));
 
 		final var events = capturingLogs(() -> check(APPLICANT));
@@ -250,7 +250,7 @@ class ProtectedIdentityGateTest {
 	@Test
 	void aClearedPartyIsNotLoggedAtAll() {
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(false);
 
 		final var events = capturingLogs(() -> check(APPLICANT));
 

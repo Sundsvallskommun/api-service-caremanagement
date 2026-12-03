@@ -34,7 +34,7 @@ public class RenewalPrefillService {
 
 	public RenewalPrefill prefill(final String municipalityId, final String partyId) {
 		try {
-			return toPrefill(lifecareCaseService.latestRoster(municipalityId, partyId, LocalDate.now(ZoneId.systemDefault())));
+			return toPrefill(lifecareCaseService.latestRoster(municipalityId, null, partyId, LocalDate.now(ZoneId.systemDefault())));
 		} catch (final ThrowableProblem e) {
 			return empty();
 		}

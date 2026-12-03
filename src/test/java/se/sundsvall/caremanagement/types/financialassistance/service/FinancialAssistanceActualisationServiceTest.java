@@ -48,6 +48,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
@@ -113,7 +114,7 @@ class FinancialAssistanceActualisationServiceTest {
 
 	@Test
 	void createActualisationResolvesPartyDelegatesAndMaps() {
-		when(actualisationServiceMock.createActualisation(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 1), false)).thenReturn(new ActualisationResult(5012, "anna01ker", null));
+		when(actualisationServiceMock.createActualisation(MUNICIPALITY_ID, null, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 1), false)).thenReturn(new ActualisationResult(5012, "anna01ker", null));
 
 		final var request = ActualisationRequest.create()
 			.withApplicant(APPLICANT_PARTY_ID)
@@ -122,7 +123,7 @@ class FinancialAssistanceActualisationServiceTest {
 		final var response = service.createActualisation(MUNICIPALITY_ID, NAMESPACE, request);
 
 		assertThat(response.getActualisationId()).isEqualTo(5012);
-		verify(actualisationServiceMock).createActualisation(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 1), false);
+		verify(actualisationServiceMock).createActualisation(MUNICIPALITY_ID, null, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 1), false);
 		// No errandId on the request → nothing recorded on an errand and no assignment.
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
 		verify(errandServiceMock, never()).updateErrand(any(), any(), any(), any());
@@ -131,7 +132,7 @@ class FinancialAssistanceActualisationServiceTest {
 	@Test
 	void createActualisationForNyansokanUsesTheNewApplicationType() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrand().withApplicationType("NEW")));
-		when(actualisationServiceMock.createActualisation(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), true)).thenReturn(new ActualisationResult(5012, null, null));
+		when(actualisationServiceMock.createActualisation(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), true)).thenReturn(new ActualisationResult(5012, null, null));
 
 		final var request = ActualisationRequest.create()
 			.withApplicant(APPLICANT_PARTY_ID)
@@ -141,13 +142,13 @@ class FinancialAssistanceActualisationServiceTest {
 		final var response = service.createActualisation(MUNICIPALITY_ID, NAMESPACE, request);
 
 		assertThat(response.getActualisationId()).isEqualTo(5012);
-		verify(actualisationServiceMock).createActualisation(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), true);
+		verify(actualisationServiceMock).createActualisation(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), true);
 	}
 
 	@Test
 	void createActualisationWithErrandIdRecordsActualisationDecisionAndAssignsCaseworker() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrand()));
-		when(actualisationServiceMock.createActualisation(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), false)).thenReturn(new ActualisationResult(5012, "anna01ker", null));
+		when(actualisationServiceMock.createActualisation(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), false)).thenReturn(new ActualisationResult(5012, "anna01ker", null));
 
 		final var request = ActualisationRequest.create()
 			.withApplicant(APPLICANT_PARTY_ID)
@@ -158,7 +159,7 @@ class FinancialAssistanceActualisationServiceTest {
 
 		assertThat(response.getActualisationId()).isEqualTo(5012);
 		// Ansökningsdatum = datum för inskickandet (errandets created), inte månadens första dag.
-		verify(actualisationServiceMock).createActualisation(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), false);
+		verify(actualisationServiceMock).createActualisation(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), false);
 
 		final var decisionCaptor = ArgumentCaptor.forClass(Decision.class);
 		verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionCaptor.capture());
@@ -178,7 +179,7 @@ class FinancialAssistanceActualisationServiceTest {
 	void createActualisationKeepsTheLinkedInsatsOnTheErrand() {
 		final var errand = submittedErrand();
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(errand));
-		when(actualisationServiceMock.createActualisation(any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, 7700));
+		when(actualisationServiceMock.createActualisation(any(), any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, 7700));
 
 		service.createActualisation(MUNICIPALITY_ID, NAMESPACE, ActualisationRequest.create()
 			.withApplicant(APPLICANT_PARTY_ID)
@@ -194,7 +195,7 @@ class FinancialAssistanceActualisationServiceTest {
 	void createActualisationWithoutLinkedInsatsKeepsNothing() {
 		final var errand = submittedErrand();
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(errand));
-		when(actualisationServiceMock.createActualisation(any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, null));
+		when(actualisationServiceMock.createActualisation(any(), any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, null));
 
 		service.createActualisation(MUNICIPALITY_ID, NAMESPACE, ActualisationRequest.create()
 			.withApplicant(APPLICANT_PARTY_ID)
@@ -214,7 +215,7 @@ class FinancialAssistanceActualisationServiceTest {
 		final var application = new SourceFile("EB-26060001.pdf", "application/pdf", "application-pdf".getBytes(UTF_8));
 		final var merged = new SourceFile("sammanstallning.pdf", "application/pdf", "combined-pdf".getBytes(UTF_8));
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrand()));
-		when(actualisationServiceMock.createActualisation(any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, null));
+		when(actualisationServiceMock.createActualisation(any(), any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, null));
 		when(attachmentServiceMock.readApplicationArchiveDocuments(ERRAND_ID)).thenReturn(List.of(application, merged));
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withErrandNumber("EB-26060001"));
 
@@ -222,9 +223,9 @@ class FinancialAssistanceActualisationServiceTest {
 			.withApplicant(APPLICANT_PARTY_ID).withApplicationMonth("2026-06").withErrandId(ERRAND_ID));
 
 		// Both documents, under names a caseworker can tell apart among the person's other Lifecare documents.
-		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, 5012,
+		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, ERRAND_ID, 5012,
 			new AttachmentUpload("1", "1", "Ansökan ekonomiskt bistånd EB-26060001", "Draken", "EB-26060001_ansokan.pdf", application.content()));
-		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, 5012,
+		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, ERRAND_ID, 5012,
 			new AttachmentUpload("1", "1", "Bilagor till ansökan EB-26060001", "Draken", "EB-26060001_bilagor.pdf", merged.content()));
 		verify(accessRecorderMock).written(LifecareErrand.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID), "CREATE", "DOCUMENT", "Arkiverade EB-26060001_ansokan.pdf på aktualiseringen i Lifecare", "5012");
 		verify(accessRecorderMock).written(LifecareErrand.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID), "CREATE", "DOCUMENT", "Arkiverade EB-26060001_bilagor.pdf på aktualiseringen i Lifecare", "5012");
@@ -240,13 +241,13 @@ class FinancialAssistanceActualisationServiceTest {
 	@Test
 	void createActualisationWithNoApplicationDocumentsUploadsNothingAndSaysSo() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrand()));
-		when(actualisationServiceMock.createActualisation(any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, null));
+		when(actualisationServiceMock.createActualisation(any(), any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, null));
 		when(attachmentServiceMock.readApplicationArchiveDocuments(ERRAND_ID)).thenReturn(List.of());
 
 		service.createActualisation(MUNICIPALITY_ID, NAMESPACE, ActualisationRequest.create()
 			.withApplicant(APPLICANT_PARTY_ID).withApplicationMonth("2026-06").withErrandId(ERRAND_ID));
 
-		verify(actualisationServiceMock, never()).uploadAttachment(any(), any(), any());
+		verify(actualisationServiceMock, never()).uploadAttachment(any(), any(), any(), any());
 
 		final var decisionCaptor = ArgumentCaptor.forClass(Decision.class);
 		verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionCaptor.capture());
@@ -260,12 +261,12 @@ class FinancialAssistanceActualisationServiceTest {
 	@Test
 	void createActualisationSurvivesAFailedArchiveAndRecordsItOnTheErrand() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrand()));
-		when(actualisationServiceMock.createActualisation(any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, null));
+		when(actualisationServiceMock.createActualisation(any(), any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, null));
 		when(attachmentServiceMock.readApplicationArchiveDocuments(ERRAND_ID))
 			.thenReturn(List.of(new SourceFile("EB-26060001.pdf", "application/pdf", "pdf".getBytes(UTF_8))));
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withErrandNumber("EB-26060001"));
 		doThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare refused the upload"))
-			.when(actualisationServiceMock).uploadAttachment(any(), any(), any());
+			.when(actualisationServiceMock).uploadAttachment(any(), any(), any(), any());
 
 		final var response = service.createActualisation(MUNICIPALITY_ID, NAMESPACE, ActualisationRequest.create()
 			.withApplicant(APPLICANT_PARTY_ID).withApplicationMonth("2026-06").withErrandId(ERRAND_ID));
@@ -285,7 +286,7 @@ class FinancialAssistanceActualisationServiceTest {
 	@Test
 	void createActualisationWithErrandIdButNoResolvedCaseworkerRecordsDecisionWithoutAssigning() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrand()));
-		when(actualisationServiceMock.createActualisation(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), false)).thenReturn(new ActualisationResult(5012, null, null));
+		when(actualisationServiceMock.createActualisation(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), false)).thenReturn(new ActualisationResult(5012, null, null));
 
 		final var request = ActualisationRequest.create()
 			.withApplicant(APPLICANT_PARTY_ID)
@@ -302,7 +303,7 @@ class FinancialAssistanceActualisationServiceTest {
 	@Test
 	void createActualisationWithErrandIdButNoStoredErrandFallsBackToFirstOfApplicationMonth() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.empty());
-		when(actualisationServiceMock.createActualisation(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 1), false)).thenReturn(new ActualisationResult(5012, null, null));
+		when(actualisationServiceMock.createActualisation(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 1), false)).thenReturn(new ActualisationResult(5012, null, null));
 
 		final var request = ActualisationRequest.create()
 			.withApplicant(APPLICANT_PARTY_ID)
@@ -312,13 +313,13 @@ class FinancialAssistanceActualisationServiceTest {
 		service.createActualisation(MUNICIPALITY_ID, NAMESPACE, request);
 
 		// No errand row to read a submission date from — the month's first day is the documented fallback.
-		verify(actualisationServiceMock).createActualisation(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 1), false);
+		verify(actualisationServiceMock).createActualisation(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 1), false);
 	}
 
 	@Test
 	void createActualisationWithErrandIdButNoCreatedStampFallsBackToFirstOfApplicationMonth() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(FinancialAssistanceEntity.create()));
-		when(actualisationServiceMock.createActualisation(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 1), false)).thenReturn(new ActualisationResult(5012, null, null));
+		when(actualisationServiceMock.createActualisation(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 1), false)).thenReturn(new ActualisationResult(5012, null, null));
 
 		final var request = ActualisationRequest.create()
 			.withApplicant(APPLICANT_PARTY_ID)
@@ -327,7 +328,7 @@ class FinancialAssistanceActualisationServiceTest {
 
 		service.createActualisation(MUNICIPALITY_ID, NAMESPACE, request);
 
-		verify(actualisationServiceMock).createActualisation(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 1), false);
+		verify(actualisationServiceMock).createActualisation(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 1), false);
 	}
 
 	// ---- a retry never creates a second actualisation -------------------------------------------------------------
@@ -346,7 +347,7 @@ class FinancialAssistanceActualisationServiceTest {
 	@Test
 	void theMarkerIsCommittedBeforeLifecareIsCalledAndBeforeAnythingIsRecorded() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrand()));
-		when(actualisationServiceMock.createActualisation(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), false)).thenReturn(new ActualisationResult(5012, null, null));
+		when(actualisationServiceMock.createActualisation(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), false)).thenReturn(new ActualisationResult(5012, null, null));
 
 		final var response = service.createActualisation(MUNICIPALITY_ID, NAMESPACE, requestForTheErrand());
 
@@ -355,17 +356,17 @@ class FinancialAssistanceActualisationServiceTest {
 		// (which would only be committed with the intake), and it is written before Lifecare is called.
 		final InOrder order = inOrder(financialAssistanceRepositoryMock, actualisationServiceMock, decisionServiceMock);
 		order.verify(financialAssistanceRepositoryMock).markActualisationRequestedIfAbsent(eq(ERRAND_ID), any(OffsetDateTime.class));
-		order.verify(actualisationServiceMock).createActualisation(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), false);
+		order.verify(actualisationServiceMock).createActualisation(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), false);
 		order.verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), any(Decision.class));
 		verify(financialAssistanceRepositoryMock, never()).save(any());
 		// The first attempt has nothing to look for.
-		verify(actualisationServiceMock, never()).createOrAdoptActualisation(any(), any(), any(), anyBoolean(), any());
+		verify(actualisationServiceMock, never()).createOrAdoptActualisation(any(), any(), any(), any(), anyBoolean(), any());
 	}
 
 	@Test
 	void theRecordIsWrittenInATransactionBegunAfterLifecareAnswered() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrand()));
-		when(actualisationServiceMock.createActualisation(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), false)).thenReturn(new ActualisationResult(5012, "anna01ker", 25));
+		when(actualisationServiceMock.createActualisation(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), false)).thenReturn(new ActualisationResult(5012, "anna01ker", 25));
 
 		service.createActualisation(MUNICIPALITY_ID, NAMESPACE, requestForTheErrand());
 
@@ -374,7 +375,7 @@ class FinancialAssistanceActualisationServiceTest {
 		// application to Lifecare a second time. The record is one transaction of its own, begun after Lifecare answered.
 		final InOrder order = inOrder(financialAssistanceRepositoryMock, actualisationServiceMock, transactionManagerMock, decisionServiceMock, errandServiceMock);
 		order.verify(financialAssistanceRepositoryMock).markActualisationRequestedIfAbsent(eq(ERRAND_ID), any(OffsetDateTime.class));
-		order.verify(actualisationServiceMock).createActualisation(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), false);
+		order.verify(actualisationServiceMock).createActualisation(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JUNE, 17), false);
 		order.verify(transactionManagerMock).getTransaction(any(TransactionDefinition.class));
 		order.verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), any(Decision.class));
 		order.verify(financialAssistanceRepositoryMock).updateLifecareServiceId(ERRAND_ID, 25);
@@ -386,7 +387,7 @@ class FinancialAssistanceActualisationServiceTest {
 	@Test
 	void aFailureAfterLifecareCreatedTheActualisationLeavesTheMarkerBehind() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrand()));
-		when(actualisationServiceMock.createActualisation(any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, null));
+		when(actualisationServiceMock.createActualisation(any(), any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, null));
 		doThrow(new IllegalStateException("the database went away")).when(decisionServiceMock).create(any(), any(), any(), any());
 		final var request = requestForTheErrand();
 
@@ -396,7 +397,7 @@ class FinancialAssistanceActualisationServiceTest {
 		// Committed before the failure, in its own transaction: rolling the record back does not take it along.
 		final InOrder order = inOrder(financialAssistanceRepositoryMock, actualisationServiceMock);
 		order.verify(financialAssistanceRepositoryMock).markActualisationRequestedIfAbsent(eq(ERRAND_ID), any(OffsetDateTime.class));
-		order.verify(actualisationServiceMock).createActualisation(any(), any(), any(), anyBoolean());
+		order.verify(actualisationServiceMock).createActualisation(any(), any(), any(), any(), anyBoolean());
 		verify(financialAssistanceRepositoryMock, never()).save(any());
 	}
 
@@ -429,18 +430,18 @@ class FinancialAssistanceActualisationServiceTest {
 	void aRecordedActualisationWithoutAnIdIsNotAnActualisation() {
 		when(decisionServiceMock.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of(recordedActualisation(null), recordedActualisation(" "), recordedActualisation("not-a-number")));
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrand()));
-		when(actualisationServiceMock.createActualisation(any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, null));
+		when(actualisationServiceMock.createActualisation(any(), any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, null));
 
 		final var response = service.createActualisation(MUNICIPALITY_ID, NAMESPACE, requestForTheErrand());
 
 		assertThat(response.getActualisationId()).isEqualTo(5012);
-		verify(actualisationServiceMock).createActualisation(any(), any(), any(), anyBoolean());
+		verify(actualisationServiceMock).createActualisation(any(), any(), any(), any(), anyBoolean());
 	}
 
 	@Test
 	void aMarkerWithNoRecordedIdLooksForTheEarlierAttemptAndAdoptsWhatItFinds() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrandThatWasAttemptedBefore()));
-		when(actualisationServiceMock.createOrAdoptActualisation(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), eq(LocalDate.of(2026, JUNE, 17)), eq(false), any()))
+		when(actualisationServiceMock.createOrAdoptActualisation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), eq(LocalDate.of(2026, JUNE, 17)), eq(false), any()))
 			.thenReturn(new ActualisationResult(5012, "anna01ker", 7700, true));
 		when(attachmentServiceMock.readApplicationArchiveDocuments(ERRAND_ID)).thenReturn(List.of());
 
@@ -448,7 +449,7 @@ class FinancialAssistanceActualisationServiceTest {
 
 		assertThat(response.getActualisationId()).isEqualTo(5012);
 		// Nothing is created, and the marker stays as the first attempt left it.
-		verify(actualisationServiceMock, never()).createActualisation(any(), any(), any(), anyBoolean());
+		verify(actualisationServiceMock, never()).createActualisation(any(), any(), any(), any(), anyBoolean());
 		verify(accessRecorderMock).read(LifecareErrand.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID), "ACTUALISATION", "Hittade aktualiseringen från ett tidigare försök i Lifecare", "5012");
 		verify(accessRecorderMock, never()).written(any(), any(), any(), any(), any());
 		verify(financialAssistanceRepositoryMock, never()).markActualisationRequestedIfAbsent(any(), any());
@@ -470,25 +471,25 @@ class FinancialAssistanceActualisationServiceTest {
 		// The read saw no marker, but another attempt set it before ours: the conditional update reports 0.
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrand()));
 		when(financialAssistanceRepositoryMock.markActualisationRequestedIfAbsent(eq(ERRAND_ID), any(OffsetDateTime.class))).thenReturn(0);
-		when(actualisationServiceMock.createOrAdoptActualisation(any(), any(), any(), anyBoolean(), any())).thenReturn(new ActualisationResult(5012, null, null, true));
+		when(actualisationServiceMock.createOrAdoptActualisation(any(), any(), any(), any(), anyBoolean(), any())).thenReturn(new ActualisationResult(5012, null, null, true));
 
 		service.createActualisation(MUNICIPALITY_ID, NAMESPACE, requestForTheErrand());
 
-		verify(actualisationServiceMock).createOrAdoptActualisation(any(), any(), any(), anyBoolean(), any());
-		verify(actualisationServiceMock, never()).createActualisation(any(), any(), any(), anyBoolean());
+		verify(actualisationServiceMock).createOrAdoptActualisation(any(), any(), any(), any(), anyBoolean(), any());
+		verify(actualisationServiceMock, never()).createActualisation(any(), any(), any(), any(), anyBoolean());
 	}
 
 	@Test
 	void anActualisationRecordedOnAnotherErrandIsReportedAsClaimed() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrandThatWasAttemptedBefore()));
-		when(actualisationServiceMock.createOrAdoptActualisation(any(), any(), any(), anyBoolean(), any())).thenReturn(new ActualisationResult(5012, null, null, true));
+		when(actualisationServiceMock.createOrAdoptActualisation(any(), any(), any(), any(), anyBoolean(), any())).thenReturn(new ActualisationResult(5012, null, null, true));
 		when(decisionServiceMock.existsOnAnotherErrand("ACTUALISATION", "5011", ERRAND_ID)).thenReturn(true);
 		when(decisionServiceMock.existsOnAnotherErrand("ACTUALISATION", "5012", ERRAND_ID)).thenReturn(false);
 
 		service.createActualisation(MUNICIPALITY_ID, NAMESPACE, requestForTheErrand());
 
 		final ArgumentCaptor<IntPredicate> claimed = ArgumentCaptor.forClass(IntPredicate.class);
-		verify(actualisationServiceMock).createOrAdoptActualisation(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), eq(false), claimed.capture());
+		verify(actualisationServiceMock).createOrAdoptActualisation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), eq(false), claimed.capture());
 		assertThat(claimed.getValue().test(5011)).isTrue();
 		assertThat(claimed.getValue().test(5012)).isFalse();
 	}
@@ -496,24 +497,24 @@ class FinancialAssistanceActualisationServiceTest {
 	@Test
 	void aNyansokanThatWasAttemptedBeforeLooksForTheNyansokanType() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrandThatWasAttemptedBefore().withApplicationType("NEW")));
-		when(actualisationServiceMock.createOrAdoptActualisation(any(), any(), any(), eq(true), any())).thenReturn(new ActualisationResult(5012, null, null, true));
+		when(actualisationServiceMock.createOrAdoptActualisation(any(), any(), any(), any(), eq(true), any())).thenReturn(new ActualisationResult(5012, null, null, true));
 
 		service.createActualisation(MUNICIPALITY_ID, NAMESPACE, requestForTheErrand());
 
-		verify(actualisationServiceMock).createOrAdoptActualisation(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), eq(LocalDate.of(2026, JUNE, 17)), eq(true), any());
+		verify(actualisationServiceMock).createOrAdoptActualisation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), eq(LocalDate.of(2026, JUNE, 17)), eq(true), any());
 	}
 
 	@Test
 	void whenTheEarlierAttemptCannotBeToldApartNothingIsCreatedOrRecorded() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrandThatWasAttemptedBefore()));
-		when(actualisationServiceMock.createOrAdoptActualisation(any(), any(), any(), anyBoolean(), any()))
+		when(actualisationServiceMock.createOrAdoptActualisation(any(), any(), any(), any(), anyBoolean(), any()))
 			.thenThrow(Problem.valueOf(CONFLICT, "Lifecare holds 2 actualisations that an earlier attempt of this step may have created"));
 
 		assertThatThrownBy(() -> service.createActualisation(MUNICIPALITY_ID, NAMESPACE, requestForTheErrand()))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", CONFLICT);
 
-		verify(actualisationServiceMock, never()).createActualisation(any(), any(), any(), anyBoolean());
+		verify(actualisationServiceMock, never()).createActualisation(any(), any(), any(), any(), anyBoolean());
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
 		verifyNoInteractions(attachmentServiceMock, errandServiceMock);
 		verify(financialAssistanceRepositoryMock, never()).updateLifecareServiceId(any(), any());
@@ -522,44 +523,44 @@ class FinancialAssistanceActualisationServiceTest {
 	@Test
 	void whenTheLookupForTheEarlierAttemptFailsNothingIsCreatedOrRecorded() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrandThatWasAttemptedBefore()));
-		when(actualisationServiceMock.createOrAdoptActualisation(any(), any(), any(), anyBoolean(), any()))
+		when(actualisationServiceMock.createOrAdoptActualisation(any(), any(), any(), any(), anyBoolean(), any()))
 			.thenThrow(Problem.valueOf(BAD_GATEWAY, "Error fetching actualisations in Lifecare FamilyCare: 503"));
 
 		assertThatThrownBy(() -> service.createActualisation(MUNICIPALITY_ID, NAMESPACE, requestForTheErrand()))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY);
 
-		verify(actualisationServiceMock, never()).createActualisation(any(), any(), any(), anyBoolean());
+		verify(actualisationServiceMock, never()).createActualisation(any(), any(), any(), any(), anyBoolean());
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
 	}
 
 	@Test
 	void anErrandWithNoStoredApplicationHasNothingToHoldTheMarkerAndCreatesAsBefore() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.empty());
-		when(actualisationServiceMock.createActualisation(any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, null));
+		when(actualisationServiceMock.createActualisation(any(), any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, null));
 
 		service.createActualisation(MUNICIPALITY_ID, NAMESPACE, requestForTheErrand());
 
 		verify(financialAssistanceRepositoryMock, never()).markActualisationRequestedIfAbsent(any(), any());
-		verify(actualisationServiceMock).createActualisation(any(), any(), any(), anyBoolean());
+		verify(actualisationServiceMock).createActualisation(any(), any(), any(), any(), anyBoolean());
 		verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), any(Decision.class));
 	}
 
 	@Test
 	void aCallWithoutAnErrandIsNeitherLookedUpNorMarked() {
-		when(actualisationServiceMock.createActualisation(any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, null));
+		when(actualisationServiceMock.createActualisation(any(), any(), any(), any(), anyBoolean())).thenReturn(new ActualisationResult(5012, null, null));
 
 		service.createActualisation(MUNICIPALITY_ID, NAMESPACE, ActualisationRequest.create().withApplicant(APPLICANT_PARTY_ID).withApplicationMonth("2026-06"));
 
 		verifyNoInteractions(decisionServiceMock, financialAssistanceRepositoryMock);
-		verify(actualisationServiceMock).createActualisation(any(), any(), any(), anyBoolean());
+		verify(actualisationServiceMock).createActualisation(any(), any(), any(), any(), anyBoolean());
 	}
 
 	@Test
 	void listActualisationsResolvesPartyDefaultsPeriodAndMaps() {
 		final var summary = new ActualisationSummary(5012, "Ansökan", "Ekonomiskt bistånd", "2026-06-01", "Nyansökan", "Försörjningsstöd",
 			"Den enskilde", "Anna Andersson", "IFO", "Pågående", 8801, 7700, 9900);
-		when(actualisationServiceMock.listActualisations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of(summary));
+		when(actualisationServiceMock.listActualisations(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT_PARTY_ID), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of(summary));
 
 		final var result = service.listActualisations(MUNICIPALITY_ID, APPLICANT_PARTY_ID, null, null);
 
@@ -581,36 +582,36 @@ class FinancialAssistanceActualisationServiceTest {
 
 		final var fromCaptor = ArgumentCaptor.forClass(LocalDate.class);
 		final var toCaptor = ArgumentCaptor.forClass(LocalDate.class);
-		verify(actualisationServiceMock).listActualisations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), fromCaptor.capture(), toCaptor.capture());
+		verify(actualisationServiceMock).listActualisations(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT_PARTY_ID), fromCaptor.capture(), toCaptor.capture());
 		assertThat(toCaptor.getValue()).isEqualTo(LocalDate.now());
 		assertThat(fromCaptor.getValue()).isEqualTo(toCaptor.getValue().minusMonths(24));
 	}
 
 	@Test
 	void listActualisationsUsesExplicitPeriod() {
-		when(actualisationServiceMock.listActualisations(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, JUNE, 30))).thenReturn(List.of());
+		when(actualisationServiceMock.listActualisations(MUNICIPALITY_ID, null, APPLICANT_PARTY_ID, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, JUNE, 30))).thenReturn(List.of());
 
 		final var result = service.listActualisations(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, JUNE, 30));
 
 		assertThat(result).isEmpty();
-		verify(actualisationServiceMock).listActualisations(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, JUNE, 30));
+		verify(actualisationServiceMock).listActualisations(MUNICIPALITY_ID, null, APPLICANT_PARTY_ID, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, JUNE, 30));
 	}
 
-	private void applicantOwnsActualisation5012() {
-		when(actualisationServiceMock.listActualisations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(LocalDate.class), any(LocalDate.class)))
+	private void applicantOwnsActualisation5012(final String errandId) {
+		when(actualisationServiceMock.listActualisations(eq(MUNICIPALITY_ID), eq(errandId), eq(APPLICANT_PARTY_ID), any(LocalDate.class), any(LocalDate.class)))
 			.thenReturn(List.of(new ActualisationSummary(5012, "Ansökan", "EB", "2026-06-01", "Nyansökan", "Försörjningsstöd", "Den enskilde", "Anna", "IFO", "Pågående", 8801, 7700, 9900)));
 	}
 
 	@Test
 	void archiveToActualisationForwardsFileWithDefaultsWhenNoMetadata() {
-		applicantOwnsActualisation5012();
+		applicantOwnsActualisation5012(null);
 		final var file = new MockMultipartFile("file", "tillaggsansokan.pdf", "application/pdf", new byte[] {
 			1, 2, 3
 		});
 
 		service.archiveToActualisation(MUNICIPALITY_ID, NAMESPACE, APPLICANT_PARTY_ID, 5012, file, null);
 
-		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, 5012, new AttachmentUpload("1", "1", "tillaggsansokan.pdf", "Draken", "tillaggsansokan.pdf", new byte[] {
+		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, null, 5012, new AttachmentUpload("1", "1", "tillaggsansokan.pdf", "Draken", "tillaggsansokan.pdf", new byte[] {
 			1, 2, 3
 		}));
 		// No errandId → nothing recorded on an errand.
@@ -627,11 +628,11 @@ class FinancialAssistanceActualisationServiceTest {
 			.withDocumentType("KOMPLETTERING")
 			.withDocumentSenderType("MYNDIGHET")
 			.withSenderName("Sundsvalls kommun");
-		applicantOwnsActualisation5012();
+		applicantOwnsActualisation5012(null);
 
 		service.archiveToActualisation(MUNICIPALITY_ID, NAMESPACE, APPLICANT_PARTY_ID, 5012, file, request);
 
-		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, 5012, new AttachmentUpload("KOMPLETTERING", "MYNDIGHET", "Tilläggsansökan juni", "Sundsvalls kommun", "tillaggsansokan.pdf", new byte[] {
+		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, null, 5012, new AttachmentUpload("KOMPLETTERING", "MYNDIGHET", "Tilläggsansökan juni", "Sundsvalls kommun", "tillaggsansokan.pdf", new byte[] {
 			9
 		}));
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
@@ -643,11 +644,11 @@ class FinancialAssistanceActualisationServiceTest {
 			7
 		});
 		final var request = ArchiveActualisationRequest.create().withErrandId(ERRAND_ID);
-		applicantOwnsActualisation5012();
+		applicantOwnsActualisation5012(ERRAND_ID);
 
 		service.archiveToActualisation(MUNICIPALITY_ID, NAMESPACE, APPLICANT_PARTY_ID, 5012, file, request);
 
-		verify(actualisationServiceMock).uploadAttachment(eq(MUNICIPALITY_ID), eq(5012),
+		verify(actualisationServiceMock).uploadAttachment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(5012),
 			argThat(attachment -> "tillaggsansokan.pdf".equals(attachment.fileName()) && "1".equals(attachment.documentType()) && "1".equals(attachment.documentSenderType())
 				&& "tillaggsansokan.pdf".equals(attachment.title()) && "Draken".equals(attachment.senderName())));
 
@@ -662,7 +663,7 @@ class FinancialAssistanceActualisationServiceTest {
 
 	@Test
 	void archiveToActualisationWrapsUnreadableFileAs400() throws IOException {
-		applicantOwnsActualisation5012();
+		applicantOwnsActualisation5012(null);
 		final var file = mock(MultipartFile.class);
 		when(file.getOriginalFilename()).thenReturn("tillaggsansokan.pdf");
 		when(file.getBytes()).thenThrow(new IOException("stream closed"));
@@ -672,12 +673,12 @@ class FinancialAssistanceActualisationServiceTest {
 			.hasFieldOrPropertyWithValue("status", BAD_REQUEST)
 			.hasMessage("Bad Request: Could not read the uploaded file: stream closed");
 
-		verify(actualisationServiceMock, never()).uploadAttachment(eq(MUNICIPALITY_ID), any(), any());
+		verify(actualisationServiceMock, never()).uploadAttachment(eq(MUNICIPALITY_ID), any(), any(), any());
 	}
 
 	@Test
 	void archiveToActualisationForeignActualisationYields404() {
-		applicantOwnsActualisation5012();
+		applicantOwnsActualisation5012(null);
 		final var file = new MockMultipartFile("file", "x.pdf", "application/pdf", new byte[] {
 			1
 		});
@@ -687,6 +688,6 @@ class FinancialAssistanceActualisationServiceTest {
 			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
 			.hasMessage("Not Found: No Lifecare actualisation '9999' found for the given applicant");
 
-		verify(actualisationServiceMock, never()).uploadAttachment(eq(MUNICIPALITY_ID), any(), any());
+		verify(actualisationServiceMock, never()).uploadAttachment(eq(MUNICIPALITY_ID), any(), any(), any());
 	}
 }

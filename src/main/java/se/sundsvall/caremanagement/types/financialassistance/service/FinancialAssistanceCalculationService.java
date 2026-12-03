@@ -183,7 +183,7 @@ public class FinancialAssistanceCalculationService {
 		// the normberäkning on — MariaDB 11 refuses that write (1020). Resolved here, commitDraft finds it stored.
 		lifecareServiceIdService.currentOrResolve(municipalityId, namespace, request.getErrandId());
 		final var input = gather(municipalityId, namespace, request);
-		final var previous = previousHousehold(municipalityId, input.applicant(), input.applicationMonth());
+		final var previous = previousHousehold(municipalityId, input.errandId(), input.applicant(), input.applicationMonth());
 		final var refresh = refreshDraftUnlessSavedInLifecare(municipalityId, input, previous);
 		final var rules = ruleWarnings(municipalityId, input, previous, request.getChangeWarnings());
 		final var incomeChanges = incomeChanges(municipalityId, input);
@@ -365,20 +365,21 @@ public class FinancialAssistanceCalculationService {
 	 * {@link #reconcileWithDraft}.
 	 */
 	private DraftRefresh refreshDraft(final String municipalityId, final PrepareInput input, final PreviousHousehold previous) {
-		final var ssbtekIncomeRows = calculationFeeder.incomeRows(input.errandId(), calculationService.incomeLines(municipalityId, input.applicant(), input.applicationMonth(), input.classifiedIncomes(), HouseholdPartyService.childNames(input.errand())));
+		final var ssbtekIncomeRows = calculationFeeder.incomeRows(input.errandId(), calculationService.incomeLines(municipalityId, input.errandId(), input.applicant(), input.applicationMonth(), input.classifiedIncomes(), HouseholdPartyService.childNames(
+			input.errand())));
 		// What the applicant declared — Swish, lön, tjänstepension and the rest SSBTEK never reports — goes into the draft
 		// too, as rows of its own; the regelverk's e-ansökan table places each of them on a normberäkning income type.
-		final var applicationIncomes = calculationService.applicationIncomeLines(municipalityId, input.applicant(), calculationFeeder.applicationIncomes(input.errand()));
+		final var applicationIncomes = calculationService.applicationIncomeLines(municipalityId, input.errandId(), input.applicant(), calculationFeeder.applicationIncomes(input.errand()));
 		final var incomeRows = Stream.concat(ssbtekIncomeRows.stream(), calculationFeeder.applicationIncomeRows(input.errandId(), applicationIncomes.lines()).stream()).toList();
 		final var expenseFeed = calculationFeeder.expenseFeed(municipalityId, input.errandId(), input.errand(),
-			previousExpenseAmounts(municipalityId, input.applicant(), input.applicationMonth()), input.applicantAge());
+			previousExpenseAmounts(municipalityId, input.errandId(), input.applicant(), input.applicationMonth()), input.applicantAge());
 		// NORM-04: norm, familj and gemensamma kostnader come from the previous normberäkning (regelverk återansökan);
 		// the application only fills in what FamilyCare's read model lacks, and the rest is flagged.
-		final var previousFamilyRead = previousFamily(municipalityId, input.applicant(), input.applicationMonth());
+		final var previousFamilyRead = previousFamily(municipalityId, input.errandId(), input.applicant(), input.applicationMonth());
 		final var previousFamily = previousFamilyRead.family();
 		final var personRows = calculationFeeder.personRows(municipalityId, input.namespace(), input.errandId(), input.errand(),
-			previousPersonAmounts(municipalityId, input.applicant(), input.applicationMonth()), previousFamily);
-		final var norm = calculationService.selectNormId(municipalityId, input.applicant(), input.applicationMonth(), previousNormNames(previous.norm()),
+			previousPersonAmounts(municipalityId, input.errandId(), input.applicant(), input.applicationMonth()), previousFamily);
+		final var norm = calculationService.selectNormId(municipalityId, input.errandId(), input.applicant(), input.applicationMonth(), previousNormNames(previous.norm()),
 			normNames(input.errand().getNormType()));
 		final var changes = draftService.refresh(input.errandId(), input.applicationMonthValue(), norm.normId(), input.errand().getNormType(),
 			personRows, incomeRows, expenseFeed.rows());
@@ -390,12 +391,12 @@ public class FinancialAssistanceCalculationService {
 		// which the transfer above has just picked up. The set comes from the transfer's own filter, not a second
 		// reading of the rule, so the warning cannot claim something the draft did not do.
 		final var lateTransferWarnings = lateTransferFeeder.lateTransferWarnings(
-			calculationService.lateTransferredComparisonIncomes(municipalityId, input.applicant(), input.applicationMonth(), input.classifiedIncomes()));
+			calculationService.lateTransferredComparisonIncomes(municipalityId, input.errandId(), input.applicant(), input.applicationMonth(), input.classifiedIncomes()));
 		// An income the rules transfer but no Lifecare income type can take is missing from the rows above. Named here,
 		// from the transfer's own filter, so the draft never silently lacks an income the regelverk says to count.
 		final var untransferableWarnings = Stream.concat(
 			untransferableIncomeFeeder.untransferableIncomeWarnings(
-				calculationService.untransferableIncomes(municipalityId, input.applicant(), input.applicationMonth(), input.classifiedIncomes()),
+				calculationService.untransferableIncomes(municipalityId, input.errandId(), input.applicant(), input.applicationMonth(), input.classifiedIncomes()),
 				HouseholdPartyService.childNames(input.errand())).stream(),
 			untransferableIncomeFeeder.untransferableApplicationIncomeWarnings(applicationIncomes.untransferable()).stream())
 			.toList();
@@ -434,7 +435,7 @@ public class FinancialAssistanceCalculationService {
 		// comparisons against it.
 		final var questionWarnings = applicationRuleFeeder.applicationQuestionWarnings(municipalityId, input.errandId(), input.errand());
 		final var incomeWarnings = applicationRuleFeeder.incomeComparisonWarnings(municipalityId, input.errand(),
-			previousIncomeAmounts(municipalityId, input.applicant(), input.applicationMonth()));
+			previousIncomeAmounts(municipalityId, input.errandId(), input.applicant(), input.applicationMonth()));
 		final var comparisonWarnings = applicationRuleFeeder.previousCalculationWarnings(municipalityId, input.errand(), previous);
 		// Parsed once and handed to both feeders below.
 		final var classifiedIncomes = calculationService.classifiedIncomes(input.classifiedIncomes());
@@ -455,8 +456,8 @@ public class FinancialAssistanceCalculationService {
 	 */
 	private IncomeChanges incomeChanges(final String municipalityId, final PrepareInput input) {
 		try {
-			final var previous = lifecareCaseService.previousCalculationIncomeTypeAmounts(municipalityId, input.applicant(), input.applicationMonth());
-			final var current = calculationService.incomeTypeTotals(municipalityId, input.applicant(), input.applicationMonth(), input.classifiedIncomes());
+			final var previous = lifecareCaseService.previousCalculationIncomeTypeAmounts(municipalityId, input.errandId(), input.applicant(), input.applicationMonth());
+			final var current = calculationService.incomeTypeTotals(municipalityId, input.errandId(), input.applicant(), input.applicationMonth(), input.classifiedIncomes());
 			return new IncomeChanges(incomeChangeFeeder.incomeChangeWarnings(municipalityId, current, previous), false);
 		} catch (final RuntimeException e) {
 			// The exception type only: Lifecare's error detail may echo income data.
@@ -484,7 +485,7 @@ public class FinancialAssistanceCalculationService {
 	 * warnings, stored as {@code PROCESS_RULE}.
 	 */
 	private CalculationResponse completeness(final String municipalityId, final CalculationRequest request, final PrepareInput input, final IncomeChanges incomeChanges) {
-		final var completeness = calculationService.completeness(municipalityId, input.applicant(), input.applicationMonth(), input.classifiedIncomes());
+		final var completeness = calculationService.completeness(municipalityId, input.errandId(), input.applicant(), input.applicationMonth(), input.classifiedIncomes());
 		return CalculationResponse.create()
 			.withUnhandledIncomes(ofNullable(request.getUnhandledIncomes()).orElseGet(List::of))
 			.withChangeWarnings(incomeChanges.warnings())
@@ -574,7 +575,7 @@ public class FinancialAssistanceCalculationService {
 		final var calculationHeader = new CalculationHeader(header.getNormId(), header.getCalculationFromDate(), header.getCalculationToDate(),
 			header.getCalculationDate(), header.getHasCustomHouseholdSize(), header.getHouseholdSize(),
 			lifecareServiceIdService.currentOrResolve(municipalityId, input.namespace(), errandId));
-		return calculationService.commitEffective(municipalityId, input.applicant(), input.applicationMonth(), calculationHeader, incomes, expenses, persons);
+		return calculationService.commitEffective(municipalityId, input.errandId(), input.applicant(), input.applicationMonth(), calculationHeader, incomes, expenses, persons);
 	}
 
 	/**
@@ -592,7 +593,7 @@ public class FinancialAssistanceCalculationService {
 		}
 		try {
 			final var incomeRows = calculationFeeder.incomeRows(input.errandId(),
-				calculationService.incomeLines(municipalityId, input.applicant(), input.applicationMonth(), input.classifiedIncomes(), HouseholdPartyService.childNames(input.errand())));
+				calculationService.incomeLines(municipalityId, input.errandId(), input.applicant(), input.applicationMonth(), input.classifiedIncomes(), HouseholdPartyService.childNames(input.errand())));
 			calculationSyncService.recordSsbtek(input.errandId(), incomeRows);
 			final var from = ofNullable(header.get().getCalculationFromDate()).orElseGet(() -> input.applicationMonth().atDay(1));
 			final var to = ofNullable(header.get().getCalculationToDate()).orElseGet(() -> input.applicationMonth().atEndOfMonth());
@@ -610,9 +611,9 @@ public class FinancialAssistanceCalculationService {
 	}
 
 	/** The previous calculation household, best-effort — a failed Lifecare read degrades to "no previous household". */
-	private PreviousHousehold previousHousehold(final String municipalityId, final String applicant, final YearMonth applicationMonth) {
+	private PreviousHousehold previousHousehold(final String municipalityId, final String errandId, final String applicant, final YearMonth applicationMonth) {
 		try {
-			return lifecareCaseService.previousHousehold(municipalityId, applicant, applicationMonth);
+			return lifecareCaseService.previousHousehold(municipalityId, errandId, applicant, applicationMonth);
 		} catch (final RuntimeException e) {
 			LOG.warn("Could not read the previous calculation household — skipping the household drift check ({})", e.getClass().getSimpleName());
 			return PreviousHousehold.empty();
@@ -623,9 +624,9 @@ public class FinancialAssistanceCalculationService {
 	 * The previous calculation's family, best-effort — a failed Lifecare read leaves the household to the application and
 	 * is reported as failed, so the NORM-04 warnings are not closed on the strength of a read that never happened.
 	 */
-	private PreviousFamilyRead previousFamily(final String municipalityId, final String applicant, final YearMonth applicationMonth) {
+	private PreviousFamilyRead previousFamily(final String municipalityId, final String errandId, final String applicant, final YearMonth applicationMonth) {
 		try {
-			return new PreviousFamilyRead(lifecareCaseService.previousFamily(municipalityId, applicant, applicationMonth), false);
+			return new PreviousFamilyRead(lifecareCaseService.previousFamily(municipalityId, errandId, applicant, applicationMonth), false);
 		} catch (final RuntimeException e) {
 			LOG.warn("Could not read the previous calculation family — the household is taken from the application ({})", e.getClass().getSimpleName());
 			return new PreviousFamilyRead(PreviousFamily.empty(), true);
@@ -664,9 +665,9 @@ public class FinancialAssistanceCalculationService {
 	}
 
 	/** The previous calculation's per-income-type amounts, best-effort — a failed Lifecare read degrades to none. */
-	private Map<String, BigDecimal> previousIncomeAmounts(final String municipalityId, final String applicant, final YearMonth applicationMonth) {
+	private Map<String, BigDecimal> previousIncomeAmounts(final String municipalityId, final String errandId, final String applicant, final YearMonth applicationMonth) {
 		try {
-			return lifecareCaseService.previousCalculationIncomeAmounts(municipalityId, applicant, applicationMonth);
+			return lifecareCaseService.previousCalculationIncomeAmounts(municipalityId, errandId, applicant, applicationMonth);
 		} catch (final RuntimeException e) {
 			LOG.warn("Could not read the previous calculation income amounts — the income comparison is skipped ({})", e.getClass().getSimpleName());
 			return Map.of();
@@ -677,9 +678,9 @@ public class FinancialAssistanceCalculationService {
 	 * The previous calculation's per-member norm amounts, best-effort — a failed Lifecare read leaves the Belopp column
 	 * empty.
 	 */
-	private Map<String, BigDecimal> previousPersonAmounts(final String municipalityId, final String applicant, final YearMonth applicationMonth) {
+	private Map<String, BigDecimal> previousPersonAmounts(final String municipalityId, final String errandId, final String applicant, final YearMonth applicationMonth) {
 		try {
-			return lifecareCaseService.previousPersonAmounts(municipalityId, applicant, applicationMonth);
+			return lifecareCaseService.previousPersonAmounts(municipalityId, errandId, applicant, applicationMonth);
 		} catch (final RuntimeException e) {
 			LOG.warn("Could not read the previous calculation person amounts — the person rows get no amount ({})", e.getClass().getSimpleName());
 			return Map.of();
@@ -687,9 +688,9 @@ public class FinancialAssistanceCalculationService {
 	}
 
 	/** The previous calculation's per-cost-type approved amounts, best-effort — a failed Lifecare read degrades to none. */
-	private Map<String, BigDecimal> previousExpenseAmounts(final String municipalityId, final String applicant, final YearMonth applicationMonth) {
+	private Map<String, BigDecimal> previousExpenseAmounts(final String municipalityId, final String errandId, final String applicant, final YearMonth applicationMonth) {
 		try {
-			return lifecareCaseService.previousExpenseAmounts(municipalityId, applicant, applicationMonth);
+			return lifecareCaseService.previousExpenseAmounts(municipalityId, errandId, applicant, applicationMonth);
 		} catch (final RuntimeException e) {
 			LOG.warn("Could not read the previous calculation expense amounts — expense history treated as missing ({})", e.getClass().getSimpleName());
 			return Map.of();

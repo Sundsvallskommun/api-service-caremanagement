@@ -66,7 +66,7 @@ public class LifecareServiceIdService {
 		try {
 			final var resolved = householdPartyService.household(municipalityId, namespace, errandId).applicantPartyId()
 				.filter(StringUtils::hasText)
-				.flatMap(personId -> actualisationService.findFinancialAssistanceServiceId(municipalityId, personId));
+				.flatMap(personId -> actualisationService.findFinancialAssistanceServiceId(municipalityId, errandId, personId));
 			// A targeted update, not a save of the entity loaded above: the lookup takes seconds, and saving that stale copy
 			// would write a null back over a calculation or beslut linked in the meantime.
 			resolved.ifPresent(serviceId -> financialAssistanceRepository.linkLifecareServiceIfAbsent(errandId, serviceId));

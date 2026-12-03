@@ -244,18 +244,18 @@ class FinancialAssistanceCalculationServiceTest {
 		final var familyWarning = new WarningService.WarningInput(WarningService.TYPE_FAMILY_DIFFERS_FROM_APPLICATION, "not-in-previous:p2", "text");
 		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.of("199001011234"));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(errand));
-		when(calculationServiceMock.completeness(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(true, List.of()));
+		when(calculationServiceMock.completeness(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(true, List.of()));
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withStatus("AWAITING_DECISION"));
 		when(calculationFeederMock.expenseFeed(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any())).thenReturn(new CalculationFeeder.ExpenseFeed(List.of(), List.of()));
-		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month))
+		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month))
 			.thenReturn(new PreviousHousehold(Set.of(APPLICANT_PARTY_ID), true, 1, null, null, "Specnorm 2025"));
-		when(lifecareCaseServiceMock.previousFamily(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month)).thenReturn(family);
+		when(lifecareCaseServiceMock.previousFamily(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenReturn(family);
 		when(calculationFeederMock.personRows(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), eq(errand), any(), eq(family))).thenReturn(personRows);
 		when(calculationFeederMock.familyWarnings(errand, family)).thenReturn(List.of(familyWarning));
 		when(calculationFeederMock.commonHouseholdCostWarnings(family, errand)).thenReturn(List.of());
 		// the previous norm is asked for first, by name without the year; the month no longer offers it
-		when(calculationServiceMock.applicationIncomeLines(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any())).thenReturn(new ApplicationIncomeLines(List.of(), List.of()));
-		when(calculationServiceMock.selectNormId(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), eq(month), eq(List.of("Specnorm")), any()))
+		when(calculationServiceMock.applicationIncomeLines(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any())).thenReturn(new ApplicationIncomeLines(List.of(), List.of()));
+		when(calculationServiceMock.selectNormId(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), eq(month), eq(List.of("Specnorm")), any()))
 			.thenReturn(new CalculationService.NormChoice(1, false));
 
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, CalculationRequest.create()
@@ -282,13 +282,13 @@ class FinancialAssistanceCalculationServiceTest {
 		final var errand = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID).withNormType(List.of("NATIONAL_NORM"));
 		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.of("199001011234"));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(errand));
-		when(calculationServiceMock.completeness(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(true, List.of()));
+		when(calculationServiceMock.completeness(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(true, List.of()));
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withStatus("AWAITING_DECISION"));
 		when(calculationFeederMock.expenseFeed(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any())).thenReturn(new CalculationFeeder.ExpenseFeed(List.of(), List.of()));
-		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month)).thenReturn(PreviousHousehold.empty());
-		when(lifecareCaseServiceMock.previousFamily(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
-		when(calculationServiceMock.applicationIncomeLines(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any())).thenReturn(new ApplicationIncomeLines(List.of(), List.of()));
-		when(calculationServiceMock.selectNormId(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), eq(month), eq(List.of()), any())).thenReturn(new CalculationService.NormChoice(7, false));
+		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenReturn(PreviousHousehold.empty());
+		when(lifecareCaseServiceMock.previousFamily(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
+		when(calculationServiceMock.applicationIncomeLines(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any())).thenReturn(new ApplicationIncomeLines(List.of(), List.of()));
+		when(calculationServiceMock.selectNormId(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), eq(month), eq(List.of()), any())).thenReturn(new CalculationService.NormChoice(7, false));
 
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, CalculationRequest.create()
 			.withApplicant(APPLICANT_PARTY_ID).withApplicationMonth("2026-06").withErrandId(ERRAND_ID).withClassifiedIncomes("[]"));
@@ -315,11 +315,11 @@ class FinancialAssistanceCalculationServiceTest {
 		final var warning = new WarningService.WarningInput(WarningService.TYPE_INCOME_NOT_TRANSFERABLE, "studiemedel|APPLICANT", "text");
 		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.of("199001011234"));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(errand));
-		when(calculationServiceMock.completeness(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(true, List.of()));
+		when(calculationServiceMock.completeness(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(true, List.of()));
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withStatus("AWAITING_DECISION"));
 		when(calculationFeederMock.expenseFeed(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any())).thenReturn(new CalculationFeeder.ExpenseFeed(List.of(), List.of()));
 		noPreviousCalculation(month);
-		when(calculationServiceMock.untransferableIncomes(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(untransferable);
+		when(calculationServiceMock.untransferableIncomes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(untransferable);
 		when(untransferableIncomeFeederMock.untransferableIncomeWarnings(untransferable, Map.of())).thenReturn(List.of(warning));
 
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, CalculationRequest.create()
@@ -345,16 +345,16 @@ class FinancialAssistanceCalculationServiceTest {
 		final var warning = new WarningService.WarningInput(WarningService.TYPE_INCOME_NOT_TRANSFERABLE, "application|rent_share_from_child|applicant", "text");
 		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.of("199001011234"));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(errand));
-		when(calculationServiceMock.completeness(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(true, List.of()));
+		when(calculationServiceMock.completeness(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(true, List.of()));
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withStatus("AWAITING_DECISION"));
 		when(calculationFeederMock.expenseFeed(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any())).thenReturn(new CalculationFeeder.ExpenseFeed(List.of(), List.of()));
-		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month)).thenReturn(PreviousHousehold.empty());
-		when(lifecareCaseServiceMock.previousFamily(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month)).thenReturn(PreviousFamily.empty());
-		when(calculationServiceMock.selectNormId(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), eq(month), eq(List.of()), any())).thenReturn(new CalculationService.NormChoice(7, false));
-		when(calculationServiceMock.incomeLines(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month, "[]", Map.of())).thenReturn(ssbtekLines);
+		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenReturn(PreviousHousehold.empty());
+		when(lifecareCaseServiceMock.previousFamily(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenReturn(PreviousFamily.empty());
+		when(calculationServiceMock.selectNormId(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), eq(month), eq(List.of()), any())).thenReturn(new CalculationService.NormChoice(7, false));
+		when(calculationServiceMock.incomeLines(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[]", Map.of())).thenReturn(ssbtekLines);
 		when(calculationFeederMock.incomeRows(ERRAND_ID, ssbtekLines)).thenReturn(List.of(ssbtekRow));
 		when(calculationFeederMock.applicationIncomes(errand)).thenReturn(declared);
-		when(calculationServiceMock.applicationIncomeLines(MUNICIPALITY_ID, APPLICANT_PARTY_ID, declared)).thenReturn(new ApplicationIncomeLines(applicationLines, List.of(notTaken)));
+		when(calculationServiceMock.applicationIncomeLines(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, declared)).thenReturn(new ApplicationIncomeLines(applicationLines, List.of(notTaken)));
 		when(calculationFeederMock.applicationIncomeRows(ERRAND_ID, applicationLines)).thenReturn(List.of(applicationRow));
 		when(untransferableIncomeFeederMock.untransferableApplicationIncomeWarnings(List.of(notTaken))).thenReturn(List.of(warning));
 
@@ -369,10 +369,10 @@ class FinancialAssistanceCalculationServiceTest {
 
 	/** A first application: no previous normberäkning, so the norm comes from the application. */
 	private void noPreviousCalculation(final YearMonth month) {
-		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month)).thenReturn(PreviousHousehold.empty());
-		when(lifecareCaseServiceMock.previousFamily(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month)).thenReturn(PreviousFamily.empty());
-		when(calculationServiceMock.selectNormId(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), eq(month), eq(List.of()), any())).thenReturn(new CalculationService.NormChoice(7, false));
-		when(calculationServiceMock.applicationIncomeLines(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any())).thenReturn(new ApplicationIncomeLines(List.of(), List.of()));
+		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenReturn(PreviousHousehold.empty());
+		when(lifecareCaseServiceMock.previousFamily(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenReturn(PreviousFamily.empty());
+		when(calculationServiceMock.selectNormId(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), eq(month), eq(List.of()), any())).thenReturn(new CalculationService.NormChoice(7, false));
+		when(calculationServiceMock.applicationIncomeLines(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any())).thenReturn(new ApplicationIncomeLines(List.of(), List.of()));
 	}
 
 	@Test
@@ -381,7 +381,7 @@ class FinancialAssistanceCalculationServiceTest {
 		noPreviousCalculation(month);
 		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.of("199001011234"));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(FinancialAssistanceEntity.create().withErrandId(ERRAND_ID).withNormType(List.of("NATIONAL_NORM"))));
-		when(calculationServiceMock.completeness(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month, "[json]")).thenReturn(new Completeness(false, List.of("Dagersättning")));
+		when(calculationServiceMock.completeness(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[json]")).thenReturn(new Completeness(false, List.of("Dagersättning")));
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withStatus("UNDER_REVIEW"));
 		when(calculationFeederMock.expenseFeed(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any())).thenReturn(new CalculationFeeder.ExpenseFeed(List.of(), List.of()));
 		incomeChange(month, "[json]");
@@ -421,7 +421,7 @@ class FinancialAssistanceCalculationServiceTest {
 		verify(draftServiceMock).refresh(eq(ERRAND_ID), eq("2026-06"), eq(7), eq(List.of("NATIONAL_NORM")), any(), any(), any());
 		verify(warningServiceMock, never()).reconcileRuleWarnings(any(), any(), any(), any(), any(), any());
 		// No draft header in this run, so there is nothing to propose; the incomplete-basis proposal has its own test.
-		verify(calculationServiceMock, never()).commitEffective(any(), any(), any(), any(), any(), any(), any());
+		verify(calculationServiceMock, never()).commitEffective(any(), any(), any(), any(), any(), any(), any(), any());
 		verify(repositoryMock, never()).linkLifecareCalculationIfAbsent(any(), any());
 	}
 
@@ -431,8 +431,8 @@ class FinancialAssistanceCalculationServiceTest {
 		// SSBTEK reports later reaches the saved calculation through the sync; what is missing stays a warning.
 		final var month = YearMonth.of(2026, JUNE);
 		final var errand = completeRunWithDraft(month);
-		when(calculationServiceMock.completeness(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(false, List.of("Swish")));
-		when(calculationServiceMock.commitEffective(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), eq(month), any(), any(), any(), any())).thenReturn(779);
+		when(calculationServiceMock.completeness(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(false, List.of("Swish")));
+		when(calculationServiceMock.commitEffective(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), eq(month), any(), any(), any(), any())).thenReturn(779);
 		when(repositoryMock.linkLifecareCalculationIfAbsent(ERRAND_ID, 779)).thenReturn(1);
 
 		final var response = service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, completeRequest());
@@ -461,9 +461,9 @@ class FinancialAssistanceCalculationServiceTest {
 		final var previous = new PreviousHousehold(Set.of(APPLICANT_PARTY_ID), true, 1, null, null, "Riksnorm 2025");
 		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.of("199001011234"));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(errand));
-		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month)).thenReturn(previous);
+		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenReturn(previous);
 		when(applicationRuleFeederMock.applicationQuestionWarnings(MUNICIPALITY_ID, ERRAND_ID, errand)).thenReturn(List.of(questionWarning));
-		when(calculationServiceMock.completeness(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month, "[json]")).thenReturn(new Completeness(false, List.of("Dagersättning")));
+		when(calculationServiceMock.completeness(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[json]")).thenReturn(new Completeness(false, List.of("Dagersättning")));
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withStatus("UNDER_REVIEW"));
 		incomeChange(month, "[json]");
 		return new SavedCalculationFixture(errand, questionWarning, previous);
@@ -490,14 +490,14 @@ class FinancialAssistanceCalculationServiceTest {
 		// The insats is looked up once, up front, and not again: no proposal is committed.
 		verify(lifecareServiceIdServiceMock).currentOrResolve(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 		// A linked calculation is never proposed again.
-		verify(calculationServiceMock, never()).commitEffective(any(), any(), any(), any(), any(), any(), any());
+		verify(calculationServiceMock, never()).commitEffective(any(), any(), any(), any(), any(), any(), any(), any());
 		verify(repositoryMock, never()).linkLifecareCalculationIfAbsent(any(), any());
 		verify(calculationFeederMock, never()).incomeRows(any(), any());
 		verify(calculationFeederMock, never()).expenseFeed(any(), any(), any(), any(), any());
 		verify(calculationFeederMock, never()).personRows(any(), any(), any(), any(), any(), any());
-		verify(calculationServiceMock, never()).incomeLines(any(), any(), any(), any(), any());
-		verify(calculationServiceMock, never()).selectNormId(any(), any(), any(), any(), any());
-		verify(lifecareCaseServiceMock, never()).previousFamily(any(), any(), any());
+		verify(calculationServiceMock, never()).incomeLines(any(), any(), any(), any(), any(), any());
+		verify(calculationServiceMock, never()).selectNormId(any(), any(), any(), any(), any(), any());
+		verify(lifecareCaseServiceMock, never()).previousFamily(any(), any(), any(), any());
 		// The housing-cost change is frozen with the draft: it concerns the calculation's boendekostnad.
 		verify(calculationFeederMock, never()).housingDeltaWarnings(any(), any(), any());
 	}
@@ -560,8 +560,8 @@ class FinancialAssistanceCalculationServiceTest {
 	private void incomeChange(final YearMonth month, final String classifiedIncomes) {
 		final Optional<Map<String, BigDecimal>> previousAmounts = Optional.of(Map.of("bostadsbidrag", new BigDecimal("1000")));
 		final var totals = List.of(new IncomeTypeTotal("Bostadsbidrag", new BigDecimal("1250"), List.of("Bostadsbidrag")));
-		when(lifecareCaseServiceMock.previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month)).thenReturn(previousAmounts);
-		when(calculationServiceMock.incomeTypeTotals(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month, classifiedIncomes)).thenReturn(totals);
+		when(lifecareCaseServiceMock.previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenReturn(previousAmounts);
+		when(calculationServiceMock.incomeTypeTotals(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, classifiedIncomes)).thenReturn(totals);
 		when(incomeChangeFeederMock.incomeChangeWarnings(MUNICIPALITY_ID, totals, previousAmounts)).thenReturn(List.of(INCOME_CHANGE_TEXT));
 	}
 
@@ -571,7 +571,7 @@ class FinancialAssistanceCalculationServiceTest {
 		// not be auto-closed, and the once-only recommendation must not be written as if nothing had changed.
 		final var month = YearMonth.of(2026, JUNE);
 		completeRun(month);
-		when(lifecareCaseServiceMock.previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
+		when(lifecareCaseServiceMock.previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
 
 		final var response = service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, completeRequest()
 			.withChangeWarnings(List.of("Bostadsbidrag: -23%")));
@@ -588,8 +588,8 @@ class FinancialAssistanceCalculationServiceTest {
 	void prepareWithAFailedPreviousCalculationReadAndAFailedFamilyReadLeavesBothUnverified() {
 		final var month = YearMonth.of(2026, JUNE);
 		completeRun(month);
-		when(lifecareCaseServiceMock.previousFamily(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
-		when(lifecareCaseServiceMock.previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
+		when(lifecareCaseServiceMock.previousFamily(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
+		when(lifecareCaseServiceMock.previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
 
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, completeRequest());
 
@@ -603,7 +603,7 @@ class FinancialAssistanceCalculationServiceTest {
 	void prepareWithACalculationSavedInLifecareAndAFailedPreviousCalculationReadLeavesTheIncomeChangesUnverified() {
 		final var month = YearMonth.of(2026, JUNE);
 		linkedRun(month);
-		when(calculationServiceMock.incomeTypeTotals(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month, "[json]")).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
+		when(calculationServiceMock.incomeTypeTotals(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[json]")).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
 
 		final var response = service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, linkedRequest());
 
@@ -617,7 +617,7 @@ class FinancialAssistanceCalculationServiceTest {
 		// A nyansökan: the feeder is handed the empty previous side and has nothing to compare with.
 		final var month = YearMonth.of(2026, JUNE);
 		completeRun(month);
-		when(lifecareCaseServiceMock.previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month)).thenReturn(Optional.empty());
+		when(lifecareCaseServiceMock.previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenReturn(Optional.empty());
 
 		final var response = service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, completeRequest()
 			.withChangeWarnings(List.of("Bostadsbidrag: -23%")));
@@ -633,8 +633,8 @@ class FinancialAssistanceCalculationServiceTest {
 		final var errand = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID).withNormType(List.of("NATIONAL_NORM")).withLifecareCalculationId(4242);
 		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.of("199001011234"));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(errand));
-		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month)).thenReturn(PreviousHousehold.empty());
-		when(calculationServiceMock.completeness(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month, "[json]")).thenReturn(new Completeness(true, List.of()));
+		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenReturn(PreviousHousehold.empty());
+		when(calculationServiceMock.completeness(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[json]")).thenReturn(new Completeness(true, List.of()));
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withStatus("AWAITING_DECISION"));
 		when(draftServiceMock.header(ERRAND_ID)).thenReturn(Optional.of(FaCalculationDraftEntity.create().withErrandId(ERRAND_ID)));
 		return errand;
@@ -650,7 +650,7 @@ class FinancialAssistanceCalculationServiceTest {
 		linkedRun(month);
 		final var lines = List.of(new FamilyCareIncomeLine(20, "Lön", "APPLICANT", new BigDecimal("12400"), null, null));
 		final var rows = List.of(FaNormIncomeEntity.create().withTypeId(20).withTypeName("Lön").withApplicantProcessAmount(new BigDecimal("12400")));
-		when(calculationServiceMock.incomeLines(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month, "[json]", Map.of())).thenReturn(lines);
+		when(calculationServiceMock.incomeLines(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[json]", Map.of())).thenReturn(lines);
 		when(calculationFeederMock.incomeRows(ERRAND_ID, lines)).thenReturn(rows);
 
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, linkedRequest());
@@ -666,7 +666,7 @@ class FinancialAssistanceCalculationServiceTest {
 	void prepareWithACalculationSavedInLifecareCompletesWhenTheSsbtekSyncFails() {
 		final var month = YearMonth.of(2026, JUNE);
 		final var errand = linkedRun(month);
-		when(calculationServiceMock.incomeLines(any(), any(), any(), any(), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare said no"));
+		when(calculationServiceMock.incomeLines(any(), any(), any(), any(), any(), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare said no"));
 
 		final var response = service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, linkedRequest());
 
@@ -683,7 +683,7 @@ class FinancialAssistanceCalculationServiceTest {
 		noPreviousCalculation(month);
 		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.of("199001011234"));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(FinancialAssistanceEntity.create().withErrandId(ERRAND_ID)));
-		when(calculationServiceMock.completeness(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(true, List.of()));
+		when(calculationServiceMock.completeness(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(true, List.of()));
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withStatus("SUPPLEMENT_REQUESTED"));
 		when(calculationFeederMock.expenseFeed(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any())).thenReturn(new CalculationFeeder.ExpenseFeed(List.of(), List.of()));
 
@@ -723,7 +723,7 @@ class FinancialAssistanceCalculationServiceTest {
 		noPreviousCalculation(month);
 		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.of("199001011234"));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(errand));
-		when(calculationServiceMock.completeness(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(true, List.of()));
+		when(calculationServiceMock.completeness(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(true, List.of()));
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withStatus("SUPPLEMENT_REQUESTED"));
 		when(calculationFeederMock.expenseFeed(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any())).thenReturn(new CalculationFeeder.ExpenseFeed(List.of(), List.of()));
 		return errand;
@@ -751,7 +751,7 @@ class FinancialAssistanceCalculationServiceTest {
 		final var errand = completeRunWithDraft(month);
 		final var allIncomes = List.of(FaNormIncomeEntity.create().withTypeId(20), FaNormIncomeEntity.create().withTypeId(21).withDeleted(true));
 		when(draftServiceMock.allIncomes(ERRAND_ID)).thenReturn(allIncomes);
-		when(calculationServiceMock.commitEffective(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), eq(month), any(), any(), any(), any())).thenReturn(777);
+		when(calculationServiceMock.commitEffective(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), eq(month), any(), any(), any(), any())).thenReturn(777);
 		when(repositoryMock.linkLifecareCalculationIfAbsent(ERRAND_ID, 777)).thenReturn(1);
 
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, completeRequest());
@@ -767,7 +767,7 @@ class FinancialAssistanceCalculationServiceTest {
 		final ArgumentCaptor<List<EffectiveIncome>> incomes = ArgumentCaptor.captor();
 		final ArgumentCaptor<List<EffectiveExpense>> expenses = ArgumentCaptor.captor();
 		final ArgumentCaptor<List<EffectivePerson>> persons = ArgumentCaptor.captor();
-		verify(calculationServiceMock).commitEffective(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), eq(month), header.capture(), incomes.capture(), expenses.capture(), persons.capture());
+		verify(calculationServiceMock).commitEffective(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), eq(month), header.capture(), incomes.capture(), expenses.capture(), persons.capture());
 		assertThat(header.getValue().normId()).isEqualTo(7);
 		assertThat(header.getValue().calculationFromDate()).isEqualTo(LocalDate.of(2026, JUNE, 1));
 		assertThat(header.getValue().calculationToDate()).isEqualTo(LocalDate.of(2026, JUNE, 30));
@@ -788,7 +788,7 @@ class FinancialAssistanceCalculationServiceTest {
 	void prepareLeavesTheProposalToTheNextRunWhenLifecareRefusesIt() {
 		final var month = YearMonth.of(2026, JUNE);
 		final var errand = completeRunWithDraft(month);
-		when(calculationServiceMock.commitEffective(any(), any(), any(), any(), any(), any(), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare said no"));
+		when(calculationServiceMock.commitEffective(any(), any(), any(), any(), any(), any(), any(), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare said no"));
 
 		final var response = service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, completeRequest());
 
@@ -806,7 +806,7 @@ class FinancialAssistanceCalculationServiceTest {
 	void prepareLeavesItsProposalUnlinkedWhenDrakenLinkedOneFirst() {
 		final var month = YearMonth.of(2026, JUNE);
 		final var errand = completeRunWithDraft(month);
-		when(calculationServiceMock.commitEffective(any(), any(), any(), any(), any(), any(), any())).thenReturn(778);
+		when(calculationServiceMock.commitEffective(any(), any(), any(), any(), any(), any(), any(), any())).thenReturn(778);
 		when(repositoryMock.linkLifecareCalculationIfAbsent(ERRAND_ID, 778)).thenReturn(0);
 
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, completeRequest());
@@ -824,7 +824,7 @@ class FinancialAssistanceCalculationServiceTest {
 	void prepareRemovesItsProposalWhenDrakenLinkedOneFirst() {
 		final var month = YearMonth.of(2026, JUNE);
 		final var errand = completeRunWithDraft(month);
-		when(calculationServiceMock.commitEffective(any(), any(), any(), any(), any(), any(), any())).thenReturn(778);
+		when(calculationServiceMock.commitEffective(any(), any(), any(), any(), any(), any(), any(), any())).thenReturn(778);
 		when(repositoryMock.linkLifecareCalculationIfAbsent(ERRAND_ID, 778)).thenReturn(0);
 		when(surplusRemoverMock.remove(778)).thenReturn(true);
 
@@ -845,7 +845,7 @@ class FinancialAssistanceCalculationServiceTest {
 
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, completeRequest());
 
-		verify(calculationServiceMock, never()).commitEffective(any(), any(), any(), any(), any(), any(), any());
+		verify(calculationServiceMock, never()).commitEffective(any(), any(), any(), any(), any(), any(), any(), any());
 		verify(repositoryMock, never()).linkLifecareCalculationIfAbsent(any(), any());
 	}
 
@@ -855,7 +855,7 @@ class FinancialAssistanceCalculationServiceTest {
 		noPreviousCalculation(month);
 		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.of("199001011234"));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(FinancialAssistanceEntity.create().withErrandId(ERRAND_ID)));
-		when(calculationServiceMock.completeness(MUNICIPALITY_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(true, List.of()));
+		when(calculationServiceMock.completeness(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(true, List.of()));
 		// a recommendation already exists, and the errand is already in the target status
 		when(decisionServiceMock.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.thenReturn(List.of(Decision.create().withDecisionType("RECOMMENDATION")));

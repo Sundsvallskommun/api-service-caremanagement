@@ -458,7 +458,7 @@ class LifecareRecordServiceTest {
 		final var pdf = "%PDF-1.7".getBytes();
 		givenClientList();
 		givenFcDocuments(fcDocument("fc-1", "Fil", "2026-09-23T00:00:00"), fcDocument("fc-2", "Annat", "2026-09-23T00:00:00"));
-		when(caseHistoryService.documentContent(MUNICIPALITY_ID, "fc-1")).thenReturn(pdf);
+		when(caseHistoryService.documentContent(MUNICIPALITY_ID, ERRAND_ID, "fc-1")).thenReturn(pdf);
 
 		assertThat(service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 4)).isEqualTo(pdf);
 		verify(recorder).read(ERRAND, "DOCUMENT", "Hämtade ett dokument som PDF ur Lifecare", "4");
@@ -514,7 +514,7 @@ class LifecareRecordServiceTest {
 
 		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 8), NOT_FOUND, LifecareRecordService.NO_PDF);
 		verify(client, never()).printDocument(anyInt());
-		verify(caseHistoryService).listDocuments(eq(MUNICIPALITY_ID), any(), eq(LocalDate.of(2026, Month.SEPTEMBER, 23)), eq(LocalDate.of(2026, Month.SEPTEMBER, 23)));
+		verify(caseHistoryService).listDocuments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), eq(LocalDate.of(2026, Month.SEPTEMBER, 23)), eq(LocalDate.of(2026, Month.SEPTEMBER, 23)));
 	}
 
 	@Test
@@ -531,7 +531,7 @@ class LifecareRecordServiceTest {
 		givenFcDocuments(fcDocument("fc-1", "Fil", "2026-09-22T00:00:00"));
 
 		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 4), NOT_FOUND, LifecareRecordService.NO_PDF);
-		verify(caseHistoryService, never()).documentContent(anyString(), anyString());
+		verify(caseHistoryService, never()).documentContent(anyString(), any(), anyString());
 		verifyNoInteractions(recorder);
 	}
 
@@ -541,7 +541,7 @@ class LifecareRecordServiceTest {
 		givenFcDocuments(fcDocument("fc-1", "Fil", "2026-09-23T00:00:00"), fcDocument("fc-2", "Fil", "2026-09-23T08:00:00"));
 
 		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 4), CONFLICT, LifecareRecordService.AMBIGUOUS_PDF);
-		verify(caseHistoryService, never()).documentContent(anyString(), anyString());
+		verify(caseHistoryService, never()).documentContent(anyString(), any(), anyString());
 		verifyNoInteractions(recorder);
 	}
 
@@ -559,7 +559,7 @@ class LifecareRecordServiceTest {
 
 	private void givenFcDocuments(final DocumentView... documents) {
 		final var day = LocalDate.of(2026, Month.SEPTEMBER, 23);
-		when(caseHistoryService.listDocuments(MUNICIPALITY_ID, PARTY_ID, day, day)).thenReturn(List.of(documents));
+		when(caseHistoryService.listDocuments(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, day, day)).thenReturn(List.of(documents));
 	}
 
 	private static DocumentView fcDocument(final String id, final String title, final String date) {

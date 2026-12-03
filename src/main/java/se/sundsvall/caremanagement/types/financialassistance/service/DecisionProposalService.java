@@ -121,7 +121,7 @@ public class DecisionProposalService {
 		final var basis = proposalBasisService.basis(municipalityId, namespace, errandId);
 		final var draft = basis.draft();
 		final var previousDecisionRead = basis.household().applicantPartyId()
-			.flatMap(applicant -> basis.applicationMonth().map(month -> previousDecision(municipalityId, applicant, month, basis.lifecareServiceId())))
+			.flatMap(applicant -> basis.applicationMonth().map(month -> previousDecision(municipalityId, errandId, applicant, month, basis.lifecareServiceId())))
 			.orElseGet(() -> LifecareRead.succeeded(Optional.<DecisionView>empty()));
 		final var previousDecision = previousDecisionRead.value();
 		// Once the normberäkning is saved in Lifecare, the caseworker's approvals are there and the draft is frozen.
@@ -134,7 +134,7 @@ public class DecisionProposalService {
 		final var coApplicantReason = reasonSource.map(DecisionView::reasonCoApplicant).filter(text -> hasText(text));
 
 		final var recoveryClaimsRead = basis.household().applicantPartyId()
-			.flatMap(applicant -> basis.applicationMonth().map(month -> recoveryClaims(municipalityId, applicant, month)))
+			.flatMap(applicant -> basis.applicationMonth().map(month -> recoveryClaims(municipalityId, errandId, applicant, month)))
 			.orElseGet(() -> LifecareRead.succeeded(List.<DecisionView>of()));
 
 		final var warnings = warnings(errandId, previousDecisionRead, recoveryClaimsRead,
@@ -255,9 +255,9 @@ public class DecisionProposalService {
 	 * read: a failed read
 	 * shows no new claim rather than failing the proposal, and is reported as failed so the claims already shown stay.
 	 */
-	private LifecareRead<List<DecisionView>> recoveryClaims(final String municipalityId, final String applicant, final YearMonth applicationMonth) {
+	private LifecareRead<List<DecisionView>> recoveryClaims(final String municipalityId, final String errandId, final String applicant, final YearMonth applicationMonth) {
 		try {
-			return LifecareRead.succeeded(lifecareCaseHistoryService.listDecisions(municipalityId, applicant, applicationMonth.minusMonths(properties.recoveryClaimLookbackMonths()).atDay(1),
+			return LifecareRead.succeeded(lifecareCaseHistoryService.listDecisions(municipalityId, errandId, applicant, applicationMonth.minusMonths(properties.recoveryClaimLookbackMonths()).atDay(1),
 				applicationMonth.atEndOfMonth())
 				.stream()
 				.filter(ProposalMapper::isRecoveryClaim)
@@ -274,10 +274,10 @@ public class DecisionProposalService {
 	 * covers a period (see {@link LifecareDecisionFilter#isPreviousDecisionCandidate}). Best-effort: a failed read
 	 * degrades to "no previous decision" and is reported as failed.
 	 */
-	private LifecareRead<Optional<DecisionView>> previousDecision(final String municipalityId, final String applicant, final YearMonth applicationMonth,
+	private LifecareRead<Optional<DecisionView>> previousDecision(final String municipalityId, final String errandId, final String applicant, final YearMonth applicationMonth,
 		final Optional<Integer> errandServiceId) {
 		try {
-			return LifecareRead.succeeded(lifecareCaseHistoryService.listDecisions(municipalityId, applicant, applicationMonth.minusMonths(PREVIOUS_DECISION_LOOKBACK_MONTHS).atDay(1), applicationMonth.atEndOfMonth())
+			return LifecareRead.succeeded(lifecareCaseHistoryService.listDecisions(municipalityId, errandId, applicant, applicationMonth.minusMonths(PREVIOUS_DECISION_LOOKBACK_MONTHS).atDay(1), applicationMonth.atEndOfMonth())
 				.stream()
 				.filter(decision -> lifecareDecisionFilter.isPreviousDecisionCandidate(decision, errandServiceId))
 				.findFirst());

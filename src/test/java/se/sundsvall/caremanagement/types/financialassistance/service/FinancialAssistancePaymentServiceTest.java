@@ -100,7 +100,7 @@ class FinancialAssistancePaymentServiceTest {
 	void linkedPaymentsAreEffectuatedWhenLifecareReportsEveryOnePaid() {
 		linkedErrand(LocalDate.of(2026, SEPTEMBER, 21), "101", "102");
 		// The window runs from the month before the application month to a month past today, for a payment dated ahead.
-		when(paymentStatusServiceMock.paidPaymentDates(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, MAY, 1), LocalDate.of(2026, OCTOBER, 23)))
+		when(paymentStatusServiceMock.paidPaymentDates(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, MAY, 1), LocalDate.of(2026, OCTOBER, 23)))
 			.thenReturn(Map.of("101", "2026-09-22", "102", "2026-09-23", "999", "2026-09-24"));
 
 		final var response = service.checkPaymentStatus(MUNICIPALITY_ID, NAMESPACE, errandRequest());
@@ -117,7 +117,7 @@ class FinancialAssistancePaymentServiceTest {
 	@Test
 	void linkedPaymentsAreNotEffectuatedByAnotherPaymentLifecareHasPaid() {
 		linkedErrand(LocalDate.of(2026, SEPTEMBER, 21), "101", "102");
-		when(paymentStatusServiceMock.paidPaymentDates(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(Map.of("101", "2026-09-22", "555", "2026-09-22"));
+		when(paymentStatusServiceMock.paidPaymentDates(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(Map.of("101", "2026-09-22", "555", "2026-09-22"));
 
 		final var response = service.checkPaymentStatus(MUNICIPALITY_ID, NAMESPACE, errandRequest());
 
@@ -132,7 +132,7 @@ class FinancialAssistancePaymentServiceTest {
 	void linkedPaymentsAreOverdueTheDayAfterTheThirdWorkingDayAfterTheDecision() {
 		// Decided Thursday 2026-09-17: Friday, Monday, Tuesday - the deadline is Tuesday 2026-09-22, overdue on the 23rd.
 		linkedErrand(LocalDate.of(2026, SEPTEMBER, 17), "101");
-		when(paymentStatusServiceMock.paidPaymentDates(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(Map.of());
+		when(paymentStatusServiceMock.paidPaymentDates(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(Map.of());
 
 		final var response = service.checkPaymentStatus(MUNICIPALITY_ID, NAMESPACE, errandRequest());
 
@@ -145,7 +145,7 @@ class FinancialAssistancePaymentServiceTest {
 	void linkedPaymentsAreNotOverdueOnTheDeadlineItself() {
 		// Decided Friday 2026-09-18: Monday, Tuesday, Wednesday - the deadline is today, the 23rd, so not overdue yet.
 		linkedErrand(LocalDate.of(2026, SEPTEMBER, 18), "101");
-		when(paymentStatusServiceMock.paidPaymentDates(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(Map.of());
+		when(paymentStatusServiceMock.paidPaymentDates(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(Map.of());
 
 		final var response = service.checkPaymentStatus(MUNICIPALITY_ID, NAMESPACE, errandRequest());
 
@@ -159,7 +159,7 @@ class FinancialAssistancePaymentServiceTest {
 			.thenReturn(Optional.of(FinancialAssistanceEntity.create().withErrandId(ERRAND_ID).withLifecarePaymentIds(List.of("101"))));
 		when(decisionServiceMock.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of(
 			Decision.create().withDecisionType("PAYMENT").withCreated(OffsetDateTime.parse("2026-09-16T23:30:00Z")))); // the 17th in Sweden
-		when(paymentStatusServiceMock.paidPaymentDates(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(Map.of());
+		when(paymentStatusServiceMock.paidPaymentDates(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(Map.of());
 
 		final var response = service.checkPaymentStatus(MUNICIPALITY_ID, NAMESPACE, errandRequest());
 
@@ -172,7 +172,7 @@ class FinancialAssistancePaymentServiceTest {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID))
 			.thenReturn(Optional.of(FinancialAssistanceEntity.create().withErrandId(ERRAND_ID).withLifecarePaymentIds(List.of("101"))));
 		when(decisionServiceMock.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of(Decision.create().withDecisionType("PAYMENT")));
-		when(paymentStatusServiceMock.paidPaymentDates(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(Map.of());
+		when(paymentStatusServiceMock.paidPaymentDates(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(Map.of());
 
 		final var response = service.checkPaymentStatus(MUNICIPALITY_ID, NAMESPACE, errandRequest());
 
@@ -183,14 +183,14 @@ class FinancialAssistancePaymentServiceTest {
 	@Test
 	void linkedPaymentsArePaidOnlyWhenEveryLinkedIdIsReportedPaid() {
 		linkedErrand(LocalDate.of(2026, SEPTEMBER, 21), "101", "102", "103");
-		when(paymentStatusServiceMock.paidPaymentDates(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(Map.of("102", "2026-09-22"));
+		when(paymentStatusServiceMock.paidPaymentDates(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(Map.of("102", "2026-09-22"));
 
 		final var response = service.checkPaymentStatus(MUNICIPALITY_ID, NAMESPACE, errandRequest());
 
 		assertThat(response.getEffectuated()).isFalse();
 		assertThat(response.getDetail()).isEqualTo("2 av 3 kopplade utbetalningar är inte utbetalda i Lifecare ännu");
 		// The linked ids are the whole truth: no insats lookup, no search for other payments, nothing re-linked.
-		verify(paymentStatusServiceMock, never()).registeredPayments(any(), any(), any(), any());
+		verify(paymentStatusServiceMock, never()).registeredPayments(any(), any(), any(), any(), any());
 		verifyNoInteractions(lifecareServiceIdServiceMock);
 		verify(financialAssistanceRepositoryMock, never()).save(any());
 	}
@@ -198,7 +198,7 @@ class FinancialAssistancePaymentServiceTest {
 	@Test
 	void linkedPaymentsPropagateALifecareIntegratorFailureInsteadOfAnswering() {
 		linkedErrand(LocalDate.of(2026, SEPTEMBER, 17), "101");
-		when(paymentStatusServiceMock.paidPaymentDates(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Error fetching payments in Lifecare FamilyCare"));
+		when(paymentStatusServiceMock.paidPaymentDates(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Error fetching payments in Lifecare FamilyCare"));
 		final var request = errandRequest();
 
 		// A failed read is not "not paid yet": the call fails, so the process retries instead of counting towards overdue.
@@ -224,7 +224,7 @@ class FinancialAssistancePaymentServiceTest {
 	@Test
 	void paymentsOnTheErrandsInsatsAreFoundInLifecareAndLinkedOncePaid() {
 		unlinkedErrand(LocalDate.of(2026, SEPTEMBER, 21));
-		when(paymentStatusServiceMock.registeredPayments(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, MAY, 1), LocalDate.of(2026, OCTOBER, 23))).thenReturn(List.of(
+		when(paymentStatusServiceMock.registeredPayments(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, MAY, 1), LocalDate.of(2026, OCTOBER, 23))).thenReturn(List.of(
 			new LifecarePayment("101", 7700, "2026-06", "2026-06-25"),
 			new LifecarePayment("102", 7700, "2026-06, 2026-07", "2026-06-26"),
 			new LifecarePayment("200", 9999, "2026-06", "2026-06-25"), // another insats
@@ -250,10 +250,10 @@ class FinancialAssistancePaymentServiceTest {
 	void aPaymentLinkedWhileTheInsatsWasReadMustBePaidToo() {
 		// The caseworker registered payment 555 while this check read Lifecare: the errand is paid only when it is too.
 		unlinkedErrand(LocalDate.of(2026, SEPTEMBER, 21));
-		when(paymentStatusServiceMock.registeredPayments(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(List.of(
+		when(paymentStatusServiceMock.registeredPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(List.of(
 			new LifecarePayment("101", 7700, "2026-06", "2026-06-25")));
 		when(financialAssistanceRepositoryMock.findLinkedPaymentIdsForUpdate(ERRAND_ID)).thenReturn(List.of("101", "555"));
-		when(paymentStatusServiceMock.paidPaymentDates(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(Map.of("101", "2026-06-25"));
+		when(paymentStatusServiceMock.paidPaymentDates(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(Map.of("101", "2026-06-25"));
 
 		final var response = service.checkPaymentStatus(MUNICIPALITY_ID, NAMESPACE, errandRequest());
 
@@ -264,7 +264,7 @@ class FinancialAssistancePaymentServiceTest {
 	@Test
 	void paymentsOnTheInsatsWithoutAPayDateAreNotEffectuatedAndNotLinked() {
 		unlinkedErrand(LocalDate.of(2026, SEPTEMBER, 21));
-		when(paymentStatusServiceMock.registeredPayments(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(List.of(
+		when(paymentStatusServiceMock.registeredPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(List.of(
 			new LifecarePayment("101", 7700, "2026-06", "2026-06-25"),
 			new LifecarePayment("102", 7700, "2026-06", null)));
 
@@ -279,7 +279,7 @@ class FinancialAssistancePaymentServiceTest {
 	@Test
 	void aBifallWhosePaymentCareMHasNotSeenYetWaitsForTheDeadlineInsteadOfEscalatingAtOnce() {
 		unlinkedErrand(LocalDate.of(2026, SEPTEMBER, 21));
-		when(paymentStatusServiceMock.registeredPayments(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(List.of());
+		when(paymentStatusServiceMock.registeredPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(List.of());
 
 		final var response = service.checkPaymentStatus(MUNICIPALITY_ID, NAMESPACE, errandRequest());
 
@@ -293,7 +293,7 @@ class FinancialAssistancePaymentServiceTest {
 	@Test
 	void onlyAnotherErrandsPaymentOnTheInsatsIsNeverTakenAndIsOverdueAfterTheDeadline() {
 		unlinkedErrand(LocalDate.of(2026, SEPTEMBER, 17));
-		when(paymentStatusServiceMock.registeredPayments(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(paymentStatusServiceMock.registeredPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(List.of(new LifecarePayment("400", 7700, "2026-06", "2026-06-25")));
 		when(financialAssistanceRepositoryMock.findLifecarePaymentIdsLinkedElsewhere(Set.of("400"), ERRAND_ID)).thenReturn(List.of("400"));
 
@@ -309,7 +309,7 @@ class FinancialAssistancePaymentServiceTest {
 	@Test
 	void paymentsOnTheInsatsWithoutAConcernedMonthAreNotTheErrands() {
 		unlinkedErrand(LocalDate.of(2026, SEPTEMBER, 21));
-		when(paymentStatusServiceMock.registeredPayments(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(List.of(
+		when(paymentStatusServiceMock.registeredPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(List.of(
 			new LifecarePayment("101", 7700, null, "2026-06-25"),
 			new LifecarePayment("102", 7700, " ", "2026-06-25"),
 			new LifecarePayment("103", null, "2026-06", "2026-06-25")));
@@ -325,7 +325,7 @@ class FinancialAssistancePaymentServiceTest {
 	void paymentsOnTheInsatsAreReadUpToTheEndOfAnApplicationMonthLaterThanTheWindow() {
 		unlinkedErrand(LocalDate.of(2026, SEPTEMBER, 21));
 		final var request = errandRequest().withApplicationMonth("2026-12");
-		when(paymentStatusServiceMock.registeredPayments(MUNICIPALITY_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, NOVEMBER, 1), LocalDate.of(2026, DECEMBER, 31)))
+		when(paymentStatusServiceMock.registeredPayments(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, LocalDate.of(2026, NOVEMBER, 1), LocalDate.of(2026, DECEMBER, 31)))
 			.thenReturn(List.of(new LifecarePayment("101", 7700, "2026-12", "2026-11-25")));
 		when(financialAssistanceRepositoryMock.findLifecarePaymentIdsLinkedElsewhere(Set.of("101"), ERRAND_ID)).thenReturn(List.of());
 
@@ -338,7 +338,7 @@ class FinancialAssistancePaymentServiceTest {
 	@Test
 	void paymentsOnTheInsatsPropagateALifecareIntegratorFailureAndLinkNothing() {
 		final var entity = unlinkedErrand(LocalDate.of(2026, SEPTEMBER, 17));
-		when(paymentStatusServiceMock.registeredPayments(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Error fetching payments in Lifecare FamilyCare"));
+		when(paymentStatusServiceMock.registeredPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Error fetching payments in Lifecare FamilyCare"));
 		final var request = errandRequest();
 
 		assertThatThrownBy(() -> service.checkPaymentStatus(MUNICIPALITY_ID, NAMESPACE, request))
@@ -387,7 +387,7 @@ class FinancialAssistancePaymentServiceTest {
 
 	@Test
 	void checkPaymentStatusWithoutErrandReadsPersonAndMonth() {
-		when(paymentStatusServiceMock.read(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).thenReturn(new PaymentStatus(true, "2026-05-27"));
+		when(paymentStatusServiceMock.read(MUNICIPALITY_ID, null, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).thenReturn(new PaymentStatus(true, "2026-05-27"));
 
 		final var request = PaymentStatusRequest.create().withApplicant(APPLICANT_PARTY_ID).withApplicationMonth("2026-06");
 
@@ -400,7 +400,7 @@ class FinancialAssistancePaymentServiceTest {
 
 	@Test
 	void checkPaymentStatusWithoutErrandNotEffectuated() {
-		when(paymentStatusServiceMock.read(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).thenReturn(new PaymentStatus(false, null));
+		when(paymentStatusServiceMock.read(MUNICIPALITY_ID, null, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).thenReturn(new PaymentStatus(false, null));
 
 		final var request = PaymentStatusRequest.create().withApplicant(APPLICANT_PARTY_ID).withApplicationMonth("2026-06");
 
@@ -412,7 +412,7 @@ class FinancialAssistancePaymentServiceTest {
 
 	@Test
 	void checkPaymentStatusWithoutErrandHasNoDeadline() {
-		when(paymentStatusServiceMock.read(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).thenReturn(new PaymentStatus(false, null));
+		when(paymentStatusServiceMock.read(MUNICIPALITY_ID, null, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).thenReturn(new PaymentStatus(false, null));
 
 		final var response = service.checkPaymentStatus(MUNICIPALITY_ID, NAMESPACE,
 			PaymentStatusRequest.create().withApplicant(APPLICANT_PARTY_ID).withApplicationMonth("2026-06"));

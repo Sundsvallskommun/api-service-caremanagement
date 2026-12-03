@@ -4,6 +4,7 @@ Every change to the service, newest date first. One short line per change.
 
 ## 2026-12-03
 
+- Send the errand id as X-Reference on lifecare-integrator's FamilyCare calls made for an errand.
 - Take lifecare-integrator's access log spec and send careM as the user on Lifecare calls made without a caller.
 - Record that the process's Lifecare steps move to pw-drakel as a todo item, and drop the open question about it.
 - Log each SSBTEK read on the errand with the person and the period, refuse a read that cannot be logged, and correct the financial aid texts.

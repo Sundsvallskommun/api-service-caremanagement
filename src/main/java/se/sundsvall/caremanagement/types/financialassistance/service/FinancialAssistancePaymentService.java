@@ -112,7 +112,7 @@ public class FinancialAssistancePaymentService {
 		final var applicationMonth = YearMonth.parse(request.getApplicationMonth());
 		if (!hasText(request.getErrandId())) {
 			final var applicant = request.getApplicant();
-			final PaymentStatus status = paymentStatusService.read(municipalityId, applicant, applicationMonth);
+			final PaymentStatus status = paymentStatusService.read(municipalityId, null, applicant, applicationMonth);
 			return PaymentStatusResponse.create()
 				.withEffectuated(status.effectuated())
 				.withPaymentDate(status.paymentDate());
@@ -151,7 +151,7 @@ public class FinancialAssistancePaymentService {
 
 		final var monthKey = applicationMonth.toString();
 		final var applicant = request.getApplicant();
-		final var onTheInsats = paymentStatusService.registeredPayments(municipalityId, applicant, applicationMonth.minusMonths(1).atDay(1),
+		final var onTheInsats = paymentStatusService.registeredPayments(municipalityId, errandId, applicant, applicationMonth.minusMonths(1).atDay(1),
 			latest(applicationMonth.atEndOfMonth(), today.plusMonths(WINDOW_MONTHS_AHEAD))).stream()
 			.filter(payment -> serviceId.equals(payment.serviceId()))
 			.filter(payment -> hasText(payment.concernedMonth()) && payment.concernedMonth().contains(monthKey))
@@ -208,7 +208,7 @@ public class FinancialAssistancePaymentService {
 		final var overdue = today.isAfter(deadline);
 
 		final var applicant = request.getApplicant();
-		final var paid = paymentStatusService.paidPaymentDates(municipalityId, applicant, applicationMonth.minusMonths(1).atDay(1),
+		final var paid = paymentStatusService.paidPaymentDates(municipalityId, request.getErrandId(), applicant, applicationMonth.minusMonths(1).atDay(1),
 			latest(applicationMonth.atEndOfMonth(), today.plusMonths(WINDOW_MONTHS_AHEAD)));
 		accessRecorder.read(LifecareErrand.create(municipalityId, namespace, request.getErrandId()), TARGET_PAYMENTS, READ_PAYMENTS);
 		final var unpaid = linked.stream()

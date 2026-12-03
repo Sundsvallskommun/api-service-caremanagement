@@ -57,7 +57,7 @@ class LifecareServiceIdServiceTest {
 		final var entity = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID);
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity));
 		when(householdPartyServiceMock.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(household(APPLICANT));
-		when(actualisationServiceMock.findFinancialAssistanceServiceId(MUNICIPALITY_ID, APPLICANT)).thenReturn(Optional.of(7700));
+		when(actualisationServiceMock.findFinancialAssistanceServiceId(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(Optional.of(7700));
 
 		assertThat(service.currentOrResolve(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(7700);
 		// A targeted update, never a save of the entity loaded before the seconds-long lookup.
@@ -69,7 +69,7 @@ class LifecareServiceIdServiceTest {
 	void noOpenInsatsStoresNothing() {
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(FinancialAssistanceEntity.create()));
 		when(householdPartyServiceMock.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(household(APPLICANT));
-		when(actualisationServiceMock.findFinancialAssistanceServiceId(MUNICIPALITY_ID, APPLICANT)).thenReturn(Optional.empty());
+		when(actualisationServiceMock.findFinancialAssistanceServiceId(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(Optional.empty());
 
 		assertThat(service.currentOrResolve(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isNull();
 		verify(repositoryMock, never()).save(any());
@@ -88,7 +88,7 @@ class LifecareServiceIdServiceTest {
 	void failedLookupAnswersNullSoTheErrandStillOpens() {
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(FinancialAssistanceEntity.create()));
 		when(householdPartyServiceMock.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(household(APPLICANT));
-		when(actualisationServiceMock.findFinancialAssistanceServiceId(MUNICIPALITY_ID, APPLICANT)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
+		when(actualisationServiceMock.findFinancialAssistanceServiceId(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
 
 		assertThat(service.currentOrResolve(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isNull();
 		verify(repositoryMock, never()).save(any());

@@ -98,7 +98,7 @@ class ActualisationSnapshotIsolationTest {
 
 	@Test
 	void theFirstAttemptStoresTheInsatsOnTheRowItMarked() {
-		when(actualisationService.createActualisation(eq(MUNICIPALITY_ID), eq(APPLICANT), any(LocalDate.class), eq(false)))
+		when(actualisationService.createActualisation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT), any(LocalDate.class), eq(false)))
 			.thenReturn(new ActualisationResult(173, "kal18rex", 25));
 
 		final var response = service.createActualisation(MUNICIPALITY_ID, NAMESPACE, ActualisationRequest.create()
@@ -111,7 +111,7 @@ class ActualisationSnapshotIsolationTest {
 			assertThat(stored.getLifecareServiceId()).isEqualTo(25);
 			assertThat(stored.getActualisationRequestedAt()).isNotNull();
 		});
-		verify(actualisationService, never()).createOrAdoptActualisation(any(), any(), any(), anyBoolean(), any());
+		verify(actualisationService, never()).createOrAdoptActualisation(any(), any(), any(), any(), anyBoolean(), any());
 		verify(decisionService).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), any());
 	}
 }

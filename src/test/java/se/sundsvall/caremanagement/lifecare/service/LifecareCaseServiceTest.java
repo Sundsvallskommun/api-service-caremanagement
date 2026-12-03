@@ -41,6 +41,7 @@ import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 class LifecareCaseServiceTest {
 
 	private static final String MUNICIPALITY_ID = "2281";
+	private static final String ERRAND_ID = "b82bd8ac-1507-4d9a-958d-369261eecc15";
 
 	private static final LocalDate REFERENCE = LocalDate.of(2026, JUNE, 15);
 
@@ -57,12 +58,12 @@ class LifecareCaseServiceTest {
 	}
 
 	private void noActualisations() {
-		when(integrationMock.getActualisations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getActualisations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedAktualiseringDTO());
 	}
 
 	private void noCalculations() {
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO());
 	}
 
@@ -74,12 +75,12 @@ class LifecareCaseServiceTest {
 			.addDecisionPersonDTOsItem(new PersonBasedDecisionPersonDTO().personId(CO_APPLICANT_PARTY_ID).isCoApplicant(true));
 
 		noActualisations();
-		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedDecisionDTO().addResultItem(decision));
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().addResultItem(new PersonBasedCalculationDTO()));
 
-		final var summary = service().summarize(MUNICIPALITY_ID, APPLICANT_PARTY_ID, REFERENCE);
+		final var summary = service().summarize(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE);
 
 		assertThat(summary.hasFootprint()).isTrue();
 		assertThat(summary.decisionMonths()).containsExactlyInAnyOrder(YearMonth.of(2026, MAY), YearMonth.of(2026, JUNE));
@@ -90,14 +91,14 @@ class LifecareCaseServiceTest {
 
 	@Test
 	void footprintFromActualisationOnly() {
-		when(integrationMock.getActualisations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getActualisations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedAktualiseringDTO()
 				.addResultItem(new PersonBasedAktualiseringDTO().status("Aktuell")));
-		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedDecisionDTO());
 		noCalculations();
 
-		final var summary = service().summarize(MUNICIPALITY_ID, APPLICANT_PARTY_ID, REFERENCE);
+		final var summary = service().summarize(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE);
 
 		assertThat(summary.hasFootprint()).isTrue();
 		assertThat(summary.hasOpenCase()).isTrue();
@@ -108,26 +109,26 @@ class LifecareCaseServiceTest {
 
 	@Test
 	void openCaseStatusMatchIsCaseAndWhitespaceInsensitive() {
-		when(integrationMock.getActualisations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getActualisations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedAktualiseringDTO()
 				.addResultItem(new PersonBasedAktualiseringDTO().status("  aKtUeLl ")));
-		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedDecisionDTO());
 		noCalculations();
 
-		assertThat(service().summarize(MUNICIPALITY_ID, APPLICANT_PARTY_ID, REFERENCE).hasOpenCase()).isTrue();
+		assertThat(service().summarize(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE).hasOpenCase()).isTrue();
 	}
 
 	@Test
 	void aStatusOutsideTheOpenVocabularyIsNotAnOpenCase() {
-		when(integrationMock.getActualisations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getActualisations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedAktualiseringDTO()
 				.addResultItem(new PersonBasedAktualiseringDTO().status("Avslutad")));
-		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedDecisionDTO());
 		noCalculations();
 
-		final var summary = service().summarize(MUNICIPALITY_ID, APPLICANT_PARTY_ID, REFERENCE);
+		final var summary = service().summarize(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE);
 
 		assertThat(summary.hasFootprint()).isTrue();
 		assertThat(summary.hasOpenCase()).isFalse();
@@ -136,14 +137,14 @@ class LifecareCaseServiceTest {
 	@Test
 	void anActualisationWithoutAReadableStatusLeavesTheOpenCaseUnknown() {
 		// FamilyCare's status vocabulary is not fully confirmed — an unreadable status must report "unknown", not "closed".
-		when(integrationMock.getActualisations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getActualisations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedAktualiseringDTO()
 				.addResultItem(new PersonBasedAktualiseringDTO().status(" ")));
-		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedDecisionDTO());
 		noCalculations();
 
-		final var summary = service().summarize(MUNICIPALITY_ID, APPLICANT_PARTY_ID, REFERENCE);
+		final var summary = service().summarize(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE);
 
 		assertThat(summary.hasFootprint()).isTrue();
 		assertThat(summary.hasOpenCase()).isNull();
@@ -151,27 +152,27 @@ class LifecareCaseServiceTest {
 
 	@Test
 	void blankConfiguredStatusesAreIgnored() {
-		when(integrationMock.getActualisations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getActualisations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedAktualiseringDTO()
 				.addResultItem(new PersonBasedAktualiseringDTO().status("Aktuell")));
-		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedDecisionDTO());
 		noCalculations();
 
 		final var service = new LifecareCaseService(integrationMock, 13, List.of(" ", "Aktuell"));
 
-		assertThat(service.summarize(MUNICIPALITY_ID, APPLICANT_PARTY_ID, REFERENCE).hasOpenCase()).isTrue();
+		assertThat(service.summarize(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE).hasOpenCase()).isTrue();
 	}
 
 	@Test
 	void footprintFromCalculationOnly() {
 		noActualisations();
-		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedDecisionDTO());
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().addResultItem(new PersonBasedCalculationDTO()));
 
-		final var summary = service().summarize(MUNICIPALITY_ID, APPLICANT_PARTY_ID, REFERENCE);
+		final var summary = service().summarize(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE);
 
 		assertThat(summary.hasFootprint()).isTrue();
 		assertThat(summary.hasCalculation()).isTrue();
@@ -180,11 +181,11 @@ class LifecareCaseServiceTest {
 	@Test
 	void noFootprintYieldsEmptySummary() {
 		noActualisations();
-		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedDecisionDTO());
 		noCalculations();
 
-		final var summary = service().summarize(MUNICIPALITY_ID, APPLICANT_PARTY_ID, REFERENCE);
+		final var summary = service().summarize(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE);
 
 		assertThat(summary.hasFootprint()).isFalse();
 		assertThat(summary.decisionMonths()).isEmpty();
@@ -195,11 +196,11 @@ class LifecareCaseServiceTest {
 
 	@Test
 	void nullCompositesAreToleratedAsEmpty() {
-		when(integrationMock.getActualisations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
-		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
+		when(integrationMock.getActualisations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
+		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
 
-		final var summary = service().summarize(MUNICIPALITY_ID, APPLICANT_PARTY_ID, REFERENCE);
+		final var summary = service().summarize(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE);
 
 		assertThat(summary.hasFootprint()).isFalse();
 		assertThat(summary.decisionMonths()).isEmpty();
@@ -208,12 +209,12 @@ class LifecareCaseServiceTest {
 	@Test
 	void decisionMonthsFromSingleDateAndCoApplicantScalar() {
 		noActualisations();
-		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedDecisionDTO()
 				.addResultItem(new PersonBasedDecisionDTO().toDate("2026-06-30").coApplicant("Bo Berg")));
 		noCalculations();
 
-		final var summary = service().summarize(MUNICIPALITY_ID, APPLICANT_PARTY_ID, REFERENCE);
+		final var summary = service().summarize(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE);
 
 		assertThat(summary.decisionMonths()).containsExactly(YearMonth.of(2026, JUNE));
 		assertThat(summary.hasCoApplicant()).isTrue();
@@ -224,11 +225,11 @@ class LifecareCaseServiceTest {
 		final var older = new PersonBasedDecisionDTO().toDate("2026-03-31").coApplicant("Karl Karlsson");
 		final var newer = new PersonBasedDecisionDTO().toDate("2026-05-31"); // no co-applicant
 		noActualisations();
-		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedDecisionDTO().result(List.of(older, newer)));
 		noCalculations();
 
-		final var summary = service().summarize(MUNICIPALITY_ID, APPLICANT_PARTY_ID, REFERENCE);
+		final var summary = service().summarize(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE);
 
 		assertThat(summary.latestDecisionPeriod()).isEqualTo(YearMonth.of(2026, MAY));
 		assertThat(summary.hasCoApplicant()).isFalse(); // newest decision has none
@@ -245,12 +246,12 @@ class LifecareCaseServiceTest {
 		final var decision = new PersonBasedDecisionDTO().toDate("2026-06-30")
 			.addDecisionPersonDTOsItem(new PersonBasedDecisionPersonDTO().personId(CO_APPLICANT_PARTY_ID).isCoApplicant(true));
 
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().result(List.of(olderCalc, newerCalc)));
-		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedDecisionDTO().addResultItem(decision));
 
-		final var roster = service().latestRoster(MUNICIPALITY_ID, APPLICANT_PARTY_ID, REFERENCE);
+		final var roster = service().latestRoster(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE);
 
 		assertThat(roster.applicant()).isEqualTo(APPLICANT_PARTY_ID);
 		assertThat(roster.coApplicant()).isEqualTo(CO_APPLICANT_PARTY_ID);
@@ -264,13 +265,13 @@ class LifecareCaseServiceTest {
 			.addCalculationPersonDTOsItem(new PersonBasedCalculationPersonDTO().personId(APPLICANT_PARTY_ID).name("Anna"))
 			.addCalculationPersonDTOsItem(new PersonBasedCalculationPersonDTO().personId(null).name("Kid"));
 
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().addResultItem(calc));
-		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedDecisionDTO()
 				.addResultItem(new PersonBasedDecisionDTO().toDate("2026-06-30").coApplicant("Bo Berg")));
 
-		final var roster = service().latestRoster(MUNICIPALITY_ID, APPLICANT_PARTY_ID, REFERENCE);
+		final var roster = service().latestRoster(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE);
 
 		assertThat(roster.members()).containsExactly(
 			new LifecareRoster.Member(APPLICANT_PARTY_ID, "Anna"),
@@ -281,12 +282,12 @@ class LifecareCaseServiceTest {
 
 	@Test
 	void latestRosterEmptyWhenNoCalculationsOrDecisions() {
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO());
-		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedDecisionDTO());
 
-		final var roster = service().latestRoster(MUNICIPALITY_ID, APPLICANT_PARTY_ID, REFERENCE);
+		final var roster = service().latestRoster(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE);
 
 		assertThat(roster.applicant()).isEqualTo(APPLICANT_PARTY_ID);
 		assertThat(roster.coApplicant()).isNull();
@@ -295,10 +296,10 @@ class LifecareCaseServiceTest {
 
 	@Test
 	void latestRosterToleratesNullComposites() {
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
-		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
+		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
 
-		final var roster = service().latestRoster(MUNICIPALITY_ID, APPLICANT_PARTY_ID, REFERENCE);
+		final var roster = service().latestRoster(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE);
 
 		assertThat(roster.members()).isEmpty();
 		assertThat(roster.coApplicant()).isNull();
@@ -314,19 +315,19 @@ class LifecareCaseServiceTest {
 			.addCalculationIncomesDTOsItem(new CommonCalculationIncomeDTO().type("Bostadsbidrag")); // duplicate collapses
 		final var thisMonth = new PersonBasedCalculationDTO().toDate("2026-06-30")
 			.addCalculationIncomesDTOsItem(new CommonCalculationIncomeDTO().type("Bostadsbidrag"));
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().result(List.of(older, previous, thisMonth)));
 
-		final var types = service().previousCalculationIncomeTypes(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
+		final var types = service().previousCalculationIncomeTypes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
 
 		assertThat(types).containsExactlyInAnyOrder("Bostadsbidrag", "Dagersättning");
 	}
 
 	@Test
 	void previousCalculationIncomeTypesEmptyWhenNoPriorCalc() {
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
 
-		assertThat(service().previousCalculationIncomeTypes(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).isEmpty();
+		assertThat(service().previousCalculationIncomeTypes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).isEmpty();
 	}
 
 	@Test
@@ -336,10 +337,10 @@ class LifecareCaseServiceTest {
 			.addCalculationPersonDTOsItem(new PersonBasedCalculationPersonDTO().personId(APPLICANT_PARTY_ID).name("NILSSON KARIN"))
 			.addCalculationPersonDTOsItem(new PersonBasedCalculationPersonDTO().personId(CHILD_PARTY_ID).name("NILSSON OLLE")
 				.deviationFromDate("2026-05-01T00:00:00").deviationToDate("2026-05-15"));
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().result(List.of(previous)));
 
-		final var family = service().previousFamily(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
+		final var family = service().previousFamily(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
 
 		assertThat(family.complete()).isTrue();
 		assertThat(family.commonHouseholdCost()).isEqualByComparingTo("1234");
@@ -355,10 +356,10 @@ class LifecareCaseServiceTest {
 		final var previous = new PersonBasedCalculationDTO().toDate("2026-05-31")
 			.addCalculationPersonDTOsItem(new PersonBasedCalculationPersonDTO().personId(APPLICANT_PARTY_ID).name("NILSSON KARIN"))
 			.addCalculationPersonDTOsItem(new PersonBasedCalculationPersonDTO().personId(null).name("NILSSON OLLE"));
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().result(List.of(previous)));
 
-		final var family = service().previousFamily(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
+		final var family = service().previousFamily(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
 
 		assertThat(family.complete()).isFalse();
 		assertThat(family.members()).containsExactly(
@@ -370,10 +371,10 @@ class LifecareCaseServiceTest {
 	void previousFamilyLeavesAnUnreadableDeviationDateUnset() {
 		final var previous = new PersonBasedCalculationDTO().toDate("2026-05-31")
 			.addCalculationPersonDTOsItem(new PersonBasedCalculationPersonDTO().personId(APPLICANT_PARTY_ID).deviationFromDate("not a date"));
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().result(List.of(previous)));
 
-		final var family = service().previousFamily(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
+		final var family = service().previousFamily(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
 
 		assertThat(family.commonHouseholdCost()).isNull();
 		assertThat(family.members()).extracting(PreviousFamily.Member::partyId).containsExactly(APPLICANT_PARTY_ID);
@@ -382,10 +383,10 @@ class LifecareCaseServiceTest {
 
 	@Test
 	void previousFamilyIsEmptyWithoutAPreviousCalculation() {
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().result(List.of()));
 
-		final var family = service().previousFamily(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
+		final var family = service().previousFamily(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
 
 		assertThat(family.isEmpty()).isTrue();
 		assertThat(family).isEqualTo(PreviousFamily.empty());
@@ -406,10 +407,10 @@ class LifecareCaseServiceTest {
 			.addCalculationExpensesDTOsItem(new CommonCalculationExpenseDTO().type(null).approvedAmount(50.0)) // no type -> not housing
 			.norm("Riksnorm 2026");
 		final var current = new PersonBasedCalculationDTO().toDate("2026-06-30"); // not strictly before June -> excluded
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().result(List.of(older, previous, current)));
 
-		final var household = service().previousHousehold(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
+		final var household = service().previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
 
 		assertThat(household.partyIds()).containsExactlyInAnyOrder(APPLICANT_PARTY_ID, CHILD_PARTY_ID);
 		assertThat(household.partyIdsComplete()).isTrue();
@@ -424,10 +425,10 @@ class LifecareCaseServiceTest {
 		final var previous = new PersonBasedCalculationDTO().toDate("2026-05-31")
 			.addCalculationPersonDTOsItem(new PersonBasedCalculationPersonDTO().personId(APPLICANT_PARTY_ID))
 			.addCalculationPersonDTOsItem(new PersonBasedCalculationPersonDTO().personId(null));
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().result(List.of(previous)));
 
-		final var household = service().previousHousehold(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
+		final var household = service().previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
 
 		assertThat(household.partyIds()).containsExactly(APPLICANT_PARTY_ID);
 		assertThat(household.partyIdsComplete()).isFalse();
@@ -444,10 +445,10 @@ class LifecareCaseServiceTest {
 			.addCalculationPersonDTOsItem(new PersonBasedCalculationPersonDTO().personId(CHILD_PARTY_ID).amount(2100.0))
 			.addCalculationPersonDTOsItem(new PersonBasedCalculationPersonDTO().personId(CO_APPLICANT_PARTY_ID)) // no amount -> skipped
 			.addCalculationPersonDTOsItem(new PersonBasedCalculationPersonDTO().personId(null).amount(50.0)); // no party id -> skipped
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().result(List.of(older, previous)));
 
-		final var amounts = service().previousPersonAmounts(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
+		final var amounts = service().previousPersonAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
 
 		assertThat(amounts).containsOnly(
 			entry(APPLICANT_PARTY_ID, BigDecimal.valueOf(1431.0)),
@@ -456,16 +457,16 @@ class LifecareCaseServiceTest {
 
 	@Test
 	void previousPersonAmountsEmptyWhenNoPriorCalculation() {
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
 
-		assertThat(service().previousPersonAmounts(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).isEmpty();
+		assertThat(service().previousPersonAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).isEmpty();
 	}
 
 	@Test
 	void previousHouseholdEmptyWhenNoPriorCalculation() {
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
 
-		final var household = service().previousHousehold(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
+		final var household = service().previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
 
 		assertThat(household.partyIds()).isEmpty();
 		assertThat(household.memberCount()).isZero();
@@ -486,10 +487,10 @@ class LifecareCaseServiceTest {
 			.addCalculationIncomesDTOsItem(new CommonCalculationIncomeDTO().type("Barnbidrag/Flerbarnstillägg").amountApplicant(1250.0)) // unmapped
 			.addCalculationIncomesDTOsItem(new CommonCalculationIncomeDTO().type("Barnpension").amountApplicant(2000.0)); // never a pension insurance
 		final var current = new PersonBasedCalculationDTO().toDate("2026-06-30"); // not strictly before June
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().result(List.of(older, previous, current)));
 
-		final var amounts = service().previousCalculationIncomeAmounts(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
+		final var amounts = service().previousCalculationIncomeAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
 
 		assertThat(amounts).containsOnlyKeys("SALARY", "OCCUPATIONAL_PENSION_INSURANCE", "CHILD_SUPPORT");
 		assertThat(amounts.get("SALARY")).isEqualByComparingTo("15500");
@@ -499,9 +500,9 @@ class LifecareCaseServiceTest {
 
 	@Test
 	void previousCalculationIncomeAmountsEmptyWhenNoPriorCalculation() {
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
 
-		assertThat(service().previousCalculationIncomeAmounts(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).isEmpty();
+		assertThat(service().previousCalculationIncomeAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).isEmpty();
 	}
 
 	@Test
@@ -511,10 +512,10 @@ class LifecareCaseServiceTest {
 			.addCalculationIncomesDTOsItem(new CommonCalculationIncomeDTO().type(" bostadsbidrag ").amountApplicant(100.0)) // same type -> merged
 			.addCalculationIncomesDTOsItem(new CommonCalculationIncomeDTO().type("Barnbidrag/Flerbarnstillägg").amountCoApplicant(1250.0)) // applicant side null -> 0
 			.addCalculationIncomesDTOsItem(new CommonCalculationIncomeDTO().type(" ").amountApplicant(77.0)); // no type -> skipped
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().result(List.of(previous)));
 
-		final var amounts = service().previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
+		final var amounts = service().previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
 
 		assertThat(amounts).hasValueSatisfying(map -> {
 			assertThat(map).containsOnlyKeys("bostadsbidrag", "barnbidrag/flerbarnstillägg");
@@ -525,55 +526,55 @@ class LifecareCaseServiceTest {
 
 	@Test
 	void previousCalculationIncomeTypeAmountsIsAnEmptyMapForAPreviousCalculationWithoutIncomes() {
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().result(List.of(new PersonBasedCalculationDTO().toDate("2026-05-31"))));
 
-		assertThat(service().previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).hasValue(Map.of());
+		assertThat(service().previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).hasValue(Map.of());
 	}
 
 	@Test
 	void previousCalculationIncomeTypeAmountsIsEmptyWhenThereIsNoPreviousCalculation() {
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(APPLICANT_PARTY_ID), any(), any()))
+		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().result(List.of(new PersonBasedCalculationDTO().toDate("2026-06-30"))));
 
-		assertThat(service().previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).isEmpty();
+		assertThat(service().previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).isEmpty();
 	}
 
 	@Test
 	void protectedIdentityFromAddressProtection() {
-		when(integrationMock.getPerson(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(new PersonBasedPersonDTO().addressProtection(true));
+		when(integrationMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID)).thenReturn(new PersonBasedPersonDTO().addressProtection(true));
 
-		assertThat(service().hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).isTrue();
+		assertThat(service().hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID)).isTrue();
 	}
 
 	@Test
 	void protectedIdentityFromProtectedRegistration() {
-		when(integrationMock.getPerson(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(new PersonBasedPersonDTO().protectedRegistration(true));
+		when(integrationMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID)).thenReturn(new PersonBasedPersonDTO().protectedRegistration(true));
 
-		assertThat(service().hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).isTrue();
+		assertThat(service().hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID)).isTrue();
 	}
 
 	@Test
 	void notProtectedWhenFlagsUnsetOrAbsent() {
-		when(integrationMock.getPerson(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(new PersonBasedPersonDTO());
+		when(integrationMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID)).thenReturn(new PersonBasedPersonDTO());
 
-		assertThat(service().hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).isFalse();
+		assertThat(service().hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID)).isFalse();
 	}
 
 	/** A first-time applicant: Lifecare holds no record of them, so it cannot flag them (the integrations answer null). */
 	@Test
 	void notProtectedWhenNoPersonRecord() {
-		when(integrationMock.getPerson(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(null);
+		when(integrationMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID)).thenReturn(null);
 
-		assertThat(service().hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).isFalse();
+		assertThat(service().hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID)).isFalse();
 	}
 
 	/** Anything but a missing person is a failure the caller must see — the errand gate fails closed on it. */
 	@Test
 	void protectedIdentityLookupFailurePropagates() {
-		when(integrationMock.getPerson(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Error fetching person in Lifecare FamilyCare: RuntimeException"));
+		when(integrationMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Error fetching person in Lifecare FamilyCare: RuntimeException"));
 
-		assertThatThrownBy(() -> service().hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT_PARTY_ID))
+		assertThatThrownBy(() -> service().hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY);
 	}

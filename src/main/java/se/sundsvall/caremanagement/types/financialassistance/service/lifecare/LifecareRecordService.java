@@ -378,7 +378,7 @@ public class LifecareRecordService {
 			throw Problem.valueOf(NOT_FOUND, NO_PDF);
 		}
 		final var day = LocalDate.parse(date.substring(0, Math.min(date.length(), 10)));
-		final var matches = caseHistoryService.listDocuments(municipalityId, errandService.applicantPartyId(errand), day, day).stream()
+		final var matches = caseHistoryService.listDocuments(municipalityId, errand.errandId(), errandService.applicantPartyId(errand), day, day).stream()
 			.filter(document -> title.equals(document.title()))
 			.filter(document -> document.date() != null && document.date().startsWith(day.toString()))
 			.map(DocumentView::id)
@@ -390,7 +390,7 @@ public class LifecareRecordService {
 		if (matches.size() > 1) {
 			throw Problem.valueOf(CONFLICT, AMBIGUOUS_PDF);
 		}
-		return caseHistoryService.documentContent(municipalityId, matches.getFirst());
+		return caseHistoryService.documentContent(municipalityId, errand.errandId(), matches.getFirst());
 	}
 
 	/** The applicant's list, with only the rows written under an ekonomiskt bistånd owner. */

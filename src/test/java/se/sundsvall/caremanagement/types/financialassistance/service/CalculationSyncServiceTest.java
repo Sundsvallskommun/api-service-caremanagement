@@ -331,7 +331,7 @@ class CalculationSyncServiceTest {
 
 	@Test
 	void reconcileWarningsRaisesOneWarningPerChange() {
-		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, APPLICANT_PARTY_ID, WINDOW_FROM, WINDOW_TO))
+		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, WINDOW_FROM, WINDOW_TO))
 			.thenReturn(List.of(calculation(false, income("Lön", "11900", null))));
 		when(syncRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(sync("lön", ROLE_APPLICANT, "12400", "11900")));
 
@@ -351,7 +351,7 @@ class CalculationSyncServiceTest {
 	void reconcileWarningsIgnoresTheCaseworkersOwnEdits() {
 		// SSBTEK still says what the system wrote; the caseworker changed one income, removed another and replaced a
 		// third they had already changed in the proposal. None of it is news from SSBTEK.
-		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, APPLICANT_PARTY_ID, WINDOW_FROM, WINDOW_TO))
+		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, WINDOW_FROM, WINDOW_TO))
 			.thenReturn(List.of(calculation(false, income("Lön", "11000", null), income("Bostadsbidrag", "2000", null))));
 		when(syncRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(
 			sync("lön", ROLE_APPLICANT, "11900", "11900"),
@@ -389,7 +389,7 @@ class CalculationSyncServiceTest {
 
 	@Test
 	void reconcileWarningsLeavesTheWarningsAloneWhenLifecareCannotBeRead() {
-		when(lifecareCaseHistoryServiceMock.listCalculations(any(), any(), any(), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "down"));
+		when(lifecareCaseHistoryServiceMock.listCalculations(any(), any(), any(), any(), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "down"));
 
 		service.reconcileWarnings(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, CALCULATION_ID, FROM, TO);
 
@@ -398,7 +398,7 @@ class CalculationSyncServiceTest {
 
 	@Test
 	void reconcileWarningsLeavesTheWarningsAloneWhenTheCalculationIsNotFound() {
-		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, APPLICANT_PARTY_ID, WINDOW_FROM, WINDOW_TO)).thenReturn(List.of(calculation(9999, false)));
+		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, WINDOW_FROM, WINDOW_TO)).thenReturn(List.of(calculation(9999, false)));
 
 		service.reconcileWarnings(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, CALCULATION_ID, FROM, TO);
 
@@ -430,7 +430,7 @@ class CalculationSyncServiceTest {
 		linked();
 		final var lon = sync("lön", ROLE_APPLICANT, "12400", "11900");
 		when(syncRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(lon));
-		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, APPLICANT_PARTY_ID, WINDOW_FROM, WINDOW_TO))
+		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, WINDOW_FROM, WINDOW_TO))
 			.thenReturn(List.of(calculation(false, income("Lön", "11900", null))));
 
 		final var result = service.changes(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
@@ -448,7 +448,7 @@ class CalculationSyncServiceTest {
 	@Test
 	void changesIs502WhenLifecareCannotBeRead() {
 		linked();
-		when(lifecareCaseHistoryServiceMock.listCalculations(any(), any(), any(), any())).thenThrow(new IllegalStateException("down"));
+		when(lifecareCaseHistoryServiceMock.listCalculations(any(), any(), any(), any(), any())).thenThrow(new IllegalStateException("down"));
 
 		assertThatThrownBy(() -> service.changes(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.isInstanceOf(Problem.class)
@@ -458,7 +458,7 @@ class CalculationSyncServiceTest {
 	@Test
 	void changesIs404WhenTheCalculationIsNotFound() {
 		linked();
-		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, APPLICANT_PARTY_ID, WINDOW_FROM, WINDOW_TO)).thenReturn(List.of());
+		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, WINDOW_FROM, WINDOW_TO)).thenReturn(List.of());
 
 		assertThatThrownBy(() -> service.changes(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.isInstanceOf(Problem.class)
@@ -507,7 +507,7 @@ class CalculationSyncServiceTest {
 		final var lon = sync("lön", ROLE_APPLICANT, "12400", "11900");
 		final var barnbidrag = sync("barnbidrag", ROLE_APPLICANT, null, "1250");
 		when(syncRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(lon, barnbidrag));
-		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, APPLICANT_PARTY_ID, WINDOW_FROM, WINDOW_TO))
+		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, WINDOW_FROM, WINDOW_TO))
 			.thenReturn(List.of(calculation(false, income("Lön", "12400", null))));
 
 		service.applied(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, new AppliedSsbtekChanges(CALCULATION_ID, List.of(

@@ -56,6 +56,10 @@ The integrator logs who read or changed which Lifecare object, and refuses a cal
 - `X-Sent-By`: on a request thread dept44 sends the caller's identity. Event listeners and scheduled jobs have none, so
   `SystemSenderInterceptor` sends `caremanagement; type=custom` on both clients. Without it the protected identity
   check of a new errand and the nightly message archive would fail.
+- `X-Reference`: the errand id, which the integrator stores on each log row so the rows can be found per errand.
+  careM sends it on every FamilyCare call made for an errand, as a parameter on each `LifecareIntegratorClient`
+  method. Calls with no errand send no header: the eligibility check, the renewal prefill, the actualisation listing,
+  an actualisation created or archived without an errand id, and the payment status check without one.
 
 ## Code and configuration
 

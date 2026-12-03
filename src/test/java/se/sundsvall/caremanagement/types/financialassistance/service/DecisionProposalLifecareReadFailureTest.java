@@ -91,8 +91,8 @@ class DecisionProposalLifecareReadFailureTest {
 
 	@Test
 	void aFailedReadKeepsTheClaimOpenAndTheNextSuccessfulReadClosesTheFailure() {
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, PREVIOUS_DECISION_FROM, TO)).thenReturn(List.of());
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, RECOVERY_CLAIMS_FROM, TO))
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, PREVIOUS_DECISION_FROM, TO)).thenReturn(List.of());
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, RECOVERY_CLAIMS_FROM, TO))
 			.thenReturn(List.of(recoveryClaim()))
 			.thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"))
 			.thenReturn(List.of(recoveryClaim()));
@@ -116,8 +116,8 @@ class DecisionProposalLifecareReadFailureTest {
 
 	@Test
 	void aClaimFirstSeenAfterAnOutageIsRaised() {
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, PREVIOUS_DECISION_FROM, TO)).thenReturn(List.of());
-		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, APPLICANT, RECOVERY_CLAIMS_FROM, TO))
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, PREVIOUS_DECISION_FROM, TO)).thenReturn(List.of());
+		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, RECOVERY_CLAIMS_FROM, TO))
 			.thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"))
 			.thenReturn(List.of(recoveryClaim()));
 
