@@ -2,6 +2,10 @@
 
 Every change to the service, newest date first. One short line per change.
 
+## 2026-12-03
+
+- Log each SSBTEK read on the errand with the person and the period, refuse a read that cannot be logged, and correct the financial aid texts.
+
 ## 2026-12-01
 
 - Add a todo item on where the process's Lifecare steps should live.

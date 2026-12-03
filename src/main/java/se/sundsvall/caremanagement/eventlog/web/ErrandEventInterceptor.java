@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -64,6 +65,16 @@ class ErrandEventInterceptor implements HandlerInterceptor {
 	}
 
 	/**
+	 * Targets whose read is served only once it has logged itself on the errand. A served read already has its row; a
+	 * refused one does not, so it gets this interceptor's row.
+	 */
+	private static final Set<String> SELF_LOGGED_TARGETS = Set.of("financial-assistance/ssbtek");
+
+	private static boolean isSelfLogged(final String target, final int status) {
+		return SELF_LOGGED_TARGETS.contains(target) && HttpStatusCode.valueOf(status).is2xxSuccessful();
+	}
+
+	/**
 	 * pw-drakel's process report (PUT .../processes/{processInstanceId}) is system traffic, not someone acting on the
 	 * errand.
 	 */
@@ -108,8 +119,8 @@ class ErrandEventInterceptor implements HandlerInterceptor {
 		}
 
 		final var target = deriveTarget(parts, errandIdIndex);
-		if (isNonAudited(target) || isProcessReport(request.getMethod(), parts, errandIdIndex)) {
-			return; // event-log reads, conversation read-state calls, badge counts and process reports are never audited
+		if (isNonAudited(target) || isProcessReport(request.getMethod(), parts, errandIdIndex) || isSelfLogged(target, response.getStatus())) {
+			return; // event-log reads, read-state calls, badge counts, process reports and served self-logged reads
 		}
 
 		final var identifier = Optional.ofNullable(Identifier.get());

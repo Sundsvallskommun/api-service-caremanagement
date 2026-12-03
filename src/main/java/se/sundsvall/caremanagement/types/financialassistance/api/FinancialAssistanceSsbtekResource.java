@@ -59,11 +59,11 @@ class FinancialAssistanceSsbtekResource {
 			Försäkringskassan and Pensionsmyndigheten report (fk) and the a-kassor's payments (so) — förmån, betalningsdag, \
 			type, amounts, periods and delförmåner — in the agencies' own shape. Everything else in the agency answers, \
 			such as personnummer, names, addresses and the other agencies' answers, is dropped by careM before the answer \
-			is returned (dataminimering). The person is resolved from the errand, never taken from the caller, and the \
-			read is recorded in the errand's access log like every other errand-scoped request. No personnummer is \
-			accepted, and nothing is stored. The period is resolved in whole months and echoed on the response: it \
-			defaults to the three SSBTEK rule periods (jämförelseperiod M−2 through ansökningsperiod M), the same window \
-			the process asks for. Agency payload shapes are heterogeneous and follow the SSBTEK contract, so they are not \
+			is returned (dataminimering). The person is resolved from the errand, never taken from the caller. The read \
+			is logged on the errand with the person and the period before the answer is returned, and a read that \
+			cannot be logged is refused. No personnummer is accepted, and nothing is stored. The period is echoed on \
+			the response. A missing bound is filled in whole months: without bounds it runs from the first day of \
+			M−2 to the last day of M, where M is the current month. Agency payload shapes are heterogeneous and follow the SSBTEK contract, so they are not \
 			modelled here.""",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),

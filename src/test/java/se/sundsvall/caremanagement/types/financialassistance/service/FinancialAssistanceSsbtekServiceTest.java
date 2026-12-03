@@ -13,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import se.sundsvall.caremanagement.citizen.service.CitizenService;
 import se.sundsvall.caremanagement.core.service.ErrandService;
+import se.sundsvall.caremanagement.eventlog.spi.FinancialAidAccessLog;
 import se.sundsvall.caremanagement.financialaid.integration.FinancialAidIntegration;
 import se.sundsvall.caremanagement.stakeholders.api.model.Stakeholder;
 import se.sundsvall.caremanagement.stakeholders.service.StakeholderService;
@@ -30,6 +31,7 @@ import static java.time.Month.MARCH;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -64,6 +66,9 @@ class FinancialAssistanceSsbtekServiceTest {
 	@Mock
 	private FinancialAidIntegration financialAidIntegrationMock;
 
+	@Mock
+	private FinancialAidAccessLog accessLogMock;
+
 	@InjectMocks
 	private FinancialAssistanceSsbtekService service;
 
@@ -86,6 +91,19 @@ class FinancialAssistanceSsbtekServiceTest {
 
 		assertThat(result.getAgencies()).isEmpty();
 		verify(errandServiceMock).readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
+		verify(accessLogMock).recordRead(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "ssbtek", "Läste SSBTEK för CO_APPLICANT, 2026-01-01 till 2026-03-31");
+	}
+
+	@Test
+	void getBasisIsNotServedWhenTheReadCannotBeLogged() {
+		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.of(PERSONAL_NUMBER));
+		when(financialAidIntegrationMock.getFinancialAidBasis(MUNICIPALITY_ID, PERSONAL_NUMBER, "2026-01-01", "2026-03-31")).thenReturn(Map.of());
+		doThrow(new IllegalStateException("db down")).when(accessLogMock)
+			.recordRead(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "ssbtek", "Läste SSBTEK för APPLICANT, 2026-01-01 till 2026-03-31");
+
+		assertThatThrownBy(() -> service.getBasis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "APPLICANT", null, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, MARCH, 31)))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessage("db down");
 	}
 
 	@Test
@@ -99,6 +117,7 @@ class FinancialAssistanceSsbtekServiceTest {
 
 		assertThat(result.getAgencies()).isEmpty();
 		verify(errandServiceMock).readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
+		verify(accessLogMock).recordRead(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "ssbtek", "Läste SSBTEK för CHILD " + CHILD_PARTY_ID + ", 2026-01-01 till 2026-03-31");
 		verifyNoInteractions(stakeholderServiceMock);
 	}
 
@@ -111,7 +130,7 @@ class FinancialAssistanceSsbtekServiceTest {
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
 			.hasMessageContaining("has no household child with partyId " + CHILD_PARTY_ID);
-		verifyNoInteractions(citizenServiceMock, financialAidIntegrationMock);
+		verifyNoInteractions(citizenServiceMock, financialAidIntegrationMock, accessLogMock);
 	}
 
 	@Test
@@ -121,7 +140,7 @@ class FinancialAssistanceSsbtekServiceTest {
 		assertThatThrownBy(() -> service.getBasis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "CHILD", CHILD_PARTY_ID, null, null))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", NOT_FOUND);
-		verifyNoInteractions(citizenServiceMock, financialAidIntegrationMock);
+		verifyNoInteractions(citizenServiceMock, financialAidIntegrationMock, accessLogMock);
 	}
 
 	@Test
@@ -130,7 +149,7 @@ class FinancialAssistanceSsbtekServiceTest {
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_REQUEST)
 			.hasMessageContaining("'childPartyId' is required when person is CHILD");
-		verifyNoInteractions(errandServiceMock, financialAssistanceRepositoryMock, citizenServiceMock, financialAidIntegrationMock);
+		verifyNoInteractions(errandServiceMock, financialAssistanceRepositoryMock, citizenServiceMock, financialAidIntegrationMock, accessLogMock);
 	}
 
 	@Test
@@ -139,7 +158,7 @@ class FinancialAssistanceSsbtekServiceTest {
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_REQUEST)
 			.hasMessageContaining("'childPartyId' is only allowed when person is CHILD");
-		verifyNoInteractions(errandServiceMock, financialAssistanceRepositoryMock, citizenServiceMock, financialAidIntegrationMock);
+		verifyNoInteractions(errandServiceMock, financialAssistanceRepositoryMock, citizenServiceMock, financialAidIntegrationMock, accessLogMock);
 	}
 
 	@Test
@@ -150,7 +169,7 @@ class FinancialAssistanceSsbtekServiceTest {
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
 			.hasMessageContaining("has no household member with role CO_APPLICANT");
-		verifyNoInteractions(citizenServiceMock, financialAidIntegrationMock);
+		verifyNoInteractions(citizenServiceMock, financialAidIntegrationMock, accessLogMock);
 	}
 
 	@Test
@@ -192,6 +211,7 @@ class FinancialAssistanceSsbtekServiceTest {
 			"so", Map.of()));
 		assertThat(result.getAgencies().toString()).doesNotContain(PERSONAL_NUMBER, "Testsson", "Testkommun");
 		verify(financialAidIntegrationMock).getFinancialAidBasis(MUNICIPALITY_ID, PERSONAL_NUMBER, "2026-01-01", "2026-03-31");
+		verify(accessLogMock).recordRead(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "ssbtek", "Läste SSBTEK för APPLICANT, 2026-01-01 till 2026-03-31");
 	}
 
 	@Test
@@ -248,7 +268,7 @@ class FinancialAssistanceSsbtekServiceTest {
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", NOT_FOUND);
 
-		verifyNoInteractions(financialAidIntegrationMock);
+		verifyNoInteractions(financialAidIntegrationMock, accessLogMock);
 	}
 
 	@Test

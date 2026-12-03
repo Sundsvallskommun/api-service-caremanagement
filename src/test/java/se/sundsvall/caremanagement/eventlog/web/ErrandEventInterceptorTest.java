@@ -171,6 +171,26 @@ class ErrandEventInterceptorTest {
 	}
 
 	@Test
+	void skipsAServedSsbtekReadThatLoggedItself() {
+		stub("GET", "/2281/FINANCIAL_ASSISTANCE/errands/financial-assistance/" + ERRAND_ID + "/ssbtek", 200);
+
+		interceptor().afterCompletion(requestMock, responseMock, new Object(), null);
+
+		verifyNoInteractions(serviceMock);
+	}
+
+	@Test
+	void recordsARefusedSsbtekRead() {
+		stub("GET", "/2281/FINANCIAL_ASSISTANCE/errands/financial-assistance/" + ERRAND_ID + "/ssbtek", 502);
+
+		interceptor().afterCompletion(requestMock, responseMock, new Object(), null);
+
+		final var entity = capture();
+		assertThat(entity.getTarget()).isEqualTo("financial-assistance/ssbtek");
+		assertThat(entity.getStatusCode()).isEqualTo(502);
+	}
+
+	@Test
 	void stillRecordsRegularMessageRoutes() {
 		stub("GET", "/2281/FINANCIAL_ASSISTANCE/errands/" + ERRAND_ID + "/messages", 200);
 

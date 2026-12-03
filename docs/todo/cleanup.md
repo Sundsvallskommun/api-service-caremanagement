@@ -9,14 +9,6 @@ repo, and pointing from code into `docs/` breaks the one-way rule anyway.
 
 Done when it says what it needs in its own words and names no docs file.
 
-## Comments that point at another repository
-
-`financialaid/integration/FinancialAidClient.java` and `financialaid/integration/FinancialAidIntegration.java` point
-at files in `vof-ekonomiskt-bistand`. `types/financialassistance/service/FinancialAssistanceSsbtekService.java`
-points at `docs/ssbtek-regelverk.txt in the sprint workspace`. A reader of this repo may not be able to open them.
-
-Done when each comment states the fact it relies on, or the fact moves into `docs/`.
-
 ## Comments that no longer match the code
 
 - `lifecare/integration/integrator/configuration/LifecareIntegratorProperties.java` calls its read timeout "more
