@@ -43,6 +43,8 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.life
 @MockitoSettings(strictness = Strictness.LENIENT)
 class LifecareCalculationEditServiceTest {
 
+	private static final String ERRAND_ID = "e1";
+
 	private static final LifecareErrand ERRAND = new LifecareErrand("2281", "FINANCIAL_ASSISTANCE", "e1", 1, 30, null, null, 2026, 9);
 	private static final int CALCULATION_ID = 30;
 
@@ -61,19 +63,19 @@ class LifecareCalculationEditServiceTest {
 	@BeforeEach
 	void setUp() {
 		service = new LifecareCalculationEditService(client, professionalWebClient, recorder);
-		when(professionalWebClient.readJobStimulus(1)).thenReturn(json("{\"applicant\":null,\"coApplicant\":null,\"hasCoApplicant\":false}"));
+		when(professionalWebClient.readJobStimulus(ERRAND_ID, 1)).thenReturn(json("{\"applicant\":null,\"coApplicant\":null,\"hasCoApplicant\":false}"));
 		// Lifecare places the member where it was and finds jobbstimulans in the period.
-		when(professionalWebClient.placePersons(any())).thenReturn(json("{\"calculationPersons\":" + savedCalculation().path("calculationPersons") + "}"));
-		when(client.withJobStimuli(any(), any())).thenAnswer(invocation -> ((ObjectNode) invocation.getArgument(0)).deepCopy().put("hasApplicantJobStimuli", true));
-		when(professionalWebClient.updateCalculation(eq(CALCULATION_ID), any())).thenReturn(savedCalculation());
+		when(professionalWebClient.placePersons(eq(ERRAND_ID), any())).thenReturn(json("{\"calculationPersons\":" + savedCalculation().path("calculationPersons") + "}"));
+		when(client.withJobStimuli(eq(ERRAND_ID), any(), any())).thenAnswer(invocation -> ((ObjectNode) invocation.getArgument(1)).deepCopy().put("hasApplicantJobStimuli", true));
+		when(professionalWebClient.updateCalculation(eq(ERRAND_ID), eq(CALCULATION_ID), any())).thenReturn(savedCalculation());
 	}
 
 	private void readsForEdit(final ObjectNode forEdit) {
-		when(professionalWebClient.readCalculationForEdit(CALCULATION_ID)).thenReturn(forEdit);
+		when(professionalWebClient.readCalculationForEdit(ERRAND_ID, CALCULATION_ID)).thenReturn(forEdit);
 	}
 
 	private ObjectNode sentUpdate() {
-		verify(professionalWebClient).updateCalculation(eq(CALCULATION_ID), bodyCaptor.capture());
+		verify(professionalWebClient).updateCalculation(eq(ERRAND_ID), eq(CALCULATION_ID), bodyCaptor.capture());
 		return bodyCaptor.getValue();
 	}
 
@@ -93,8 +95,8 @@ class LifecareCalculationEditServiceTest {
 		assertThat(updated.path("calculationId").intValue()).isEqualTo(CALCULATION_ID);
 		verify(recorder).read(ERRAND, "CALCULATION", "Läste beräkningsunderlag i Lifecare");
 		verify(recorder).written(ERRAND, "UPDATE", "CALCULATION", "Ändrade normberäkningen i Lifecare", "30");
-		verify(client, never()).amountFor(any(), any(), any(), any());
-		verify(client, never()).sharedCost(any(), any(), any());
+		verify(client, never()).amountFor(eq(ERRAND_ID), any(), any(), any(), any());
+		verify(client, never()).sharedCost(eq(ERRAND_ID), any(), any(), any());
 	}
 
 	@Test
@@ -103,7 +105,7 @@ class LifecareCalculationEditServiceTest {
 		doThrow(new IllegalStateException("log down")).when(recorder).read(ERRAND, "CALCULATION", "Läste beräkningsunderlag i Lifecare");
 
 		assertThatThrownBy(() -> service.change(ERRAND, CALCULATION_ID, (calculation, _) -> calculation, false)).isInstanceOf(IllegalStateException.class);
-		verify(professionalWebClient, never()).updateCalculation(anyInt(), any());
+		verify(professionalWebClient, never()).updateCalculation(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
@@ -114,7 +116,7 @@ class LifecareCalculationEditServiceTest {
 
 		service.change(ERRAND, CALCULATION_ID, (calculation, _) -> calculation, false);
 
-		verify(professionalWebClient).placePersons(bodyCaptor.capture());
+		verify(professionalWebClient).placePersons(eq(ERRAND_ID), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue()).isEqualTo(json("""
 			{"startDate":"2026-09-01","endDate":"2026-09-30","normId":1,"calculationPersons":[%s]}""".formatted(savedCalculation().path("calculationPersons").get(0))));
 		final var body = sentUpdate();
@@ -127,14 +129,14 @@ class LifecareCalculationEditServiceTest {
 		final var saved = savedCalculation();
 		saved.set("norm", tree("{\"rows\":[{\"rowId\":2,\"name\":\"Ensamstående 3940.00\",\"monthlyAmount\":3940,\"dailyAmount\":130}]}"));
 		readsForEdit(forEdit(saved));
-		when(client.amountFor(any(), any(), any(), any())).thenReturn(tree("1300"));
+		when(client.amountFor(eq(ERRAND_ID), any(), any(), any(), any())).thenReturn(tree("1300"));
 
 		service.change(ERRAND, CALCULATION_ID, (calculation, _) -> CalculationRowChanges.changePerson(calculation, "1",
 			NormberakningRowInput.create().withCaseworkerDays(10).withNormRowId(2)), false);
 
 		final var member = ArgumentCaptor.forClass(JsonNode.class);
 		final var row = ArgumentCaptor.forClass(JsonNode.class);
-		verify(client).amountFor(member.capture(), row.capture(), eq(tree("\"2026-09-01\"")), eq(tree("\"2026-09-30\"")));
+		verify(client).amountFor(eq(ERRAND_ID), member.capture(), row.capture(), eq(tree("\"2026-09-01\"")), eq(tree("\"2026-09-30\"")));
 		assertThat(member.getValue().path("personId").stringValue()).isEqualTo("19880209T050");
 		assertThat(member.getValue().path("deviationDays").intValue()).isEqualTo(10);
 		// The norm row goes along whole, as the web app sends it.
@@ -150,7 +152,7 @@ class LifecareCalculationEditServiceTest {
 	void keepsANormintervallAMemberAlreadyHas() {
 		readsForEdit(forEdit(savedCalculation()));
 		// Lifecare would place the applicant elsewhere; the row it is on stays.
-		when(professionalWebClient.placePersons(any())).thenReturn(json("""
+		when(professionalWebClient.placePersons(eq(ERRAND_ID), any())).thenReturn(json("""
 			{"calculationPersons":[{"personId":"19880209T050","normRowId":1,"normRow":"Make/maka/sambo","amount":3550}]}"""));
 
 		service.change(ERRAND, CALCULATION_ID, (calculation, _) -> CalculationRowChanges.changeExpense(calculation, "E-3",
@@ -159,7 +161,7 @@ class LifecareCalculationEditServiceTest {
 		final var sent = objects(sentUpdate(), "calculationPersons").getFirst();
 		assertThat(sent.path("normRowId").intValue()).isEqualTo(2);
 		assertThat(sent.path("amount").intValue()).isEqualTo(3940);
-		verify(client, never()).amountFor(any(), any(), any(), any());
+		verify(client, never()).amountFor(eq(ERRAND_ID), any(), any(), any(), any());
 	}
 
 	@Test
@@ -168,12 +170,12 @@ class LifecareCalculationEditServiceTest {
 		// Norm 1's gemensamma kostnader by household size (capture 2026-09-24).
 		saved.set("norm", tree("{\"shared\":[{\"normId\":1,\"noOfMembers\":1,\"monthlyAmount\":1280},{\"normId\":1,\"noOfMembers\":4,\"monthlyAmount\":2030}]}"));
 		readsForEdit(forEdit(saved));
-		when(client.sharedCost(any(), any(), any())).thenReturn(tree("2030"));
+		when(client.sharedCost(eq(ERRAND_ID), any(), any(), any())).thenReturn(tree("2030"));
 
 		service.change(ERRAND, CALCULATION_ID, (calculation, forEdit) -> CalculationRowChanges.changeHeader(calculation, forEdit,
 			NormHeaderInput.create().withHasCustomHouseholdSize(true).withHouseholdSize(4)), false);
 
-		verify(client).sharedCost(tree("\"2026-09-01\""), tree("\"2026-09-30\""), tree("{\"normId\":1,\"noOfMembers\":4,\"monthlyAmount\":2030}"));
+		verify(client).sharedCost(ERRAND_ID, tree("\"2026-09-01\""), tree("\"2026-09-30\""), tree("{\"normId\":1,\"noOfMembers\":4,\"monthlyAmount\":2030}"));
 		final var body = sentUpdate();
 		assertThat(body.path("hasCustomHouseholdSize").booleanValue()).isTrue();
 		assertThat(body.path("householdSize").intValue()).isEqualTo(4);
@@ -193,7 +195,7 @@ class LifecareCalculationEditServiceTest {
 		service.change(ERRAND, CALCULATION_ID, (calculation, forEdit) -> CalculationRowChanges.changeHeader(calculation, forEdit,
 			NormHeaderInput.create().withHasCustomHouseholdSize(true).withHouseholdSize(4)), false);
 
-		verify(client, never()).sharedCost(any(), any(), any());
+		verify(client, never()).sharedCost(eq(ERRAND_ID), any(), any(), any());
 		assertThat(sentUpdate().has("amountForHouseholdSize")).isFalse();
 	}
 
@@ -202,12 +204,12 @@ class LifecareCalculationEditServiceTest {
 		final var saved = savedCalculation();
 		saved.set("norm", tree("{\"shared\":[{\"normId\":1,\"noOfMembers\":4}]}"));
 		readsForEdit(forEdit(saved));
-		when(client.sharedCost(any(), any(), any())).thenReturn(tree("{}"));
+		when(client.sharedCost(eq(ERRAND_ID), any(), any(), any())).thenReturn(tree("{}"));
 
 		assertThatThrownBy(() -> service.change(ERRAND, CALCULATION_ID, (calculation, forEdit) -> CalculationRowChanges.changeHeader(calculation, forEdit,
 			NormHeaderInput.create().withHasCustomHouseholdSize(true).withHouseholdSize(4)), false))
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY);
-		verify(professionalWebClient, never()).updateCalculation(anyInt(), any());
+		verify(professionalWebClient, never()).updateCalculation(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
@@ -220,7 +222,7 @@ class LifecareCalculationEditServiceTest {
 		assertThatThrownBy(() -> service.change(ERRAND, CALCULATION_ID, (calculation, forEdit) -> CalculationRowChanges.changeHeader(calculation, forEdit,
 			NormHeaderInput.create().withNormId(99)), false))
 			.hasFieldOrPropertyWithValue("status", UNPROCESSABLE_CONTENT);
-		verify(professionalWebClient, never()).updateCalculation(anyInt(), any());
+		verify(professionalWebClient, never()).updateCalculation(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
@@ -228,12 +230,12 @@ class LifecareCalculationEditServiceTest {
 		final var forEdit = forEdit(savedCalculation());
 		forEdit.set("norms", tree("[{\"normId\":1,\"name\":\"Riksnorm 2026\"},{\"normId\":6,\"name\":\"Specnorm\"}]"));
 		readsForEdit(forEdit);
-		when(professionalWebClient.placePersons(any())).thenReturn(json("{\"calculationPersons\":[{\"personId\":\"19880209T050\",\"normRowId\":1,\"normRow\":\"Make\",\"amount\":2000}]}"));
+		when(professionalWebClient.placePersons(eq(ERRAND_ID), any())).thenReturn(json("{\"calculationPersons\":[{\"personId\":\"19880209T050\",\"normRowId\":1,\"normRow\":\"Make\",\"amount\":2000}]}"));
 
 		service.change(ERRAND, CALCULATION_ID, (calculation, edit) -> CalculationRowChanges.changeHeader(calculation, edit, NormHeaderInput.create().withNormId(6)), false);
 
 		// Sent on their old rows, as the web app does; Lifecare decides what fits the new norm.
-		verify(professionalWebClient).placePersons(bodyCaptor.capture());
+		verify(professionalWebClient).placePersons(eq(ERRAND_ID), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().path("normId").intValue()).isEqualTo(6);
 		assertThat(bodyCaptor.getValue().path("calculationPersons").get(0).path("normRowId").intValue()).isEqualTo(2);
 		final var body = sentUpdate();
@@ -241,7 +243,7 @@ class LifecareCalculationEditServiceTest {
 		assertThat(body.path("normText").stringValue()).isEqualTo("Specnorm");
 		assertThat(objects(body, "calculationPersons").getFirst().path("normRowId").intValue()).isEqualTo(1);
 		assertThat(objects(body, "calculationPersons").getFirst().path("amount").intValue()).isEqualTo(2000);
-		verify(client, never()).amountFor(any(), any(), any(), any());
+		verify(client, never()).amountFor(eq(ERRAND_ID), any(), any(), any(), any());
 	}
 
 	@Test
@@ -249,7 +251,7 @@ class LifecareCalculationEditServiceTest {
 		final var forEdit = forEdit(savedCalculation());
 		forEdit.set("norms", tree("[{\"normId\":1,\"name\":\"Riksnorm 2026\"},{\"normId\":3,\"name\":\"Norm 3\"}]"));
 		readsForEdit(forEdit);
-		when(professionalWebClient.placePersons(any())).thenReturn(json("""
+		when(professionalWebClient.placePersons(eq(ERRAND_ID), any())).thenReturn(json("""
 			{"calculationPersons":[{"personId":"19880209T050","normRowId":1,"normRow":null,"amount":4380}],
 			 "norm":{"rows":[{"rowId":1,"name":"Make/maka/sambo 4380.00","monthlyAmount":4380}]}}"""));
 
@@ -268,7 +270,7 @@ class LifecareCalculationEditServiceTest {
 		final var forEdit = forEdit(savedCalculation());
 		forEdit.set("norms", tree("[{\"normId\":1,\"name\":\"Riksnorm 2026\"},{\"normId\":3,\"name\":\"Matnorm 2026\"}]"));
 		readsForEdit(forEdit);
-		when(professionalWebClient.placePersons(any())).thenReturn(json("{\"calculationPersons\":[{\"personId\":\"19880209T050\",\"normRowId\":0,\"normRow\":null,\"amount\":0}],\"norm\":null}"));
+		when(professionalWebClient.placePersons(eq(ERRAND_ID), any())).thenReturn(json("{\"calculationPersons\":[{\"personId\":\"19880209T050\",\"normRowId\":0,\"normRow\":null,\"amount\":0}],\"norm\":null}"));
 
 		service.change(ERRAND, CALCULATION_ID, (calculation, edit) -> CalculationRowChanges.changeHeader(calculation, edit, NormHeaderInput.create().withNormId(3)), false);
 
@@ -276,7 +278,7 @@ class LifecareCalculationEditServiceTest {
 		// Sent unplaced the way the web app sends such a member: no normintervall at all.
 		assertThat(member.path("amount").intValue()).isZero();
 		assertThat(member.has("normRowId")).isFalse();
-		verify(client, never()).amountFor(any(), any(), any(), any());
+		verify(client, never()).amountFor(eq(ERRAND_ID), any(), any(), any(), any());
 	}
 
 	@Test
@@ -296,7 +298,7 @@ class LifecareCalculationEditServiceTest {
 		assertThatThrownBy(() -> service.change(ERRAND, CALCULATION_ID, (calculation, _) -> calculation, false))
 			.hasFieldOrPropertyWithValue("status", UNPROCESSABLE_CONTENT)
 			.hasMessageContaining("slutlig");
-		verify(professionalWebClient, never()).updateCalculation(anyInt(), any());
+		verify(professionalWebClient, never()).updateCalculation(eq(ERRAND_ID), anyInt(), any());
 		verifyNoInteractions(recorder);
 	}
 
@@ -314,7 +316,7 @@ class LifecareCalculationEditServiceTest {
 
 		assertThatThrownBy(() -> service.change(withoutInsats, CALCULATION_ID, (calculation, _) -> calculation, false))
 			.hasFieldOrPropertyWithValue("status", CONFLICT);
-		verify(professionalWebClient, never()).readCalculationForEdit(anyInt());
+		verify(professionalWebClient, never()).readCalculationForEdit(eq(ERRAND_ID), anyInt());
 	}
 
 	@Test
@@ -374,11 +376,11 @@ class LifecareCalculationEditServiceTest {
 			   {"personId":"a","included":true,"normRowId":2,"amount":3940,"deviationDays":null},
 			   {"personId":"b","included":true,"normRowId":3,"amount":1034,"deviationDays":15},
 			   {"personId":"c","included":false,"normRowId":0,"amount":0,"deviationDays":15}]}""");
-		when(client.amountFor(any(), any(), any(), any())).thenReturn(tree("512"));
+		when(client.amountFor(eq(ERRAND_ID), any(), any(), any(), any())).thenReturn(tree("512"));
 
-		service.withCountedDays(calculation);
+		service.withCountedDays(ERRAND_ID, calculation);
 
-		verify(client).amountFor(any(), eq(tree("{\"rowId\":3,\"name\":\"Barn 0 år\",\"monthlyAmount\":1034}")), eq(tree("\"2026-09-01\"")), eq(tree("\"2026-09-30\"")));
+		verify(client).amountFor(eq(ERRAND_ID), any(), eq(tree("{\"rowId\":3,\"name\":\"Barn 0 år\",\"monthlyAmount\":1034}")), eq(tree("\"2026-09-01\"")), eq(tree("\"2026-09-30\"")));
 		assertThat(objects(calculation, "calculationPersons")).extracting(member -> member.path("amount").intValue()).containsExactly(3940, 512, 0);
 	}
 }

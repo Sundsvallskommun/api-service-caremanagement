@@ -51,7 +51,7 @@ public class ErrandLifecareJobStimulusService {
 	 */
 	public List<LifecareJobStimulusPeriod> periods(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		final var raw = client.readJobStimulus(errand.requireServiceId());
+		final var raw = client.readJobStimulus(errand.errandId(), errand.requireServiceId());
 		accessRecorder.read(errand, TARGET, READ_DESCRIPTION);
 		return toJobStimulusPeriods(raw);
 	}
@@ -72,11 +72,11 @@ public class ErrandLifecareJobStimulusService {
 		final var serviceId = errand.requireServiceId();
 		final var role = Optional.ofNullable(request.role()).orElse(APPLICANT);
 
-		final var current = client.readJobStimulus(serviceId);
-		final var toDate = Optional.ofNullable(request.toDate()).orElseGet(() -> readToDate(request.fromDate()));
+		final var current = client.readJobStimulus(errand.errandId(), serviceId);
+		final var toDate = Optional.ofNullable(request.toDate()).orElseGet(() -> readToDate(errand.errandId(), request.fromDate()));
 		accessRecorder.read(errand, TARGET, READ_DESCRIPTION);
 
-		final var saved = client.saveJobStimulus(buildJobStimulusAdd(current, role, request.fromDate(), toDate));
+		final var saved = client.saveJobStimulus(errand.errandId(), buildJobStimulusAdd(current, role, request.fromDate(), toDate));
 		accessRecorder.written(errand, LifecareAccessEntry.CREATE, TARGET, "Lade till en jobbstimulansperiod%s i Lifecare (%s – %s)".formatted(whose(role), request.fromDate(),
 			toDate), null);
 		return toJobStimulusPeriods(saved);
@@ -98,14 +98,14 @@ public class ErrandLifecareJobStimulusService {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var serviceId = errand.requireServiceId();
 
-		final var current = client.readJobStimulus(serviceId);
+		final var current = client.readJobStimulus(errand.errandId(), serviceId);
 		accessRecorder.read(errand, TARGET, READ_DESCRIPTION);
 		final var removed = toJobStimulusPeriods(current).stream()
 			.filter(period -> Objects.equals(period.id(), periodId))
 			.findFirst()
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, PERIOD_GONE));
 
-		final var saved = client.saveJobStimulus(buildJobStimulusRemove(current, periodId));
+		final var saved = client.saveJobStimulus(errand.errandId(), buildJobStimulusRemove(current, periodId));
 		accessRecorder.written(errand, LifecareAccessEntry.DELETE, TARGET,
 			"Tog bort en jobbstimulansperiod%s i Lifecare (%s – %s)".formatted(whose(removed.role()), removed.fromDate(), Objects.requireNonNullElse(removed.toDate(), "tills vidare")),
 			String.valueOf(periodId));
@@ -120,8 +120,8 @@ public class ErrandLifecareJobStimulusService {
 		return "";
 	}
 
-	private String readToDate(final String fromDate) {
-		return Optional.ofNullable(client.readJobStimulusEndDate(fromDate))
+	private String readToDate(final String errandId, final String fromDate) {
+		return Optional.ofNullable(client.readJobStimulusEndDate(errandId, fromDate))
 			.filter(JsonNode::isString)
 			.map(JsonNode::asString)
 			.filter(StringUtils::hasText)

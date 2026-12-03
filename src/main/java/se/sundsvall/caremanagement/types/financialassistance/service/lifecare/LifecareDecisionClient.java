@@ -24,16 +24,17 @@ class LifecareDecisionClient {
 	}
 
 	/** The underlag for a new beslut on the insats: the blank beslut, the beslutstyper and the beslutsfattare. */
-	JsonNode readProposal(final int serviceId) {
-		return client.readDecisionProposal(serviceId, "", 0);
+	JsonNode readProposal(final String errandId, final int serviceId) {
+		return client.readDecisionProposal(errandId, serviceId, "", 0);
 	}
 
 	/**
 	 * When the normberäkning is saved as final, Lifecare fills the blank beslut in with its period and its TotalSum amount,
-	 * without sign; otherwise the answer is the same as {@link #readProposal(int)}. Lifecare keeps no link between the
+	 * without sign; otherwise the answer is the same as {@link #readProposal(String, int)}. Lifecare keeps no link between
+	 * the
 	 * beslut and the normberäkning.
 	 */
-	JsonNode readProposal(final int serviceId, final int calculationId) {
-		return client.readDecisionProposal(serviceId, AMOUNT_TYPE_TOTAL_SUM, calculationId);
+	JsonNode readProposal(final String errandId, final int serviceId, final int calculationId) {
+		return client.readDecisionProposal(errandId, serviceId, AMOUNT_TYPE_TOTAL_SUM, calculationId);
 	}
 }

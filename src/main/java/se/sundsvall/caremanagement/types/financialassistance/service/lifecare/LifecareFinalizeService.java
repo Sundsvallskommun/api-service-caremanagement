@@ -86,7 +86,7 @@ public class LifecareFinalizeService {
 	private FinalizeDecision decisionFromLifecare(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var decisionId = errand.decision().orElseThrow(() -> Problem.valueOf(BAD_REQUEST, ERROR_NOT_SAVED));
-		final var saved = client.readDecision(decisionId);
+		final var saved = client.readDecision(errand.errandId(), decisionId);
 		accessRecorder.read(errand, TARGET_DECISION, "Läste beslutet i Lifecare", String.valueOf(decisionId));
 
 		final var view = toView(saved);

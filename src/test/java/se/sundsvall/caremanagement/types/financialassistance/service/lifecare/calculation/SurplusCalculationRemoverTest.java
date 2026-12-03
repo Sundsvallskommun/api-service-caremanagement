@@ -16,6 +16,8 @@ import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 @ExtendWith(MockitoExtension.class)
 class SurplusCalculationRemoverTest {
 
+	private static final String ERRAND_ID = "b82bd8ac-1507-4d9a-958d-369261eecc15";
+
 	@Mock
 	private ProfessionalWebClient client;
 
@@ -24,22 +26,22 @@ class SurplusCalculationRemoverTest {
 
 	@Test
 	void removesTheBeräkningFromLifecare() {
-		assertThat(remover.remove(53)).isTrue();
+		assertThat(remover.remove(ERRAND_ID, 53)).isTrue();
 
-		verify(client).deleteCalculation(53);
+		verify(client).deleteCalculation(ERRAND_ID, 53);
 	}
 
 	@Test
 	void leavesItWhenLifecareRefuses() {
-		doThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare refused")).when(client).deleteCalculation(53);
+		doThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare refused")).when(client).deleteCalculation(ERRAND_ID, 53);
 
-		assertThat(remover.remove(53)).isFalse();
+		assertThat(remover.remove(ERRAND_ID, 53)).isFalse();
 	}
 
 	@Test
 	void leavesItWhenLifecareCannotBeReached() {
-		doThrow(new IllegalStateException("no session")).when(client).deleteCalculation(53);
+		doThrow(new IllegalStateException("no session")).when(client).deleteCalculation(ERRAND_ID, 53);
 
-		assertThat(remover.remove(53)).isFalse();
+		assertThat(remover.remove(ERRAND_ID, 53)).isFalse();
 	}
 }

@@ -2,6 +2,14 @@
 	"request": {
 		"method": "POST",
 		"urlPath": "/api-lifecare-integrator/2281/professional-web/services/7700/payments",
+		"headers": {
+			"X-Reference": {
+				"equalTo": "77777777-7777-7777-7777-777777777777"
+			},
+			"X-Sent-By": {
+				"matches": ".+"
+			}
+		},
 		"bodyPatterns": [
 			{
 				"matchesJsonPath": "$[?(@.serviceId == 7700)]"

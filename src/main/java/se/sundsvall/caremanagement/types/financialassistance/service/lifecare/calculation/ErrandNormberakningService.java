@@ -243,7 +243,7 @@ public class ErrandNormberakningService {
 			return List.of();
 		}
 		try {
-			final var proposal = client.readCalculationProposal(errand.serviceId());
+			final var proposal = client.readCalculationProposal(errand.errandId(), errand.serviceId());
 			recorder.read(errand, TARGET, "Läste normer i Lifecare");
 			return toNormOptions(proposal.path("norms"));
 		} catch (final RuntimeException e) {

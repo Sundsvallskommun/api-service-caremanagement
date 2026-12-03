@@ -57,9 +57,10 @@ The integrator logs who read or changed which Lifecare object, and refuses a cal
   `SystemSenderInterceptor` sends `caremanagement; type=custom` on both clients. Without it the protected identity
   check of a new errand and the nightly message archive would fail.
 - `X-Reference`: the errand id, which the integrator stores on each log row so the rows can be found per errand.
-  careM sends it on every FamilyCare call made for an errand, as a parameter on each `LifecareIntegratorClient`
-  method. Calls with no errand send no header: the eligibility check, the renewal prefill, the actualisation listing,
-  an actualisation created or archived without an errand id, and the payment status check without one.
+  careM sends it on every call made for an errand, as a parameter on each method of both clients. Calls with no
+  errand send no header. On FamilyCare those are the eligibility check, the renewal prefill, the actualisation
+  listing, an actualisation created or archived without an errand id, and the payment status check without one. On
+  ProfessionalWeb it is only the decision reasons catalogue, which belongs to a decision type and not to an errand.
 
 ## Code and configuration
 

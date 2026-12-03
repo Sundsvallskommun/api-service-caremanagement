@@ -59,8 +59,8 @@ public class ErrandLifecarePaymentService {
 	public LifecarePaymentOptions paymentOptions(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var serviceId = errand.requireServiceId();
-		final var underlag = client.readPaymentProposal(serviceId);
-		final var registered = client.readLatestPayments(serviceId);
+		final var underlag = client.readPaymentProposal(errand.errandId(), serviceId);
+		final var registered = client.readLatestPayments(errand.errandId(), serviceId);
 		accessRecorder.read(errand, TARGET_PAYEES, "Läste utbetalningsunderlag i Lifecare");
 		return toPaymentOptions(underlag, registered, errand.applicationMonth().orElse(null));
 	}
@@ -84,7 +84,7 @@ public class ErrandLifecarePaymentService {
 		}
 		final var applicationMonth = month.get();
 		try {
-			final var registered = client.readLatestPayments(errand.requireServiceId());
+			final var registered = client.readLatestPayments(errand.errandId(), errand.requireServiceId());
 			accessRecorder.read(errand, TARGET_PAYMENTS, "Läste utbetalningar i Lifecare");
 			return toPaymentStatus(registered, applicationMonth, errand.paymentIds());
 		} catch (final RuntimeException _) {
@@ -102,7 +102,7 @@ public class ErrandLifecarePaymentService {
 	 */
 	public List<LifecareRegisteredPayment> registeredPayments(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		final var registered = client.readLatestPayments(errand.requireServiceId());
+		final var registered = client.readLatestPayments(errand.errandId(), errand.requireServiceId());
 		accessRecorder.read(errand, TARGET_PAYMENTS, "Läste utbetalningar i Lifecare");
 		return toRegisteredPayments(registered);
 	}
@@ -120,7 +120,7 @@ public class ErrandLifecarePaymentService {
 	 */
 	public LifecarePayee createPayee(final String municipalityId, final String namespace, final String errandId, final LifecarePayeeRequest request) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		final var underlag = client.readPaymentProposal(errand.requireServiceId());
+		final var underlag = client.readPaymentProposal(errand.errandId(), errand.requireServiceId());
 		accessRecorder.read(errand, TARGET_PAYEES, "Läste betalningsmottagare i Lifecare");
 
 		final var methods = array(underlag, "paymentMethods");
@@ -138,7 +138,7 @@ public class ErrandLifecarePaymentService {
 			throw Problem.valueOf(BAD_GATEWAY, "Lifecare angav ingen person för insatsen");
 		}
 
-		final var created = client.createPayee(buildPayeeCreate(personId, request));
+		final var created = client.createPayee(errand.errandId(), buildPayeeCreate(personId, request));
 		accessRecorder.written(errand, LifecareAccessEntry.CREATE, TARGET_PAYEE, "Lade till en betalningsmottagare i Lifecare", String.valueOf(integer(created, "payeeId")));
 		return toPayee(created, methods);
 	}

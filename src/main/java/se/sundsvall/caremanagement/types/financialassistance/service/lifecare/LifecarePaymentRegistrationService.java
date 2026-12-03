@@ -71,14 +71,14 @@ public class LifecarePaymentRegistrationService {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var serviceId = errand.requireServiceId();
 		// A fresh underlag every time: the saldo it carries changes with each utbetalning registered.
-		final var underlag = client.readPaymentProposal(serviceId);
+		final var underlag = client.readPaymentProposal(errand.errandId(), serviceId);
 		accessRecorder.read(errand, TARGET_PAYEES, "Läste utbetalningsunderlag i Lifecare");
 
 		final var body = buildPaymentCreate(underlag, request);
 		// Lifecare's web app checks the person has a hushåll on the payment date before it saves; so does this.
 		final var personId = text(field(underlag, "payment"), "susPersonId");
 		final var payDate = text(body, "payDate");
-		if (!StringUtils.hasText(personId) || !StringUtils.hasText(payDate) || !client.hasHousehold(serviceId, payDate).asBoolean(false)) {
+		if (!StringUtils.hasText(personId) || !StringUtils.hasText(payDate) || !client.hasHousehold(errand.errandId(), serviceId, payDate).asBoolean(false)) {
 			throw refuse("Personen har inget hushåll i Lifecare på utbetalningsdagen.");
 		}
 
@@ -87,22 +87,22 @@ public class LifecarePaymentRegistrationService {
 		// outside, so a link that fails cannot roll back the answer for a payment already made.
 		final var lifecareId = transactionTemplate.execute(_ -> {
 			errandService.lock(errand);
-			final var duplicate = findRegisteredPayment(client.readLatestPayments(serviceId), body);
+			final var duplicate = findRegisteredPayment(client.readLatestPayments(errand.errandId(), serviceId), body);
 			if (duplicate.isPresent()) {
 				throw Problem.valueOf(CONFLICT, "En likadan utbetalning finns redan i Lifecare (id %s): samma belopp, månad, konto och datum."
 					.formatted(integer(duplicate.get(), "paymentId")));
 			}
-			return create(serviceId, body);
+			return create(errand.errandId(), serviceId, body);
 		});
 		final var linked = link(errand, lifecareId);
 		accessRecorder.written(errand, LifecareAccessEntry.CREATE, TARGET_PAYMENT, "Registrerade en utbetalning i Lifecare", lifecareId);
 		return new LifecarePaymentCreated(lifecareId, linked);
 	}
 
-	private String create(final int serviceId, final JsonNode body) {
+	private String create(final String errandId, final int serviceId, final JsonNode body) {
 		final JsonNode created;
 		try {
-			created = client.createPayment(serviceId, body);
+			created = client.createPayment(errandId, serviceId, body);
 		} catch (final RuntimeException e) {
 			if (ProfessionalWebErrors.isPassedOn(e)) {
 				throw e;

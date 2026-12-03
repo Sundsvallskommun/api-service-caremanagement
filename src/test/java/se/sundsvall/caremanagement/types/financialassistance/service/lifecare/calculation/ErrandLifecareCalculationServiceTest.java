@@ -102,12 +102,12 @@ class ErrandLifecareCalculationServiceTest {
 		service = new ErrandLifecareCalculationService(errandService, client, new LifecareCalculationEditService(calculationClient, client, recorder), draftReader, recorder, surplusRemover);
 		final var draft = draft();
 		when(draftReader.read(any())).thenReturn(new DraftWithNumbers(draft, Map.of("p1", "880209-T050")));
-		when(client.readCalculationProposal(1)).thenReturn(proposal());
-		when(client.readJobStimulus(1)).thenReturn(json("{\"applicant\":null,\"coApplicant\":null,\"hasCoApplicant\":false}"));
-		when(client.placePersons(any())).thenReturn(json("{\"calculationPersons\":[" + applicantPerson(true, 2, 3940) + "]}"));
-		when(calculationClient.withJobStimuli(any(), any())).thenReturn(json("{\"hasApplicantJobStimuli\":true}"));
+		when(client.readCalculationProposal(ERRAND_ID, 1)).thenReturn(proposal());
+		when(client.readJobStimulus(ERRAND_ID, 1)).thenReturn(json("{\"applicant\":null,\"coApplicant\":null,\"hasCoApplicant\":false}"));
+		when(client.placePersons(eq(ERRAND_ID), any())).thenReturn(json("{\"calculationPersons\":[" + applicantPerson(true, 2, 3940) + "]}"));
+		when(calculationClient.withJobStimuli(eq(ERRAND_ID), any(), any())).thenReturn(json("{\"hasApplicantJobStimuli\":true}"));
 		// No beräkning on the insats before this one unless a test says so.
-		when(client.listLatestCalculations(1)).thenReturn(tree("[]"));
+		when(client.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree("[]"));
 	}
 
 	private void errandIs(final LifecareErrand errand) {
@@ -117,11 +117,11 @@ class ErrandLifecareCalculationServiceTest {
 	@Test
 	void createsTheBeräkningTheFirstTimePlacedOnTheNormAndLinksTheErrand() {
 		errandIs(UNLINKED);
-		when(client.createCalculation(eq(1), any())).thenReturn(saved());
+		when(client.createCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(saved());
 
 		final var view = service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false);
 
-		verify(client).createCalculation(eq(1), bodyCaptor.capture());
+		verify(client).createCalculation(eq(ERRAND_ID), eq(1), bodyCaptor.capture());
 		final var body = bodyCaptor.getValue();
 		assertThat(objects(body, "calculationPersons").getFirst().path("normRowId").intValue()).isEqualTo(2);
 		assertThat(objects(body, "calculationPersons").getFirst().path("amount").intValue()).isEqualTo(3940);
@@ -133,7 +133,7 @@ class ErrandLifecareCalculationServiceTest {
 		verify(errandService).linkCalculation(UNLINKED, 31);
 		verify(recorder).read(UNLINKED, "CALCULATION", "Läste beräkningsunderlag i Lifecare");
 		verify(recorder).written(UNLINKED, "CREATE", "CALCULATION", "Sparade normberäkningen i Lifecare", "31");
-		verify(client, never()).updateCalculation(anyInt(), any());
+		verify(client, never()).updateCalculation(eq(ERRAND_ID), anyInt(), any());
 		// Lifecare's summering, signed the way the caseworker reads it.
 		assertThat(view.getId()).isEqualTo(31);
 		assertThat(view.getSummary().getNorm()).isEqualByComparingTo("5220");
@@ -148,30 +148,30 @@ class ErrandLifecareCalculationServiceTest {
 		doThrow(new IllegalStateException("log down")).when(recorder).read(UNLINKED, "CALCULATION", "Läste beräkningsunderlag i Lifecare");
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false)).isInstanceOf(IllegalStateException.class);
-		verify(client, never()).createCalculation(anyInt(), any());
+		verify(client, never()).createCalculation(eq(ERRAND_ID), anyInt(), any());
 		verify(errandService, never()).linkCalculation(any(), anyInt());
 	}
 
 	@Test
 	void changesNothingWhenTheReadOfTheUnderlagCouldNotBeLogged() {
 		errandIs(LINKED);
-		when(client.readCalculationForEdit(31)).thenReturn(forEdit(saved()));
+		when(client.readCalculationForEdit(ERRAND_ID, 31)).thenReturn(forEdit(saved()));
 		doThrow(new IllegalStateException("log down")).when(recorder).read(LINKED, "CALCULATION", "Läste beräkningsunderlag i Lifecare");
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false)).isInstanceOf(IllegalStateException.class);
-		verify(client, never()).updateCalculation(anyInt(), any());
+		verify(client, never()).updateCalculation(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
 	void changesTheSameBeräkningEveryTimeAfterNeverMakingASecondOne() {
 		errandIs(LINKED);
-		when(client.readCalculationForEdit(31)).thenReturn(forEdit(saved()));
-		when(client.updateCalculation(eq(31), any())).thenReturn(saved());
+		when(client.readCalculationForEdit(ERRAND_ID, 31)).thenReturn(forEdit(saved()));
+		when(client.updateCalculation(eq(ERRAND_ID), eq(31), any())).thenReturn(saved());
 
 		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false);
 
-		verify(client, never()).createCalculation(anyInt(), any());
-		verify(client).updateCalculation(eq(31), bodyCaptor.capture());
+		verify(client, never()).createCalculation(eq(ERRAND_ID), anyInt(), any());
+		verify(client).updateCalculation(eq(ERRAND_ID), eq(31), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().path("calculationId").intValue()).isEqualTo(31);
 		assertThat(bodyCaptor.getValue().path("HouseholdSize").intValue()).isEqualTo(1);
 		verifyNoInteractions(draftReader);
@@ -180,12 +180,12 @@ class ErrandLifecareCalculationServiceTest {
 	@Test
 	void savesAsSlutligWithIsFinalizedOnTheSameBeräkning() {
 		errandIs(LINKED);
-		when(client.readCalculationForEdit(31)).thenReturn(forEdit(saved()));
-		when(client.updateCalculation(eq(31), any())).thenReturn(saved().put("isFinalized", true));
+		when(client.readCalculationForEdit(ERRAND_ID, 31)).thenReturn(forEdit(saved()));
+		when(client.updateCalculation(eq(ERRAND_ID), eq(31), any())).thenReturn(saved().put("isFinalized", true));
 
 		final var view = service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, true);
 
-		verify(client).updateCalculation(eq(31), bodyCaptor.capture());
+		verify(client).updateCalculation(eq(ERRAND_ID), eq(31), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().path("isFinalized").booleanValue()).isTrue();
 		assertThat(view.getFinalized()).isTrue();
 	}
@@ -193,23 +193,23 @@ class ErrandLifecareCalculationServiceTest {
 	@Test
 	void createsTheBeräkningFirstWhenSavingAsSlutligBeforeItExists() {
 		errandIs(UNLINKED);
-		when(client.createCalculation(eq(1), any())).thenReturn(saved());
-		when(client.readCalculationForEdit(31)).thenReturn(forEdit(saved()));
-		when(client.updateCalculation(eq(31), any())).thenReturn(saved().put("isFinalized", true));
+		when(client.createCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(saved());
+		when(client.readCalculationForEdit(ERRAND_ID, 31)).thenReturn(forEdit(saved()));
+		when(client.updateCalculation(eq(ERRAND_ID), eq(31), any())).thenReturn(saved().put("isFinalized", true));
 
 		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, true);
 
-		verify(client).updateCalculation(eq(31), bodyCaptor.capture());
+		verify(client).updateCalculation(eq(ERRAND_ID), eq(31), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().path("isFinalized").booleanValue()).isTrue();
 	}
 
 	@Test
 	void refusesToChangeABeräkningSavedAsSlutlig() {
 		errandIs(LINKED);
-		when(client.readCalculationForEdit(31)).thenReturn(forEdit(saved().put("isFinalized", true)));
+		when(client.readCalculationForEdit(ERRAND_ID, 31)).thenReturn(forEdit(saved().put("isFinalized", true)));
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false)).hasFieldOrPropertyWithValue("status", UNPROCESSABLE_CONTENT);
-		verify(client, never()).updateCalculation(anyInt(), any());
+		verify(client, never()).updateCalculation(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
@@ -218,7 +218,7 @@ class ErrandLifecareCalculationServiceTest {
 		when(draftReader.read(any())).thenReturn(new DraftWithNumbers(draft().withCalculationFromDate(null), Map.of()));
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false)).hasFieldOrPropertyWithValue("status", UNPROCESSABLE_CONTENT);
-		verify(client, never()).createCalculation(anyInt(), any());
+		verify(client, never()).createCalculation(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
@@ -232,19 +232,19 @@ class ErrandLifecareCalculationServiceTest {
 	@Test
 	void tellsTheCaseworkerToCheckLifecareWhenACreateGotNoAnswer() {
 		errandIs(UNLINKED);
-		when(client.createCalculation(eq(1), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare could not be reached"));
+		when(client.createCalculation(eq(ERRAND_ID), eq(1), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare could not be reached"));
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY)
 			.hasMessageContaining("Kontrollera i Lifecare om den finns innan du sparar igen");
-		verify(client).createCalculation(eq(1), any());
+		verify(client).createCalculation(eq(ERRAND_ID), eq(1), any());
 		verify(errandService, never()).linkCalculation(any(), anyInt());
 	}
 
 	@Test
 	void treatsAnythingButARefusalOnCreateAsNoAnswer() {
 		errandIs(UNLINKED);
-		when(client.createCalculation(eq(1), any())).thenThrow(new IllegalStateException("socket closed"));
+		when(client.createCalculation(eq(ERRAND_ID), eq(1), any())).thenThrow(new IllegalStateException("socket closed"));
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY)
@@ -258,7 +258,7 @@ class ErrandLifecareCalculationServiceTest {
 	void passesOnLifecaresAnswerToACreateWithItsStatusAndDetail(final int status) {
 		errandIs(UNLINKED);
 		final var answer = Problem.valueOf(HttpStatus.valueOf(status), "Datum saknas");
-		when(client.createCalculation(eq(1), any())).thenThrow(answer);
+		when(client.createCalculation(eq(ERRAND_ID), eq(1), any())).thenThrow(answer);
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false)).isSameAs(answer);
 		verify(errandService, never()).linkCalculation(any(), anyInt());
@@ -268,7 +268,7 @@ class ErrandLifecareCalculationServiceTest {
 	void saysTheBeräkningIsSurplusWhenAnotherWasLinkedFirst() {
 		// The daily prepare linked its calculation first: saving again is safe, and this one is surplus in Lifecare.
 		errandIs(UNLINKED);
-		when(client.createCalculation(eq(1), any())).thenReturn(saved());
+		when(client.createCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(saved());
 		doThrow(Problem.valueOf(CONFLICT, "Another calculation is linked")).when(errandService).linkCalculation(UNLINKED, 31);
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
@@ -278,16 +278,16 @@ class ErrandLifecareCalculationServiceTest {
 			.hasMessageContaining("ta bort den i Lifecare");
 		verify(recorder).written(UNLINKED, "CREATE", "CALCULATION", "Sparade normberäkningen i Lifecare", "31");
 		// Lifecare refused the removal (the mock answers false): nothing is logged as removed.
-		verify(surplusRemover).remove(31);
+		verify(surplusRemover).remove(ERRAND_ID, 31);
 		verify(recorder, never()).written(any(), eq("DELETE"), any(), any(), any());
 	}
 
 	@Test
 	void removesTheSurplusBeräkningWhenAnotherWasLinkedFirst() {
 		errandIs(UNLINKED);
-		when(client.createCalculation(eq(1), any())).thenReturn(saved());
+		when(client.createCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(saved());
 		doThrow(Problem.valueOf(CONFLICT, "Another calculation is linked")).when(errandService).linkCalculation(UNLINKED, 31);
-		when(surplusRemover.remove(31)).thenReturn(true);
+		when(surplusRemover.remove(ERRAND_ID, 31)).thenReturn(true);
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
 			.hasFieldOrPropertyWithValue("status", CONFLICT)
@@ -300,7 +300,7 @@ class ErrandLifecareCalculationServiceTest {
 	@Test
 	void saysTheBeräkningExistsWhenTheErrandCannotBeLinkedToIt() {
 		errandIs(UNLINKED);
-		when(client.createCalculation(eq(1), any())).thenReturn(saved());
+		when(client.createCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(saved());
 		doThrow(new IllegalStateException("db down")).when(errandService).linkCalculation(UNLINKED, 31);
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
@@ -313,7 +313,7 @@ class ErrandLifecareCalculationServiceTest {
 	@Test
 	void failsWhenLifecareCreatesWithoutAnswerAnId() {
 		errandIs(UNLINKED);
-		when(client.createCalculation(eq(1), any())).thenReturn(json("{}"));
+		when(client.createCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(json("{}"));
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY)
@@ -324,7 +324,7 @@ class ErrandLifecareCalculationServiceTest {
 	@Test
 	void givesTheBeräkningAsLifecarePrintsIt() {
 		errandIs(LINKED);
-		when(client.printCalculation(31)).thenReturn("%PDF-1.7".getBytes());
+		when(client.printCalculation(ERRAND_ID, 31)).thenReturn("%PDF-1.7".getBytes());
 
 		assertThat(service.pdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).asString().isEqualTo("%PDF-1.7");
 		verify(recorder).read(LINKED, "CALCULATION", "Läste normberäkningen som PDF i Lifecare", "31");
@@ -333,7 +333,7 @@ class ErrandLifecareCalculationServiceTest {
 	@Test
 	void servesNoPdfWhoseReadCouldNotBeLogged() {
 		errandIs(LINKED);
-		when(client.printCalculation(31)).thenReturn("%PDF-1.7".getBytes());
+		when(client.printCalculation(ERRAND_ID, 31)).thenReturn("%PDF-1.7".getBytes());
 		doThrow(new IllegalStateException("log down")).when(recorder).read(LINKED, "CALCULATION", "Läste normberäkningen som PDF i Lifecare", "31");
 
 		assertThatThrownBy(() -> service.pdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
@@ -350,7 +350,7 @@ class ErrandLifecareCalculationServiceTest {
 	@Test
 	void readsTheBeräkningAsItStandsInLifecare() {
 		errandIs(LINKED);
-		when(client.readCalculationForEdit(31)).thenReturn(forEdit(saved()));
+		when(client.readCalculationForEdit(ERRAND_ID, 31)).thenReturn(forEdit(saved()));
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).get().satisfies(view -> assertThat(view.getId()).isEqualTo(31));
 		verify(recorder).read(LINKED, "CALCULATION", "Läste normberäkningen i Lifecare", "31");
@@ -359,7 +359,7 @@ class ErrandLifecareCalculationServiceTest {
 	@Test
 	void servesNoBerakningWhoseReadCouldNotBeLogged() {
 		errandIs(LINKED);
-		when(client.readCalculationForEdit(31)).thenReturn(forEdit(saved()));
+		when(client.readCalculationForEdit(ERRAND_ID, 31)).thenReturn(forEdit(saved()));
 		doThrow(new IllegalStateException("log down")).when(recorder).read(LINKED, "CALCULATION", "Läste normberäkningen i Lifecare", "31");
 
 		assertThatThrownBy(() -> service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
@@ -382,8 +382,8 @@ class ErrandLifecareCalculationServiceTest {
 	@Test
 	void findsThePreviousBeräkningInTheInsatssListInLifecare() {
 		errandIs(LINKED);
-		when(client.listLatestCalculations(1)).thenReturn(tree(LISTED));
-		when(client.readCalculation(1)).thenReturn(json("{\"calculationId\":1,\"normText\":\"Riksnorm 2026\",\"startDate\":\"2026-01-01\"}"));
+		when(client.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(LISTED));
+		when(client.readCalculation(ERRAND_ID, 1)).thenReturn(json("{\"calculationId\":1,\"normText\":\"Riksnorm 2026\",\"startDate\":\"2026-01-01\"}"));
 
 		final var previous = service.readPrevious(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -399,18 +399,18 @@ class ErrandLifecareCalculationServiceTest {
 	@Test
 	void readsNoPreviousBerakningWhenTheReadOfTheListCouldNotBeLogged() {
 		errandIs(LINKED);
-		when(client.listLatestCalculations(1)).thenReturn(tree(LISTED));
+		when(client.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(LISTED));
 		doThrow(new IllegalStateException("log down")).when(recorder).read(LINKED, "CALCULATION", "Läste insatsens normberäkningar i Lifecare");
 
 		assertThatThrownBy(() -> service.readPrevious(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
-		verify(client, never()).readCalculation(anyInt());
+		verify(client, never()).readCalculation(eq(ERRAND_ID), anyInt());
 	}
 
 	@Test
 	void servesNoPreviousBerakningWhoseReadCouldNotBeLogged() {
 		errandIs(LINKED);
-		when(client.listLatestCalculations(1)).thenReturn(tree(LISTED));
-		when(client.readCalculation(1)).thenReturn(json("{\"calculationId\":1,\"normText\":\"Riksnorm 2026\",\"startDate\":\"2026-01-01\"}"));
+		when(client.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(LISTED));
+		when(client.readCalculation(ERRAND_ID, 1)).thenReturn(json("{\"calculationId\":1,\"normText\":\"Riksnorm 2026\",\"startDate\":\"2026-01-01\"}"));
 		doThrow(new IllegalStateException("log down")).when(recorder).read(LINKED, "CALCULATION", "Läste föregående normberäkning i Lifecare", "1");
 
 		assertThatThrownBy(() -> service.readPrevious(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
@@ -419,22 +419,22 @@ class ErrandLifecareCalculationServiceTest {
 	@Test
 	void takesTheErrandsPeriodFromCaremsDraftBeforeTheBeräkningIsSavedInLifecare() {
 		errandIs(UNLINKED);
-		when(client.listLatestCalculations(1)).thenReturn(tree(LISTED));
+		when(client.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(LISTED));
 		when(draftReader.periodStart(UNLINKED)).thenReturn(Optional.of("2026-10-01"));
-		when(client.readCalculation(31)).thenReturn(json("{\"calculationId\":31}"));
+		when(client.readCalculation(ERRAND_ID, 31)).thenReturn(json("{\"calculationId\":31}"));
 
 		assertThat(service.readPrevious(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).get().satisfies(calculation -> assertThat(calculation.getId()).isEqualTo(31));
-		verify(client).readCalculation(31);
+		verify(client).readCalculation(ERRAND_ID, 31);
 	}
 
 	@Test
 	void hasNothingToShowWhenTheInsatsHasNoBeräkningBeforeThePeriod() {
 		errandIs(UNLINKED);
-		when(client.listLatestCalculations(1)).thenReturn(tree(LISTED));
+		when(client.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(LISTED));
 		when(draftReader.periodStart(UNLINKED)).thenReturn(Optional.of("2026-01-01"));
 
 		assertThat(service.readPrevious(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEmpty();
-		verify(client, never()).readCalculation(anyInt());
+		verify(client, never()).readCalculation(eq(ERRAND_ID), anyInt());
 	}
 
 	@Test
@@ -454,13 +454,13 @@ class ErrandLifecareCalculationServiceTest {
 	@Test
 	void carriesTheDaysOfThePreviousBeräkningIntoTheNewOne() {
 		errandIs(UNLINKED);
-		when(client.listLatestCalculations(1)).thenReturn(tree(LISTED));
-		when(client.readCalculation(1)).thenReturn(json(PREVIOUS_WITH_DAYS));
-		when(client.createCalculation(eq(1), any())).thenReturn(saved());
+		when(client.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(LISTED));
+		when(client.readCalculation(ERRAND_ID, 1)).thenReturn(json(PREVIOUS_WITH_DAYS));
+		when(client.createCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(saved());
 
 		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false);
 
-		verify(client).createCalculation(eq(1), bodyCaptor.capture());
+		verify(client).createCalculation(eq(ERRAND_ID), eq(1), bodyCaptor.capture());
 		final var applicant = objects(bodyCaptor.getValue(), "calculationPersons").getFirst();
 		assertThat(applicant.path("deviationDays").stringValue()).isEqualTo("20");
 		assertThat(applicant.path("daySubscription").path("da").stringValue()).isEqualTo("20");
@@ -476,48 +476,48 @@ class ErrandLifecareCalculationServiceTest {
 		final var draft = draft();
 		draft.getPersons().getFirst().setCaseworkerDays(12);
 		when(draftReader.read(any())).thenReturn(new DraftWithNumbers(draft, Map.of("p1", "880209-T050")));
-		when(client.listLatestCalculations(1)).thenReturn(tree(LISTED));
-		when(client.readCalculation(1)).thenReturn(json(PREVIOUS_WITH_DAYS));
-		when(client.createCalculation(eq(1), any())).thenReturn(saved());
+		when(client.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(LISTED));
+		when(client.readCalculation(ERRAND_ID, 1)).thenReturn(json(PREVIOUS_WITH_DAYS));
+		when(client.createCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(saved());
 
 		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false);
 
-		verify(client).createCalculation(eq(1), bodyCaptor.capture());
+		verify(client).createCalculation(eq(ERRAND_ID), eq(1), bodyCaptor.capture());
 		assertThat(objects(bodyCaptor.getValue(), "calculationPersons").getFirst().path("deviationDays").stringValue()).isEqualTo("12");
 	}
 
 	@Test
 	void createsTheBeräkningForTheWholePeriodWhenTheInsatsHasNoneBefore() {
 		errandIs(UNLINKED);
-		when(client.createCalculation(eq(1), any())).thenReturn(saved());
+		when(client.createCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(saved());
 
 		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false);
 
-		verify(client).createCalculation(eq(1), bodyCaptor.capture());
+		verify(client).createCalculation(eq(ERRAND_ID), eq(1), bodyCaptor.capture());
 		assertThat(objects(bodyCaptor.getValue(), "calculationPersons").getFirst().path("deviationDays").isNull()).isTrue();
-		verify(client, never()).readCalculation(anyInt());
+		verify(client, never()).readCalculation(eq(ERRAND_ID), anyInt());
 	}
 
 	@Test
 	void createsNothingWhenTheReadOfThePreviousBeräkningCouldNotBeLogged() {
 		errandIs(UNLINKED);
-		when(client.listLatestCalculations(1)).thenReturn(tree(LISTED));
-		when(client.readCalculation(1)).thenReturn(json(PREVIOUS_WITH_DAYS));
+		when(client.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(LISTED));
+		when(client.readCalculation(ERRAND_ID, 1)).thenReturn(json(PREVIOUS_WITH_DAYS));
 		doThrow(new IllegalStateException("log down")).when(recorder).read(UNLINKED, "CALCULATION", "Läste föregående normberäkning i Lifecare", "1");
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false)).isInstanceOf(IllegalStateException.class);
-		verify(client, never()).createCalculation(anyInt(), any());
+		verify(client, never()).createCalculation(eq(ERRAND_ID), anyInt(), any());
 		verify(errandService, never()).linkCalculation(any(), anyInt());
 	}
 
 	@Test
 	void createsNothingWhenThePreviousBeräkningCannotBeRead() {
 		errandIs(UNLINKED);
-		when(client.listLatestCalculations(1)).thenReturn(tree(LISTED));
-		when(client.readCalculation(1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
+		when(client.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(LISTED));
+		when(client.readCalculation(ERRAND_ID, 1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY));
-		verify(client, never()).createCalculation(anyInt(), any());
+		verify(client, never()).createCalculation(eq(ERRAND_ID), anyInt(), any());
 	}
 }

@@ -88,7 +88,7 @@ public class ErrandLifecareCalculationService {
 	public Optional<LifecareCalculationView> read(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		return errand.calculation().map(calculationId -> {
-			final var forEdit = client.readCalculationForEdit(calculationId);
+			final var forEdit = client.readCalculationForEdit(errand.errandId(), calculationId);
 			recorder.read(errand, TARGET, READ_CALCULATION, String.valueOf(calculationId));
 			return toLifecareCalculationView(forEdit.path("calculation"));
 		});
@@ -106,7 +106,7 @@ public class ErrandLifecareCalculationService {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var calculationId = errand.calculation()
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, "Normberäkningen är inte sparad i Lifecare än."));
-		final var pdf = client.printCalculation(calculationId);
+		final var pdf = client.printCalculation(errand.errandId(), calculationId);
 		recorder.read(errand, TARGET, "Läste normberäkningen som PDF i Lifecare", String.valueOf(calculationId));
 		return pdf;
 	}
@@ -134,8 +134,8 @@ public class ErrandLifecareCalculationService {
 
 		final var serviceId = errand.requireServiceId();
 		final var draft = draftReader.read(errand);
-		final var proposal = client.readCalculationProposal(serviceId);
-		final var jobStimulus = client.readJobStimulus(serviceId);
+		final var proposal = client.readCalculationProposal(errand.errandId(), serviceId);
+		final var jobStimulus = client.readJobStimulus(errand.errandId(), serviceId);
 		recorder.read(errand, TARGET, READ_UNDERLAG);
 
 		final var base = asObject(proposal.path("calculation"));
@@ -144,10 +144,10 @@ public class ErrandLifecareCalculationService {
 		final var periodStart = draft.draft().getCalculationFromDate().toString();
 		final var previous = previousCalculation(errand, _ -> periodStart).orElseGet(MissingNode::getInstance);
 		final var dated = withDays(filled, draft.persons(), previous);
-		final var calculation = withJobStimulusIncomes(editService.withCountedDays(editService.placeAndMark(dated, jobStimulus, true)), proposal.path("incomeTypes"));
+		final var calculation = withJobStimulusIncomes(editService.withCountedDays(errand.errandId(), editService.placeAndMark(errand.errandId(), dated, jobStimulus, true)), proposal.path("incomeTypes"));
 		final var household = householdSizeOf(calculation, draft.draft().getHasCustomHouseholdSize(), draft.draft().getHouseholdSize());
 
-		final var created = createInLifecare(serviceId, CalculationBodyBuilder.create(calculation, household));
+		final var created = createInLifecare(errand.errandId(), serviceId, CalculationBodyBuilder.create(calculation, household));
 		final var calculationId = Optional.ofNullable(integerOrNull(created, FIELD_CALCULATION_ID))
 			.orElseThrow(() -> Problem.valueOf(BAD_GATEWAY, "Normberäkningen sparades i Lifecare men Lifecare svarade utan dess id. Kontrollera i Lifecare innan du sparar igen."));
 		recorder.written(errand, LifecareAccessEntry.CREATE, TARGET, "Sparade normberäkningen i Lifecare", String.valueOf(calculationId));
@@ -191,21 +191,21 @@ public class ErrandLifecareCalculationService {
 	 * @return               the previous beräkning, empty when the insats has none before the period
 	 */
 	private Optional<JsonNode> previousCalculation(final LifecareErrand errand, final Function<JsonNode, String> periodStartOf) {
-		final var listed = client.listLatestCalculations(errand.serviceId());
+		final var listed = client.listLatestCalculations(errand.errandId(), errand.serviceId());
 		recorder.read(errand, TARGET, "Läste insatsens normberäkningar i Lifecare");
 
 		return PreviousCalculationPicker.pick(listed, periodStartOf.apply(listed), errand.calculationId()).map(previous -> {
 			final var previousId = integerOrNull(previous, FIELD_CALCULATION_ID);
-			final JsonNode calculation = client.readCalculation(previousId);
+			final JsonNode calculation = client.readCalculation(errand.errandId(), previousId);
 			recorder.read(errand, TARGET, "Läste föregående normberäkning i Lifecare", String.valueOf(previousId));
 			return calculation;
 		});
 	}
 
 	/** Creates the beräkning, telling a call Lifecare never answered apart from a refusal. A create is never retried. */
-	private JsonNode createInLifecare(final int serviceId, final ObjectNode body) {
+	private JsonNode createInLifecare(final String errandId, final int serviceId, final ObjectNode body) {
 		try {
-			return client.createCalculation(serviceId, body);
+			return client.createCalculation(errandId, serviceId, body);
 		} catch (final RuntimeException e) {
 			if (ProfessionalWebErrors.isPassedOn(e)) {
 				throw e;
@@ -226,7 +226,7 @@ public class ErrandLifecareCalculationService {
 			errandService.linkCalculation(errand, calculationId);
 		} catch (final RuntimeException e) {
 			if ((e instanceof final ThrowableProblem problem) && (problem.getStatus() == CONFLICT)) {
-				if (surplusRemover.remove(calculationId)) {
+				if (surplusRemover.remove(errand.errandId(), calculationId)) {
 					recorder.written(errand, LifecareAccessEntry.DELETE, TARGET, "Tog bort en överflödig normberäkning i Lifecare", String.valueOf(calculationId));
 					throw Problem.valueOf(CONFLICT, ERROR_ALREADY_LINKED_REMOVED.formatted(calculationId));
 				}

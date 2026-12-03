@@ -104,7 +104,7 @@ class LifecareReminderServiceTest {
 	@Test
 	void list() {
 		givenErrand();
-		when(client.listReminders(2)).thenReturn(json(LIST));
+		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
 
 		final var result = service.list(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -115,7 +115,7 @@ class LifecareReminderServiceTest {
 	@Test
 	void listIsNotServedWhenTheReadCannotBeLogged() {
 		givenErrand();
-		when(client.listReminders(2)).thenReturn(json(LIST));
+		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
 		doThrow(new IllegalStateException("log down")).when(recorder).read(any(), anyString(), anyString());
 
 		assertThatThrownBy(() -> service.list(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
@@ -134,7 +134,7 @@ class LifecareReminderServiceTest {
 	@Test
 	void options() {
 		givenErrand();
-		when(client.readReminderProposal(2)).thenReturn(proposal());
+		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
 
 		final var options = service.options(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -146,7 +146,7 @@ class LifecareReminderServiceTest {
 	@Test
 	void optionsAreNotServedWhenTheReadCannotBeLogged() {
 		givenErrand();
-		when(client.readReminderProposal(2)).thenReturn(proposal());
+		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
 		doThrow(new IllegalStateException("log down")).when(recorder).read(any(), anyString(), anyString());
 
 		assertThatThrownBy(() -> service.options(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
@@ -155,7 +155,7 @@ class LifecareReminderServiceTest {
 	@Test
 	void createHangsTheBevakningOnTheInsatsForTheApplicant() {
 		givenErrand();
-		when(client.readReminderProposal(2)).thenReturn(proposal());
+		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
 		when(errandService.applicantPersonalNumber(ERRAND)).thenReturn("199001122390");
 		when(stakeholderService.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of(
 			Stakeholder.create().withRole("CO_APPLICANT").withFirstName("Other").withLastName("Person"),
@@ -163,7 +163,7 @@ class LifecareReminderServiceTest {
 
 		service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30"));
 
-		verify(client).createReminder(bodyCaptor.capture());
+		verify(client).createReminder(eq(ERRAND_ID), bodyCaptor.capture());
 		final var body = bodyCaptor.getValue();
 		assertThat(body.path("objectType").intValue()).isEqualTo(7083);
 		assertThat(body.path("objectTypeName").stringValue()).isEqualTo("IFO.Insats");
@@ -180,23 +180,23 @@ class LifecareReminderServiceTest {
 	@Test
 	void createTakesTodayAndAnApplicantWithoutAName() {
 		givenErrand();
-		when(client.readReminderProposal(2)).thenReturn(proposal());
+		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
 		when(errandService.applicantPersonalNumber(ERRAND)).thenReturn("199001122390");
 		when(stakeholderService.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of());
 
 		service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-23"));
 
-		verify(client).createReminder(bodyCaptor.capture());
+		verify(client).createReminder(eq(ERRAND_ID), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().path("personName").stringValue()).isEmpty();
 	}
 
 	@Test
 	void createPassesLifecaresRefusalOnWithItsText() {
 		givenErrand();
-		when(client.readReminderProposal(2)).thenReturn(proposal());
+		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
 		when(errandService.applicantPersonalNumber(ERRAND)).thenReturn("199001122390");
 		when(stakeholderService.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of());
-		when(client.createReminder(any())).thenThrow(Problem.valueOf(UNPROCESSABLE_CONTENT, "Bevakningsdatum saknas"));
+		when(client.createReminder(eq(ERRAND_ID), any())).thenThrow(Problem.valueOf(UNPROCESSABLE_CONTENT, "Bevakningsdatum saknas"));
 
 		assertRefused(() -> service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30")), UNPROCESSABLE_CONTENT, "Bevakningsdatum saknas");
 		verifyNoInteractions(recorder);
@@ -215,11 +215,11 @@ class LifecareReminderServiceTest {
 		givenErrand();
 		final var proposal = proposal();
 		((ObjectNode) proposal.path("reminderTypeObjects").path(1).path("associations").path(0)).put("caseworkerId", "");
-		when(client.readReminderProposal(2)).thenReturn(proposal);
+		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal);
 
 		assertRefused(() -> service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30")), BAD_REQUEST, LifecareReminderService.NO_CASEWORKER);
-		verify(client, never()).createReminder(any());
-		verify(client, never()).updateReminder(anyInt(), any());
+		verify(client, never()).createReminder(eq(ERRAND_ID), any());
+		verify(client, never()).updateReminder(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
@@ -227,7 +227,7 @@ class LifecareReminderServiceTest {
 		givenErrand();
 		final var proposal = proposal();
 		((ObjectNode) proposal.path("reminderTypeObjects").path(1)).put("text", "IFO.Beslut");
-		when(client.readReminderProposal(2)).thenReturn(proposal);
+		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal);
 
 		assertRefused(() -> service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30")), BAD_REQUEST, LifecareReminderService.NO_MANUAL_REMINDER);
 	}
@@ -237,7 +237,7 @@ class LifecareReminderServiceTest {
 		givenErrand();
 		final var proposal = proposal();
 		((ObjectNode) proposal.path("reminderForAdd")).put("mainObjectId", "99");
-		when(client.readReminderProposal(2)).thenReturn(proposal);
+		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal);
 
 		assertRefused(() -> service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30")), BAD_REQUEST, LifecareReminderService.NO_MANUAL_REMINDER);
 	}
@@ -247,7 +247,7 @@ class LifecareReminderServiceTest {
 		givenErrand();
 		final var proposal = proposal();
 		((ObjectNode) proposal.path("reminderTypeObjects").path(1).path("associations").path(0).path("reminderTypes").path(0)).put("isActive", false);
-		when(client.readReminderProposal(2)).thenReturn(proposal);
+		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal);
 
 		assertRefused(() -> service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30")), BAD_REQUEST, LifecareReminderService.NO_MANUAL_REMINDER);
 	}
@@ -255,7 +255,7 @@ class LifecareReminderServiceTest {
 	@Test
 	void createRefusesAPriorityOrStatusLifecareDoesNotOffer() {
 		givenErrand();
-		when(client.readReminderProposal(2)).thenReturn(proposal());
+		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
 
 		assertRefused(() -> service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30").withPriority(9)), BAD_REQUEST,
 			LifecareReminderService.UNKNOWN_CODES);
@@ -266,7 +266,7 @@ class LifecareReminderServiceTest {
 	@Test
 	void createOnAProposalWithoutABlankBevakning() {
 		givenErrand();
-		when(client.readReminderProposal(2)).thenReturn(json("{}"));
+		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(json("{}"));
 
 		assertRefused(() -> service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30")), BAD_GATEWAY,
 			LifecareReminderService.UNEXPECTED_ANSWER.formatted(PATH_PROPOSAL));
@@ -275,14 +275,14 @@ class LifecareReminderServiceTest {
 	@Test
 	void updateSavesTheChangeAndLogsIt() {
 		givenErrand();
-		when(client.listReminders(2)).thenReturn(json(LIST));
-		when(client.readReminderProposal(2)).thenReturn(proposal());
-		when(client.readReminder(40))
+		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
+		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
+		when(client.readReminder(ERRAND_ID, 40))
 			.thenReturn(json("{\"reminder\": " + CURRENT + "}"));
 
 		service.update(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 40, request("2026-09-23").withText("Hejsdfdsf"));
 
-		verify(client).updateReminder(eq(40), bodyCaptor.capture());
+		verify(client).updateReminder(eq(ERRAND_ID), eq(40), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().path("reminderId").intValue()).isEqualTo(40);
 		assertThat(bodyCaptor.getValue().path("text").stringValue()).isEqualTo("Hejsdfdsf");
 		assertThat(bodyCaptor.getValue().path("isDateDirty").booleanValue()).isFalse();
@@ -292,60 +292,60 @@ class LifecareReminderServiceTest {
 	@Test
 	void updateMarksAnOverdueBevakningDoneWithoutTouchingItsDate() {
 		givenErrand();
-		when(client.listReminders(2)).thenReturn(json(LIST));
-		when(client.readReminderProposal(2)).thenReturn(proposal());
+		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
+		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
 		final var overdue = (ObjectNode) json(CURRENT);
 		overdue.put("reminderDate", "2026-09-01");
-		when(client.readReminder(40)).thenReturn(JSON.createObjectNode().set("reminder", overdue));
+		when(client.readReminder(ERRAND_ID, 40)).thenReturn(JSON.createObjectNode().set("reminder", overdue));
 
 		service.update(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 40, request("2026-09-01").withStatus(2));
 
-		verify(client).updateReminder(eq(40), bodyCaptor.capture());
+		verify(client).updateReminder(eq(ERRAND_ID), eq(40), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().path("statusText").stringValue()).isEqualTo("Klar");
 	}
 
 	@Test
 	void updateRefusesMovingTheDateIntoThePast() {
 		givenErrand();
-		when(client.listReminders(2)).thenReturn(json(LIST));
-		when(client.readReminderProposal(2)).thenReturn(proposal());
-		when(client.readReminder(40))
+		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
+		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
+		when(client.readReminder(ERRAND_ID, 40))
 			.thenReturn(json("{\"reminder\": " + CURRENT + "}"));
 
 		assertRefused(() -> service.update(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 40, request("2026-09-01")), BAD_REQUEST, LifecareReminderService.PAST_DATE);
-		verify(client, never()).createReminder(any());
-		verify(client, never()).updateReminder(anyInt(), any());
+		verify(client, never()).createReminder(eq(ERRAND_ID), any());
+		verify(client, never()).updateReminder(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
 	void updateRefusesABevakningNotOnTheInsats() {
 		givenErrand();
-		when(client.listReminders(2)).thenReturn(json(LIST));
+		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
 
 		assertRefused(() -> service.update(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 99, request("2026-09-30")), NOT_FOUND, LifecareReminderService.NOT_ON_INSATS);
-		verify(client, never()).createReminder(any());
-		verify(client, never()).updateReminder(anyInt(), any());
+		verify(client, never()).createReminder(eq(ERRAND_ID), any());
+		verify(client, never()).updateReminder(eq(ERRAND_ID), anyInt(), any());
 		verifyNoInteractions(recorder);
 	}
 
 	@Test
 	void removeRemovesAndLogs() {
 		givenErrand();
-		when(client.listReminders(2)).thenReturn(json(LIST));
+		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
 
 		service.remove(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 40);
 
-		verify(client).removeReminder(40);
+		verify(client).removeReminder(ERRAND_ID, 40);
 		verify(recorder).written(ERRAND, LifecareAccessEntry.DELETE, "REMINDER", "Tog bort en bevakning i Lifecare", "40");
 	}
 
 	@Test
 	void removeRefusesABevakningNotOnTheInsats() {
 		givenErrand();
-		when(client.listReminders(2)).thenReturn(json(LIST));
+		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
 
 		assertRefused(() -> service.remove(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 99), NOT_FOUND, LifecareReminderService.NOT_ON_INSATS);
-		verify(client, never()).removeReminder(anyInt());
+		verify(client, never()).removeReminder(eq(ERRAND_ID), anyInt());
 	}
 
 	private static void assertRefused(final ThrowingCallable call, final HttpStatus status,

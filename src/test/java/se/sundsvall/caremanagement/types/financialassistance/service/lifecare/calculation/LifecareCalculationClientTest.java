@@ -11,12 +11,15 @@ import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClien
 import tools.jackson.databind.JsonNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.CalculationFixtures.json;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.CalculationFixtures.tree;
 
 @ExtendWith(MockitoExtension.class)
 class LifecareCalculationClientTest {
+
+	private static final String ERRAND_ID = "b82bd8ac-1507-4d9a-958d-369261eecc15";
 
 	@Mock
 	private ProfessionalWebClient professionalWeb;
@@ -33,9 +36,9 @@ class LifecareCalculationClientTest {
 
 	@Test
 	void countsAMembersAmount() {
-		when(professionalWeb.readAmount(bodyCaptor.capture())).thenReturn(json("{\"amount\":1300}"));
+		when(professionalWeb.readAmount(eq(ERRAND_ID), bodyCaptor.capture())).thenReturn(json("{\"amount\":1300}"));
 
-		final var amount = client.amountFor(json("{\"personId\":\"a\"}"), json("{\"rowId\":2}"), tree("\"2026-09-01\""), tree("\"2026-09-30\""));
+		final var amount = client.amountFor(ERRAND_ID, json("{\"personId\":\"a\"}"), json("{\"rowId\":2}"), tree("\"2026-09-01\""), tree("\"2026-09-30\""));
 
 		assertThat(amount.intValue()).isEqualTo(1300);
 		assertThat(bodyCaptor.getValue()).isEqualTo(json("""
@@ -44,18 +47,18 @@ class LifecareCalculationClientTest {
 
 	@Test
 	void countsTheGemensammaKostnader() {
-		when(professionalWeb.readSharedCost(bodyCaptor.capture())).thenReturn(tree("2030"));
+		when(professionalWeb.readSharedCost(eq(ERRAND_ID), bodyCaptor.capture())).thenReturn(tree("2030"));
 
-		assertThat(client.sharedCost(tree("\"2026-09-01\""), tree("\"2026-09-30\""), json("{\"noOfMembers\":4}")).intValue()).isEqualTo(2030);
+		assertThat(client.sharedCost(ERRAND_ID, tree("\"2026-09-01\""), tree("\"2026-09-30\""), json("{\"noOfMembers\":4}")).intValue()).isEqualTo(2030);
 		assertThat(bodyCaptor.getValue()).isEqualTo(json("{\"startDate\":\"2026-09-01\",\"endDate\":\"2026-09-30\",\"normShared\":{\"noOfMembers\":4}}"));
 	}
 
 	@Test
 	void marksJobbstimulans() {
 		final var answer = json("{\"calculationId\":1,\"hasApplicantJobStimuli\":true}");
-		when(professionalWeb.readJobStimuliForCalculation(bodyCaptor.capture())).thenReturn(answer);
+		when(professionalWeb.readJobStimuliForCalculation(eq(ERRAND_ID), bodyCaptor.capture())).thenReturn(answer);
 
-		assertThat(client.withJobStimuli(json("{\"calculationId\":1}"), json("{\"applicant\":null}"))).isSameAs(answer);
+		assertThat(client.withJobStimuli(ERRAND_ID, json("{\"calculationId\":1}"), json("{\"applicant\":null}"))).isSameAs(answer);
 		assertThat(bodyCaptor.getValue()).isEqualTo(json("{\"calculation\":{\"calculationId\":1},\"jobStimulus\":{\"applicant\":null}}"));
 	}
 }

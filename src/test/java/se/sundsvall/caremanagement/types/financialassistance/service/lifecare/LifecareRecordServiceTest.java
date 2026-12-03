@@ -117,7 +117,7 @@ class LifecareRecordServiceTest {
 	private void givenClientList() {
 		givenErrand();
 		when(errandService.applicantPartyId(ERRAND)).thenReturn(PARTY_ID);
-		when(client.listDocuments(PARTY_ID)).thenReturn(json(LIST));
+		when(client.listDocuments(ERRAND_ID, PARTY_ID)).thenReturn(json(LIST));
 	}
 
 	@Test
@@ -137,7 +137,7 @@ class LifecareRecordServiceTest {
 
 		service.list(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
-		verify(client).listDocuments(PARTY_ID);
+		verify(client).listDocuments(ERRAND_ID, PARTY_ID);
 		verify(errandService, never()).applicantPersonalNumber(any());
 	}
 
@@ -145,7 +145,7 @@ class LifecareRecordServiceTest {
 	void listPassesOnTheIntegratorsNotFoundWhenThePartyCannotBeResolved() {
 		givenErrand();
 		when(errandService.applicantPartyId(ERRAND)).thenReturn(PARTY_ID);
-		when(client.listDocuments(PARTY_ID)).thenThrow(Problem.valueOf(NOT_FOUND, "No person in Lifecare for the partyId"));
+		when(client.listDocuments(ERRAND_ID, PARTY_ID)).thenThrow(Problem.valueOf(NOT_FOUND, "No person in Lifecare for the partyId"));
 
 		assertRefused(() -> service.list(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID), NOT_FOUND, "No person in Lifecare for the partyId");
 		verifyNoInteractions(recorder);
@@ -162,8 +162,8 @@ class LifecareRecordServiceTest {
 	@Test
 	void journalNoteBodiesLeaveOutWhatLifecareRefuses() {
 		givenClientList();
-		when(client.readJournalNote(1)).thenReturn(json("{\"content\": \"<p>1</p>\"}"));
-		when(client.readJournalNote(2)).thenThrow(Problem.valueOf(BAD_GATEWAY, "down"));
+		when(client.readJournalNote(ERRAND_ID, 1)).thenReturn(json("{\"content\": \"<p>1</p>\"}"));
+		when(client.readJournalNote(ERRAND_ID, 2)).thenThrow(Problem.valueOf(BAD_GATEWAY, "down"));
 
 		final var bodies = service.journalNoteBodies(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -175,8 +175,8 @@ class LifecareRecordServiceTest {
 	@Test
 	void journalNoteBodiesAreNotServedWhenTheReadCannotBeLogged() {
 		givenClientList();
-		when(client.readJournalNote(1)).thenReturn(json("{\"content\": \"<p>1</p>\"}"));
-		when(client.readJournalNote(2)).thenReturn(json("{\"content\": \"<p>2</p>\"}"));
+		when(client.readJournalNote(ERRAND_ID, 1)).thenReturn(json("{\"content\": \"<p>1</p>\"}"));
+		when(client.readJournalNote(ERRAND_ID, 2)).thenReturn(json("{\"content\": \"<p>2</p>\"}"));
 		doThrow(new IllegalStateException("log down")).when(recorder).read(any(), anyString(), anyString());
 
 		assertThatThrownBy(() -> service.journalNoteBodies(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
@@ -185,7 +185,7 @@ class LifecareRecordServiceTest {
 	@Test
 	void documentBodiesSkipBlanketterAndPdfs() {
 		givenClientList();
-		when(client.readDocument(3)).thenReturn(json("{\"content\": null}"));
+		when(client.readDocument(ERRAND_ID, 3)).thenReturn(json("{\"content\": null}"));
 
 		final var bodies = service.documentBodies(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -196,7 +196,7 @@ class LifecareRecordServiceTest {
 	@Test
 	void readJournalNote() {
 		givenClientList();
-		when(client.readJournalNoteForEdit(1)).thenReturn(json(RECORD));
+		when(client.readJournalNoteForEdit(ERRAND_ID, 1)).thenReturn(json(RECORD));
 
 		final var content = service.readJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1);
 
@@ -208,7 +208,7 @@ class LifecareRecordServiceTest {
 	@Test
 	void readJournalNoteIsNotServedWhenTheReadCannotBeLogged() {
 		givenClientList();
-		when(client.readJournalNoteForEdit(1)).thenReturn(json(RECORD));
+		when(client.readJournalNoteForEdit(ERRAND_ID, 1)).thenReturn(json(RECORD));
 		doThrow(new IllegalStateException("log down")).when(recorder).read(any(), anyString(), anyString(), anyString());
 
 		assertThatThrownBy(() -> service.readJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1)).isInstanceOf(IllegalStateException.class);
@@ -217,7 +217,7 @@ class LifecareRecordServiceTest {
 	@Test
 	void readDocument() {
 		givenClientList();
-		when(client.readDocumentForEdit(3)).thenReturn(json(RECORD));
+		when(client.readDocumentForEdit(ERRAND_ID, 3)).thenReturn(json(RECORD));
 
 		final var content = service.readDocument(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3);
 
@@ -238,7 +238,7 @@ class LifecareRecordServiceTest {
 		givenClientList();
 
 		assertRefused(() -> service.readJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, id), NOT_FOUND, LifecareRecordService.NOT_THE_CLIENTS);
-		verify(client, never()).readJournalNoteForEdit(anyInt());
+		verify(client, never()).readJournalNoteForEdit(eq(ERRAND_ID), anyInt());
 		verifyNoInteractions(recorder);
 	}
 
@@ -255,14 +255,14 @@ class LifecareRecordServiceTest {
 	@Test
 	void journalNoteBodiesNeverReadAnotherUnitsNote() {
 		givenClientList();
-		when(client.readJournalNote(1)).thenReturn(json("{\"content\": \"<p>1</p>\"}"));
-		when(client.readJournalNote(2)).thenReturn(json("{\"content\": \"<p>2</p>\"}"));
+		when(client.readJournalNote(ERRAND_ID, 1)).thenReturn(json("{\"content\": \"<p>1</p>\"}"));
+		when(client.readJournalNote(ERRAND_ID, 2)).thenReturn(json("{\"content\": \"<p>2</p>\"}"));
 
 		final var bodies = service.journalNoteBodies(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
 		assertThat(bodies).extracting(LifecareRecordBody::getId).containsExactly("1", "2");
-		verify(client, never()).readJournalNote(6);
-		verify(client, never()).readJournalNote(8);
+		verify(client, never()).readJournalNote(ERRAND_ID, 6);
+		verify(client, never()).readJournalNote(ERRAND_ID, 8);
 	}
 
 	@Test
@@ -271,8 +271,8 @@ class LifecareRecordServiceTest {
 
 		assertRefused(() -> service.updateDocument(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 7, UpdateLifecareRecordRequest.create().withContent("<p>x</p>")),
 			NOT_FOUND, LifecareRecordService.NOT_THE_CLIENTS);
-		verify(client, never()).updateJournalNote(anyInt(), any());
-		verify(client, never()).updateDocument(anyInt(), any());
+		verify(client, never()).updateJournalNote(eq(ERRAND_ID), anyInt(), any());
+		verify(client, never()).updateDocument(eq(ERRAND_ID), anyInt(), any());
 		verifyNoInteractions(recorder);
 	}
 
@@ -281,14 +281,14 @@ class LifecareRecordServiceTest {
 		givenClientList();
 
 		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 7), NOT_FOUND, LifecareRecordService.NOT_THE_CLIENTS);
-		verify(client, never()).printDocument(anyInt());
+		verify(client, never()).printDocument(eq(ERRAND_ID), anyInt());
 		verifyNoInteractions(caseHistoryService, recorder);
 	}
 
 	@Test
 	void readOnAnAnswerThatIsNotAnObject() {
 		givenClientList();
-		when(client.readJournalNoteForEdit(1)).thenReturn(json("[]"));
+		when(client.readJournalNoteForEdit(ERRAND_ID, 1)).thenReturn(json("[]"));
 
 		assertRefused(() -> service.readJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1), BAD_GATEWAY,
 			LifecareRecordService.UNEXPECTED_ANSWER.formatted(PATH_READ_NOTE_FOR_EDIT));
@@ -297,12 +297,12 @@ class LifecareRecordServiceTest {
 	@Test
 	void updateJournalNoteSavesOntoLifecaresOwnRecord() {
 		givenClientList();
-		when(client.readJournalNoteForEdit(1)).thenReturn(json(RECORD));
+		when(client.readJournalNoteForEdit(ERRAND_ID, 1)).thenReturn(json(RECORD));
 
 		final var content = service.updateJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1,
 			UpdateLifecareRecordRequest.create().withContent("<p>new</p>").withTime("09:02"));
 
-		verify(client).updateJournalNote(eq(1), bodyCaptor.capture());
+		verify(client).updateJournalNote(eq(ERRAND_ID), eq(1), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().path("content").stringValue()).isEqualTo("<p>new</p>");
 		assertThat(bodyCaptor.getValue().path("ownerType").intValue()).isEqualTo(53);
 		assertThat(content.getContent()).isEqualTo("<p>new</p>");
@@ -313,23 +313,23 @@ class LifecareRecordServiceTest {
 	@Test
 	void updateDocument() {
 		givenClientList();
-		when(client.readDocumentForEdit(3)).thenReturn(json(RECORD));
+		when(client.readDocumentForEdit(ERRAND_ID, 3)).thenReturn(json(RECORD));
 
 		service.updateDocument(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3, UpdateLifecareRecordRequest.create().withContent("<p>new</p>"));
 
-		verify(client).updateDocument(eq(3), any());
+		verify(client).updateDocument(eq(ERRAND_ID), eq(3), any());
 		verify(recorder).written(ERRAND, LifecareAccessEntry.UPDATE, "DOCUMENT", "Ändrade ett dokument i Lifecare", "3");
 	}
 
 	@Test
 	void updateRefusesAFinalisedRecord() {
 		givenClientList();
-		when(client.readJournalNoteForEdit(1)).thenReturn(json("{\"documentId\": 1, \"protected\": true}"));
+		when(client.readJournalNoteForEdit(ERRAND_ID, 1)).thenReturn(json("{\"documentId\": 1, \"protected\": true}"));
 
 		assertRefused(() -> service.updateJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1, UpdateLifecareRecordRequest.create().withContent("x")),
 			CONFLICT, LifecareRecordService.FINALISED);
-		verify(client, never()).updateJournalNote(anyInt(), any());
-		verify(client, never()).updateDocument(anyInt(), any());
+		verify(client, never()).updateJournalNote(eq(ERRAND_ID), anyInt(), any());
+		verify(client, never()).updateDocument(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
@@ -338,14 +338,14 @@ class LifecareRecordServiceTest {
 
 		assertRefused(() -> service.updateDocument(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 999, UpdateLifecareRecordRequest.create().withContent("x")),
 			NOT_FOUND, LifecareRecordService.NOT_THE_CLIENTS);
-		verify(client, never()).updateJournalNote(anyInt(), any());
-		verify(client, never()).updateDocument(anyInt(), any());
+		verify(client, never()).updateJournalNote(eq(ERRAND_ID), anyInt(), any());
+		verify(client, never()).updateDocument(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
 	void journalNoteTypes() {
 		givenErrand();
-		when(client.readJournalNoteProposal(2)).thenReturn(json("""
+		when(client.readJournalNoteProposal(ERRAND_ID, 2)).thenReturn(json("""
 			{ "documentNoteTypes": [ { "id": 1, "name": "Journalanteckning", "sortOrder": 0, "isActive": true } ] }
 			"""));
 
@@ -356,7 +356,7 @@ class LifecareRecordServiceTest {
 	@Test
 	void journalNoteTypesAreNotServedWhenTheReadCannotBeLogged() {
 		givenErrand();
-		when(client.readJournalNoteProposal(2)).thenReturn(json("{ \"documentNoteTypes\": [] }"));
+		when(client.readJournalNoteProposal(ERRAND_ID, 2)).thenReturn(json("{ \"documentNoteTypes\": [] }"));
 		doThrow(new IllegalStateException("log down")).when(recorder).read(any(), anyString(), anyString());
 
 		assertThatThrownBy(() -> service.journalNoteTypes(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
@@ -365,7 +365,7 @@ class LifecareRecordServiceTest {
 	@Test
 	void documentTypes() {
 		givenErrand();
-		when(client.readDocumentProposal(2)).thenReturn(json("""
+		when(client.readDocumentProposal(ERRAND_ID, 2)).thenReturn(json("""
 			{ "documentTypes": [ { "documentCode": 1, "name": "EK Brev", "sortOrder": 0, "isActive": true, "isForm": false } ] }
 			"""));
 
@@ -376,7 +376,7 @@ class LifecareRecordServiceTest {
 	@Test
 	void documentTypesAreNotServedWhenTheReadCannotBeLogged() {
 		givenErrand();
-		when(client.readDocumentProposal(2)).thenReturn(json("{ \"documentTypes\": [] }"));
+		when(client.readDocumentProposal(ERRAND_ID, 2)).thenReturn(json("{ \"documentTypes\": [] }"));
 		doThrow(new IllegalStateException("log down")).when(recorder).read(any(), anyString(), anyString());
 
 		assertThatThrownBy(() -> service.documentTypes(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isInstanceOf(IllegalStateException.class);
@@ -385,18 +385,18 @@ class LifecareRecordServiceTest {
 	@Test
 	void createJournalNoteWritesOnTheInsatsAndLogsIt() {
 		givenErrand();
-		when(client.readJournalNoteProposal(2)).thenReturn(json("""
+		when(client.readJournalNoteProposal(ERRAND_ID, 2)).thenReturn(json("""
 			{ "documentNoteTypes": [ { "id": 1, "name": "Journalanteckning", "sortOrder": 0, "isActive": true } ],
 			  "documentJournalNote": { "content": null, "title": "", "ownerId": 2, "ownerType": 53 } }
 			"""));
-		when(client.createJournalNote(any())).thenReturn(json(CREATED_ROW));
+		when(client.createJournalNote(eq(ERRAND_ID), any())).thenReturn(json(CREATED_ROW));
 
 		final var created = service.createJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID,
 			CreateLifecareJournalNoteRequest.create().withContent("<p>Hej</p>").withNoteTypeCode(1));
 
 		assertThat(created.getId()).isEqualTo("138");
 		assertThat(created.getCategory()).isEqualTo("JOURNAL_NOTE");
-		verify(client).createJournalNote(bodyCaptor.capture());
+		verify(client).createJournalNote(eq(ERRAND_ID), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().path("ownerId").intValue()).isEqualTo(2);
 		assertThat(bodyCaptor.getValue().path("noteTypeCode").intValue()).isEqualTo(1);
 		verify(recorder).written(ERRAND, LifecareAccessEntry.CREATE, "JOURNAL_NOTE", "Skrev en journalanteckning i Lifecare", "138");
@@ -405,13 +405,13 @@ class LifecareRecordServiceTest {
 	@Test
 	void createJournalNoteRefusesAnInactiveNoteType() {
 		givenErrand();
-		when(client.readJournalNoteProposal(2)).thenReturn(json("""
+		when(client.readJournalNoteProposal(ERRAND_ID, 2)).thenReturn(json("""
 			{ "documentNoteTypes": [ { "id": 1, "name": "Journalanteckning", "sortOrder": 0, "isActive": false } ], "documentJournalNote": {} }
 			"""));
 
 		assertRefused(() -> service.createJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID,
 			CreateLifecareJournalNoteRequest.create().withContent("x").withNoteTypeCode(1)), BAD_REQUEST, LifecareRecordService.UNKNOWN_NOTE_TYPE);
-		verify(client, never()).createJournalNote(any());
+		verify(client, never()).createJournalNote(eq(ERRAND_ID), any());
 	}
 
 	@Test
@@ -428,11 +428,11 @@ class LifecareRecordServiceTest {
 	@Test
 	void createDocumentWritesOnTheInsatsAndLogsIt() {
 		givenErrand();
-		when(client.readDocumentProposal(2)).thenReturn(json("""
+		when(client.readDocumentProposal(ERRAND_ID, 2)).thenReturn(json("""
 			{ "documentTypes": [ { "documentCode": 1, "name": "EK Brev", "sortOrder": 0, "isActive": true, "isForm": false } ],
 			  "document": { "content": null, "title": "", "ownerId": 2, "ownerType": 23 } }
 			"""));
-		when(client.createDocument(any())).thenReturn(json(CREATED_ROW.replace("138", "139")));
+		when(client.createDocument(eq(ERRAND_ID), any())).thenReturn(json(CREATED_ROW.replace("138", "139")));
 
 		final var created = service.createDocument(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID,
 			CreateLifecareDocumentRequest.create().withContent("<p>Hej</p>").withDocumentTypeCode(1));
@@ -445,7 +445,7 @@ class LifecareRecordServiceTest {
 	@Test
 	void createDocumentRefusesABlankett() {
 		givenErrand();
-		when(client.readDocumentProposal(2)).thenReturn(json("""
+		when(client.readDocumentProposal(ERRAND_ID, 2)).thenReturn(json("""
 			{ "documentTypes": [ { "documentCode": 15, "name": "Blankett", "sortOrder": 0, "isActive": true, "isForm": true } ], "document": {} }
 			"""));
 
@@ -468,7 +468,7 @@ class LifecareRecordServiceTest {
 	void readDocumentPdfPrintsAWrittenDocument() {
 		final var pdf = "%PDF-1.7".getBytes();
 		givenClientList();
-		when(client.printDocument(3)).thenReturn(pdf);
+		when(client.printDocument(ERRAND_ID, 3)).thenReturn(pdf);
 
 		assertThat(service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3)).isEqualTo(pdf);
 		verify(recorder).read(ERRAND, "DOCUMENT", "Hämtade ett dokument som PDF ur Lifecare", "3");
@@ -478,7 +478,7 @@ class LifecareRecordServiceTest {
 	@Test
 	void readDocumentPdfIsNotServedWhenTheReadCannotBeLogged() {
 		givenClientList();
-		when(client.printDocument(3)).thenReturn("%PDF-1.7".getBytes());
+		when(client.printDocument(ERRAND_ID, 3)).thenReturn("%PDF-1.7".getBytes());
 		doThrow(new IllegalStateException("log down")).when(recorder).read(any(), anyString(), anyString(), anyString());
 
 		assertThatThrownBy(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3)).isInstanceOf(IllegalStateException.class);
@@ -488,7 +488,7 @@ class LifecareRecordServiceTest {
 	void readDocumentPdfPrintsABlankett() {
 		final var pdf = "%PDF-1.7".getBytes();
 		givenClientList();
-		when(client.printDocument(5)).thenReturn(pdf);
+		when(client.printDocument(ERRAND_ID, 5)).thenReturn(pdf);
 
 		assertThat(service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 5)).isEqualTo(pdf);
 		verify(recorder).read(ERRAND, "DOCUMENT", "Hämtade ett dokument som PDF ur Lifecare", "5");
@@ -498,7 +498,7 @@ class LifecareRecordServiceTest {
 	@Test
 	void readDocumentPdfIsNotLoggedWhenLifecareRefusesThePrint() {
 		givenClientList();
-		when(client.printDocument(anyInt())).thenThrow(Problem.valueOf(BAD_GATEWAY, "refused"));
+		when(client.printDocument(eq(ERRAND_ID), anyInt())).thenThrow(Problem.valueOf(BAD_GATEWAY, "refused"));
 
 		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3), BAD_GATEWAY, "refused");
 		verifyNoInteractions(recorder);
@@ -508,12 +508,12 @@ class LifecareRecordServiceTest {
 	void readDocumentPdfReadsARowWithoutKindFromFc() {
 		givenErrand();
 		when(errandService.applicantPartyId(ERRAND)).thenReturn(PARTY_ID);
-		when(client.listDocuments(PARTY_ID)).thenReturn(json("""
+		when(client.listDocuments(ERRAND_ID, PARTY_ID)).thenReturn(json("""
 			{ "documentModels": [ { "id": 8, "title": "Fil", "date": "2026-09-23", "typeCode": 1, "ownerTypeText": "EK Ekonomiskt bistånd" } ] }
 			"""));
 
 		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 8), NOT_FOUND, LifecareRecordService.NO_PDF);
-		verify(client, never()).printDocument(anyInt());
+		verify(client, never()).printDocument(eq(ERRAND_ID), anyInt());
 		verify(caseHistoryService).listDocuments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), eq(LocalDate.of(2026, Month.SEPTEMBER, 23)), eq(LocalDate.of(2026, Month.SEPTEMBER, 23)));
 	}
 
@@ -549,7 +549,7 @@ class LifecareRecordServiceTest {
 	void readDocumentPdfOnARowWithoutDate() {
 		givenErrand();
 		when(errandService.applicantPartyId(ERRAND)).thenReturn(PARTY_ID);
-		when(client.listDocuments(PARTY_ID)).thenReturn(json("""
+		when(client.listDocuments(ERRAND_ID, PARTY_ID)).thenReturn(json("""
 			{ "documentModels": [ { "id": 7, "title": "Fil", "documentType_Name": "Pdf", "typeCode": 1, "ownerTypeText": "EK Ekonomiskt bistånd" } ] }
 			"""));
 

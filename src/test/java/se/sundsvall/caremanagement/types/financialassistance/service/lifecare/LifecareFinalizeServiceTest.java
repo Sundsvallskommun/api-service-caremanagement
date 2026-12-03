@@ -95,7 +95,7 @@ class LifecareFinalizeServiceTest {
 	@Test
 	void buildsTheDecisionFromTheLifecareBeslut() {
 		final var errand = linkedTo(98);
-		when(lifecareMock.readDecision(98)).thenReturn(tree(SAVED));
+		when(lifecareMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
 		final var response = FinalizeResponse.create().withDecisionId("decision-1");
 		when(finalizeServiceMock.finalizeErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), requestCaptor.capture(), eq(DECIDED_BY))).thenReturn(response);
 
@@ -117,7 +117,7 @@ class LifecareFinalizeServiceTest {
 	@Test
 	void finalizesNothingWhenTheReadOfTheBeslutCouldNotBeLogged() {
 		final var errand = linkedTo(98);
-		when(lifecareMock.readDecision(98)).thenReturn(tree(SAVED));
+		when(lifecareMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
 		doThrow(new IllegalStateException("log down")).when(accessRecorderMock).read(errand, "DECISION", "Läste beslutet i Lifecare", "98");
 		final var request = withoutDecision();
 
@@ -130,7 +130,7 @@ class LifecareFinalizeServiceTest {
 		linkedTo(98);
 		final var avslag = (ObjectNode) tree(SAVED);
 		avslag.put("decisionType", 10).put("amount", 500).put("fromDate", "2026-09-01T00:00:00").put("toDate", "");
-		when(lifecareMock.readDecision(98)).thenReturn(avslag);
+		when(lifecareMock.readDecision(ERRAND_ID, 98)).thenReturn(avslag);
 		when(finalizeServiceMock.finalizeErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), requestCaptor.capture(), eq(DECIDED_BY)))
 			.thenReturn(FinalizeResponse.create());
 
@@ -159,7 +159,7 @@ class LifecareFinalizeServiceTest {
 		linkedTo(98);
 		final var recovery = (ObjectNode) tree(SAVED);
 		recovery.put("decisionType", 9);
-		when(lifecareMock.readDecision(98)).thenReturn(recovery);
+		when(lifecareMock.readDecision(ERRAND_ID, 98)).thenReturn(recovery);
 
 		assertThatThrownBy(() -> service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, withoutDecision(), DECIDED_BY))
 			.isInstanceOf(ThrowableProblem.class)
@@ -173,7 +173,7 @@ class LifecareFinalizeServiceTest {
 		linkedTo(98);
 		final var tooLong = (ObjectNode) tree(SAVED);
 		tooLong.put("message", "x".repeat(8193)).put("toDate", "2026-08-31");
-		when(lifecareMock.readDecision(98)).thenReturn(tooLong);
+		when(lifecareMock.readDecision(ERRAND_ID, 98)).thenReturn(tooLong);
 
 		assertThatThrownBy(() -> service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, withoutDecision(), DECIDED_BY))
 			.isInstanceOf(ThrowableProblem.class)
@@ -188,7 +188,7 @@ class LifecareFinalizeServiceTest {
 		linkedTo(98);
 		final var odd = (ObjectNode) tree(SAVED);
 		odd.put("fromDate", "01.09.2026");
-		when(lifecareMock.readDecision(98)).thenReturn(odd);
+		when(lifecareMock.readDecision(ERRAND_ID, 98)).thenReturn(odd);
 
 		assertThatThrownBy(() -> service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, withoutDecision(), DECIDED_BY))
 			.isInstanceOf(ThrowableProblem.class)

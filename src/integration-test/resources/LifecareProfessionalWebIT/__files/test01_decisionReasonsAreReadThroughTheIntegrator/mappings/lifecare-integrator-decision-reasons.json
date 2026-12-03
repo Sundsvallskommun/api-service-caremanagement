@@ -1,7 +1,15 @@
 {
 	"request": {
 		"method": "GET",
-		"urlPath": "/api-lifecare-integrator/2281/professional-web/decision-codes/153/reasons"
+		"urlPath": "/api-lifecare-integrator/2281/professional-web/decision-codes/153/reasons",
+		"headers": {
+			"X-Reference": {
+				"absent": true
+			},
+			"X-Sent-By": {
+				"matches": ".+"
+			}
+		}
 	},
 	"response": {
 		"headers": {

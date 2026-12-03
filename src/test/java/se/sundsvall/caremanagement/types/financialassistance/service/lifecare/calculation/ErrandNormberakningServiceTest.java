@@ -123,7 +123,7 @@ class ErrandNormberakningServiceTest {
 	@Test
 	void offersCaremsTypesAndLifecaresNormsBeforeTheBeräkningIsInLifecare() {
 		errandIs(UNLINKED);
-		when(client.readCalculationProposal(1)).thenReturn(json("{\"norms\":[{\"normId\":1,\"name\":\"Riksnorm 2026\"}]}"));
+		when(client.readCalculationProposal(ERRAND_ID, 1)).thenReturn(json("{\"norms\":[{\"normId\":1,\"name\":\"Riksnorm 2026\"}]}"));
 
 		final var types = service.types(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -137,7 +137,7 @@ class ErrandNormberakningServiceTest {
 	@Test
 	void offersNoNormsWhenLifecareCannotSayOrThereIsNoInsats() {
 		errandIs(UNLINKED);
-		when(client.readCalculationProposal(1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "down"));
+		when(client.readCalculationProposal(ERRAND_ID, 1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "down"));
 
 		assertThat(service.types(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).getNorms()).isEmpty();
 
@@ -149,7 +149,7 @@ class ErrandNormberakningServiceTest {
 	@Test
 	void offersNoNormsWhoseReadCouldNotBeLogged() {
 		errandIs(UNLINKED);
-		when(client.readCalculationProposal(1)).thenReturn(json("{\"norms\":[{\"normId\":1,\"name\":\"Riksnorm 2026\"}]}"));
+		when(client.readCalculationProposal(ERRAND_ID, 1)).thenReturn(json("{\"norms\":[{\"normId\":1,\"name\":\"Riksnorm 2026\"}]}"));
 		doThrow(new IllegalStateException("log down")).when(recorder).read(UNLINKED, "CALCULATION", "Läste normer i Lifecare");
 
 		assertThat(service.types(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).getNorms()).isEmpty();

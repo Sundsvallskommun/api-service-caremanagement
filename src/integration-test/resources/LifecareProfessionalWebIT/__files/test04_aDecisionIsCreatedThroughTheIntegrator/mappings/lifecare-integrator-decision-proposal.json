@@ -2,6 +2,14 @@
 	"request": {
 		"method": "GET",
 		"urlPath": "/api-lifecare-integrator/2281/professional-web/services/8800/decisions/proposal",
+		"headers": {
+			"X-Reference": {
+				"equalTo": "88888888-8888-8888-8888-888888888888"
+			},
+			"X-Sent-By": {
+				"matches": ".+"
+			}
+		},
 		"queryParameters": {
 			"amountType": {
 				"equalTo": ""

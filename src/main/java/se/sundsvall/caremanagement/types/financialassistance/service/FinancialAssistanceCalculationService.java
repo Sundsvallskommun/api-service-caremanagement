@@ -548,7 +548,7 @@ public class FinancialAssistanceCalculationService {
 			LOG.info("Created the normberäkning proposal {} in Lifecare for errand {}", calculationId, sanitizeForLogging(input.errandId()));
 			return;
 		}
-		if (surplusRemover.remove(calculationId)) {
+		if (surplusRemover.remove(input.errandId(), calculationId)) {
 			accessRecorder.written(toLifecareErrand(municipalityId, input), LifecareAccessEntry.DELETE, TARGET_CALCULATION, "Tog bort en överflödig normberäkning i Lifecare",
 				String.valueOf(calculationId));
 			LOG.info("Errand {} got a normberäkning linked while the prepare step created Lifecare calculation {}; that calculation was removed",

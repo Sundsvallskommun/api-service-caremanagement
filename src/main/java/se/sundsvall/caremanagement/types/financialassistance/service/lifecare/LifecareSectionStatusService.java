@@ -52,7 +52,7 @@ public class LifecareSectionStatusService {
 			return false;
 		}
 		try {
-			final var listed = client.listLatestCalculations(errand.serviceId());
+			final var listed = client.listLatestCalculations(errand.errandId(), errand.serviceId());
 			accessRecorder.read(errand, "CALCULATION", "Läste insatsens normberäkningar i Lifecare");
 			return elements(listed).stream()
 				.anyMatch(calculation -> Objects.equals(integer(calculation.path("calculationId")).orElse(null), errand.calculationId())
@@ -73,7 +73,7 @@ public class LifecareSectionStatusService {
 		}
 		final var month = "%04d%02d".formatted(errand.periodYear(), errand.periodMonth());
 		try {
-			final var registered = client.readLatestPayments(errand.serviceId());
+			final var registered = client.readLatestPayments(errand.errandId(), errand.serviceId());
 			accessRecorder.read(errand, "PAYMENTS", "Läste utbetalningar i Lifecare");
 			return elements(registered).stream()
 				.filter(payment -> month.equals(LifecarePaymentNodes.text(payment, "concernedMonth")))

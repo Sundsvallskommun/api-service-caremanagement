@@ -81,7 +81,7 @@ public class LifecareDecisionService {
 	public Optional<LifecareDecisionView> read(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		return errand.decision().map(decisionId -> {
-			final var saved = client.readDecision(decisionId);
+			final var saved = client.readDecision(errand.errandId(), decisionId);
 			accessRecorder.read(errand, TARGET_DECISION, "Läste beslutet i Lifecare", String.valueOf(decisionId));
 			return toView(saved);
 		});
@@ -97,7 +97,7 @@ public class LifecareDecisionService {
 	 */
 	public List<LifecareDecisionType> types(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		final var proposal = lifecare.readProposal(errand.requireServiceId());
+		final var proposal = lifecare.readProposal(errand.errandId(), errand.requireServiceId());
 		accessRecorder.read(errand, TARGET_DECISION, "Läste beslutstyper i Lifecare");
 		return toTypes(proposal);
 	}
@@ -117,7 +117,7 @@ public class LifecareDecisionService {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var serviceId = errand.requireServiceId();
 		return errand.calculation().map(calculationId -> {
-			final var proposal = lifecare.readProposal(serviceId, calculationId);
+			final var proposal = lifecare.readProposal(errand.errandId(), serviceId, calculationId);
 			accessRecorder.read(errand, TARGET_DECISION, "Läste beslutsunderlag från normberäkningen i Lifecare", String.valueOf(calculationId));
 			return toPrefill(proposal, calculationId)
 				.map(prefill -> new LifecareDecisionProposal(calculationId, true, prefill.amount(), prefill.periodFrom().toString(), Optional.ofNullable(prefill.periodTo()).map(
@@ -133,7 +133,7 @@ public class LifecareDecisionService {
 	 * @return              the orsaker
 	 */
 	public List<LifecareDecisionReason> reasons(final int decisionCode) {
-		return toReasons(client.readDecisionReasons(decisionCode));
+		return toReasons(client.readDecisionReasons(null, decisionCode));
 	}
 
 	/**
@@ -160,8 +160,8 @@ public class LifecareDecisionService {
 		final var decisionMaker = decisionMaker();
 
 		final var calculationId = errand.calculation();
-		final var proposal = calculationId.map(id -> lifecare.readProposal(serviceId, id)).orElseGet(() -> lifecare.readProposal(serviceId));
-		final var saved = errand.decision().map(client::readDecision);
+		final var proposal = calculationId.map(id -> lifecare.readProposal(errand.errandId(), serviceId, id)).orElseGet(() -> lifecare.readProposal(errand.errandId(), serviceId));
+		final var saved = errand.decision().map(decisionId -> client.readDecision(errand.errandId(), decisionId));
 		accessRecorder.read(errand, TARGET_DECISION, "Läste beslutsunderlag i Lifecare");
 		final var prefill = calculationId.flatMap(id -> toPrefill(proposal, id));
 		final var input = toInput(prefill.map(basis -> basis.fillIn(request)).orElse(request), decisionMaker);
@@ -169,17 +169,17 @@ public class LifecareDecisionService {
 
 		if (saved.isPresent()) {
 			final var decisionId = errand.decisionId();
-			final var updated = client.updateDecision(decisionId, buildUpdate(saved.get(), proposal, input));
+			final var updated = client.updateDecision(errand.errandId(), decisionId, buildUpdate(saved.get(), proposal, input));
 			accessRecorder.written(errand, LifecareAccessEntry.UPDATE, TARGET_DECISION, describeWrite(input, "Ändrade och skrivskyddade beslutet i Lifecare",
 				"Ändrade beslutet i Lifecare") + basisDescription, String.valueOf(decisionId));
 			return toView(updated);
 		}
 
-		final var created = createInLifecare(serviceId, buildCreate(proposal, input));
+		final var created = createInLifecare(errand.errandId(), serviceId, buildCreate(proposal, input));
 		accessRecorder.written(errand, LifecareAccessEntry.CREATE, TARGET_DECISION, describeWrite(input, "Registrerade och skrivskyddade beslutet i Lifecare",
 			"Registrerade beslutet i Lifecare") + basisDescription, String.valueOf(created));
 		link(errand, created);
-		return toView(client.readDecision(created));
+		return toView(client.readDecision(errand.errandId(), created));
 	}
 
 	/**
@@ -193,7 +193,7 @@ public class LifecareDecisionService {
 	public byte[] pdf(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var decisionId = errand.decision().orElseThrow(() -> Problem.valueOf(NOT_FOUND, ERROR_NOT_SAVED));
-		final var pdf = client.printDecision(decisionId);
+		final var pdf = client.printDecision(errand.errandId(), decisionId);
 		accessRecorder.read(errand, TARGET_DECISION, "Hämtade beslutet som PDF från Lifecare", String.valueOf(decisionId));
 		return pdf;
 	}
@@ -234,10 +234,10 @@ public class LifecareDecisionService {
 	 * Creates the beslut. A call Lifecare did not answer may still have written it, and saving again would then make a
 	 * second one, so that case is told apart from a plain refusal.
 	 */
-	private int createInLifecare(final int serviceId, final JsonNode body) {
+	private int createInLifecare(final String errandId, final int serviceId, final JsonNode body) {
 		final JsonNode created;
 		try {
-			created = client.createDecision(serviceId, body);
+			created = client.createDecision(errandId, serviceId, body);
 		} catch (final RuntimeException e) {
 			if (ProfessionalWebErrors.isPassedOn(e)) {
 				throw e;
