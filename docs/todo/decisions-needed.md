@@ -48,23 +48,3 @@ because `ErrandEntity` has no `@Version`. A report from a work step that read a 
 
 Done when errands get optimistic locking and a report with a stale version is answered `412`, or when it is decided
 never to check it.
-
-## Where the process's Lifecare steps belong
-
-pw-drakel's financial assistance process reaches Lifecare through careM: `…/fa/actualisation` creates the
-actualisation, `…/fa/calculation/prepare` creates the normberäkning proposal, and `…/fa/payment-status` reads the
-payments. Whether these steps should stay in careM or move into pw-drakel is not decided. What a move has to account
-for:
-
-- careM stores what the steps create on the errand: the insats (`lifecareServiceId`), the normberäkning
-  (`lifecareCalculationId`), the payments (`lifecarePaymentIds`), the actualisation as a `Decision(ACTUALISATION)` and
-  the marker that keeps a retry from creating a second actualisation.
-- careM takes the Lifecare keys from the errand, never from the caller, through
-  `types/financialassistance/service/lifecare/LifecareErrandService.java`. A caller that could name an insats or a
-  person could reach any client in Lifecare.
-- Every call uses careM's account at the integrator, see [lifecare-familycare.md](../integrations/lifecare-familycare.md).
-- careM logs each Lifecare access on the errand through `LifecareAccessRecorder`, and the steps above do so too.
-- The income threshold comparison in `types/financialassistance/service/IncomeChangeFeeder.java` waits on this
-  decision, since it compares with the previous normberäkning that the prepare step reads.
-
-Done when the decision is recorded as an ADR.

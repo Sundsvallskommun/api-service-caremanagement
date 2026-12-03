@@ -4,6 +4,7 @@ Every change to the service, newest date first. One short line per change.
 
 ## 2026-12-03
 
+- Record that the process's Lifecare steps move to pw-drakel as a todo item, and drop the open question about it.
 - Log each SSBTEK read on the errand with the person and the period, refuse a read that cannot be logged, and correct the financial aid texts.
 
 ## 2026-12-01
