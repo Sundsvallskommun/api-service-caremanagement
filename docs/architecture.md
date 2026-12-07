@@ -100,11 +100,11 @@ The financial assistance type publishes three events: a process start at intake 
 decision from finalize, and a withdrawal when the errand is withdrawn. When any errand is deleted,
 `process/service/event/ProcessErrandDeletedListener.java` drops its undelivered rows and, if pw-drakel took a process
 start for it, writes a `DELETE`/`ERRAND` event.
-A caseworker can ask for the step the process stands on to be retried with `POST …/errands/{errandId}/processes/retry`,
-handled by `process/service/ErrandProcessService.java`. The sender must be an ad account (`403` otherwise), an unknown
-errand is `404`, and an errand with no reported process, or one whose process has completed, is `409`. A process that
-stands on an incident is reported `FAILED` and can be retried. The request is written as an `UPDATE`/`ERRAND` event in
-the same transaction.
+A caseworker can start a failed process again with `POST …/errands/{errandId}/processes/retry`, handled by
+`process/service/ErrandProcessService.java`. A process that stands on an incident is reported `FAILED`. The sender must
+be an ad account (`403` otherwise), an unknown errand is `404`, and an errand whose newest process is not reported
+`FAILED`, or that has none, is `409`. The request is written as an `UPDATE`/`PROCESS` event in the same transaction,
+and pw-drakel gives each step that has run out of retries one more attempt.
 
 1. A row goes to `process_event_outbox` through `process/service/ProcessEventPublisher.java`. Only finalize writes
    it in the transaction of the change itself, so a decision that cannot be written to the outbox is not saved either.
@@ -145,6 +145,19 @@ handled by `process/service/ErrandProcessService.java`.
 6. `errandVersion` is accepted but not checked, since errands have no version.
 
 `process-event-cleanup` also removes process activities older than `scheduler.process-cleanup.activity-retention`.
+
+### pw-drakel records the actualisation
+
+Once pw-drakel has created the errand's actualisation in Lifecare, it records it with
+`PUT …/financial-assistance/{errandId}/actualisation`, handled by
+`types/financialassistance/service/FinancialAssistanceActualisationService.java`.
+
+1. The sender (`X-Sent-By`) must be `pw-drakel` and not an ad account, otherwise `403`. An errand without a financial
+   assistance row is `404`.
+2. An errand whose newest `Decision(ACTUALISATION)` already holds the id answers `204` and writes nothing, so a retry
+   cannot undo a reassignment. Another id on the errand, or the id on another errand, is `409`.
+3. One transaction writes the `Decision(ACTUALISATION)`, then replaces `lifecareServiceId` when a service id is given,
+   then assigns the errand when a caseworker is given.
 
 ### A closed errand's conversation is archived
 
@@ -197,6 +210,7 @@ module's own tables.
 | `POST /errands/{typeSlug}`, `…/fa/{errandId}`, `…/form-snapshot`, `…/data`                   | `FinancialAssistanceErrandResource.java`                                                  | Database. Creating starts the flow above                                                                |
 | `…/fa/eligibility`, `…/fa/prefill`                                                           | `FinancialAssistanceIntakeResource.java`                                                  | [Citizen](integrations/citizen.md) and [FamilyCare](integrations/lifecare-familycare.md)                |
 | `…/fa/actualisation`, `…/fa/actualisations/**`                                               | `FinancialAssistanceIntakeResource.java`                                                  | [FamilyCare](integrations/lifecare-familycare.md) actualisations: create, list, upload an attachment    |
+| `PUT …/fa/{errandId}/actualisation`                                                          | `FinancialAssistanceIntakeResource.java`                                                  | Database. pw-drakel records the actualisation it created                                                |
 | `…/fa/metadata`                                                                              | `FinancialAssistanceIntakeResource.java`                                                  | Constants in `FinancialAssistanceTypes.java`                                                            |
 | `…/fa/calculation/prepare`, `…/fa/{errandId}/calculation/draft/**`                           | `FinancialAssistanceCalculationResource.java`, `FinancialAssistanceDraftRowResource.java` | Database draft, seeded from FamilyCare and Citizen                                                      |
 | `…/fa/{errandId}/calculation/ssbtek-changes/**`                                              | `FinancialAssistanceCalculationSyncResource.java`                                         | Database, against FamilyCare history                                                                    |

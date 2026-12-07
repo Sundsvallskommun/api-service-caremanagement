@@ -95,16 +95,16 @@ class ErrandProcessResource {
 	}
 
 	@PostMapping(path = "/processes/retry", produces = ALL_VALUE)
-	@Operation(summary = "Retry the process step", description = """
-		Called by a caseworker: asks pw-drakel to retry the step the errand's process stands on, for instance after an \
-		incident has been fixed. The sender (X-Sent-By) must be an ad account. The request is written to the process event \
-		outbox and delivered to pw-drakel after the answer.""", responses = {
+	@Operation(summary = "Start the failed process again", description = """
+		Called by a caseworker once the errand's process is reported FAILED, for instance after an incident has been \
+		fixed: pw-drakel gives each step that has run out of retries one more attempt. The sender (X-Sent-By) must be an \
+		ad account. The request is written to the process event outbox and delivered to pw-drakel after the answer.""", responses = {
 		@ApiResponse(responseCode = "202", description = "Accepted", useReturnTypeSchema = true),
 		@ApiResponse(responseCode = "403",
 			description = "Forbidden - the sender is not an ad account",
 			content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
 		@ApiResponse(responseCode = "409",
-			description = "Conflict - the errand has no process, or its process has completed",
+			description = "Conflict - the errand has no process, or its newest process is not reported FAILED",
 			content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
 	})
 	ResponseEntity<Void> retryProcess(

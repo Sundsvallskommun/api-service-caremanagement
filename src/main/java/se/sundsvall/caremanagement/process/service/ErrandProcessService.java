@@ -75,7 +75,7 @@ public class ErrandProcessService {
 	private static final String PROCESS_LIFE_OVER = "The errand '%s' has a process that ran to its end, and a completed process is never started again";
 	private static final String UNSORTABLE_ACTIVITY_PROPERTY = "The activity log cannot be sorted by '%s'. It can be sorted by: %s";
 	private static final String RETRY_NOT_BY_A_PERSON = "A process step is retried only on a caseworker's request, from an ad account";
-	private static final String NO_PROCESS_TO_RETRY = "The errand '%s' has no process that can be retried";
+	private static final String NO_PROCESS_TO_RETRY = "The errand '%s' has no failed process to start again";
 	private static final String CONCURRENT_TASKS_DETECTED = """
 		concurrent external tasks detected: task '%s' reported RUNNING while task '%s' was still working. Two branches of \
 		the process instance are changing the errand at once - take the parallel gateway out of the model, or leave the \
@@ -129,18 +129,18 @@ public class ErrandProcessService {
 	}
 
 	/**
-	 * Asks pw-drakel to retry the step the errand's process stands on. Only a caseworker may ask, and only while the
-	 * errand has a process that has not completed.
+	 * Asks pw-drakel to start the errand's failed process again. Only a caseworker may ask, and only while the errand's
+	 * newest process is reported FAILED.
 	 */
 	@Transactional
 	public void retryProcess(final String municipalityId, final String namespace, final String errandId) {
 		verifySenderIsAPerson();
 		errandAccessGuard.verifyExistingErrand(municipalityId, namespace, errandId);
 		final var instances = processRepository.findByErrandIdOrderByCreatedDesc(errandId);
-		if (instances.isEmpty() || hasCompletedProcess(instances)) {
+		if (instances.isEmpty() || instances.getFirst().getProcessStatus() != FAILED) {
 			throw Problem.valueOf(CONFLICT, NO_PROCESS_TO_RETRY.formatted(errandId));
 		}
-		processEventPublisher.publishErrandUpdate(municipalityId, namespace, errandId);
+		processEventPublisher.publishProcessRetry(municipalityId, namespace, errandId);
 	}
 
 	@Transactional(readOnly = true)

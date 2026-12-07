@@ -20,6 +20,7 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.ArchiveAc
 import se.sundsvall.caremanagement.types.financialassistance.api.model.EligibilityRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.EligibilityResponse;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.FinancialAssistanceMetadata;
+import se.sundsvall.caremanagement.types.financialassistance.api.model.RecordActualisationRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.RenewalPrefill;
 import se.sundsvall.caremanagement.types.financialassistance.service.EligibilityService;
 import se.sundsvall.caremanagement.types.financialassistance.service.FinancialAssistanceActualisationService;
@@ -155,6 +156,21 @@ class FinancialAssistanceIntakeResourceTest {
 			.expectStatus().isOk();
 
 		verify(actualisationServiceMock).listActualisations(MUNICIPALITY_ID, partyId, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, JUNE, 30));
+	}
+
+	@Test
+	void writeBackActualisation() {
+		final var errandId = "cb20c51f-fcf3-42c0-b613-de563634a8ec";
+		final var request = RecordActualisationRequest.create().withActualisationId(4711).withServiceId(7700).withAssignedUserId("anna01ker");
+
+		webTestClient.put()
+			.uri(uri -> uri.path(PATH + "/{errandId}/actualisation").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", errandId)))
+			.contentType(APPLICATION_JSON)
+			.bodyValue(request)
+			.exchange()
+			.expectStatus().isNoContent();
+
+		verify(actualisationServiceMock).writeBackActualisation(MUNICIPALITY_ID, NAMESPACE, errandId, request);
 	}
 
 	@Test

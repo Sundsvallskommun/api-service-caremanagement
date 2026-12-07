@@ -27,6 +27,7 @@ public class ProcessEventPublisher {
 	static final String SUB_TYPE_ERRAND = "ERRAND";
 	static final String SUB_TYPE_DECISION = "DECISION";
 	static final String SUB_TYPE_WITHDRAWN = "WITHDRAWN";
+	static final String SUB_TYPE_PROCESS = "PROCESS";
 	public static final String DECISION_APPROVED = "APPROVED";
 	public static final String DECISION_REJECTED = "REJECTED";
 
@@ -69,10 +70,10 @@ public class ProcessEventPublisher {
 		publish(toRow(municipalityId, namespace, errandId, EVENT_TYPE_UPDATE, SUB_TYPE_WITHDRAWN));
 	}
 
-	/** Asks the running process to retry the step it stands on. */
+	/** Asks the failed process to start again: pw-drakel gives each step out of retries one more attempt. */
 	@Transactional(propagation = SUPPORTS)
-	public void publishErrandUpdate(final String municipalityId, final String namespace, final String errandId) {
-		publish(toRow(municipalityId, namespace, errandId, EVENT_TYPE_UPDATE, SUB_TYPE_ERRAND));
+	public void publishProcessRetry(final String municipalityId, final String namespace, final String errandId) {
+		publish(toRow(municipalityId, namespace, errandId, EVENT_TYPE_UPDATE, SUB_TYPE_PROCESS));
 	}
 
 	/** The errand was deleted. */

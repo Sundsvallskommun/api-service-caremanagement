@@ -2,6 +2,12 @@
 
 Every change to the service, newest date first. One short line per change.
 
+## 2026-12-07
+
+- Add PUT …/financial-assistance/{errandId}/actualisation for pw-drakel to record the actualisation it created on the errand.
+- Send the process retry to pw-drakel as UPDATE/PROCESS, and allow it only when the errand's newest process is FAILED.
+- Record the actualisation write-back agreed with pw-drakel in the Lifecare process steps todo item.
+
 ## 2026-12-03
 
 - Stop logging Lifecare accesses in the errand's event log, since lifecare-integrator logs each one itself.

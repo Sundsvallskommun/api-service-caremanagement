@@ -1843,11 +1843,12 @@ paths:
     post:
       tags:
       - Errand processes
-      summary: Retry the process step
-      description: "Called by a caseworker: asks pw-drakel to retry the step the errand's\
-        \ process stands on, for instance after an incident has been fixed. The sender\
-        \ (X-Sent-By) must be an ad account. The request is written to the process\
-        \ event outbox and delivered to pw-drakel after the answer."
+      summary: Start the failed process again
+      description: "Called by a caseworker once the errand's process is reported FAILED,\
+        \ for instance after an incident has been fixed: pw-drakel gives each step\
+        \ that has run out of retries one more attempt. The sender (X-Sent-By) must\
+        \ be an ad account. The request is written to the process event outbox and\
+        \ delivered to pw-drakel after the answer."
       operationId: retryProcess
       parameters:
       - name: municipalityId
@@ -1882,7 +1883,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: "Conflict - the errand has no process, or its process has completed"
+          description: "Conflict - the errand has no process, or its newest process\
+            \ is not reported FAILED"
           content:
             application/problem+json:
               schema:
@@ -9854,8 +9856,108 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /{municipalityId}/{namespace}/errands/financial-assistance/{errandId}/actualisation:
+    put:
+      tags:
+      - Financial Assistance · Intake
+      summary: Record the Lifecare actualisation pw-drakel created
+      description: "Called by pw-drakel (X-Sent-By) after it created the errand's\
+        \ actualisation in Lifecare. Records it on the errand as a Decision(ACTUALISATION),\
+        \ replaces the errand's lifecareServiceId when serviceId is set and assigns\
+        \ the errand when assignedUserId is set, all in one transaction. A repeat\
+        \ with the id already recorded changes nothing."
+      operationId: writeBackActualisation
+      parameters:
+      - name: municipalityId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: namespace
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "[\\w\\-]+"
+      - name: errandId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordActualisationRequest"
+        required: true
+      responses:
+        "204":
+          description: Successful operation
+        "403":
+          description: Forbidden - the sender is not pw-drakel
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: Not Found - no financial assistance errand with the id
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "Conflict - the errand has another actualisation recorded,\
+            \ or another errand has this one"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "500":
+          description: Internal server error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 components:
   schemas:
+    RecordActualisationRequest:
+      type: object
+      description: "The Lifecare actualisation pw-drakel created for the errand, to\
+        \ record on it."
+      properties:
+        actualisationId:
+          type: integer
+          format: int32
+          description: The id of the actualisation created in Lifecare
+          examples:
+          - 4711
+          exclusiveMinimum: 0
+        serviceId:
+          type: integer
+          format: int32
+          description: "The Lifecare insats the actualisation was linked to. Replaces\
+            \ the errand's lifecareServiceId; when null, the errand's is left as it\
+            \ is"
+          examples:
+          - 7700
+        assignedUserId:
+          type: string
+          description: "User id of the caseworker the actualisation was assigned to\
+            \ in Lifecare. When set, the errand is assigned to them"
+          examples:
+          - jane02doe
+          maxLength: 64
+          minLength: 0
+      required:
+      - actualisationId
     Problem:
       type: object
       properties:
