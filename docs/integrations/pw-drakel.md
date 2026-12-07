@@ -24,14 +24,18 @@ and `ProcessEventRelay` delivers it. See [architecture.md](../architecture.md).
 
 ## Calls from pw-drakel
 
-|                                         Call                                         |                Purpose                 |
-|--------------------------------------------------------------------------------------|----------------------------------------|
-| `PUT /{municipalityId}/{namespace}/errands/{errandId}/processes/{processInstanceId}` | Report the state of a process instance |
+|                                           Call                                            |                     Purpose                     |
+|-------------------------------------------------------------------------------------------|-------------------------------------------------|
+| `PUT /{municipalityId}/{namespace}/errands/{errandId}/processes/{processInstanceId}`      | Report the state of a process instance          |
+| `PUT /{municipalityId}/{namespace}/errands/financial-assistance/{errandId}/actualisation` | Record the actualisation it created in Lifecare |
 
 pw-drakel sends `X-Sent-By: pw-drakel; type=processEngine` and `processService: pw-drakel`; careM answers `400` to a
 report from any other sender. pw-drakel carries the process instance id in the path only. It sends no `errandVersion` or `started` and no activities; `error`
 (code `RETRY` or `INCIDENT`) comes with `RETRYING` and `FAILED`. It ignores the answer's body and takes any `2xx` as
 accepted. How careM handles the report is in [architecture.md](../architecture.md).
+
+careM answers `403` to an actualisation record from any sender but pw-drakel, see
+[architecture.md](../architecture.md#pw-drakel-records-the-actualisation).
 
 ## Authentication
 

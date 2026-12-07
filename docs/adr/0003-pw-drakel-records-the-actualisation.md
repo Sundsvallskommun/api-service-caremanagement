@@ -8,16 +8,17 @@ Accepted.
 
 pw-drakel takes over the actualisation step from careM and calls Lifecare itself. FamilyCare cannot delete an
 actualisation and has no lookup by errand. careM's own step guards a retry with a marker and adopts an earlier
-attempt's actualisation, which pw-drakel would need four new careM calls to repeat. Draken's archive route also
-records a `Decision(ACTUALISATION)`, and for a supplementary application it records an actualisation that another
-errand created.
+attempt's actualisation, which pw-drakel would need four new careM calls to repeat. careM's archive route also
+records a `Decision(ACTUALISATION)`, and when Draken uses it for a supplementary application it records an
+actualisation that another errand created.
 
 ## Decision
 
 pw-drakel runs the step in two parts: it creates the actualisation in Lifecare and keeps the id as a process variable,
 then records it with `PUT …/financial-assistance/{errandId}/actualisation`.
 
-- The record stays a `Decision(ACTUALISATION)`. The message history archive and the event log already read it there.
+- The record stays a `Decision(ACTUALISATION)`. The message history archive reads the actualisation from it, and
+  creating it writes the event log row and the caseworkers' notification as before.
 - One transaction writes the decision, then the service id, then the assignment. A repeat with the id already
   recorded writes nothing.
 - Another id on the errand, or the id on another errand, is `409`. The check is in the application, with no unique
