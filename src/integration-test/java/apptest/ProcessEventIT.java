@@ -262,7 +262,7 @@ class ProcessEventIT extends AbstractAppTest {
 		verifyStubs();
 		assertThat(outboxRepository.findAll()).singleElement().satisfies(row -> {
 			assertThat(row.getEventType()).isEqualTo("UPDATE");
-			assertThat(row.getEventSubType()).isEqualTo("ERRAND");
+			assertThat(row.getEventSubType()).isEqualTo("PROCESS");
 			assertThat(row.getDeliveredAt()).isNotNull();
 		});
 	}

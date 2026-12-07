@@ -100,11 +100,11 @@ The financial assistance type publishes three events: a process start at intake 
 decision from finalize, and a withdrawal when the errand is withdrawn. When any errand is deleted,
 `process/service/event/ProcessErrandDeletedListener.java` drops its undelivered rows and, if pw-drakel took a process
 start for it, writes a `DELETE`/`ERRAND` event.
-A caseworker can ask for the step the process stands on to be retried with `POST …/errands/{errandId}/processes/retry`,
-handled by `process/service/ErrandProcessService.java`. The sender must be an ad account (`403` otherwise), an unknown
-errand is `404`, and an errand with no reported process, or one whose process has completed, is `409`. A process that
-stands on an incident is reported `FAILED` and can be retried. The request is written as an `UPDATE`/`ERRAND` event in
-the same transaction.
+A caseworker can start a failed process again with `POST …/errands/{errandId}/processes/retry`, handled by
+`process/service/ErrandProcessService.java`. A process that stands on an incident is reported `FAILED`. The sender must
+be an ad account (`403` otherwise), an unknown errand is `404`, and an errand whose newest process is not reported
+`FAILED`, or that has none, is `409`. The request is written as an `UPDATE`/`PROCESS` event in the same transaction,
+and pw-drakel gives each step that has run out of retries one more attempt.
 
 1. A row goes to `process_event_outbox` through `process/service/ProcessEventPublisher.java`. Only finalize writes
    it in the transaction of the change itself, so a decision that cannot be written to the outbox is not saved either.

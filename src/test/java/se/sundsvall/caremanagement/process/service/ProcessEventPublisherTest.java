@@ -135,12 +135,12 @@ class ProcessEventPublisherTest {
 	}
 
 	@Test
-	void publishErrandUpdate() {
-		publisher.publishErrandUpdate(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
+	void publishProcessRetry() {
+		publisher.publishProcessRetry(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
 		verify(outboxRepositoryMock).save(rowCaptor.capture());
 		assertThat(rowCaptor.getValue()).satisfies(row -> {
-			assertBase(row, "UPDATE", "ERRAND");
+			assertBase(row, "UPDATE", "PROCESS");
 			assertThat(row.getStartAllowed()).isFalse();
 			assertThat(row.getProcessKey()).isNull();
 			assertThat(row.getDecision()).isNull();

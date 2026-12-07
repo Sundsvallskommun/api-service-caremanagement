@@ -628,18 +628,31 @@ class ErrandProcessServiceTest {
 		});
 	}
 
-	@ParameterizedTest
-	@EnumSource(value = ProcessStatus.class, names = {
-		"RUNNING", "WAITING", "RETRYING", "FAILED"
-	})
-	void retryAsksPwDrakelForAProcessThatHasNotCompleted(final ProcessStatus status) {
+	@Test
+	void retryAsksPwDrakelToStartAFailedProcessAgain() {
 		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
-		when(processRepositoryMock.findByErrandIdOrderByCreatedDesc(ERRAND_ID)).thenReturn(List.of(instance(INSTANCE_ID, status)));
+		when(processRepositoryMock.findByErrandIdOrderByCreatedDesc(ERRAND_ID)).thenReturn(List.of(instance(INSTANCE_ID, FAILED), instance("older-instance", COMPLETED)));
 
 		service.retryProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
 		verify(errandAccessGuardMock).verifyExistingErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-		verify(processEventPublisherMock).publishErrandUpdate(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
+		verify(processEventPublisherMock).publishProcessRetry(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = ProcessStatus.class, names = {
+		"RUNNING", "WAITING", "RETRYING", "COMPLETED"
+	})
+	void retryRefusesAProcessThatIsNotFailed(final ProcessStatus status) {
+		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
+		when(processRepositoryMock.findByErrandIdOrderByCreatedDesc(ERRAND_ID)).thenReturn(List.of(instance(INSTANCE_ID, status), instance("older-instance", FAILED)));
+
+		assertThatThrownBy(() -> service.retryProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
+			.isInstanceOf(ThrowableProblem.class)
+			.hasFieldOrPropertyWithValue("status", CONFLICT)
+			.hasMessage("Conflict: The errand '%s' has no failed process to start again".formatted(ERRAND_ID));
+
+		verifyNoInteractions(processEventPublisherMock);
 	}
 
 	@ParameterizedTest
@@ -676,18 +689,6 @@ class ErrandProcessServiceTest {
 	void retryRefusesAnErrandWithoutAProcess() {
 		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
 		when(processRepositoryMock.findByErrandIdOrderByCreatedDesc(ERRAND_ID)).thenReturn(List.of());
-
-		assertThatThrownBy(() -> service.retryProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", CONFLICT);
-
-		verifyNoInteractions(processEventPublisherMock);
-	}
-
-	@Test
-	void retryRefusesAnErrandWhoseProcessCompleted() {
-		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
-		when(processRepositoryMock.findByErrandIdOrderByCreatedDesc(ERRAND_ID)).thenReturn(List.of(instance(INSTANCE_ID, COMPLETED)));
 
 		assertThatThrownBy(() -> service.retryProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.isInstanceOf(ThrowableProblem.class)

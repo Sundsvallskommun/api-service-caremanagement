@@ -14,7 +14,7 @@ and `ProcessEventRelay` delivers it. See [architecture.md](../architecture.md).
 | `UPDATE`/`DECISION`, `APPROVED` or `REJECTED`                       | `FinancialAssistanceFinalizeService`                                                 |
 | `UPDATE`/`WITHDRAWN`                                                | `FinancialAssistanceWithdrawalListener`                                              |
 | `DELETE`/`ERRAND`                                                   | `ProcessErrandDeletedListener`, when an errand pw-drakel took a start for is deleted |
-| `UPDATE`/`ERRAND`, retry the step the process stands on             | `ErrandProcessService`, on a caseworker's `POST …/processes/retry`                   |
+| `UPDATE`/`PROCESS`, start a failed process again                    | `ErrandProcessService`, on a caseworker's `POST …/processes/retry`                   |
 
 ## Calls
 
