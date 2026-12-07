@@ -24,17 +24,21 @@ import se.sundsvall.caremanagement.lifecare.service.ActualisationResult;
 import se.sundsvall.caremanagement.lifecare.service.ActualisationService;
 import se.sundsvall.caremanagement.lifecare.service.AttachmentUpload;
 import se.sundsvall.caremanagement.lifecare.service.model.ActualisationSummary;
+import se.sundsvall.caremanagement.process.service.ProcessServiceSender;
 import se.sundsvall.caremanagement.shared.SourceFile;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.Actualisation;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.ActualisationRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.ActualisationResponse;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.ArchiveActualisationRequest;
+import se.sundsvall.caremanagement.types.financialassistance.api.model.RecordActualisationRequest;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
 import se.sundsvall.dept44.problem.Problem;
 
 import static java.util.Optional.ofNullable;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.APPLICATION_TYPE_NEW;
@@ -87,6 +91,11 @@ public class FinancialAssistanceActualisationService {
 	private static final String ARCHIVE_FAILED_MESSAGE = "Archiving the application to Lifecare FAILED: %s";
 	private static final String APPLICATION_ARCHIVE_FILE_NAME = "%s_ansokan.pdf";
 	private static final String APPLICATION_ARCHIVE_TITLE = "Ansökan ekonomiskt bistånd %s";
+	private static final String ACTUALISATION_RECORDED_MESSAGE = "Actualisation created in Lifecare (id %d).";
+	private static final String NOT_PW_DRAKEL_MESSAGE = "Only pw-drakel may record the actualisation of an errand";
+	private static final String NOT_FINANCIAL_ASSISTANCE_MESSAGE = "Errand '%s' is not a financial assistance errand";
+	private static final String OTHER_ACTUALISATION_RECORDED_MESSAGE = "Errand '%s' already has Lifecare actualisation %d recorded";
+	private static final String ACTUALISATION_HELD_BY_OTHER_ERRAND_MESSAGE = "Lifecare actualisation %d is recorded on another errand";
 
 	private static final Logger LOG = LoggerFactory.getLogger(FinancialAssistanceActualisationService.class);
 
@@ -181,6 +190,37 @@ public class FinancialAssistanceActualisationService {
 		recordActualisation(municipalityId, namespace, errandId, result);
 
 		return ActualisationResponse.create().withActualisationId(result.actualisationId());
+	}
+
+	/**
+	 * Record on the errand the actualisation pw-drakel created in Lifecare. A repeat with the id already recorded writes
+	 * nothing, so a retry cannot undo a reassignment the caseworker made after the first call.
+	 */
+	public void writeBackActualisation(final String municipalityId, final String namespace, final String errandId, final RecordActualisationRequest request) {
+		if (!ProcessServiceSender.isPwDrakel()) {
+			throw Problem.valueOf(FORBIDDEN, NOT_PW_DRAKEL_MESSAGE);
+		}
+
+		final var actualisationId = request.getActualisationId();
+		final var recorded = recordedActualisationId(municipalityId, namespace, errandId);
+		if (financialAssistanceRepository.findByErrandId(errandId).isEmpty()) {
+			throw Problem.valueOf(NOT_FOUND, NOT_FINANCIAL_ASSISTANCE_MESSAGE.formatted(errandId));
+		}
+		if (recorded.filter(actualisationId::equals).isPresent()) {
+			return;
+		}
+		if (recorded.isPresent()) {
+			throw Problem.valueOf(CONFLICT, OTHER_ACTUALISATION_RECORDED_MESSAGE.formatted(errandId, recorded.get()));
+		}
+		if (decisionService.existsOnAnotherErrand(ACTUALISATION_TYPE, String.valueOf(actualisationId), errandId)) {
+			throw Problem.valueOf(CONFLICT, ACTUALISATION_HELD_BY_OTHER_ERRAND_MESSAGE.formatted(actualisationId));
+		}
+
+		addActualisationDecision(municipalityId, namespace, errandId, actualisationId, ACTUALISATION_RECORDED_MESSAGE.formatted(actualisationId));
+		ofNullable(request.getServiceId())
+			.ifPresent(serviceId -> financialAssistanceRepository.updateLifecareServiceId(errandId, serviceId));
+		ofNullable(request.getAssignedUserId()).filter(StringUtils::hasText)
+			.ifPresent(assignedUserId -> errandService.updateErrand(municipalityId, namespace, errandId, PatchErrand.create().withAssignedUserId(assignedUserId)));
 	}
 
 	/**

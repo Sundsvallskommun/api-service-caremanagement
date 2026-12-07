@@ -18,7 +18,8 @@ The order:
 
 1. pw-drakel starts. It gets its own ADR and an integrator client, and takes over payment status first, then the
    actualisation, then the preparation. Rules that mix in application data stay in careM.
-2. careM adds what pw-drakel needs: the actualisation write-back below, and two drafts that are not final contracts:
+2. careM adds what pw-drakel needs. The actualisation write-back is built, see
+   [architecture.md](../architecture.md#pw-drakel-records-the-actualisation). Two drafts remain, not final contracts:
    - `GET …/{errandId}/lifecare-keys` returns the errand's Lifecare keys. It logs nothing, since the integrator logs
      pw-drakel's own Lifecare calls.
    - Idempotent `PUT …/payments` for the payment status step.
@@ -33,26 +34,10 @@ pw-drakel runs it in two steps:
 
 1. Create. Done at once when the errand already has a `Decision(ACTUALISATION)`. Otherwise pw-drakel creates the
    actualisation in Lifecare and keeps its id as a process variable. A failed create is retried like any other step.
-2. Record. pw-drakel calls the PUT below with the id, then archives the application to the actualisation. It reads the
-   documents through the existing `GET …/attachments` and `…/file`, and reports the archive outcome as a process
-   activity. The outcome no longer goes into the decision's description.
-
-careM builds
-`PUT /{municipalityId}/{namespace}/errands/financial-assistance/{errandId}/actualisation` with the body
-`{ actualisationId, serviceId, assignedUserId }`. `serviceId` may be null and `assignedUserId` may be left out.
-
-- One transaction writes the `Decision(ACTUALISATION)` through `decisions/service/DecisionService.java`, then the
-  service id, then the assignment. That order keeps today's notifications.
-- A null `serviceId` leaves `lifecareServiceId` alone. A different one already on the errand is overwritten, since
-  the actualisation is linked to the new one in Lifecare.
-- When the errand's newest `ACTUALISATION` decision already holds the id, it answers 204 and writes nothing. A retry
-  must not undo a reassignment the caseworker made after the first call.
-- It answers 409 when another errand holds the id, checked with `DecisionService.existsOnAnotherErrand`. There is no
-  database constraint, and the archive route stays exempt: Draken's supplementary application records an
-  actualisation that another errand created.
-- Only pw-drakel may call it (`X-Sent-By`), the way `process/api/ErrandProcessResource.java` checks the process
-  report. The call writes Lifecare keys that every later Lifecare read takes from the errand.
-- MariaDB error 1020 (`Record has changed since last read`) answers 5xx, so pw-drakel retries.
+2. Record. pw-drakel calls `PUT …/financial-assistance/{errandId}/actualisation` with the id, then archives the
+   application to the actualisation. It reads the documents through the existing `GET …/attachments` and `…/file`,
+   and reports the archive outcome as a process activity. See
+   [adr/0003-pw-drakel-records-the-actualisation.md](../adr/0003-pw-drakel-records-the-actualisation.md).
 
 Not needed: `actualisation/requested`, `GET …/actualisations/{id}/errand`, `PUT …/lifecare/service`, a 409 on
 `POST …/decisions`, `POST …/lifecare-access` and `GET …/application-attachments`.

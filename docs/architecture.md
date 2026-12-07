@@ -146,6 +146,19 @@ handled by `process/service/ErrandProcessService.java`.
 
 `process-event-cleanup` also removes process activities older than `scheduler.process-cleanup.activity-retention`.
 
+### pw-drakel records the actualisation
+
+Once pw-drakel has created the errand's actualisation in Lifecare, it records it with
+`PUT …/financial-assistance/{errandId}/actualisation`, handled by
+`types/financialassistance/service/FinancialAssistanceActualisationService.java`.
+
+1. The sender (`X-Sent-By`) must be `pw-drakel` and not an ad account, otherwise `403`. An errand without a financial
+   assistance row is `404`.
+2. An errand whose newest `Decision(ACTUALISATION)` already holds the id answers `204` and writes nothing, so a retry
+   cannot undo a reassignment. Another id on the errand, or the id on another errand, is `409`.
+3. One transaction writes the `Decision(ACTUALISATION)`, then replaces `lifecareServiceId` when a service id is given,
+   then assigns the errand when a caseworker is given.
+
 ### A closed errand's conversation is archived
 
 `MessageArchiveScheduler` runs nightly. For each closed financial assistance errand that has waited long enough, it
@@ -197,6 +210,7 @@ module's own tables.
 | `POST /errands/{typeSlug}`, `…/fa/{errandId}`, `…/form-snapshot`, `…/data`                   | `FinancialAssistanceErrandResource.java`                                                  | Database. Creating starts the flow above                                                                |
 | `…/fa/eligibility`, `…/fa/prefill`                                                           | `FinancialAssistanceIntakeResource.java`                                                  | [Citizen](integrations/citizen.md) and [FamilyCare](integrations/lifecare-familycare.md)                |
 | `…/fa/actualisation`, `…/fa/actualisations/**`                                               | `FinancialAssistanceIntakeResource.java`                                                  | [FamilyCare](integrations/lifecare-familycare.md) actualisations: create, list, upload an attachment    |
+| `PUT …/fa/{errandId}/actualisation`                                                          | `FinancialAssistanceIntakeResource.java`                                                  | Database. pw-drakel records the actualisation it created                                                |
 | `…/fa/metadata`                                                                              | `FinancialAssistanceIntakeResource.java`                                                  | Constants in `FinancialAssistanceTypes.java`                                                            |
 | `…/fa/calculation/prepare`, `…/fa/{errandId}/calculation/draft/**`                           | `FinancialAssistanceCalculationResource.java`, `FinancialAssistanceDraftRowResource.java` | Database draft, seeded from FamilyCare and Citizen                                                      |
 | `…/fa/{errandId}/calculation/ssbtek-changes/**`                                              | `FinancialAssistanceCalculationSyncResource.java`                                         | Database, against FamilyCare history                                                                    |

@@ -4,6 +4,7 @@ Every change to the service, newest date first. One short line per change.
 
 ## 2026-12-07
 
+- Add PUT …/financial-assistance/{errandId}/actualisation for pw-drakel to record the actualisation it created on the errand.
 - Record the actualisation write-back agreed with pw-drakel in the Lifecare process steps todo item.
 
 ## 2026-12-03

@@ -7,6 +7,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.IntPredicate;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,10 +33,12 @@ import se.sundsvall.caremanagement.lifecare.service.model.ActualisationSummary;
 import se.sundsvall.caremanagement.shared.SourceFile;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.ActualisationRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.ArchiveActualisationRequest;
+import se.sundsvall.caremanagement.types.financialassistance.api.model.RecordActualisationRequest;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
+import se.sundsvall.dept44.support.Identifier;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.Month.JANUARY;
@@ -58,6 +61,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @ExtendWith(MockitoExtension.class)
@@ -679,5 +683,114 @@ class FinancialAssistanceActualisationServiceTest {
 			.hasMessage("Not Found: No Lifecare actualisation '9999' found for the given applicant");
 
 		verify(actualisationServiceMock, never()).uploadAttachment(eq(MUNICIPALITY_ID), any(), any(), any());
+	}
+
+	private static RecordActualisationRequest writeBackRequest() {
+		return RecordActualisationRequest.create().withActualisationId(4711).withServiceId(7700).withAssignedUserId("anna01ker");
+	}
+
+	private void sentByPwDrakel() {
+		Identifier.set(Identifier.parse("pw-drakel; type=processEngine"));
+	}
+
+	@AfterEach
+	void removeIdentifier() {
+		Identifier.remove();
+	}
+
+	@Test
+	void writeBackActualisationRecordsTheDecisionThenTheInsatsThenTheAssignment() {
+		sentByPwDrakel();
+		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrand()));
+
+		service.writeBackActualisation(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, writeBackRequest());
+
+		final InOrder order = inOrder(decisionServiceMock, financialAssistanceRepositoryMock, errandServiceMock);
+		order.verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), argThat(decision -> "ACTUALISATION".equals(decision.getDecisionType())
+			&& "4711".equals(decision.getValue())
+			&& "Actualisation created in Lifecare (id 4711).".equals(decision.getDescription())));
+		order.verify(financialAssistanceRepositoryMock).updateLifecareServiceId(ERRAND_ID, 7700);
+		order.verify(errandServiceMock).updateErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, PatchErrand.create().withAssignedUserId("anna01ker"));
+		verify(decisionServiceMock).existsOnAnotherErrand("ACTUALISATION", "4711", ERRAND_ID);
+	}
+
+	@Test
+	void writeBackActualisationWithoutInsatsOrCaseworkerRecordsOnlyTheDecision() {
+		sentByPwDrakel();
+		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrand()));
+
+		service.writeBackActualisation(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, RecordActualisationRequest.create().withActualisationId(4711).withAssignedUserId(" "));
+
+		verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), any(Decision.class));
+		verify(financialAssistanceRepositoryMock, never()).updateLifecareServiceId(any(), any());
+		verify(errandServiceMock, never()).updateErrand(any(), any(), any(), any());
+	}
+
+	@Test
+	void writeBackActualisationAlreadyRecordedWritesNothing() {
+		sentByPwDrakel();
+		when(decisionServiceMock.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of(recordedActualisation("4711")));
+		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrand()));
+
+		service.writeBackActualisation(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, writeBackRequest());
+
+		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
+		verify(decisionServiceMock, never()).existsOnAnotherErrand(any(), any(), any());
+		verify(financialAssistanceRepositoryMock, never()).updateLifecareServiceId(any(), any());
+		verify(errandServiceMock, never()).updateErrand(any(), any(), any(), any());
+	}
+
+	@Test
+	void writeBackActualisationWhenTheErrandHasAnotherActualisationIsAConflict() {
+		sentByPwDrakel();
+		when(decisionServiceMock.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of(recordedActualisation("5012")));
+		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrand()));
+
+		assertThatThrownBy(() -> service.writeBackActualisation(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, writeBackRequest()))
+			.isInstanceOf(ThrowableProblem.class)
+			.hasFieldOrPropertyWithValue("status", CONFLICT)
+			.hasMessage("Conflict: Errand 'errand-1' already has Lifecare actualisation 5012 recorded");
+
+		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
+	}
+
+	@Test
+	void writeBackActualisationHeldByAnotherErrandIsAConflict() {
+		sentByPwDrakel();
+		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(submittedErrand()));
+		when(decisionServiceMock.existsOnAnotherErrand("ACTUALISATION", "4711", ERRAND_ID)).thenReturn(true);
+
+		assertThatThrownBy(() -> service.writeBackActualisation(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, writeBackRequest()))
+			.isInstanceOf(ThrowableProblem.class)
+			.hasFieldOrPropertyWithValue("status", CONFLICT)
+			.hasMessage("Conflict: Lifecare actualisation 4711 is recorded on another errand");
+
+		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
+	}
+
+	@Test
+	void writeBackActualisationForAnErrandThatIsNotFinancialAssistanceIsNotFound() {
+		sentByPwDrakel();
+		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.writeBackActualisation(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, writeBackRequest()))
+			.isInstanceOf(ThrowableProblem.class)
+			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
+			.hasMessage("Not Found: Errand 'errand-1' is not a financial assistance errand");
+
+		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
+	}
+
+	@Test
+	void writeBackActualisationFromAnotherSenderIsForbidden() {
+		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
+
+		assertThatThrownBy(() -> service.writeBackActualisation(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, writeBackRequest()))
+			.isInstanceOf(ThrowableProblem.class)
+			.hasFieldOrPropertyWithValue("status", FORBIDDEN)
+			.hasMessage("Forbidden: Only pw-drakel may record the actualisation of an errand");
+
+		verifyNoInteractions(decisionServiceMock, errandServiceMock);
+		verify(financialAssistanceRepositoryMock, never()).findByErrandId(any());
 	}
 }

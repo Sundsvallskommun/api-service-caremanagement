@@ -18,6 +18,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -31,6 +32,7 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.ArchiveAc
 import se.sundsvall.caremanagement.types.financialassistance.api.model.EligibilityRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.EligibilityResponse;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.FinancialAssistanceMetadata;
+import se.sundsvall.caremanagement.types.financialassistance.api.model.RecordActualisationRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.RenewalPrefill;
 import se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceTypes;
 import se.sundsvall.caremanagement.types.financialassistance.service.EligibilityService;
@@ -101,6 +103,27 @@ class FinancialAssistanceIntakeResource {
 		@Valid @NotNull @RequestBody final ActualisationRequest request) {
 
 		return ok(actualisationService.createActualisation(municipalityId, namespace, request));
+	}
+
+	@PutMapping(path = "/financial-assistance/{errandId}/actualisation", consumes = APPLICATION_JSON_VALUE, produces = ALL_VALUE)
+	@Operation(summary = "Record the Lifecare actualisation pw-drakel created",
+		description = "Called by pw-drakel (X-Sent-By) after it created the errand's actualisation in Lifecare. Records it on the errand as a Decision(ACTUALISATION), replaces the errand's lifecareServiceId when serviceId is set and assigns the errand when assignedUserId is set, all in one transaction. A repeat with the id already recorded changes nothing.",
+		responses = {
+			@ApiResponse(responseCode = "204", description = "Successful operation", useReturnTypeSchema = true),
+			@ApiResponse(responseCode = "403", description = "Forbidden - the sender is not pw-drakel", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
+			@ApiResponse(responseCode = "404", description = "Not Found - no financial assistance errand with the id", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
+			@ApiResponse(responseCode = "409",
+				description = "Conflict - the errand has another actualisation recorded, or another errand has this one",
+				content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
+		})
+	ResponseEntity<Void> writeBackActualisation(
+		@ValidMunicipalityId @PathVariable final String municipalityId,
+		@Pattern(regexp = NAMESPACE_REGEXP, message = NAMESPACE_VALIDATION_MESSAGE) @PathVariable final String namespace,
+		@ValidUuid @PathVariable final String errandId,
+		@Valid @NotNull @RequestBody final RecordActualisationRequest request) {
+
+		actualisationService.writeBackActualisation(municipalityId, namespace, errandId, request);
+		return noContent().header(CONTENT_TYPE, ALL_VALUE).build();
 	}
 
 	@GetMapping(path = "/financial-assistance/actualisations", produces = APPLICATION_JSON_VALUE)

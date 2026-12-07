@@ -14,6 +14,7 @@ import se.sundsvall.caremanagement.Application;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.ActualisationRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.ArchiveActualisationRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.EligibilityRequest;
+import se.sundsvall.caremanagement.types.financialassistance.api.model.RecordActualisationRequest;
 import se.sundsvall.caremanagement.types.financialassistance.service.EligibilityService;
 import se.sundsvall.caremanagement.types.financialassistance.service.FinancialAssistanceActualisationService;
 import se.sundsvall.caremanagement.types.financialassistance.service.RenewalPrefillService;
@@ -114,6 +115,53 @@ class FinancialAssistanceIntakeResourceFailureTest {
 			.expectBody(ConstraintViolationProblem.class)
 			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
 				tuple("applicant", "not a valid UUID")));
+
+		verifyNoInteractions(actualisationServiceMock);
+	}
+
+	@Test
+	void writeBackActualisationWithoutActualisationId() {
+		webTestClient.put()
+			.uri(uri -> uri.path(PATH + "/{errandId}/actualisation").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", randomUUID().toString())))
+			.contentType(APPLICATION_JSON)
+			.bodyValue(RecordActualisationRequest.create().withServiceId(7700))
+			.exchange()
+			.expectStatus().isBadRequest()
+			.expectBody(ConstraintViolationProblem.class)
+			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
+				tuple("actualisationId", "must not be null")));
+
+		verifyNoInteractions(actualisationServiceMock);
+	}
+
+	@Test
+	void writeBackActualisationInvalidBody() {
+		webTestClient.put()
+			.uri(uri -> uri.path(PATH + "/{errandId}/actualisation").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", randomUUID().toString())))
+			.contentType(APPLICATION_JSON)
+			.bodyValue(RecordActualisationRequest.create().withActualisationId(0).withAssignedUserId("x".repeat(65)))
+			.exchange()
+			.expectStatus().isBadRequest()
+			.expectBody(ConstraintViolationProblem.class)
+			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
+				tuple("actualisationId", "must be greater than 0"),
+				tuple("assignedUserId", "size must be between 0 and 64")));
+
+		verifyNoInteractions(actualisationServiceMock);
+	}
+
+	@Test
+	void writeBackActualisationInvalidPath() {
+		webTestClient.put()
+			.uri(uri -> uri.path(PATH + "/{errandId}/actualisation").build(Map.of("municipalityId", "x", "namespace", NAMESPACE, "errandId", "not-a-uuid")))
+			.contentType(APPLICATION_JSON)
+			.bodyValue(RecordActualisationRequest.create().withActualisationId(4711))
+			.exchange()
+			.expectStatus().isBadRequest()
+			.expectBody(ConstraintViolationProblem.class)
+			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
+				tuple("writeBackActualisation.municipalityId", "not a valid municipality ID"),
+				tuple("writeBackActualisation.errandId", "not a valid UUID")));
 
 		verifyNoInteractions(actualisationServiceMock);
 	}
