@@ -2,6 +2,10 @@
 
 Every change to the service, newest date first. One short line per change.
 
+## 2026-12-07
+
+- Record the actualisation write-back agreed with pw-drakel in the Lifecare process steps todo item.
+
 ## 2026-12-03
 
 - Stop logging Lifecare accesses in the errand's event log, since lifecare-integrator logs each one itself.
