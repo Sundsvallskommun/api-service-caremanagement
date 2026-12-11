@@ -40,6 +40,8 @@ OAuth2 client credentials, registration `financial-aid`.
   another person, or when `from` is after `to`. 404 when the errand does not exist in the municipality and namespace,
   when the household has no one in that role, when the child is not on the application, and when Citizen has no
   personnummer for the person.
+- **No future periods.** api-service-financial-aid answers 400 to a `toDate` after today, since the agencies have no
+  future payments. The process window therefore ends today at the latest, even when the application month runs on.
 - **The window.** A missing bound is filled in whole months from the other one. With neither given, the window runs
   from the first day of M−2 to the last day of M, where M is the current month. The process window counts from the
   application month instead, so the two differ when the errand is read in another month than the one applied for.

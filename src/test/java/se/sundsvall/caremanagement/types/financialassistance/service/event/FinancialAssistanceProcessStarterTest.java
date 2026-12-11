@@ -1,11 +1,14 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.event;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import se.sundsvall.caremanagement.process.service.ProcessEventPublisher;
@@ -32,11 +35,17 @@ class FinancialAssistanceProcessStarterTest {
 	private static final String APPLICANT_PARTY_ID = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
 	private static final String CO_APPLICANT_PARTY_ID = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
 
+	private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-11T10:00:00Z"), ZoneId.of("Europe/Stockholm"));
+
 	@Mock
 	private ProcessEventPublisher processEventPublisherMock;
 
-	@InjectMocks
 	private FinancialAssistanceProcessStarter starter;
+
+	@BeforeEach
+	void setUp() {
+		starter = new FinancialAssistanceProcessStarter(processEventPublisherMock, CLOCK);
+	}
 
 	@ParameterizedTest
 	@CsvSource({
@@ -49,6 +58,18 @@ class FinancialAssistanceProcessStarterTest {
 
 		verify(processEventPublisherMock).publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, processKey,
 			new ProcessStartVariables(APPLICANT_PARTY_ID, CO_APPLICANT_PARTY_ID, "2026-06", "2026-04-01", "2026-06-30"));
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+		"2026,12,2026-12,2026-10-01,2026-12-11",
+		"2027,1,2027-01,2026-11-01,2026-12-11"
+	})
+	void startForEndsTheWindowTodayAtTheLatest(final int year, final int month, final String applicationMonth, final String fromDate, final String toDate) {
+		starter.startFor(SLUG_RENEWAL, MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, household(year, month));
+
+		verify(processEventPublisherMock).publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "rakel-ekonomiskt-bistand",
+			new ProcessStartVariables(APPLICANT_PARTY_ID, CO_APPLICANT_PARTY_ID, applicationMonth, fromDate, toDate));
 	}
 
 	@Test
