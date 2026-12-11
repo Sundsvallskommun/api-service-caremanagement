@@ -94,6 +94,12 @@ Tables and migrations: [data-model.md](data-model.md).
 Every start goes through `FinancialAssistanceProcessStarter`, which writes none for an errand that already has a start
 in the outbox. A start says `startAllowed: false` once a process of the errand has completed.
 
+The start retry takes errands still in `RECEIVED` with no process instance, created between
+`financial-assistance.process-start-retry.min-age` and `max-age` ago, and writes their start unless the outbox already
+holds one. `NEEDS_MANUAL_REVIEW` and every other status are left alone. An errand still unstarted after `max-age` is
+logged once as an error and needs its process started by hand. See
+`types/financialassistance/service/event/FinancialAssistanceProcessStartRetryWorker.java`.
+
 ### Process events reach pw-drakel
 
 The financial assistance type publishes three events: a process start at intake or release, the caseworker's
@@ -112,8 +118,8 @@ and pw-drakel gives each step that has run out of retries one more attempt.
    their own. A start the listener failed to write is written later by the start retry. A failed withdrawal is lost, see
    [todo/process-events.md](todo/process-events.md).
 2. After the commit that wrote a row, `ProcessEventDirectRun` delivers the errand's waiting rows to
-   [pw-drakel](integrations/pw-drakel.md) on a small thread pool. `process-event-relay` delivers whatever is left,
-   every minute.
+   [pw-drakel](integrations/pw-drakel.md) on a small thread pool (`process-event.direct-run`). A run that finds every
+   thread busy and the queue full is dropped. `process-event-relay` delivers whatever is left, every minute.
 3. An errand's rows go in the order they were written. Any `2xx`, and a `400` or `422` refusal (logged as an error),
    mark a row delivered. Anything else leaves it, and the errand's later rows, for the next run, except a `409` on a
    row older than `scheduler.process-event.conflict-max-age`: that row is logged as an error, marked delivered, and the

@@ -91,6 +91,10 @@ one of careM's Lifecare accesses, and careM does not read it, see
   decoder reads it, which it does twice. Without it the detail came back as `Unknown error`.
 - **An unknown person is `null` only for the right 404.** `getPerson` answers `null` when the integrator says
   `No person found for partyId`. Its other 404, when Party cannot resolve the partyId, stays a failure.
+- **The read timeout is 90 s.** An attachment upload onto an actualisation took 41.5 s against the live API on
+  2026-09-23, and the integrator's own read timeout to FamilyCare was raised to 90 s to match. The two are equal, so a
+  FamilyCare call that runs the full 90 s may be cut in careM first. The timeout skips the error decoder, so that
+  failure arrives without Lifecare's explanation. Raise careM's timeout above the integrator's if it happens.
 - **The ProfessionalWeb calls always name municipality 2281.** It is hard-coded in `ProfessionalWebClient`. careM
   holds no Lifecare session and registers no health indicator for Lifecare or the integrator.
 - **Nothing is logged.** Feign logging is pinned to `NONE` for both clients.

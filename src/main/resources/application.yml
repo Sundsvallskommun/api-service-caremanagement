@@ -1,6 +1,3 @@
-#========================================
-# General settings
-#========================================
 logging:
   level:
     root: INFO
@@ -25,19 +22,16 @@ spring:
     enabled: false
   task:
     execution:
-      # Keep Boot's applicationTaskExecutor, which the module listeners run on, even though the service defines its own
-      # executor for the process event direct run. Without it the listeners lose dept44's MDC decorator.
+      # Keeps Boot's applicationTaskExecutor, which the module listeners need for dept44's MDC decorator, next to the
+      # service's own executor.
       mode: force
   jpa:
-    # No EntityManager held open for the whole request: a lazy association is read inside the service transaction that
-    # maps it, never while the response is rendered.
+    # Lazy associations are read inside the service transaction, never while the response is rendered.
     open-in-view: false
     properties:
       hibernate:
         type:
-          # Store java.util.UUID as binary(16), not the native MariaDB UUID type.
-          # Spring Modulith's event_publication.id follows that representation, matching our
-          # MariaDB 10.6 environments and avoiding Hibernate's native UUID binding.
+          # UUID as binary(16), the representation Spring Modulith's event_publication.id follows on MariaDB 10.6.
           preferred_uuid_jdbc_type: BINARY
       jakarta:
         persistence:
@@ -94,25 +88,20 @@ spring:
             token-uri: ${INTEGRATION_LIFECARE_INTEGRATOR_TOKEN_URI}
           pw-drakel:
             token-uri: ${INTEGRATION_PW_DRAKEL_TOKEN_URI}
-#========================================
-# Circuit breakers
-#========================================
 resilience4j:
   circuitbreaker:
     instances:
       operaton:
         base-config: default
-        # A rule table that is not deployed answers 404 for itself alone, and must not open the breaker for every table.
+        # A rule table that is not deployed answers 404 for itself alone and must not open the breaker for every table.
         ignore-exceptions: se.sundsvall.dept44.exception.ClientProblem
       lifecare-integrator-professionalweb:
         base-config: default
-        # Lifecare's answers careM passes on (400, 403, 404, 422), a refused write among them, are not a failing integrator.
+        # Lifecare's own answers (400, 403, 404, 422) do not mean the integrator is failing.
         record-failure-predicate: se.sundsvall.caremanagement.lifecare.professionalweb.integrator.ProfessionalWebCircuitBreakerFailures
       pw-drakel:
         base-config: default
-        # An answer about a single event, a 5xx included, says pw-drakel is there and is not counted: counting it would let
-        # a few events pw-drakel never takes hold the breaker open for every errand. A timeout, a failed connection and a
-        # token that cannot be fetched are counted.
+        # Any answer, a 5xx included, concerns one event; only a timeout, a failed connection or a missing token count.
         ignore-exceptions:
           - se.sundsvall.dept44.exception.ClientProblem
           - se.sundsvall.dept44.exception.ServerProblem
@@ -120,37 +109,22 @@ resilience4j:
         minimum-number-of-calls: 3
         wait-duration-in-open-state: PT30S
 
-#========================================
-# Integration settings
-#========================================
 integration:
   operaton:
     connect-timeout: 5
     read-timeout: 30
-  # pw-drakel runs the financial assistance processes; careM hands it errand events from the process event outbox.
   pw-drakel:
     url: ${INTEGRATION_PW_DRAKEL_URL}
     connect-timeout: 5
     read-timeout: 10
-  # lifecare-integrator, careM's only way to Lifecare: FamilyCare reads and writes, and the ProfessionalWeb resources.
-  # OAuth2 client credentials via the lifecare-integrator Spring security registration above.
-  # read-timeout 90: an attachment upload onto a Lifecare actualisation measured 41.5 s against the live API on
-  # 2026-09-23, and the integrator's own read timeout to FamilyCare is raised to 90 to match. The two are equal rather
-  # than staggered, so a FamilyCare call that runs the full 90 s may be cut here first; raise this above the
-  # integrator's if that shows up. A cut here is not free — the timeout throws past the error decoder, so the failure
-  # arrives without Lifecare's explanation.
   lifecare-integrator:
     url: ${INTEGRATION_LIFECARE_INTEGRATOR_URL}
     connect-timeout: 5
+    # Equal to the integrator's own read timeout to FamilyCare; an attachment upload can take over 40 s.
     read-timeout: 90
-  # Lifecare ProfessionalWeb (normberäkning editing, decisions, payments, payees, reminders, journal notes, documents,
-  # job stimulus, prints). Every call goes to one of lifecare-integrator's /{municipalityId}/professional-web/...
-  # resources; the integrator holds the integration account and the print templates.
   lifecare-professionalweb:
-    # Test environments only: the decision maker to put on every decision while the caseworkers are not yet in
-    # Lifecare's list of decision makers. Unset means the signed-in caseworker (X-Sent-By).
+    # Test environments only: the decision maker put on every decision. Unset means the caller (X-Sent-By).
     test-decision-maker: ${INTEGRATION_LIFECARE_PROFESSIONALWEB_TEST_DECISION_MAKER:}
-  # financial-aid (SSBTEK proxy). OAuth2 client-credentials via the financial-aid Spring security registration above.
   financial-aid:
     url: ${INTEGRATION_FINANCIAL_AID_URL}
     connect-timeout: 5
@@ -167,25 +141,15 @@ integration:
     url: ${INTEGRATION_CITIZEN_URL}
     connect-timeout: 5
     read-timeout: 30
-  # Lifecare FamilyCare, read and written through lifecare-integrator. What is left here is how far back careM reads and
-  # how it reads the answers. caseworker-lookback-months (36) and users-limit (1000) default in CaseworkerResolver.
+  # caseworker-lookback-months (36) and users-limit (1000) are not set here and take their defaults.
   lifecare-familycare:
-    # Lookback (months, ending at the reference date) for the financial assistance eligibility reads — actualisations, decisions, calculations.
+    # Months back from the reference date that the eligibility check reads actualisations, decisions and calculations.
     lookback-months: 13
-    # FamilyCare actualisation Status values that count as an open case ("öppet ärende"), matched case-insensitively.
-    # Reported as hasOpenCase on the eligibility response; it only drives the existence gate once
-    # financial-assistance.eligibility.require-open-case is turned on. Confirm the vocabulary against production
-    # Lifecare before adding values here.
+    # FamilyCare actualisation statuses that count as an open case, matched case-insensitively.
     open-actualisation-statuses: Aktuell
-#========================================
-# Notification settings
-#========================================
 notification:
   ttl: P30D
 scheduler:
-  # Delivers the process event outbox to pw-drakel. Most rows go right after their commit (process-event.direct-run);
-  # this run takes the rest. A row is tried for max-age, and the relay reports itself unhealthy once the oldest waiting
-  # row is older than unhealthy-after.
   process-event:
     cron: '0 * * * * *'
     name: process-event-relay
@@ -193,20 +157,19 @@ scheduler:
     maximum-execution-time: PT1M
     batch-size: 200
     transaction-buffer: PT5S
+    # How long a waiting row is tried before it is dropped.
     max-age: P30D
+    # The relay reports itself unhealthy once the oldest waiting row is older than this.
     unhealthy-after: PT15M
-    # How long a row pw-drakel answers 409 for, its process not ready for the event, is tried. After that the row is
-    # given up and logged as an error, so it no longer holds back the errand's later rows.
+    # How long a row pw-drakel answers 409 is tried before it is given up and the errand's later rows go on.
     conflict-max-age: PT24H
-  # Removes delivered outbox rows once they are older than delivered-retention. Keep that above
-  # financial-assistance.process-start-retry.max-age: the retry reads a start still in the outbox as asked for, and
-  # would ask again for one already cleaned away. Process activities are removed once older than activity-retention.
   process-cleanup:
     cron: '0 30 2 * * *'
     name: process-event-cleanup
     shedlock-lock-at-most-for: PT10M
     maximum-execution-time: PT5M
     batch-size: 1000
+    # Must stay above financial-assistance.process-start-retry.max-age, or the retry starts a process a second time.
     delivered-retention: P8D
     activity-retention: P365D
   notification-cleanup:
@@ -219,48 +182,32 @@ scheduler:
     name: message-archive
     shedlock-lock-at-most-for: PT30M
     maximum-execution-time: PT30M
-  # Writes the process start of a financial assistance errand whose intake did not (see
-  # financial-assistance.process-start-retry). Every five minutes; '-' switches the schedule off.
   process-start-retry:
+    # '-' switches the schedule off.
     cron: '${SCHEDULER_PROCESS_START_RETRY_CRON:0 */5 * * * *}'
     name: process-start-retry
     shedlock-lock-at-most-for: PT10M
     maximum-execution-time: PT10M
-# Delivers an errand's process events on a small thread pool right after the commit that wrote them. A full pool drops
-# the run, and the scheduled relay delivers the rows instead.
 process-event:
   direct-run:
     enabled: true
     core-pool-size: 2
     max-pool-size: 4
     queue-capacity: 500
-#========================================
-# Conversation archiving settings
-#========================================
-# Nightly job: snapshots the conversation of every closed financial assistance errand into {errandNumber}_meddelandehistorik.pdf once it
-# has been closed (and untouched) for days-after-close days, then uploads it to the errand's Lifecare actualisation.
-# The Lifecare document-type / sender-type codes are the numeric ids from the actualisation proposal's
-# attachmentTypes (1 = "Inkommen handling", senderType 1 = "Den enskilde"). They are tenant-specific — override per
-# environment. FamilyCare rejects anything non-numeric with "InsertDocumentType parameter not a number".
 archive:
   message:
     municipality-id: 2281
     namespace: FINANCIAL_ASSISTANCE
+    # Days a closed errand stays closed and untouched before its conversation is archived.
     days-after-close: 30
+    # Numeric Lifecare ids from the actualisation proposal's attachmentTypes (1 = "Inkommen handling") and sender types
+    # (1 = "Den enskilde"). They differ between Lifecare tenants, and FamilyCare refuses anything non-numeric.
     lifecare-document-type: ${ARCHIVE_MESSAGE_LIFECARE_DOCUMENT_TYPE:1}
     lifecare-document-sender-type: ${ARCHIVE_MESSAGE_LIFECARE_SENDER_TYPE:1}
     document-label: Meddelanden och bilagor från Draken
     lifecare-sender-name: Sundsvalls kommun
-#========================================
-# Lifecare actualisation settings
-#========================================
-# The catalogue entries verksamheten named for an EB återansökan (Regelverk Drakel 2026-09-21). Matched on the
-# catalogue entry's name, case- and space-insensitively. A name that is not in the person's proposal falls back to the
-# first offered value and is logged as a warning — an intake must never be blocked by a renamed catalogue entry, but a
-# silent fallback is exactly the guess this configuration removes. Override per environment if Lifecare renames one.
-# Not configured, and still "first offered": specify-type, working-status, service and investigation — verksamheten has
-# not named them. The caseworker is resolved from the applicant's previous Lifecare service, not set from here; the
-# regelverk's "Handläggare = Rakel" is an open question to verksamheten.
+# Lifecare catalogue entries for a new actualisation, matched on name, case- and space-insensitively. A name Lifecare
+# does not offer falls back to the first offered value and is logged as a warning.
 lifecare:
   actualisation:
     type: ${LIFECARE_ACTUALISATION_TYPE:Ek Återansökan Digital Ekonomiskt bistånd}
@@ -268,65 +215,35 @@ lifecare:
     reason: ${LIFECARE_ACTUALISATION_REASON:Ekonomiskt bistånd}
     organisation: ${LIFECARE_ACTUALISATION_ORGANISATION:Ekonomiskt bistånd}
     new-application-type: ${LIFECARE_ACTUALISATION_NEW_APPLICATION_TYPE:EK Nyansökan Digital Ekonomiskt bistånd}
-#========================================
-# Financial assistance settings
-#========================================
 financial-assistance:
   eligibility:
-    # Staleness bound for the per-month duplicate-application check: an ongoing caremanagement application older than
-    # this no longer counts as "pågående" for the month it concerns. Whether an application blocks is decided by its
-    # status (terminal statuses never block) — this is only the upper age limit.
+    # Age at which an ongoing application in a non-terminal status stops occupying its month.
     duplicate-window-days: 90
-    # Require an open Lifecare case (hasOpenCase) — rather than any Lifecare footprint — for the existence gate. Off
-    # until the FamilyCare actualisation status vocabulary is verified against production data; see
-    # integration.lifecare-familycare.open-actualisation-statuses. An unknown status never locks an applicant out.
+    # Counts only an open Lifecare case (see open-actualisation-statuses) as an existing case, not any Lifecare footprint.
     require-open-case: ${FINANCIAL_ASSISTANCE_REQUIRE_OPEN_CASE:false}
-    # "Recently closed inom X dagar" guard. When an applicant's previous financial assistance errand was closed this recently, the
-    # eligibility check recommends a renewal (reasonCode RECENTLY_CLOSED) and surfaces the closed errand, and a freshly
-    # created errand is frozen as NEEDS_MANUAL_REVIEW (no aktualisering, no arkivering) for a caseworker to reopen in
-    # Lifecare and release. Policy value — confirm the day count with legal/jurist.
+    # Days after an errand is closed during which a new application is routed as recently closed.
     recently-closed-window-days: 30
-    # Off until the guard measures the right thing. It counts careM errands in status CLOSED, but a careM errand is one
-    # month's application and the normal flow ends PAID → CLOSED, so next month's ordinary renewal would be frozen and
-    # routed as "recently closed". The guard is meant for an EB insats that ended in Lifecare; switch it on only once it
-    # reads that (kvarlistan v07).
     recently-closed-enabled: ${FINANCIAL_ASSISTANCE_RECENTLY_CLOSED_ENABLED:false}
-    # TEST OVERRIDE, off by default: when true the eligibility check short-circuits and returns all three application
-    # types (new/renewal/supplementary application) regardless of any existing case, so the frontend can exercise all
-    # three flows. Only ever set FINANCIAL_ASSISTANCE_RETURN_ALL_TYPES=true in a throwaway test environment — it
-    # bypasses the real common-entry-point routing, including the protected-identity gate.
+    # TEST ONLY: offers all three application types and skips every routing gate, protected identity included.
     return-all-types: ${FINANCIAL_ASSISTANCE_RETURN_ALL_TYPES:false}
   lifecare:
-    # The Lifecare ServiceId(s) an ekonomiskt bistånd decision is made under. FamilyCare's decision list carries every
-    # IFO decision on the person (Vux, BoU, LVM, utredningar …); the Lifecare decision listing keeps only these, and the
-    # decision proposal's previous decision is the newest of them that covers a period. A Lifecare catalogue id
-    # (2 in Lifecare test), so override per environment. Comma-separated.
+    # Lifecare service ids that financial assistance decisions are made under (2 in Lifecare test). Comma-separated.
     decision-service-ids: ${FINANCIAL_ASSISTANCE_LIFECARE_DECISION_SERVICE_IDS:2}
-    # The Lifecare areas whose journalanteckningar and documents an EB errand shows. ProfessionalWeb's list spans every
-    # akt the person has (Vux, BoU, LVM …); a row is kept only when its owner type's name starts with one of these area
-    # codes ("EK Ekonomiskt bistånd"). Anything else, an unnamed owner included, is left out. Comma-separated.
+    # Area codes that a journal note's or document's owner type name must start with to be shown. Comma-separated.
     record-areas: ${FINANCIAL_ASSISTANCE_LIFECARE_RECORD_AREAS:EK}
-  # Recovery of a process start the intake never wrote, because it failed before it got there; the errand would otherwise
-  # stay in RECEIVED for good. A scheduled job finds errands still in RECEIVED with no process instance linked, created
-  # between max-age and min-age ago, and writes their process start unless the outbox already holds one.
-  # NEEDS_MANUAL_REVIEW and every other status are never touched. A start that keeps failing is retried until the errand
-  # is max-age old, then logged once as an error and left alone.
   process-start-retry:
     enabled: ${FINANCIAL_ASSISTANCE_PROCESS_START_RETRY_ENABLED:true}
     municipality-id: 2281
     namespace: FINANCIAL_ASSISTANCE
-    # Long enough to never race the start that follows the errand's creation.
+    # Errands younger than this are left alone, so the retry never races the intake's own start.
     min-age: ${FINANCIAL_ASSISTANCE_PROCESS_START_RETRY_MIN_AGE:PT10M}
-    # Upper bound of the retrying; keeps old rows (test data, long-abandoned errands) from being woken up.
+    # Errands older than this are no longer retried.
     max-age: ${FINANCIAL_ASSISTANCE_PROCESS_START_RETRY_MAX_AGE:P7D}
   decision-proposal:
-    # FLAG-05: how far back (months, ending at the application month) återkrav are looked for in Lifecare. Money owed
-    # back stays owed across many applications, so this reaches further than the previous-decision lookup; FamilyCare's
-    # decision read has no balance, so a claim since repaid or forgiven is shown too and the caseworker checks it.
+    # Months back from the application month that recovery claims (återkrav) are looked for in Lifecare.
     recovery-claim-lookback-months: ${FINANCIAL_ASSISTANCE_RECOVERY_CLAIM_LOOKBACK_MONTHS:36}
 
-# The ProfessionalWeb resources of lifecare-integrator carry whatever the caseworker wrote and Lifecare's answers,
-# personnummer included. Keep them out of dept44's request/response payload logging entirely.
+# ProfessionalWeb bodies carry personnummer, so they are never logged.
 logbook:
   excluded:
     paths: /**/professional-web/**

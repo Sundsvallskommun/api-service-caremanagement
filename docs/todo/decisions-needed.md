@@ -48,3 +48,32 @@ because `ErrandEntity` has no `@Version`. A report from a work step that read a 
 
 Done when errands get optimistic locking and a report with a stale version is answered `412`, or when it is decided
 never to check it.
+
+## The recently-closed guard counts the wrong errands
+
+`financial-assistance.eligibility.recently-closed-enabled` is off. The guard counts careM errands in status `CLOSED`,
+but a careM errand is one month's application and ends `PAID` → `CLOSED`, so next month's ordinary renewal would be
+frozen as `NEEDS_MANUAL_REVIEW` and routed as recently closed. It is meant for an EB insats that ended in Lifecare
+(kvarlistan v07). The window, `recently-closed-window-days` (30), is a policy value not yet confirmed with a jurist.
+See `types/financialassistance/service/RecentlyClosedErrandService.java`.
+
+Done when the guard reads an ended Lifecare insats and its window is confirmed, or the guard is removed.
+
+## Which FamilyCare statuses mean an open case
+
+`integration.lifecare-familycare.open-actualisation-statuses` holds `Aktuell`, a guess not checked against production
+Lifecare. `financial-assistance.eligibility.require-open-case` stays off until it is, so the eligibility check counts
+any Lifecare footprint as an existing case.
+
+Done when the status values are confirmed against production and `require-open-case` is switched on, or it is
+decided that a footprint is enough.
+
+## Actualisation values verksamheten has not named
+
+`lifecare.actualisation` holds the catalogue entries named in Regelverk Drakel (2026-09-21). Specify type, working
+status, service and investigation still take Lifecare's first offered value, and so does a configured name Lifecare
+no longer offers. The regelverk's "Handläggare = Rakel" conflicts with `CaseworkerResolver`, which sets the
+applicant's previous caseworker. See `lifecare/service/ActualisationProperties.java`.
+
+Done when verksamheten has named the remaining values, decided whether a missing name should refuse the
+actualisation, and settled the caseworker.
