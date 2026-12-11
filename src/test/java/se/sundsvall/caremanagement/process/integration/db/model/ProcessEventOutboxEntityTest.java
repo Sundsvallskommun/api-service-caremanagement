@@ -46,7 +46,7 @@ class ProcessEventOutboxEntityTest {
 			.withErrandId("errand")
 			.withEventType("CREATE")
 			.withEventSubType("ERRAND")
-			.withProcessKey("rakel-ekonomiskt-bistand")
+			.withProcessKey("rakel-ekonomiskt-bistand-ateransokan")
 			.withStartAllowed(true)
 			.withStartVariables("{}")
 			.withDecision("APPROVED")
@@ -60,7 +60,7 @@ class ProcessEventOutboxEntityTest {
 		assertThat(entity.getErrandId()).isEqualTo("errand");
 		assertThat(entity.getEventType()).isEqualTo("CREATE");
 		assertThat(entity.getEventSubType()).isEqualTo("ERRAND");
-		assertThat(entity.getProcessKey()).isEqualTo("rakel-ekonomiskt-bistand");
+		assertThat(entity.getProcessKey()).isEqualTo("rakel-ekonomiskt-bistand-ateransokan");
 		assertThat(entity.getStartAllowed()).isTrue();
 		assertThat(entity.getStartVariables()).isEqualTo("{}");
 		assertThat(entity.getDecision()).isEqualTo("APPROVED");

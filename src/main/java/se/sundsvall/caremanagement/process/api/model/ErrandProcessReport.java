@@ -22,7 +22,7 @@ public class ErrandProcessReport {
 	@Size(max = 64)
 	private String processService;
 
-	@Schema(description = "The process model this instance runs, as the process engine names it", examples = "rakel-ekonomiskt-bistand")
+	@Schema(description = "The process model this instance runs, as the process engine names it", examples = "rakel-ekonomiskt-bistand-ateransokan")
 	@NotBlank
 	@Size(max = 128)
 	private String processKey;

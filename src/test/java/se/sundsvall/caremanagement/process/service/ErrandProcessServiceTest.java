@@ -69,7 +69,7 @@ class ErrandProcessServiceTest {
 	private static final String NAMESPACE = "namespace";
 	private static final String ERRAND_ID = "errand-1";
 	private static final String INSTANCE_ID = "instance-1";
-	private static final String PROCESS_KEY = "rakel-ekonomiskt-bistand";
+	private static final String PROCESS_KEY = "rakel-ekonomiskt-bistand-ateransokan";
 	private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-01T12:00:00Z"), ZoneId.of("UTC"));
 
 	@Mock

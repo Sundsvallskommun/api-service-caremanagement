@@ -19,7 +19,7 @@ class ProcessEventMapperTest {
 			.withErrandId("errand-id")
 			.withEventType("CREATE")
 			.withEventSubType("ERRAND")
-			.withProcessKey("rakel-ekonomiskt-bistand")
+			.withProcessKey("rakel-ekonomiskt-bistand-ateransokan")
 			.withStartAllowed(true)
 			.withStartVariables("{\"applicant\":\"a\",\"coApplicant\":\"c\",\"applicationMonth\":\"2026-12\",\"fromDate\":\"2026-10-01\",\"toDate\":\"2026-12-31\"}")
 			.withCreated(CREATED);
@@ -30,7 +30,7 @@ class ProcessEventMapperTest {
 		assertThat(event.getErrandId()).isEqualTo("errand-id");
 		assertThat(event.getEventType()).isEqualTo(ErrandEvent.EventTypeEnum.CREATE);
 		assertThat(event.getEventSubType()).isEqualTo("ERRAND");
-		assertThat(event.getProcessKey()).isEqualTo("rakel-ekonomiskt-bistand");
+		assertThat(event.getProcessKey()).isEqualTo("rakel-ekonomiskt-bistand-ateransokan");
 		assertThat(event.getStartAllowed()).isTrue();
 		assertThat(event.getOccurredAt()).isEqualTo(CREATED);
 		assertThat(event.getDecision()).isNull();

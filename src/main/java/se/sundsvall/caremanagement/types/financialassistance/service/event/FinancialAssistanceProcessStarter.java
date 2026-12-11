@@ -21,7 +21,8 @@ import static se.sundsvall.caremanagement.types.financialassistance.configuratio
 
 /**
  * Asks pw-drakel to start a financial assistance process on an errand, through the process event outbox. The errand's
- * type slug picks the process: a renewal starts the full decision-support process ({@code rakel-ekonomiskt-bistand}),
+ * type slug picks the process: a renewal starts the full decision-support process
+ * ({@code rakel-ekonomiskt-bistand-ateransokan}),
  * a supplementary application {@code rakel-ekonomiskt-bistand-tillaggsansokan} and a new application
  * {@code rakel-ekonomiskt-bistand-nyansokan}.
  *
@@ -40,7 +41,7 @@ import static se.sundsvall.caremanagement.types.financialassistance.configuratio
 @Component
 class FinancialAssistanceProcessStarter {
 
-	static final String PROCESS_KEY_RENEWAL = "rakel-ekonomiskt-bistand";
+	static final String PROCESS_KEY_RENEWAL = "rakel-ekonomiskt-bistand-ateransokan";
 	static final String PROCESS_KEY_SUPPLEMENTARY = "rakel-ekonomiskt-bistand-tillaggsansokan";
 	static final String PROCESS_KEY_NEW = "rakel-ekonomiskt-bistand-nyansokan";
 
