@@ -48,7 +48,7 @@ class ErrandProcessResourceFailureTest {
 	private static ErrandProcessReport report() {
 		return ErrandProcessReport.create()
 			.withProcessService("pw-drakel")
-			.withProcessKey("rakel-ekonomiskt-bistand")
+			.withProcessKey("rakel-ekonomiskt-bistand-ateransokan")
 			.withProcessStatus("WAITING");
 	}
 

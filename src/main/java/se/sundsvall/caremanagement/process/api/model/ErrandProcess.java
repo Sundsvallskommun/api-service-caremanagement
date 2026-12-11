@@ -16,7 +16,7 @@ public class ErrandProcess {
 	@Schema(description = "The service running the process", examples = "pw-drakel")
 	private String processService;
 
-	@Schema(description = "The process model this instance runs, as the process engine names it", examples = "rakel-ekonomiskt-bistand")
+	@Schema(description = "The process model this instance runs, as the process engine names it", examples = "rakel-ekonomiskt-bistand-ateransokan")
 	private String processKey;
 
 	@Schema(description = "Id of the process instance in the process engine", examples = "8f1c2b6e-1f4a-4d61-9a0e-2b7c1f0a5e33")

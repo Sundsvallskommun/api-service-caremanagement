@@ -222,7 +222,7 @@ class ProcessEventIT extends AbstractAppTest {
 			.withErrandId(FA_ERRAND_ID)
 			.withEventType("CREATE")
 			.withEventSubType("ERRAND")
-			.withProcessKey("rakel-ekonomiskt-bistand")
+			.withProcessKey("rakel-ekonomiskt-bistand-ateransokan")
 			.withStartAllowed(true)
 			.withDeliveredAt(OffsetDateTime.now()));
 

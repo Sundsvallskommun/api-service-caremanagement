@@ -9992,7 +9992,7 @@ components:
           description: "The process model this instance runs, as the process engine\
             \ names it"
           examples:
-          - rakel-ekonomiskt-bistand
+          - rakel-ekonomiskt-bistand-ateransokan
           maxLength: 128
           minLength: 0
         processInstanceId:
@@ -10211,7 +10211,7 @@ components:
           description: "The process model this instance runs, as the process engine\
             \ names it"
           examples:
-          - rakel-ekonomiskt-bistand
+          - rakel-ekonomiskt-bistand-ateransokan
         processInstanceId:
           type: string
           description: Id of the process instance in the process engine

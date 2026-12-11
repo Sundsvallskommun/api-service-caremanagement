@@ -60,14 +60,14 @@ class ProcessEventPublisherTest {
 
 	@Test
 	void publishStart() {
-		publisher.publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "rakel-ekonomiskt-bistand",
+		publisher.publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "rakel-ekonomiskt-bistand-ateransokan",
 			new ProcessStartVariables("applicant", "coApplicant", "2026-12", "2026-10-01", "2026-12-31"));
 
 		verify(outboxRepositoryMock).save(rowCaptor.capture());
 		verify(directRunMock).relayAfterCommit(ERRAND_ID);
 		assertThat(rowCaptor.getValue()).satisfies(row -> {
 			assertBase(row, "CREATE", "ERRAND");
-			assertThat(row.getProcessKey()).isEqualTo("rakel-ekonomiskt-bistand");
+			assertThat(row.getProcessKey()).isEqualTo("rakel-ekonomiskt-bistand-ateransokan");
 			assertThat(row.getStartAllowed()).isTrue();
 			assertThat(row.getStartVariables()).isEqualTo(
 				"{\"applicant\":\"applicant\",\"coApplicant\":\"coApplicant\",\"applicationMonth\":\"2026-12\",\"fromDate\":\"2026-10-01\",\"toDate\":\"2026-12-31\"}");
@@ -79,7 +79,7 @@ class ProcessEventPublisherTest {
 	void publishStartAfterACompletedProcess() {
 		when(processRepositoryMock.existsByErrandIdAndProcessStatus(ERRAND_ID, ProcessStatus.COMPLETED)).thenReturn(true);
 
-		publisher.publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "rakel-ekonomiskt-bistand", new ProcessStartVariables("applicant", null, null, null, null));
+		publisher.publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "rakel-ekonomiskt-bistand-ateransokan", new ProcessStartVariables("applicant", null, null, null, null));
 
 		verify(outboxRepositoryMock).save(rowCaptor.capture());
 		assertThat(rowCaptor.getValue().getStartAllowed()).isFalse();

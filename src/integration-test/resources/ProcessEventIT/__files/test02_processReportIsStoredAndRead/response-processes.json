@@ -2,7 +2,7 @@
 	{
 		"id": "${json-unit.any-string}",
 		"processService": "pw-drakel",
-		"processKey": "rakel-ekonomiskt-bistand",
+		"processKey": "rakel-ekonomiskt-bistand-ateransokan",
 		"processInstanceId": "8f1c2b6e-1f4a-4d61-9a0e-2b7c1f0a5e33",
 		"processStatus": "RUNNING",
 		"currentActivityId": "handlaggare_decision"

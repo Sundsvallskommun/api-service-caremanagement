@@ -49,7 +49,7 @@ class FinancialAssistanceProcessStarterTest {
 
 	@ParameterizedTest
 	@CsvSource({
-		"financial-assistance-renewal,rakel-ekonomiskt-bistand",
+		"financial-assistance-renewal,rakel-ekonomiskt-bistand-ateransokan",
 		"financial-assistance-supplementary,rakel-ekonomiskt-bistand-tillaggsansokan",
 		"financial-assistance-new,rakel-ekonomiskt-bistand-nyansokan"
 	})
@@ -68,7 +68,7 @@ class FinancialAssistanceProcessStarterTest {
 	void startForEndsTheWindowTodayAtTheLatest(final int year, final int month, final String applicationMonth, final String fromDate, final String toDate) {
 		starter.startFor(SLUG_RENEWAL, MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, household(year, month));
 
-		verify(processEventPublisherMock).publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "rakel-ekonomiskt-bistand",
+		verify(processEventPublisherMock).publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "rakel-ekonomiskt-bistand-ateransokan",
 			new ProcessStartVariables(APPLICANT_PARTY_ID, CO_APPLICANT_PARTY_ID, applicationMonth, fromDate, toDate));
 	}
 
@@ -80,7 +80,7 @@ class FinancialAssistanceProcessStarterTest {
 
 		starter.startFor(SLUG_RENEWAL, MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, entity);
 
-		verify(processEventPublisherMock).publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "rakel-ekonomiskt-bistand",
+		verify(processEventPublisherMock).publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "rakel-ekonomiskt-bistand-ateransokan",
 			new ProcessStartVariables(APPLICANT_PARTY_ID, null, null, null, null));
 	}
 
@@ -90,7 +90,7 @@ class FinancialAssistanceProcessStarterTest {
 
 		starter.startFor(SLUG_RENEWAL, MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, entity);
 
-		verify(processEventPublisherMock).publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "rakel-ekonomiskt-bistand",
+		verify(processEventPublisherMock).publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "rakel-ekonomiskt-bistand-ateransokan",
 			new ProcessStartVariables(APPLICANT_PARTY_ID, CO_APPLICANT_PARTY_ID, null, null, null));
 	}
 
@@ -98,7 +98,7 @@ class FinancialAssistanceProcessStarterTest {
 	void startForWithoutPersons() {
 		starter.startFor(SLUG_RENEWAL, MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, FinancialAssistanceEntity.create().withErrandId(ERRAND_ID));
 
-		verify(processEventPublisherMock).publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "rakel-ekonomiskt-bistand",
+		verify(processEventPublisherMock).publishStart(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "rakel-ekonomiskt-bistand-ateransokan",
 			new ProcessStartVariables(null, null, null, null, null));
 	}
 
@@ -129,7 +129,7 @@ class FinancialAssistanceProcessStarterTest {
 
 	@Test
 	void processKey() {
-		assertThat(FinancialAssistanceProcessStarter.processKey(SLUG_RENEWAL)).hasValue("rakel-ekonomiskt-bistand");
+		assertThat(FinancialAssistanceProcessStarter.processKey(SLUG_RENEWAL)).hasValue("rakel-ekonomiskt-bistand-ateransokan");
 		assertThat(FinancialAssistanceProcessStarter.processKey("other")).isEmpty();
 		assertThat(FinancialAssistanceProcessStarter.processKey(null)).isEmpty();
 	}
