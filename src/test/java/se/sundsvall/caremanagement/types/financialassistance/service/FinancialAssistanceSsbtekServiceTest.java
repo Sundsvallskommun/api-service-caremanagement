@@ -1,14 +1,15 @@
 package se.sundsvall.caremanagement.types.financialassistance.service;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
-import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import se.sundsvall.caremanagement.citizen.service.CitizenService;
@@ -25,9 +26,11 @@ import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 
 import static java.time.Month.APRIL;
+import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
 import static java.time.Month.JUNE;
 import static java.time.Month.MARCH;
+import static java.time.Month.OCTOBER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -50,6 +53,8 @@ class FinancialAssistanceSsbtekServiceTest {
 	private static final String ERRAND_ID = "8d6a1d52-6f8c-4a64-9a55-0b8e9f7b2c11";
 	private static final String CO_APPLICANT_PARTY_ID = "0c9f2a8e-3d41-4b7a-9c2e-5f6a7b8c9d01";
 	private static final String CHILD_PARTY_ID = "5b1e7c3a-9d2f-4e8b-a6c4-1f0d2e3c4b5a";
+	private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-11T10:00:00Z"), ZoneId.of("Europe/Stockholm"));
+	private static final LocalDate TODAY = LocalDate.of(2026, DECEMBER, 11);
 
 	@Mock
 	private ErrandService errandServiceMock;
@@ -69,12 +74,13 @@ class FinancialAssistanceSsbtekServiceTest {
 	@Mock
 	private FinancialAidAccessLog accessLogMock;
 
-	@InjectMocks
 	private FinancialAssistanceSsbtekService service;
 
 	/** The errand's applicant is resolved from its stakeholders, the way the beredning resolves it. */
 	@BeforeEach
 	void householdOfOneApplicant() {
+		service = new FinancialAssistanceSsbtekService(errandServiceMock, stakeholderServiceMock, financialAssistanceRepositoryMock, citizenServiceMock,
+			financialAidIntegrationMock, accessLogMock, CLOCK);
 		lenient().when(stakeholderServiceMock.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.thenReturn(List.of(Stakeholder.create().withRole("APPLICANT").withExternalId(APPLICANT_PARTY_ID)));
 	}
@@ -221,11 +227,33 @@ class FinancialAssistanceSsbtekServiceTest {
 
 		final var result = service.getBasis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "APPLICANT", null, null, null);
 
-		final var expectedFrom = YearMonth.now().minusMonths(2).atDay(1);
-		final var expectedTo = YearMonth.now().atEndOfMonth();
-		assertThat(result.getFrom()).isEqualTo(expectedFrom);
-		assertThat(result.getTo()).isEqualTo(expectedTo);
-		verify(financialAidIntegrationMock).getFinancialAidBasis(MUNICIPALITY_ID, PERSONAL_NUMBER, expectedFrom.toString(), expectedTo.toString());
+		assertThat(result.getFrom()).isEqualTo(LocalDate.of(2026, OCTOBER, 1));
+		assertThat(result.getTo()).isEqualTo(TODAY);
+		verify(financialAidIntegrationMock).getFinancialAidBasis(MUNICIPALITY_ID, PERSONAL_NUMBER, "2026-10-01", "2026-12-11");
+	}
+
+	@Test
+	void getBasisReadsAFutureEndUpToToday() {
+		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.of(PERSONAL_NUMBER));
+		when(financialAidIntegrationMock.getFinancialAidBasis(any(), any(), any(), any())).thenReturn(Map.of());
+
+		final var result = service.getBasis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "APPLICANT", null, LocalDate.of(2026, OCTOBER, 1), LocalDate.of(2026, DECEMBER, 31));
+
+		assertThat(result.getFrom()).isEqualTo(LocalDate.of(2026, OCTOBER, 1));
+		assertThat(result.getTo()).isEqualTo(TODAY);
+		verify(financialAidIntegrationMock).getFinancialAidBasis(MUNICIPALITY_ID, PERSONAL_NUMBER, "2026-10-01", "2026-12-11");
+		verify(accessLogMock).recordRead(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "ssbtek", "Läste SSBTEK för APPLICANT, 2026-10-01 till 2026-12-11");
+	}
+
+	@Test
+	void getBasisRejectsAStartAfterToday() {
+		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.of(PERSONAL_NUMBER));
+
+		assertThatThrownBy(() -> service.getBasis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "APPLICANT", null, LocalDate.of(2027, JANUARY, 1), null))
+			.isInstanceOf(ThrowableProblem.class)
+			.hasFieldOrPropertyWithValue("status", BAD_REQUEST);
+
+		verifyNoInteractions(financialAidIntegrationMock, accessLogMock);
 	}
 
 	@Test

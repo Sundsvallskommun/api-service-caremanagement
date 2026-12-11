@@ -1,8 +1,8 @@
 package se.sundsvall.caremanagement.types.financialassistance.service;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -54,22 +54,25 @@ public class FinancialAssistanceSsbtekService {
 	private final CitizenService citizenService;
 	private final FinancialAidIntegration financialAidIntegration;
 	private final FinancialAidAccessLog accessLog;
+	private final Clock clock;
 
 	FinancialAssistanceSsbtekService(final ErrandService errandService, final StakeholderService stakeholderService,
 		final FinancialAssistanceRepository financialAssistanceRepository, final CitizenService citizenService, final FinancialAidIntegration financialAidIntegration,
-		final FinancialAidAccessLog accessLog) {
+		final FinancialAidAccessLog accessLog, final Clock clock) {
 		this.errandService = errandService;
 		this.stakeholderService = stakeholderService;
 		this.financialAssistanceRepository = financialAssistanceRepository;
 		this.citizenService = citizenService;
 		this.financialAidIntegration = financialAidIntegration;
 		this.accessLog = accessLog;
+		this.clock = clock;
 	}
 
 	/**
 	 * Reads the SSBTEK basis of an errand's applicant, co-applicant or household child for a period, and logs the read on
 	 * the errand before it is returned. A missing bound is filled in whole months from the other one, or from the
-	 * current month when both are missing: M−2 through M. Both bounds are echoed on the response.
+	 * current month when both are missing: M−2 through M. An end after today is read up to today, since SSBTEK has no
+	 * future payments. Both bounds are echoed on the response.
 	 *
 	 * @param  municipalityId the id of the municipality
 	 * @param  namespace      the errand's namespace
@@ -86,8 +89,9 @@ public class FinancialAssistanceSsbtekService {
 		errandService.readErrand(municipalityId, namespace, errandId); // scope check (404 when missing)
 		final var partyId = resolvePartyId(municipalityId, namespace, errandId, role, childPartyId);
 		final var applicant = personalNumber(municipalityId, partyId);
-		final var fromDate = resolveFrom(from, to);
-		final var toDate = resolveTo(from, to);
+		final var today = LocalDate.now(clock);
+		final var fromDate = resolveFrom(from, to, today);
+		final var toDate = endTodayAtTheLatest(resolveTo(from, to, today), today);
 
 		if (fromDate.isAfter(toDate)) {
 			throw Problem.valueOf(BAD_REQUEST, "'from' must not be after 'to'");
@@ -109,21 +113,28 @@ public class FinancialAssistanceSsbtekService {
 	}
 
 	/** The explicit start, else the first day of the month {@value #RULE_PERIOD_LOOKBACK_MONTHS} back from the end. */
-	private static LocalDate resolveFrom(final LocalDate from, final LocalDate to) {
+	private static LocalDate resolveFrom(final LocalDate from, final LocalDate to, final LocalDate today) {
 		if (from != null) {
 			return from;
 		}
-		final var lastMonth = ofNullable(to).map(YearMonth::from).orElseGet(() -> YearMonth.now(ZoneId.systemDefault()));
+		final var lastMonth = ofNullable(to).map(YearMonth::from).orElseGet(() -> YearMonth.from(today));
 		return lastMonth.minusMonths(RULE_PERIOD_LOOKBACK_MONTHS).atDay(1);
 	}
 
 	/** The explicit end, else the last day of the month {@value #RULE_PERIOD_LOOKBACK_MONTHS} on from the start. */
-	private static LocalDate resolveTo(final LocalDate from, final LocalDate to) {
+	private static LocalDate resolveTo(final LocalDate from, final LocalDate to, final LocalDate today) {
 		if (to != null) {
 			return to;
 		}
-		final var firstMonth = ofNullable(from).map(YearMonth::from).orElseGet(() -> YearMonth.now(ZoneId.systemDefault()).minusMonths(RULE_PERIOD_LOOKBACK_MONTHS));
+		final var firstMonth = ofNullable(from).map(YearMonth::from).orElseGet(() -> YearMonth.from(today).minusMonths(RULE_PERIOD_LOOKBACK_MONTHS));
 		return firstMonth.plusMonths(RULE_PERIOD_LOOKBACK_MONTHS).atEndOfMonth();
+	}
+
+	private static LocalDate endTodayAtTheLatest(final LocalDate end, final LocalDate today) {
+		if (end.isAfter(today)) {
+			return today;
+		}
+		return end;
 	}
 
 	/**

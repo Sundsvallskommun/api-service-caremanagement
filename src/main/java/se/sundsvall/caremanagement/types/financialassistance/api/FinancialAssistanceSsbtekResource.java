@@ -63,7 +63,8 @@ class FinancialAssistanceSsbtekResource {
 			is logged on the errand with the person and the period before the answer is returned, and a read that \
 			cannot be logged is refused. No personnummer is accepted, and nothing is stored. The period is echoed on \
 			the response. A missing bound is filled in whole months: without bounds it runs from the first day of \
-			M−2 to the last day of M, where M is the current month. Agency payload shapes are heterogeneous and follow the SSBTEK contract, so they are not \
+			M−2 to the last day of M, where M is the current month. An end after today is read up to today, since the \
+			agencies have no future payments. Agency payload shapes are heterogeneous and follow the SSBTEK contract, so they are not \
 			modelled here.""",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
@@ -81,7 +82,8 @@ class FinancialAssistanceSsbtekResource {
 		}) @RequestParam(required = false, defaultValue = "APPLICANT") final String person,
 		@Parameter(description = "The partyId of the household child to read. Required with person=CHILD, rejected otherwise.") @ValidUuid(nullable = true) @RequestParam(required = false) final String childPartyId,
 		@Parameter(description = "Inclusive start of the period (ISO date). Defaults to the first day of month M−2.") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) final LocalDate from,
-		@Parameter(description = "Inclusive end of the period (ISO date). Defaults to the last day of the current month.") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) final LocalDate to) {
+		@Parameter(description = "Inclusive end of the period (ISO date). Defaults to the last day of the current month. An end after today is read up to today.") @RequestParam(required = false) @DateTimeFormat(
+			iso = DateTimeFormat.ISO.DATE) final LocalDate to) {
 
 		return ok(service.getBasis(municipalityId, namespace, errandId, person, childPartyId, from, to));
 	}

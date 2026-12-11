@@ -7793,8 +7793,9 @@ paths:
         \ No personnummer is accepted, and nothing is stored. The period is echoed\
         \ on the response. A missing bound is filled in whole months: without bounds\
         \ it runs from the first day of M−2 to the last day of M, where M is the current\
-        \ month. Agency payload shapes are heterogeneous and follow the SSBTEK contract,\
-        \ so they are not modelled here."
+        \ month. An end after today is read up to today, since the agencies have no\
+        \ future payments. Agency payload shapes are heterogeneous and follow the\
+        \ SSBTEK contract, so they are not modelled here."
       operationId: getBasis
       parameters:
       - name: municipalityId
@@ -7839,7 +7840,7 @@ paths:
       - name: to
         in: query
         description: Inclusive end of the period (ISO date). Defaults to the last
-          day of the current month.
+          day of the current month. An end after today is read up to today.
         required: false
         schema:
           type: string
