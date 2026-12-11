@@ -71,64 +71,58 @@ curl -X GET http://localhost:8080/api/resource
 
 ## Configuration
 
-Configuration is crucial for the application to run successfully. Ensure all necessary settings are configured in
-`application.yml`.
+`src/main/resources/application.yml` holds the configuration. Each property that is not obvious from its name has a
+comment there saying what it does. The application does not start until the variables below are set.
 
-### Key Configuration Parameters
+### Required environment variables
 
-- **Server Port:**
+|                                      Variable                                       |             Used for             |
+|-------------------------------------------------------------------------------------|----------------------------------|
+| `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | The MariaDB database             |
+| `INTEGRATION_<NAME>_URL`                                                            | The base URL of each integration |
+| `INTEGRATION_<NAME>_CLIENT_ID`, `INTEGRATION_<NAME>_CLIENT_SECRET`                  | OAuth2 client credentials        |
+| `INTEGRATION_<NAME>_TOKEN_URI`                                                      | The token endpoint               |
 
-  ```yaml
-  server:
-    port: 8080
-  ```
-- **Database Settings:**
+`<NAME>` is `PW_DRAKEL`, `LIFECARE_INTEGRATOR`, `FINANCIAL_AID`, `CITIZEN`, `MESSAGING` and `TEMPLATING`. Operaton
+has none of these in `application.yml`. Its URL and credentials have to come from the environment through Spring's
+relaxed binding (`INTEGRATION_OPERATON_URL` and the `operaton` registration under `SPRING_SECURITY_OAUTH2_CLIENT_*`).
 
-  ```yaml
-  spring:
-    datasource:
-      url: jdbc:mysql://localhost:3306/your_database
-      username: your_db_username
-      password: your_db_password
-  ```
-- **External Service URLs:**
+### Optional environment variables
 
-  ```yaml
-  integration:
-    service:
-      url: http://dependency_service_url
-      oauth2:
-        client-id: some-client-id
-        client-secret: some-client-secret
+|                          Variable                          |                   Default                   |                           Used for                            |
+|------------------------------------------------------------|---------------------------------------------|---------------------------------------------------------------|
+| `INTEGRATION_LIFECARE_PROFESSIONALWEB_TEST_DECISION_MAKER` | unset                                       | Test environments: the decision maker on every decision       |
+| `LIFECARE_ACTUALISATION_TYPE`                              | `Ek Återansökan Digital Ekonomiskt bistånd` | Actualisation type for a renewal or supplementary application |
+| `LIFECARE_ACTUALISATION_NEW_APPLICATION_TYPE`              | `EK Nyansökan Digital Ekonomiskt bistånd`   | Actualisation type for a new application                      |
+| `LIFECARE_ACTUALISATION_FROM_WHO`                          | `Den enskilde`                              | Who the actualisation came from                               |
+| `LIFECARE_ACTUALISATION_REASON`                            | `Ekonomiskt bistånd`                        | Actualisation reason                                          |
+| `LIFECARE_ACTUALISATION_ORGANISATION`                      | `Ekonomiskt bistånd`                        | Owning organisation                                           |
+| `ARCHIVE_MESSAGE_LIFECARE_DOCUMENT_TYPE`                   | `1`                                         | Lifecare document type of the archived conversation           |
+| `ARCHIVE_MESSAGE_LIFECARE_SENDER_TYPE`                     | `1`                                         | Lifecare sender type of the archived conversation             |
+| `FINANCIAL_ASSISTANCE_LIFECARE_DECISION_SERVICE_IDS`       | `2`                                         | Lifecare service ids of financial assistance decisions        |
+| `FINANCIAL_ASSISTANCE_LIFECARE_RECORD_AREAS`               | `EK`                                        | Lifecare areas whose journal notes and documents are shown    |
+| `FINANCIAL_ASSISTANCE_RECOVERY_CLAIM_LOOKBACK_MONTHS`      | `36`                                        | How far back recovery claims are looked for                   |
+| `FINANCIAL_ASSISTANCE_REQUIRE_OPEN_CASE`                   | `false`                                     | Eligibility counts only an open Lifecare case                 |
+| `FINANCIAL_ASSISTANCE_RECENTLY_CLOSED_ENABLED`             | `false`                                     | Eligibility's recently-closed guard                           |
+| `FINANCIAL_ASSISTANCE_RETURN_ALL_TYPES`                    | `false`                                     | Test only: offer all three application types, skip routing    |
+| `FINANCIAL_ASSISTANCE_PROCESS_START_RETRY_ENABLED`         | `true`                                      | The retry of process starts the intake missed                 |
+| `FINANCIAL_ASSISTANCE_PROCESS_START_RETRY_MIN_AGE`         | `PT10M`                                     | Youngest errand the retry takes                               |
+| `FINANCIAL_ASSISTANCE_PROCESS_START_RETRY_MAX_AGE`         | `P7D`                                       | Oldest errand the retry takes                                 |
+| `SCHEDULER_PROCESS_START_RETRY_CRON`                       | `0 */5 * * * *`                             | Schedule of the retry, `-` turns it off                       |
 
-  service:
-    oauth2:
-      token-url: http://dependecy_service_token_url
-  ```
+`FINANCIAL_ASSISTANCE_RETURN_ALL_TYPES=true` also skips the protected identity check. Never set it outside a test
+environment.
 
-### Database Initialization
+### Database initialization
 
-The project is set up with [Flyway](https://github.com/flyway/flyway) for database migrations. Flyway is disabled by
-default so you will have to enable it to automatically populate the database schema upon application startup.
+Flyway runs the migrations in `src/main/resources/db/migration/`, but it is off by default. Turn it on to create the
+schema at startup:
 
 ```yaml
 spring:
   flyway:
     enabled: true
 ```
-
-- **No additional setup is required** for database initialization, as long as the database connection settings are
-  correctly configured.
-
-### Additional Notes
-
-- **Application Profiles:**
-
-  Use Spring profiles (`dev`, `prod`, etc.) to manage different configurations for different environments.
-
-- **Logging Configuration:**
-
-  Adjust logging levels if necessary.
 
 ## Contributing
 

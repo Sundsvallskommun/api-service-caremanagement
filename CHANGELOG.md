@@ -2,6 +2,12 @@
 
 Every change to the service, newest date first. One short line per change.
 
+## 2026-12-11
+
+- Trim the comments in application.yml to what each property does, and list the configuration in the README.
+- Read SSBTEK on …/fa/{errandId}/ssbtek up to today at most, so a period ending later no longer fails with 502.
+- End the SSBTEK window sent in the process start today at the latest, since financial-aid refuses future periods.
+
 ## 2026-12-07
 
 - Add PUT …/financial-assistance/{errandId}/actualisation for pw-drakel to record the actualisation it created on the errand.

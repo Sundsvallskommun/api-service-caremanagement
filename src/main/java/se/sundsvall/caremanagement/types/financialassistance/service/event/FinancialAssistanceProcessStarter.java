@@ -1,5 +1,7 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.event;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
@@ -49,9 +51,11 @@ class FinancialAssistanceProcessStarter {
 		SLUG_NEW, PROCESS_KEY_NEW);
 
 	private final ProcessEventPublisher processEventPublisher;
+	private final Clock clock;
 
-	FinancialAssistanceProcessStarter(final ProcessEventPublisher processEventPublisher) {
+	FinancialAssistanceProcessStarter(final ProcessEventPublisher processEventPublisher, final Clock clock) {
 		this.processEventPublisher = processEventPublisher;
+		this.clock = clock;
 	}
 
 	/**
@@ -62,7 +66,7 @@ class FinancialAssistanceProcessStarter {
 	void startFor(final String typeSlug, final String municipalityId, final String namespace, final String errandId, final FinancialAssistanceEntity entity) {
 		processKey(typeSlug)
 			.filter(_ -> !processEventPublisher.hasStartEvent(errandId))
-			.ifPresent(processKey -> processEventPublisher.publishStart(municipalityId, namespace, errandId, processKey, toStartVariables(entity)));
+			.ifPresent(processKey -> processEventPublisher.publishStart(municipalityId, namespace, errandId, processKey, toStartVariables(entity, LocalDate.now(clock))));
 	}
 
 	/** The process a financial assistance type starts, when the slug is one of the three financial assistance types. */
@@ -70,12 +74,13 @@ class FinancialAssistanceProcessStarter {
 		return Optional.ofNullable(typeSlug).map(PROCESS_KEY_BY_SLUG::get);
 	}
 
-	private static ProcessStartVariables toStartVariables(final FinancialAssistanceEntity entity) {
+	private static ProcessStartVariables toStartVariables(final FinancialAssistanceEntity entity, final LocalDate today) {
 		final var applicationMonth = applicationMonth(entity);
 		// Fetch comparison- (M-2) through the application period (M): SSBTEK payouts attributed to the control period
 		// (M-1) are often paid the following month, so the window reaches into M; the rules DMN then selects the periods.
+		// SSBTEK has no future payments and financial-aid refuses an end after today, so the window ends today at the latest.
 		final var fromDate = applicationMonth.map(month -> month.minusMonths(2).atDay(1).toString()).orElse(null);
-		final var toDate = applicationMonth.map(month -> month.atEndOfMonth().toString()).orElse(null);
+		final var toDate = applicationMonth.map(month -> earliest(month.atEndOfMonth(), today).toString()).orElse(null);
 		return new ProcessStartVariables(
 			partyId(entity, ROLE_APPLICANT).orElse(null),
 			partyId(entity, ROLE_CO_APPLICANT).orElse(null),
@@ -91,6 +96,13 @@ class FinancialAssistanceProcessStarter {
 			.map(FaPerson::getPartyId)
 			.filter(StringUtils::hasText)
 			.findFirst();
+	}
+
+	private static LocalDate earliest(final LocalDate first, final LocalDate second) {
+		if (first.isAfter(second)) {
+			return second;
+		}
+		return first;
 	}
 
 	/** The application month from the period, present only when both year and month are set. */
