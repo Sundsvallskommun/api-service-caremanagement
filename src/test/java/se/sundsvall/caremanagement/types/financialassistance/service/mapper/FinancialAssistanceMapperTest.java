@@ -50,7 +50,7 @@ class FinancialAssistanceMapperTest {
 
 		// the finalize-owned fields (household flag, notify channels), the actualisation step's marker and the Lifecare
 		// references are never set from client data
-		assertThat(entity).isNotNull().hasNoNullFieldsOrPropertiesExcept("lastDailyRunAt", "actualisationRequestedAt", "created", "modified",
+		assertThat(entity).isNotNull().hasNoNullFieldsOrPropertiesExcept("lastDailyRunAt", "created", "modified",
 			"householdSizeChanged", "notifyMinaSidor", "notifyDigitalMailbox", "notifyLetter", "lifecareServiceId",
 			"lifecareDecisionId", "lifecareCalculationId", "lifecarePaymentIds");
 		assertThat(entity.getErrandId()).isEqualTo("errand-1");

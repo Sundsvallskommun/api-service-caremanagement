@@ -4,7 +4,6 @@ import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBas
 import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedDecisionDTO;
 import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedDocumentDTO;
 import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedPaymentDTO;
-import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedServiceDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedDecisionDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedDecisionPersonDTO;
@@ -12,12 +11,7 @@ import generated.se.sundsvall.lifecarefamilycare.PersonBasedDocumentDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedPaymentDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedPaymentPersonDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedPersonDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedServiceDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedServicePersonDTO;
-import generated.se.sundsvall.lifecarefamilycare.User;
 import generated.se.sundsvall.lifecareintegrator.Actualisation;
-import generated.se.sundsvall.lifecareintegrator.CaseService;
-import generated.se.sundsvall.lifecareintegrator.Caseworker;
 import generated.se.sundsvall.lifecareintegrator.Decision;
 import generated.se.sundsvall.lifecareintegrator.DecisionsResponse;
 import generated.se.sundsvall.lifecareintegrator.DocumentMetadata;
@@ -25,7 +19,6 @@ import generated.se.sundsvall.lifecareintegrator.FamilyCareDecisionDetails;
 import generated.se.sundsvall.lifecareintegrator.PagedActualisationResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedDocumentResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedPaymentResponse;
-import generated.se.sundsvall.lifecareintegrator.PagedServiceResponse;
 import generated.se.sundsvall.lifecareintegrator.Payment;
 import generated.se.sundsvall.lifecareintegrator.Person;
 import generated.se.sundsvall.lifecareintegrator.RelatedPerson;
@@ -180,41 +173,6 @@ final class IntegratorCaseMapper {
 				.name(person.getName())));
 	}
 
-	// ---- Services --------------------------------------------------------------------------------------------------
-
-	static ApiPaginationCompositePersonBasedServiceDTO toServices(final PagedServiceResponse response) {
-		final var composite = new ApiPaginationCompositePersonBasedServiceDTO();
-		composite.setResult(mapEach(
-			ofNullable(response).map(PagedServiceResponse::getServices).orElse(null),
-			IntegratorCaseMapper::toService));
-		ofNullable(response).map(PagedServiceResponse::getMeta).ifPresent(meta -> {
-			composite.setPageNumber(meta.getPage());
-			composite.setPageSize(meta.getLimit());
-			composite.setTotalNumberOfPages(meta.getTotalPages());
-			composite.setTotalNumberOfRecords(toInteger(meta.getTotalRecords()));
-		});
-
-		return composite;
-	}
-
-	private static PersonBasedServiceDTO toService(final CaseService service) {
-		return new PersonBasedServiceDTO()
-			.id(service.getId())
-			.type(service.getType())
-			.organization(service.getOrganization())
-			.startDate(toText(service.getStartDate()))
-			.endDate(toText(service.getEndDate()))
-			.caseworker(service.getCaseworker())
-			.coCaseworker(service.getCoCaseworker())
-			.investigationId(service.getInvestigationId())
-			.decisionId(service.getDecisionId())
-			.applicant(service.getApplicant())
-			.coApplicant(service.getCoApplicant())
-			.servicePersonDTOs(mapEach(service.getPersons(), person -> new PersonBasedServicePersonDTO()
-				.personId(person.getPartyId())
-				.name(person.getName())));
-	}
-
 	// ---- Documents -------------------------------------------------------------------------------------------------
 
 	static ApiPaginationCompositePersonBasedDocumentDTO toDocuments(final PagedDocumentResponse response) {
@@ -272,24 +230,4 @@ final class IntegratorCaseMapper {
 				.protectedRegistration(source.getProtectedRegistration()))
 			.orElse(null);
 	}
-
-	/**
-	 * The caseworker directory. FamilyCare's {@code User} also carries a {@code personId} and a {@code vrkId}; the
-	 * integrator omits both, and careM reads neither — it matches on {@code fullName} and hands back
-	 * {@code networkUserId} or {@code id}.
-	 */
-	static List<User> toUsers(final List<Caseworker> caseworkers) {
-		return mapEach(caseworkers, caseworker -> new User()
-			.id(caseworker.getId())
-			.hsaId(caseworker.getHsaId())
-			.networkUserId(caseworker.getNetworkUserId())
-			.firstName(caseworker.getFirstName())
-			.lastName(caseworker.getLastName())
-			.fullName(caseworker.getFullName())
-			.description(caseworker.getDescription())
-			.validFrom(toText(caseworker.getValidFrom()))
-			.validTo(toText(caseworker.getValidTo()))
-			.disabled(caseworker.getDisabled()));
-	}
-
 }

@@ -13,14 +13,13 @@ careM never calls FamilyCare itself. Every call goes through api-service-lifecar
 Only the services in `src/main/java/se/sundsvall/caremanagement/lifecare/service/` call it. They back the financial
 assistance flows in `types/financialassistance`, see [architecture.md](../architecture.md):
 
-|           Service            |                                                 Calls                                                 |                                 Used for                                 |
-|------------------------------|-------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
-| `LifecareCaseService`        | `getPerson`, `getActualisations`, `getDecisions`, `getCalculations`                                   | Eligibility, the protected-identity gate, renewal prefill, the household |
-| `LifecareCaseHistoryService` | `getCalculations`, `getDecisions`, `getPayments`, `getDocuments`, `getDocumentContent`                | Decision proposal, proposal basis, Lifecare records, calculation sync    |
-| `ActualisationService`       | `getActualisationProposal`, `createActualisation`, `getActualisations`, `postActualisationAttachment` | The intake into Lifecare and the nightly message archive upload          |
-| `CalculationService`         | `getCalculationProposal`, `createCalculation`                                                         | Writing the calculation (normberäkning) back                             |
-| `CaseworkerResolver`         | `getServices`, `getUsers`                                                                             | Finding the caseworker of the applicant's previous Lifecare service      |
-| `PaymentStatusService`       | `getPayments`                                                                                         | Payment status of an errand                                              |
+|           Service            |                                         Calls                                          |                                 Used for                                 |
+|------------------------------|----------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
+| `LifecareCaseService`        | `getPerson`, `getActualisations`, `getDecisions`, `getCalculations`                    | Eligibility, the protected-identity gate, renewal prefill, the household |
+| `LifecareCaseHistoryService` | `getCalculations`, `getDecisions`, `getPayments`, `getDocuments`, `getDocumentContent` | Decision proposal, proposal basis, Lifecare records, calculation sync    |
+| `ActualisationService`       | `getActualisationProposal`, `getActualisations`, `postActualisationAttachment`         | The EB insats lookup, the actualisations list and the archive uploads    |
+| `CalculationService`         | `getCalculationProposal`, `createCalculation`                                          | Writing the calculation (normberäkning) back                             |
+| `PaymentStatusService`       | `getPayments`                                                                          | Payment status of an errand                                              |
 
 ## Calls
 
@@ -38,8 +37,8 @@ careM holds no FamilyCare key. It authenticates to the integrator, which holds F
 
 - Contract: `src/main/java/se/sundsvall/caremanagement/lifecare/integration/LifecareFamilyCare.java`.
 - Implementation: `lifecare/integration/integrator/`.
-- Configuration: `integration.lifecare-familycare` in `application.yml` holds only the lookback windows, the open
-  actualisation statuses and the caseworker directory limit. How Lifecare is reached is configured under
+- Configuration: `integration.lifecare-familycare` in `application.yml` holds only the lookback windows and the open
+  actualisation statuses. How Lifecare is reached is configured under
   `integration.lifecare-integrator`.
 
 ## Behaviour worth knowing
@@ -53,10 +52,10 @@ careM holds no FamilyCare key. It authenticates to the integrator, which holds F
   is kept, since a transport error carries the request URL with the partyId.
 - **An unknown person is `null`, not an error.** `getPerson` answers `null` when Lifecare holds no such person, which
   is every first-time applicant. See [lifecare-integrator.md](lifecare-integrator.md) for which 404 that is.
-- **Dates on a write go out with a time.** `FamilyCareDates` renders dates as `T00:00:00` when the assemblers build an
-  actualisation or a calculation. The integrator takes the date part.
+- **Dates on a write go out with a time.** `FamilyCareDates` renders dates as `T00:00:00` when `CalculationAssembler`
+  builds a calculation. The integrator takes the date part.
 - **lifecare-integrator logs the process steps' accesses.** careM logs nothing itself. With an errandId,
-  `…/fa/actualisation`, `…/fa/calculation/prepare` and `…/fa/payment-status` send it as `X-Reference`, so the
+  `…/fa/calculation/prepare` and `…/fa/payment-status` send it as `X-Reference`, so the
   integrator's log rows name the errand. pw-drakel's `X-Sent-By` names the sender. See
   [lifecare-integrator.md](lifecare-integrator.md#headers).
 

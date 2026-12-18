@@ -11,7 +11,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import se.sundsvall.caremanagement.Application;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.ActualisationRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.ArchiveActualisationRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.EligibilityRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.RecordActualisationRequest;
@@ -106,20 +105,6 @@ class FinancialAssistanceIntakeResourceFailureTest {
 	}
 
 	@Test
-	void createActualisationInvalidApplicant() {
-		webTestClient.post()
-			.uri(uri -> uri.path(PATH + "/actualisation").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
-			.bodyValue(ActualisationRequest.create().withApplicant("123").withApplicationMonth("2026-06"))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("applicant", "not a valid UUID")));
-
-		verifyNoInteractions(actualisationServiceMock);
-	}
-
-	@Test
 	void writeBackActualisationWithoutActualisationId() {
 		webTestClient.put()
 			.uri(uri -> uri.path(PATH + "/{errandId}/actualisation").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", randomUUID().toString())))
@@ -162,20 +147,6 @@ class FinancialAssistanceIntakeResourceFailureTest {
 			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
 				tuple("writeBackActualisation.municipalityId", "not a valid municipality ID"),
 				tuple("writeBackActualisation.errandId", "not a valid UUID")));
-
-		verifyNoInteractions(actualisationServiceMock);
-	}
-
-	@Test
-	void createActualisationInvalidMonth() {
-		webTestClient.post()
-			.uri(uri -> uri.path(PATH + "/actualisation").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
-			.bodyValue(ActualisationRequest.create().withApplicant("f47ac10b-58cc-4372-a567-0e02b2c3d479").withApplicationMonth("2026-13"))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("applicationMonth", "must be an ISO year-month (yyyy-MM)")));
 
 		verifyNoInteractions(actualisationServiceMock);
 	}

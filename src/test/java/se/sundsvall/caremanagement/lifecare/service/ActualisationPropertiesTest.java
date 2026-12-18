@@ -9,8 +9,8 @@ import se.sundsvall.caremanagement.Application;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 
 /**
- * Pins the catalogue names verksamheten gave for an EB återansökan (Regelverk Drakel, 2026-09-21). They are what the
- * assembler matches Lifecare's catalogue on, so a typo here is an actualisation created with the wrong type.
+ * Pins the actualisation type verksamheten named for an EB återansökan (Regelverk Drakel, 2026-09-21). Its accepted
+ * service types are what identify the person's EB insats, so a typo here finds no insats.
  */
 @SpringBootTest(classes = Application.class)
 @ActiveProfiles("junit")
@@ -22,8 +22,5 @@ class ActualisationPropertiesTest {
 	@Test
 	void testProperties() {
 		assertThat(properties.type()).isEqualTo("Ek Återansökan Digital Ekonomiskt bistånd");
-		assertThat(properties.fromWho()).isEqualTo("Den enskilde");
-		assertThat(properties.reason()).isEqualTo("Ekonomiskt bistånd");
-		assertThat(properties.organisation()).isEqualTo("Ekonomiskt bistånd");
 	}
 }

@@ -26,8 +26,6 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.Actualisation;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.ActualisationRequest;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.ActualisationResponse;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.ArchiveActualisationRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.EligibilityRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.EligibilityResponse;
@@ -88,21 +86,6 @@ class FinancialAssistanceIntakeResource {
 		@Valid @NotNull @RequestBody final EligibilityRequest request) {
 
 		return ok(eligibilityService.evaluate(municipalityId, namespace, request));
-	}
-
-	@PostMapping(path = "/financial-assistance/actualisation", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Create the Lifecare actualisation (case intake)",
-		description = "Builds the actualisation against the applicant's Lifecare FamilyCare actualisation proposal and creates it in Lifecare, returning the created actualisation id. When the request carries an errandId, the creation is recorded on the errand as a Decision(ACTUALISATION) for the audit trail.",
-		responses = {
-			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
-			@ApiResponse(responseCode = "502", description = "Bad Gateway", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
-		})
-	ResponseEntity<ActualisationResponse> createActualisation(
-		@ValidMunicipalityId @PathVariable final String municipalityId,
-		@Pattern(regexp = NAMESPACE_REGEXP, message = NAMESPACE_VALIDATION_MESSAGE) @PathVariable final String namespace,
-		@Valid @NotNull @RequestBody final ActualisationRequest request) {
-
-		return ok(actualisationService.createActualisation(municipalityId, namespace, request));
 	}
 
 	@PutMapping(path = "/financial-assistance/{errandId}/actualisation", consumes = APPLICATION_JSON_VALUE, produces = ALL_VALUE)

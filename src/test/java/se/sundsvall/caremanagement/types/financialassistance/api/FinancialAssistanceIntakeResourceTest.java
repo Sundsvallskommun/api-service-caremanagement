@@ -14,8 +14,6 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.web.multipart.MultipartFile;
 import se.sundsvall.caremanagement.Application;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.Actualisation;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.ActualisationRequest;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.ActualisationResponse;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.ArchiveActualisationRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.EligibilityRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.EligibilityResponse;
@@ -105,25 +103,6 @@ class FinancialAssistanceIntakeResourceTest {
 		assertThat(response).isNotNull();
 		assertThat(response.getReasonCode()).isEqualTo("EXISTING_CASE");
 		verify(eligibilityServiceMock).evaluate(eq(MUNICIPALITY_ID), eq(NAMESPACE), any(EligibilityRequest.class));
-	}
-
-	@Test
-	void createActualisation() {
-		when(actualisationServiceMock.createActualisation(eq(MUNICIPALITY_ID), eq(NAMESPACE), any(ActualisationRequest.class)))
-			.thenReturn(ActualisationResponse.create().withActualisationId(5012));
-
-		final var response = webTestClient.post()
-			.uri(uri -> uri.path(PATH + "/actualisation").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
-			.bodyValue(ActualisationRequest.create().withApplicant("f47ac10b-58cc-4372-a567-0e02b2c3d479").withApplicationMonth("2026-06"))
-			.exchange()
-			.expectStatus().isOk()
-			.expectBody(ActualisationResponse.class)
-			.returnResult()
-			.getResponseBody();
-
-		assertThat(response).isNotNull();
-		assertThat(response.getActualisationId()).isEqualTo(5012);
-		verify(actualisationServiceMock).createActualisation(eq(MUNICIPALITY_ID), eq(NAMESPACE), any(ActualisationRequest.class));
 	}
 
 	@Test

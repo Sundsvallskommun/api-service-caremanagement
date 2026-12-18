@@ -2,8 +2,6 @@ package se.sundsvall.caremanagement.lifecare.integration.integrator;
 
 import generated.se.sundsvall.lifecareintegrator.ActualisationProposal;
 import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
-import generated.se.sundsvall.lifecareintegrator.Caseworker;
-import generated.se.sundsvall.lifecareintegrator.CreateActualisationRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateCalculationRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionsResponse;
@@ -11,11 +9,9 @@ import generated.se.sundsvall.lifecareintegrator.PagedActualisationResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedCalculationResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedDocumentResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedPaymentResponse;
-import generated.se.sundsvall.lifecareintegrator.PagedServiceResponse;
 import generated.se.sundsvall.lifecareintegrator.Person;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import java.time.LocalDate;
-import java.util.List;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -79,28 +75,12 @@ public interface LifecareIntegratorClient {
 		@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) final LocalDate from,
 		@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) final LocalDate to);
 
-	@GetMapping(path = "/{municipalityId}/services", produces = APPLICATION_JSON_VALUE)
-	PagedServiceResponse getServices(
-		@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@RequestParam final String partyId,
-		@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) final LocalDate from,
-		@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) final LocalDate to);
-
 	@GetMapping(path = "/{municipalityId}/documents", produces = APPLICATION_JSON_VALUE)
 	PagedDocumentResponse getDocuments(
 		@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
 		@RequestParam final String partyId,
 		@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) final LocalDate from,
 		@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) final LocalDate to);
-
-	/** The only read that is not person-scoped: the caseworker directory, used to resolve a name to a user id. */
-	@GetMapping(path = "/{municipalityId}/users", produces = APPLICATION_JSON_VALUE)
-	List<Caseworker> getUsers(
-		@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@RequestParam final Integer limit,
-		@RequestParam(required = false) final Integer offset,
-		@RequestParam(required = false) final String modifiedAfter,
-		@RequestParam(required = false) final String modifiedBefore);
 
 	@GetMapping(path = "/{municipalityId}/documents/{documentId}/content", produces = APPLICATION_PDF_VALUE)
 	byte[] getDocumentContent(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
@@ -112,16 +92,12 @@ public interface LifecareIntegratorClient {
 
 	// ---- Writes ------------------------------------------------------------------------------------------------------
 	//
-	// These three write into Lifecare. The integrator answers 201 with the created id for the two creates and 204 for
+	// These two write into Lifecare. The integrator answers 201 with the created id for the create and 204 for
 	// the upload.
 
 	@PostMapping(path = "/{municipalityId}/calculations", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
 	CreateResponse createCalculation(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
 		@RequestBody final CreateCalculationRequest body);
-
-	@PostMapping(path = "/{municipalityId}/actualisations", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	CreateResponse createActualisation(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@RequestBody final CreateActualisationRequest body);
 
 	/**
 	 * The part names are the integrator's own ({@code documentType}, {@code senderType}, {@code title},

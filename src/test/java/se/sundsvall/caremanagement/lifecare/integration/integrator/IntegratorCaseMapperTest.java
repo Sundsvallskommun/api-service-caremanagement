@@ -3,11 +3,7 @@ package se.sundsvall.caremanagement.lifecare.integration.integrator;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedDecisionDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedDecisionPersonDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedPaymentPersonDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedServiceDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedServicePersonDTO;
 import generated.se.sundsvall.lifecareintegrator.Actualisation;
-import generated.se.sundsvall.lifecareintegrator.CaseService;
-import generated.se.sundsvall.lifecareintegrator.Caseworker;
 import generated.se.sundsvall.lifecareintegrator.Decision;
 import generated.se.sundsvall.lifecareintegrator.DecisionsResponse;
 import generated.se.sundsvall.lifecareintegrator.DocumentMetadata;
@@ -16,15 +12,12 @@ import generated.se.sundsvall.lifecareintegrator.FamilyCareDecisionDetails;
 import generated.se.sundsvall.lifecareintegrator.PagedActualisationResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedDocumentResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedPaymentResponse;
-import generated.se.sundsvall.lifecareintegrator.PagedServiceResponse;
 import generated.se.sundsvall.lifecareintegrator.PagingMetaData;
 import generated.se.sundsvall.lifecareintegrator.Payment;
 import generated.se.sundsvall.lifecareintegrator.Person;
 import generated.se.sundsvall.lifecareintegrator.RelatedPerson;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -245,61 +238,6 @@ class IntegratorCaseMapperTest {
 		assertThat(IntegratorCaseMapper.toPayments(null).getResult()).isEmpty();
 	}
 
-	// ---- Services --------------------------------------------------------------------------------------------------
-
-	@Test
-	void servicesAreMapped() {
-		final var response = new PagedServiceResponse()
-			.meta(new PagingMetaData().page(1).limit(20).totalPages(1).totalRecords(1L))
-			.services(List.of(new CaseService()
-				.id(42)
-				.type("Ekonomiskt bistånd")
-				.organization("IFO Ekonomiskt bistånd")
-				.startDate(LocalDate.of(2026, JUNE, 1))
-				.endDate(LocalDate.of(2026, JUNE, 30))
-				.caseworker("Karin Karlsson")
-				.coCaseworker("Lars Larsson")
-				.investigationId(11)
-				.decisionId(33)
-				.applicant("Berit Berg")
-				.coApplicant("Bo Berg")
-				.persons(List.of(new RelatedPerson().partyId(PARTY_ID).name("Berit Berg")))));
-
-		assertThat(IntegratorCaseMapper.toServices(response).getResult()).singleElement().satisfies(service -> {
-			assertThat(service.getId()).isEqualTo(42);
-			assertThat(service.getType()).isEqualTo("Ekonomiskt bistånd");
-			assertThat(service.getOrganization()).isEqualTo("IFO Ekonomiskt bistånd");
-			assertThat(service.getStartDate()).isEqualTo("2026-06-01");
-			assertThat(service.getEndDate()).isEqualTo("2026-06-30");
-			assertThat(service.getCaseworker()).isEqualTo("Karin Karlsson");
-			assertThat(service.getCoCaseworker()).isEqualTo("Lars Larsson");
-			assertThat(service.getInvestigationId()).isEqualTo(11);
-			assertThat(service.getDecisionId()).isEqualTo(33);
-			assertThat(service.getApplicant()).isEqualTo("Berit Berg");
-			assertThat(service.getCoApplicant()).isEqualTo("Bo Berg");
-			assertThat(service.getServicePersonDTOs())
-				.extracting(PersonBasedServicePersonDTO::getPersonId, PersonBasedServicePersonDTO::getName)
-				.containsExactly(tuple(PARTY_ID, "Berit Berg"));
-		});
-	}
-
-	/**
-	 * CaseworkerResolver orders services by start date and parses the string back to a LocalDate, so the plain
-	 * {@code yyyy-MM-dd} this mapper writes has to stay parseable by it.
-	 */
-	@Test
-	void serviceStartDatesAreWrittenAsPlainDates() {
-		final var response = new PagedServiceResponse().services(List.of(new CaseService().startDate(LocalDate.of(2026, JUNE, 1))));
-
-		assertThat(IntegratorCaseMapper.toServices(response).getResult())
-			.singleElement().extracting(PersonBasedServiceDTO::getStartDate).isEqualTo("2026-06-01");
-	}
-
-	@Test
-	void noServiceResponseYieldsAnEmptyResult() {
-		assertThat(IntegratorCaseMapper.toServices(null).getResult()).isEmpty();
-	}
-
 	// ---- Documents -------------------------------------------------------------------------------------------------
 
 	/**
@@ -333,7 +271,7 @@ class IntegratorCaseMapperTest {
 		assertThat(IntegratorCaseMapper.toDocuments(null).getResult()).isEmpty();
 	}
 
-	// ---- Person, contacts and users ----------------------------------------------------------------------------------
+	// ---- Person and contacts ----------------------------------------------------------------------------------------
 
 	@Test
 	void thePersonIsMappedAndCarriesThePartyIdAsItsPersonId() {
@@ -376,51 +314,14 @@ class IntegratorCaseMapperTest {
 		assertThat(IntegratorCaseMapper.toPerson(null, PARTY_ID)).isNull();
 	}
 
-	@Test
-	void caseworkersAreMappedToUsers() {
-		final var validFrom = OffsetDateTime.of(2020, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC);
-		final var caseworkers = List.of(new Caseworker()
-			.id("u-1")
-			.hsaId("SE2321000255-AAAA")
-			.networkUserId("kaka01")
-			.firstName("Karin")
-			.lastName("Karlsson")
-			.fullName("Karin Karlsson")
-			.description("Socialsekreterare")
-			.validFrom(validFrom)
-			.disabled(false));
-
-		assertThat(IntegratorCaseMapper.toUsers(caseworkers)).singleElement().satisfies(user -> {
-			assertThat(user.getId()).isEqualTo("u-1");
-			assertThat(user.getHsaId()).isEqualTo("SE2321000255-AAAA");
-			assertThat(user.getNetworkUserId()).isEqualTo("kaka01");
-			assertThat(user.getFirstName()).isEqualTo("Karin");
-			assertThat(user.getLastName()).isEqualTo("Karlsson");
-			assertThat(user.getFullName()).isEqualTo("Karin Karlsson");
-			assertThat(user.getDescription()).isEqualTo("Socialsekreterare");
-			assertThat(user.getValidFrom()).isEqualTo(validFrom.toString());
-			assertThat(user.getValidTo()).isNull();
-			assertThat(user.getDisabled()).isFalse();
-			assertThat(user.getPersonId()).isNull();
-			assertThat(user.getVrkId()).isNull();
-		});
-	}
-
-	@Test
-	void noCaseworkersMapToAnEmptyList() {
-		assertThat(IntegratorCaseMapper.toUsers(null)).isEmpty();
-	}
-
 	/** Every mapped list is a plain list of the target type — no nulls sneak in for absent nested collections. */
 	@Test
 	void absentNestedCollectionsBecomeEmptyLists() {
 		final var decisions = IntegratorCaseMapper.toDecisions(new DecisionsResponse()
 			.decisions(List.of(new Decision().source(FAMILY_CARE).familyCareDetails(new FamilyCareDecisionDetails()))));
 		final var payments = IntegratorCaseMapper.toPayments(new PagedPaymentResponse().payments(List.of(new Payment())));
-		final var services = IntegratorCaseMapper.toServices(new PagedServiceResponse().services(List.of(new CaseService())));
 
 		assertThat(decisions.getResult()).singleElement().satisfies(decision -> assertThat(decision.getDecisionPersonDTOs()).isEmpty());
 		assertThat(payments.getResult()).singleElement().satisfies(payment -> assertThat(payment.getPaymentPersonDTOs()).isEmpty());
-		assertThat(services.getResult()).singleElement().satisfies(service -> assertThat(service.getServicePersonDTOs()).isEmpty());
 	}
 }

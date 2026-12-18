@@ -30,8 +30,8 @@ used to call Lifecare directly set the direct route's variables instead, and the
 - `INTEGRATION_LIFECARE_PROFESSIONALWEB_` followed by `URL`, `DOMAIN`, `FEDERATION_PROFILE`, `USERNAME`, `PASSWORD`,
   `SESSION_TTL`, `PROVIDER`, `CONNECT_TIMEOUT` or `READ_TIMEOUT`.
 
-The other variables under those two prefixes still bind, such as the lookback months, the caseworker lookback months,
-the open actualisation statuses, the users limit and the test decision maker. Which
+The other variables under those two prefixes still bind, such as the lookback months, the open actualisation statuses
+and the test decision maker. Which
 environments are affected is not visible from this repo.
 
 Done when every environment sets the four variables before this version is deployed there, and the unused ones are

@@ -4,9 +4,9 @@ Paths are under `src/main/java/se/sundsvall/caremanagement/`.
 
 ## Move the process's Lifecare steps to pw-drakel
 
-pw-drakel's financial assistance process reaches Lifecare through careM. `…/fa/actualisation` creates the
-actualisation, `…/fa/payment-status` reads the payments, and `…/fa/calculation/prepare` reads Lifecare for the daily
-preparation and creates the normberäkning proposal.
+pw-drakel's financial assistance process reaches Lifecare through careM. `…/fa/payment-status` reads the payments,
+and `…/fa/calculation/prepare` reads Lifecare for the daily preparation and creates the normberäkning proposal.
+pw-drakel already creates the actualisation itself.
 
 These steps move to pw-drakel. pw-drakel calls api-service-lifecare-integrator itself and writes the results back to
 the errand in careM. careM does not fetch Lifecare data only to pass it on to the process.
@@ -23,10 +23,8 @@ The order:
    - `GET …/{errandId}/lifecare-keys` returns the errand's Lifecare keys. It logs nothing, since the integrator logs
      pw-drakel's own Lifecare calls.
    - Idempotent `PUT …/payments` for the payment status step.
-3. Once pw-drakel has taken over, careM removes `POST …/fa/actualisation`, `POST …/fa/payment-status` and the
-   Lifecare part of `…/fa/calculation/prepare`. With the actualisation goes the `actualisation_requested_at` marker on
-   `errand_financial_assistance` (a new migration drops the column) and the adoption of an earlier attempt's
-   actualisation in `lifecare/service/ActualisationService.java`.
+3. Once pw-drakel has taken over, careM removes `POST …/fa/payment-status` and the Lifecare part of
+   `…/fa/calculation/prepare`.
 
 ### The actualisation, as agreed with pw-drakel
 

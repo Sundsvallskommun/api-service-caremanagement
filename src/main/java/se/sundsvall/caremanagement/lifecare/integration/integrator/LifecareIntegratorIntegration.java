@@ -5,18 +5,14 @@ import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBas
 import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedDecisionDTO;
 import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedDocumentDTO;
 import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedPaymentDTO;
-import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedServiceDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringProposalDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationProposalDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedPersonDTO;
-import generated.se.sundsvall.lifecarefamilycare.PostAktualiseringsBodyRequest;
 import generated.se.sundsvall.lifecarefamilycare.PostCalculationBodyRequest;
-import generated.se.sundsvall.lifecarefamilycare.User;
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
 import generated.se.sundsvall.lifecareintegrator.Person;
 import java.time.LocalDate;
 import java.util.Arrays;
-import java.util.List;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import se.sundsvall.caremanagement.lifecare.integration.ByteArrayMultipartFile;
@@ -78,12 +74,6 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 	}
 
 	@Override
-	public ApiPaginationCompositePersonBasedServiceDTO getServices(final String municipalityId, final String errandId, final String partyId, final LocalDate startDate, final LocalDate endDate) {
-		return call("fetching services", () -> IntegratorCaseMapper.toServices(
-			client.getServices(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId, startDate, endDate)));
-	}
-
-	@Override
 	public ApiPaginationCompositePersonBasedDocumentDTO getDocuments(final String municipalityId, final String errandId, final String partyId, final LocalDate startDate, final LocalDate endDate) {
 		return call("fetching documents", () -> IntegratorCaseMapper.toDocuments(
 			client.getDocuments(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId, startDate, endDate)));
@@ -116,13 +106,6 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 		}
 	}
 
-	/** The caseworker directory is the one read that is not person-scoped, so there is no party id to resolve. */
-	@Override
-	public List<User> getUsers(final String municipalityId, final String errandId, final Integer limit, final Integer offset, final String modifiedAfter, final String modifiedBefore) {
-		return call("fetching users", () -> IntegratorCaseMapper.toUsers(
-			client.getUsers(municipalityId, errandId, resolveSenderWhenNoCaller(), limit, offset, modifiedAfter, modifiedBefore)));
-	}
-
 	@Override
 	public PersonBasedCalculationProposalDTO getCalculationProposal(final String municipalityId, final String errandId, final String partyId) {
 		return call("fetching the calculation proposal", () -> IntegratorProposalMapper.toCalculationProposal(
@@ -152,14 +135,6 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 			new RequiredField("calculationToDate", request.getCalculationToDate()));
 
 		return call("creating a calculation", () -> createdId(client.createCalculation(municipalityId, errandId, resolveSenderWhenNoCaller(), request)));
-	}
-
-	@Override
-	public Integer createActualisation(final String municipalityId, final String errandId, final PostAktualiseringsBodyRequest body) {
-		final var request = IntegratorWriteMapper.toActualisation(body, body.getPersonId());
-		requirePresent("actualisation", new RequiredField("date", request.getDate()), new RequiredField("typeId", request.getTypeId()));
-
-		return call("creating an actualisation", () -> createdId(client.createActualisation(municipalityId, errandId, resolveSenderWhenNoCaller(), request)));
 	}
 
 	/**
