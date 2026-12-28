@@ -12,7 +12,7 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.life
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentMapper.toRegisteredPayments;
 
 /**
- * The utbetalningar, betalsätt and betalningsmottagare of an errand's insats, read and written in Lifecare, the
+ * The utbetalningar, betalsätt and betalningsmottagare of an errand's insats, read from Lifecare, the
  * register of record for all of them. careM keeps none of it.
  */
 @Service
