@@ -67,13 +67,3 @@ any Lifecare footprint as an existing case.
 
 Done when the status values are confirmed against production and `require-open-case` is switched on, or it is
 decided that a footprint is enough.
-
-## Actualisation values verksamheten has not named
-
-`lifecare.actualisation` holds the catalogue entries named in Regelverk Drakel (2026-09-21). Specify type, working
-status, service and investigation still take Lifecare's first offered value, and so does a configured name Lifecare
-no longer offers. The regelverk's "Handläggare = Rakel" conflicts with `CaseworkerResolver`, which sets the
-applicant's previous caseworker. See `lifecare/service/ActualisationProperties.java`.
-
-Done when verksamheten has named the remaining values, decided whether a missing name should refuse the
-actualisation, and settled the caseworker.

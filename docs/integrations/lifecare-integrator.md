@@ -24,15 +24,14 @@ See [architecture.md](../architecture.md) for the endpoints behind them.
 
 FamilyCare, all under `/{municipalityId}`:
 
-|                                             Call                                             |        Stands in for FamilyCare's         |
-|----------------------------------------------------------------------------------------------|-------------------------------------------|
-| `GET /person`                                                                                | `Persons`                                 |
-| `GET /actualisations`, `/calculations`, `/decisions`, `/payments`, `/services`, `/documents` | The period reads                          |
-| `GET /documents/{documentId}/content`                                                        | `DocumentContent`                         |
-| `GET /users`                                                                                 | `Users/GetUsers`                          |
-| `GET /actualisations/proposal`, `GET /calculations/proposal`                                 | The two proposals                         |
-| `POST /actualisations`, `POST /calculations`                                                 | The two creates, answering the created id |
-| `POST /actualisations/{actualisationId}/attachments`                                         | The attachment upload                     |
+|                                      Call                                       |      Stands in for FamilyCare's      |
+|---------------------------------------------------------------------------------|--------------------------------------|
+| `GET /person`                                                                   | `Persons`                            |
+| `GET /actualisations`, `/calculations`, `/decisions`, `/payments`, `/documents` | The period reads                     |
+| `GET /documents/{documentId}/content`                                           | `DocumentContent`                    |
+| `GET /actualisations/proposal`, `GET /calculations/proposal`                    | The two proposals                    |
+| `POST /calculations`                                                            | The create, answering the created id |
+| `POST /actualisations/{actualisationId}/attachments`                            | The attachment upload                |
 
 ProfessionalWeb: one resource per operation under `/2281/professional-web/`, listed in
 [lifecare-professionalweb.md](lifecare-professionalweb.md#calls). The integrator answers with Lifecare's JSON untouched, or
@@ -64,7 +63,7 @@ one of careM's Lifecare accesses, and careM does not read it, see
 - `X-Reference`: the errand id, which the integrator stores on each log row so the rows can be found per errand.
   careM sends it on every call made for an errand, as a parameter on each method of both clients. Calls with no
   errand send no header. On FamilyCare those are the eligibility check, the renewal prefill, the actualisation
-  listing, an actualisation created or archived without an errand id, and the payment status check without one. On
+  listing, an actualisation archived without an errand id, and the payment status check without one. On
   ProfessionalWeb it is only the decision reasons catalogue, which belongs to a decision type and not to an errand.
 
 ## Code and configuration
@@ -83,8 +82,8 @@ one of careM's Lifecare accesses, and careM does not read it, see
 - **Responses are mapped back to FamilyCare's types.** The `Integrator*Mapper` classes turn the integrator's model
   into the generated FamilyCare DTOs. Amounts lose `BigDecimal` precision on the way, and an id that is not a number
   becomes `null` rather than failing the page. See `IntegratorValues`.
-- **Creates are checked before they are sent.** A calculation without `normId` or its dates, or an actualisation
-  without `date` or `typeId`, answers 400 naming the missing fields instead of reaching the integrator.
+- **The create is checked before it is sent.** A calculation without `normId` or its dates answers 400 naming the
+  missing fields instead of reaching the integrator.
 - **FamilyCare failures become 502** with the action and the upstream status. ProfessionalWeb failures keep 400,
   403, 404 and 422, see [lifecare-professionalweb.md](lifecare-professionalweb.md#behaviour-worth-knowing).
 - **The integrator's explanation is kept.** `BufferingProblemErrorDecoder` buffers the error body before dept44's

@@ -141,7 +141,6 @@ integration:
     url: ${INTEGRATION_CITIZEN_URL}
     connect-timeout: 5
     read-timeout: 30
-  # caseworker-lookback-months (36) and users-limit (1000) are not set here and take their defaults.
   lifecare-familycare:
     # Months back from the reference date that the eligibility check reads actualisations, decisions and calculations.
     lookback-months: 13
@@ -206,15 +205,11 @@ archive:
     lifecare-document-sender-type: ${ARCHIVE_MESSAGE_LIFECARE_SENDER_TYPE:1}
     document-label: Meddelanden och bilagor från Draken
     lifecare-sender-name: Sundsvalls kommun
-# Lifecare catalogue entries for a new actualisation, matched on name, case- and space-insensitively. A name Lifecare
-# does not offer falls back to the first offered value and is logged as a warning.
+# The Lifecare actualisation type whose accepted service types identify the person's open EB insats, matched on name,
+# case- and space-insensitively.
 lifecare:
   actualisation:
     type: ${LIFECARE_ACTUALISATION_TYPE:Ek Återansökan Digital Ekonomiskt bistånd}
-    from-who: ${LIFECARE_ACTUALISATION_FROM_WHO:Den enskilde}
-    reason: ${LIFECARE_ACTUALISATION_REASON:Ekonomiskt bistånd}
-    organisation: ${LIFECARE_ACTUALISATION_ORGANISATION:Ekonomiskt bistånd}
-    new-application-type: ${LIFECARE_ACTUALISATION_NEW_APPLICATION_TYPE:EK Nyansökan Digital Ekonomiskt bistånd}
 financial-assistance:
   eligibility:
     # Age at which an ongoing application in a non-terminal status stops occupying its month.

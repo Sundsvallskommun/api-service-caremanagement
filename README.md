@@ -92,11 +92,7 @@ relaxed binding (`INTEGRATION_OPERATON_URL` and the `operaton` registration unde
 |                          Variable                          |                   Default                   |                           Used for                            |
 |------------------------------------------------------------|---------------------------------------------|---------------------------------------------------------------|
 | `INTEGRATION_LIFECARE_PROFESSIONALWEB_TEST_DECISION_MAKER` | unset                                       | Test environments: the decision maker on every decision       |
-| `LIFECARE_ACTUALISATION_TYPE`                              | `Ek Återansökan Digital Ekonomiskt bistånd` | Actualisation type for a renewal or supplementary application |
-| `LIFECARE_ACTUALISATION_NEW_APPLICATION_TYPE`              | `EK Nyansökan Digital Ekonomiskt bistånd`   | Actualisation type for a new application                      |
-| `LIFECARE_ACTUALISATION_FROM_WHO`                          | `Den enskilde`                              | Who the actualisation came from                               |
-| `LIFECARE_ACTUALISATION_REASON`                            | `Ekonomiskt bistånd`                        | Actualisation reason                                          |
-| `LIFECARE_ACTUALISATION_ORGANISATION`                      | `Ekonomiskt bistånd`                        | Owning organisation                                           |
+| `LIFECARE_ACTUALISATION_TYPE`                              | `Ek Återansökan Digital Ekonomiskt bistånd` | Actualisation type whose service types identify the EB insats |
 | `ARCHIVE_MESSAGE_LIFECARE_DOCUMENT_TYPE`                   | `1`                                         | Lifecare document type of the archived conversation           |
 | `ARCHIVE_MESSAGE_LIFECARE_SENDER_TYPE`                     | `1`                                         | Lifecare sender type of the archived conversation             |
 | `FINANCIAL_ASSISTANCE_LIFECARE_DECISION_SERVICE_IDS`       | `2`                                         | Lifecare service ids of financial assistance decisions        |

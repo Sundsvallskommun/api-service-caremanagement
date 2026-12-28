@@ -4711,61 +4711,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-  /{municipalityId}/{namespace}/errands/financial-assistance/actualisation:
-    post:
-      tags:
-      - Financial Assistance · Intake
-      summary: Create the Lifecare actualisation (case intake)
-      description: "Builds the actualisation against the applicant's Lifecare FamilyCare\
-        \ actualisation proposal and creates it in Lifecare, returning the created\
-        \ actualisation id. When the request carries an errandId, the creation is\
-        \ recorded on the errand as a Decision(ACTUALISATION) for the audit trail."
-      operationId: createActualisation
-      parameters:
-      - name: municipalityId
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: namespace
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: "[\\w\\-]+"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ActualisationRequest"
-        required: true
-      responses:
-        "200":
-          description: Successful Operation
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ActualisationResponse"
-        "502":
-          description: Bad Gateway
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "400":
-          description: Bad request
-          content:
-            application/problem+json:
-              schema:
-                oneOf:
-                - $ref: "#/components/schemas/Problem"
-                - $ref: "#/components/schemas/ConstraintViolationProblem"
-        "500":
-          description: Internal server error
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
   /{municipalityId}/{namespace}/metadata/{name}:
     get:
       tags:
@@ -13994,46 +13939,6 @@ components:
           description: The sender name shown in Lifecare. Server default when omitted.
           examples:
           - Draken
-    ActualisationRequest:
-      type: object
-      description: Request to create the Lifecare actualisation (case intake) for
-        an application month.
-      properties:
-        applicant:
-          type: string
-          description: The applicant's partyId (personId GUID)
-          examples:
-          - f47ac10b-58cc-4372-a567-0e02b2c3d479
-        applicationMonth:
-          type: string
-          description: "The application month (ISO year-month, yyyy-MM). The actualisation's\
-            \ intake date (Ansökningsdatum) is the day the application was submitted,\
-            \ read from the errand's created stamp; when no errandId is given, or\
-            \ the errand is unknown, it falls back to the first day of this month."
-          examples:
-          - 2026-06
-          pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
-        errandId:
-          type: string
-          description: "The id of the caremanagement errand the actualisation concerns.\
-            \ When present, a Decision(ACTUALISATION) recording the created Lifecare\
-            \ actualisation id is added to the errand's audit trail; when omitted,\
-            \ the actualisation is created without recording anything on an errand."
-          examples:
-          - cb20c51f-fcf3-42c0-b613-de563634a8ec
-      required:
-      - applicant
-      - applicationMonth
-    ActualisationResponse:
-      type: object
-      description: The created Lifecare actualisation id.
-      properties:
-        actualisationId:
-          type: integer
-          format: int32
-          description: The id of the actualisation created in Lifecare FamilyCare
-          examples:
-          - 5012
     PatchErrand:
       type: object
       description: PatchErrand model — patchable envelope fields only

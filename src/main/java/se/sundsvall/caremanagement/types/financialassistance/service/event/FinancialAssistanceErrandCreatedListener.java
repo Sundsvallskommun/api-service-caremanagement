@@ -19,8 +19,8 @@ import se.sundsvall.caremanagement.types.financialassistance.service.event.Finan
  * <p>
  * Every financial assistance errand (one carrying typed FA data) that arrived without an assignee is first routed to
  * the default
- * caseworker resolved from {@link DefaultAssigneeService} — the same caseworker-less fallback the Lifecare
- * {@code CaseworkerResolver} can't place.
+ * caseworker resolved from {@link DefaultAssigneeService} — the fallback for an errand the caseworker pw-drakel sets
+ * can't place.
  *
  * <p>
  * Then two guards decide whether the errand may go into automatic preparation at all. If either fires the errand is

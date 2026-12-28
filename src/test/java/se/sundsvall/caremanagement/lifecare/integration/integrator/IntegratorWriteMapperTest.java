@@ -4,7 +4,6 @@ import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationExpensePo
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationIncomePostDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationPersonPostDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationSpecialExpensePostDTO;
-import generated.se.sundsvall.lifecarefamilycare.PostAktualiseringsBodyRequest;
 import generated.se.sundsvall.lifecarefamilycare.PostCalculationBodyRequest;
 import generated.se.sundsvall.lifecareintegrator.CalculationExpenseRequest;
 import generated.se.sundsvall.lifecareintegrator.CalculationIncomeRequest;
@@ -165,55 +164,6 @@ class IntegratorWriteMapperTest {
 		final var body = new PostCalculationBodyRequest().calculationDate(rendered);
 
 		assertThat(IntegratorWriteMapper.toCalculation(body, APPLICANT_PARTY_ID).getCalculationDate()).isNull();
-	}
-
-	@Test
-	void theActualisationBodyIsMapped() {
-		final var body = new PostAktualiseringsBodyRequest()
-			.personId("200001012384")
-			.date("2026-06-12T00:00:00")
-			.type(1)
-			.fromWho(20)
-			.reason(10)
-			.organisationId(4)
-			.organisationUnitId("IFO-EB")
-			.caseworkerId("kaka01")
-			.specifies(2)
-			.serviceId(42)
-			.investigationId(11)
-			.workingStatus(3);
-
-		final var request = IntegratorWriteMapper.toActualisation(body, APPLICANT_PARTY_ID);
-
-		assertThat(request.getPartyId()).isEqualTo(APPLICANT_PARTY_ID);
-		assertThat(request.getDate()).isEqualTo(LocalDate.of(2026, JUNE, 12));
-		assertThat(request.getTypeId()).isEqualTo(1);
-		assertThat(request.getFromWhoId()).isEqualTo(20);
-		assertThat(request.getReasonId()).isEqualTo(10);
-		assertThat(request.getOrganisationId()).isEqualTo(4);
-		assertThat(request.getOrganisationUnitId()).isEqualTo("IFO-EB");
-		assertThat(request.getCaseworkerId()).isEqualTo("kaka01");
-		assertThat(request.getSpecifiesId()).isEqualTo(2);
-		assertThat(request.getServiceId()).isEqualTo(42);
-		assertThat(request.getInvestigationId()).isEqualTo(11);
-		assertThat(request.getWorkingStatusId()).isEqualTo(3);
-	}
-
-	/**
-	 * FamilyCare's field names lose the {@code Id} suffix the integrator uses ({@code type} vs {@code typeId},
-	 * {@code specifies} vs {@code specifiesId}), so the pairing is worth pinning: a mismatched pair would post a valid
-	 * actualisation with the wrong reason or working status on it.
-	 */
-	@Test
-	void theActualisationIdFieldsAreNotTransposed() {
-		final var request = IntegratorWriteMapper.toActualisation(
-			new PostAktualiseringsBodyRequest().type(1).fromWho(2).reason(3).specifies(4).workingStatus(5), APPLICANT_PARTY_ID);
-
-		assertThat(request.getTypeId()).isEqualTo(1);
-		assertThat(request.getFromWhoId()).isEqualTo(2);
-		assertThat(request.getReasonId()).isEqualTo(3);
-		assertThat(request.getSpecifiesId()).isEqualTo(4);
-		assertThat(request.getWorkingStatusId()).isEqualTo(5);
 	}
 
 	/** An income row with nothing but its type still maps — a zero-amount row is a real thing in a normberäkning. */

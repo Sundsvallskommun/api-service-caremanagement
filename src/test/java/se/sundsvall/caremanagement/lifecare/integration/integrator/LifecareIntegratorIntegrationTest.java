@@ -4,10 +4,7 @@ import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringsOrganizationDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedDecisionDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedPersonDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedServiceDTO;
-import generated.se.sundsvall.lifecarefamilycare.PostAktualiseringsBodyRequest;
 import generated.se.sundsvall.lifecarefamilycare.PostCalculationBodyRequest;
-import generated.se.sundsvall.lifecarefamilycare.User;
 import generated.se.sundsvall.lifecareintegrator.Actualisation;
 import generated.se.sundsvall.lifecareintegrator.ActualisationProposal;
 import generated.se.sundsvall.lifecareintegrator.Calculation;
@@ -15,9 +12,6 @@ import generated.se.sundsvall.lifecareintegrator.CalculationExpense;
 import generated.se.sundsvall.lifecareintegrator.CalculationIncome;
 import generated.se.sundsvall.lifecareintegrator.CalculationPerson;
 import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
-import generated.se.sundsvall.lifecareintegrator.CaseService;
-import generated.se.sundsvall.lifecareintegrator.Caseworker;
-import generated.se.sundsvall.lifecareintegrator.CreateActualisationRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateCalculationRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
 import generated.se.sundsvall.lifecareintegrator.Decision;
@@ -28,7 +22,6 @@ import generated.se.sundsvall.lifecareintegrator.PagedActualisationResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedCalculationResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedDocumentResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedPaymentResponse;
-import generated.se.sundsvall.lifecareintegrator.PagedServiceResponse;
 import generated.se.sundsvall.lifecareintegrator.PagingMetaData;
 import generated.se.sundsvall.lifecareintegrator.Payment;
 import generated.se.sundsvall.lifecareintegrator.Person;
@@ -278,16 +271,6 @@ class LifecareIntegratorIntegrationTest {
 	}
 
 	@Test
-	void getServicesGoesThroughTheIntegrator() {
-		when(clientMock.getServices(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenReturn(new PagedServiceResponse()
-			.services(List.of(new CaseService().id(3).caseworker("Karin Karlsson"))));
-
-		assertThat(integration.getServices(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END).getResult())
-			.singleElement().extracting(PersonBasedServiceDTO::getCaseworker).isEqualTo("Karin Karlsson");
-		verify(clientMock).getServices(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END);
-	}
-
-	@Test
 	void getDocumentsGoesThroughTheIntegrator() {
 		when(clientMock.getDocuments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenReturn(new PagedDocumentResponse()
 			.documents(List.of(new DocumentMetadata().id("doc-1"))));
@@ -380,15 +363,6 @@ class LifecareIntegratorIntegrationTest {
 			.hasMessageNotContaining(PARTY_ID);
 	}
 
-	/** The caseworker directory is the one read with no person behind it. */
-	@Test
-	void getUsersNeedsNoPartyId() {
-		when(clientMock.getUsers(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 100, null, null, null)).thenReturn(List.of(new Caseworker().fullName("Karin Karlsson")));
-
-		assertThat(integration.getUsers(MUNICIPALITY_ID, ERRAND_ID, 100, null, null, null))
-			.singleElement().extracting(User::getFullName).isEqualTo("Karin Karlsson");
-	}
-
 	@Test
 	void getCalculationProposalGoesThroughTheIntegrator() {
 		when(clientMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenReturn(new CalculationProposal().actualisationMandatory(true));
@@ -451,31 +425,6 @@ class LifecareIntegratorIntegrationTest {
 			.hasMessageNotContaining("normId");
 
 		verify(clientMock, never()).createCalculation(any(), any(), any(), any());
-	}
-
-	@Test
-	void createActualisationPassesTheApplicantsPartyIdAndReturnsTheCreatedId() {
-		when(clientMock.createActualisation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(SYSTEM_SENDER), any())).thenReturn(new CreateResponse().id(88));
-
-		final var body = new PostAktualiseringsBodyRequest().personId(PARTY_ID).date("2026-06-12T00:00:00").type(1);
-
-		assertThat(integration.createActualisation(MUNICIPALITY_ID, ERRAND_ID, body)).isEqualTo(88);
-		final var request = ArgumentCaptor.forClass(CreateActualisationRequest.class);
-		verify(clientMock).createActualisation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(SYSTEM_SENDER), request.capture());
-		assertThat(request.getValue().getPartyId()).isEqualTo(PARTY_ID);
-		assertThat(request.getValue().getDate()).isEqualTo(LocalDate.of(2026, JUNE, 12));
-	}
-
-	@Test
-	void createActualisationNamesTheRequiredFieldsTheBodyIsMissing() {
-
-		assertThatThrownBy(() -> integration.createActualisation(MUNICIPALITY_ID, ERRAND_ID, new PostAktualiseringsBodyRequest().personId(PARTY_ID)))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", BAD_REQUEST)
-			.hasMessageContaining("date")
-			.hasMessageContaining("typeId");
-
-		verify(clientMock, never()).createActualisation(any(), any(), any(), any());
 	}
 
 	/** A create that answers without an id yields null rather than an exception; the caller decides what that means. */

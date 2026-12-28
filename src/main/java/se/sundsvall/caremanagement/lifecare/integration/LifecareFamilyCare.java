@@ -5,15 +5,11 @@ import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBas
 import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedDecisionDTO;
 import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedDocumentDTO;
 import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedPaymentDTO;
-import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedServiceDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringProposalDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationProposalDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedPersonDTO;
-import generated.se.sundsvall.lifecarefamilycare.PostAktualiseringsBodyRequest;
 import generated.se.sundsvall.lifecarefamilycare.PostCalculationBodyRequest;
-import generated.se.sundsvall.lifecarefamilycare.User;
 import java.time.LocalDate;
-import java.util.List;
 import se.sundsvall.caremanagement.lifecare.service.AttachmentUpload;
 
 /**
@@ -45,19 +41,13 @@ public interface LifecareFamilyCare {
 
 	ApiPaginationCompositePersonBasedPaymentDTO getPayments(String municipalityId, String errandId, String partyId, LocalDate startDate, LocalDate endDate);
 
-	ApiPaginationCompositePersonBasedServiceDTO getServices(String municipalityId, String errandId, String partyId, LocalDate startDate, LocalDate endDate);
-
-	List<User> getUsers(String municipalityId, String errandId, Integer limit, Integer offset, String modifiedAfter, String modifiedBefore);
-
 	ApiPaginationCompositePersonBasedDocumentDTO getDocuments(String municipalityId, String errandId, String partyId, LocalDate startDate, LocalDate endDate);
 
 	byte[] getDocumentContent(String municipalityId, String errandId, String id);
 
-	// ---- Write-back (actualisation + calculation) and the proposals that drive it ----------------------------------
+	// ---- Write-back (calculation, attachment) and the proposals that drive it --------------------------------------
 
 	PersonBasedAktualiseringProposalDTO getActualisationProposal(String municipalityId, String errandId, String partyId);
-
-	Integer createActualisation(String municipalityId, String errandId, PostAktualiseringsBodyRequest body);
 
 	PersonBasedCalculationProposalDTO getCalculationProposal(String municipalityId, String errandId, String partyId);
 

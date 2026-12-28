@@ -153,7 +153,7 @@ public class FinancialAssistanceErrandService {
 	/**
 	 * Applies the non-null fields of {@code data} onto the errand's stored application data (PATCH semantics — null
 	 * fields leave the existing values untouched). The server-owned fields ({@code applicationType},
-	 * {@code lastDailyRunAt}, {@code actualisationRequestedAt}, timestamps and the Lifecare references) are never written
+	 * {@code lastDailyRunAt}, timestamps and the Lifecare references) are never written
 	 * from client data; the Lifecare references are linked by the services that create them, see {@link #linkCalculation}
 	 * and {@link #linkDecision}.
 	 */

@@ -2,6 +2,10 @@
 
 Every change to the service, newest date first. One short line per change.
 
+## 2026-12-18
+
+- Remove the actualisation create, which pw-drakel now does itself, and drop the `actualisation_requested_at` column.
+
 ## 2026-12-11
 
 - Start renewals with pw-drakel's new process key `rakel-ekonomiskt-bistand-ateransokan`.

@@ -4,12 +4,10 @@ import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationExpensePo
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationIncomePostDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationPersonPostDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationSpecialExpensePostDTO;
-import generated.se.sundsvall.lifecarefamilycare.PostAktualiseringsBodyRequest;
 import generated.se.sundsvall.lifecarefamilycare.PostCalculationBodyRequest;
 import generated.se.sundsvall.lifecareintegrator.CalculationExpenseRequest;
 import generated.se.sundsvall.lifecareintegrator.CalculationIncomeRequest;
 import generated.se.sundsvall.lifecareintegrator.CalculationPersonRequest;
-import generated.se.sundsvall.lifecareintegrator.CreateActualisationRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateCalculationRequest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -98,26 +96,6 @@ final class IntegratorWriteMapper {
 			.amount(toAmount(expense.getAmount()))
 			.approvedAmount(toAmount(expense.getApprovedAmount()))
 			.note(expense.getNote());
-	}
-
-	/**
-	 * @param applicantPartyId the applicant, already resolved from the personal identity number in
-	 *                         {@code body.personId}.
-	 */
-	static CreateActualisationRequest toActualisation(final PostAktualiseringsBodyRequest body, final String applicantPartyId) {
-		return new CreateActualisationRequest()
-			.partyId(applicantPartyId)
-			.date(toDate(body.getDate()))
-			.typeId(body.getType())
-			.fromWhoId(body.getFromWho())
-			.reasonId(body.getReason())
-			.organisationId(body.getOrganisationId())
-			.organisationUnitId(body.getOrganisationUnitId())
-			.caseworkerId(body.getCaseworkerId())
-			.specifiesId(body.getSpecifies())
-			.serviceId(body.getServiceId())
-			.investigationId(body.getInvestigationId())
-			.workingStatusId(body.getWorkingStatus());
 	}
 
 	// ---- Conversions -------------------------------------------------------------------------------------------------
