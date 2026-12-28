@@ -115,11 +115,6 @@ public class ProfessionalWebClient {
 		return callForJson(() -> integrator.createPayment(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId, body));
 	}
 
-	/** Creates a betalningsmottagare. Not idempotent. */
-	public JsonNode createPayee(final String errandId, final JsonNode body) {
-		return callForJson(() -> integrator.createPayee(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), body));
-	}
-
 	public JsonNode readCalculationProposal(final String errandId, final int serviceId) {
 		return callForJson(() -> integrator.readCalculationProposal(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId));
 	}

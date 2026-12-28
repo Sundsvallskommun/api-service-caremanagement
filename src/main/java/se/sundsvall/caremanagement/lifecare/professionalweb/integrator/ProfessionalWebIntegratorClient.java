@@ -100,10 +100,6 @@ public interface ProfessionalWebIntegratorClient {
 	JsonNode createPayment(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
 		@PathVariable final int serviceId, @RequestBody final JsonNode body);
 
-	@PostMapping(path = "/{municipalityId}/professional-web/payees", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	JsonNode createPayee(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@RequestBody final JsonNode body);
-
 	@GetMapping(path = "/{municipalityId}/professional-web/services/{serviceId}/calculations/proposal", produces = APPLICATION_JSON_VALUE)
 	JsonNode readCalculationProposal(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
 		@PathVariable final int serviceId);

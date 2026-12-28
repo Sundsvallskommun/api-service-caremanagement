@@ -12,7 +12,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import se.sundsvall.caremanagement.Application;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePayee;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePayeeRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentBalance;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentConcernMonth;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentCreated;
@@ -135,22 +134,4 @@ class FinancialAssistanceLifecarePaymentResourceTest {
 		verifyNoMoreInteractions(paymentServiceMock, registrationServiceMock);
 	}
 
-	@Test
-	void createPayee() {
-		final var request = new LifecarePayeeRequest("Kontoinnehavare A", "Konto A", 14, null, "11111111");
-		when(paymentServiceMock.createPayee(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request)).thenReturn(PAYEE);
-
-		final var response = webTestClient.post()
-			.uri(uri -> uri.path(PATH + "/payees").build(VARS))
-			.contentType(APPLICATION_JSON)
-			.bodyValue(request)
-			.exchange()
-			.expectStatus().isCreated()
-			.expectBody(LifecarePayee.class)
-			.returnResult()
-			.getResponseBody();
-
-		assertThat(response).isEqualTo(PAYEE);
-		verify(paymentServiceMock).createPayee(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request);
-	}
 }

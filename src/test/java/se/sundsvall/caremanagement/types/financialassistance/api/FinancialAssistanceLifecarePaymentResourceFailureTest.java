@@ -11,7 +11,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import se.sundsvall.caremanagement.Application;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePayeeRequest;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.ErrandLifecarePaymentService;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentRegistrationService;
 import se.sundsvall.dept44.problem.violations.ConstraintViolationProblem;
@@ -109,20 +108,4 @@ class FinancialAssistanceLifecarePaymentResourceFailureTest {
 		verifyNoInteractions(paymentServiceMock, registrationServiceMock);
 	}
 
-	@Test
-	void createPayeeInvalidBody() {
-		webTestClient.post()
-			.uri(uri -> uri.path(PATH + "/payees").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", randomUUID().toString())))
-			.contentType(APPLICATION_JSON)
-			.bodyValue(new LifecarePayeeRequest(" ", null, null, "12345678901234567", null))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("name", "must not be blank"),
-				tuple("paymentMethod", "must not be null"),
-				tuple("clearing", "size must be between 0 and 16")));
-
-		verifyNoInteractions(paymentServiceMock, registrationServiceMock);
-	}
 }

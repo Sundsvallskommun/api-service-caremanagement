@@ -10,23 +10,16 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePayeeRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentStatus;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ObjectNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
-import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentFixtures.json;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentFixtures.underlag;
@@ -135,55 +128,4 @@ class ErrandLifecarePaymentServiceTest {
 		verifyNoInteractions(client);
 	}
 
-	@Test
-	void createPayeeFilesItUnderThePersonLifecareNamesForTheInsats() {
-		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readPaymentProposal(ERRAND_ID, 1)).thenReturn(underlag());
-		when(client.createPayee(eq(ERRAND_ID), any())).thenReturn(json("""
-			{ "payeeId": 3, "payeeName": "Konto B", "personId": "19800101T001", "paymentMethod": 14, "paymentMethodText": null,
-			  "accountNumber": "22222222", "clearing": "", "name": "Kontoinnehavare B", "isActive": true }
-			"""));
-
-		final var created = service.createPayee(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, new LifecarePayeeRequest("Kontoinnehavare B", null, 14, null, "22222222"));
-
-		assertThat(created.id()).isEqualTo(3);
-		assertThat(created.paymentMethod()).isEqualTo("Bankgiro via Plusgiro");
-		verify(client).createPayee(eq(ERRAND_ID), bodyCaptor.capture());
-		assertThat(bodyCaptor.getValue().get("personId").asString()).isEqualTo("19800101T001");
-		assertThat(bodyCaptor.getValue().get("paymentMethod").asInt()).isEqualTo(14);
-		assertThat(bodyCaptor.getValue().get("accountNumber").asString()).isEqualTo("22222222");
-	}
-
-	@Test
-	void createPayeeReturnsTheExistingPayeeInsteadOfCreatingTheSameOneTwice() {
-		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readPaymentProposal(ERRAND_ID, 1)).thenReturn(underlag());
-
-		final var payee = service.createPayee(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, new LifecarePayeeRequest("Någon", null, 14, null, "1111-1111"));
-
-		assertThat(payee.id()).isEqualTo(2);
-		verify(client, never()).createPayee(eq(ERRAND_ID), any());
-	}
-
-	@Test
-	void createPayeeRefusesABetalsattTheInsatsDoesNotOffer() {
-		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readPaymentProposal(ERRAND_ID, 1)).thenReturn(underlag());
-
-		assertThatThrownBy(() -> service.createPayee(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, new LifecarePayeeRequest("Någon", null, 21, null, "1")))
-			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(BAD_REQUEST));
-		verify(client, never()).createPayee(eq(ERRAND_ID), any());
-	}
-
-	@Test
-	void createPayeeFailsWhenLifecareNamesNoPerson() {
-		final var underlag = underlag();
-		((ObjectNode) underlag.get("payment")).putNull("susPersonId");
-		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readPaymentProposal(ERRAND_ID, 1)).thenReturn(underlag);
-
-		assertThatThrownBy(() -> service.createPayee(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, new LifecarePayeeRequest("Ny", null, 14, null, "33333333")))
-			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY));
-		verify(client, never()).createPayee(eq(ERRAND_ID), any());
-	}
 }

@@ -52,7 +52,6 @@ class ProfessionalWebIntegratorContractTest {
 		Map.entry("readLatestPayments", "GET services/{serviceId}/payments/latest"),
 		Map.entry("hasHousehold", "GET services/{serviceId}/household"),
 		Map.entry("createPayment", "POST services/{serviceId}/payments"),
-		Map.entry("createPayee", "POST payees"),
 		Map.entry("readCalculationProposal", "GET services/{serviceId}/calculations/proposal"),
 		Map.entry("listLatestCalculations", "GET services/{serviceId}/calculations/latest"),
 		Map.entry("readCalculation", "GET calculations/{calculationId}"),

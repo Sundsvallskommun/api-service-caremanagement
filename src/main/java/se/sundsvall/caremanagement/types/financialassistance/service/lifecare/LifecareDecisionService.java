@@ -1,6 +1,5 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -10,7 +9,6 @@ import org.springframework.util.StringUtils;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebErrors;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebProperties;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionProposal;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionReason;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionSaveRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionType;
@@ -93,29 +91,6 @@ public class LifecareDecisionService {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var proposal = lifecare.readProposal(errand.errandId(), errand.requireServiceId());
 		return toTypes(proposal);
-	}
-
-	/**
-	 * What a new beslut gets from the errand's normberäkning: Lifecare's own underlag read with it, as its calculation
-	 * view reads it for "Besluta". Amount and period are there only when the normberäkning is saved as final. Lifecare
-	 * keeps no link between a beslut and a normberäkning, so this is how Drakel shows the amount before Spara and whether
-	 * the caseworker's differs.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @return                the proposal; without calculationId when the errand has no normberäkning linked
-	 */
-	public LifecareDecisionProposal proposal(final String municipalityId, final String namespace, final String errandId) {
-		final var errand = errandService.load(municipalityId, namespace, errandId);
-		final var serviceId = errand.requireServiceId();
-		return errand.calculation().map(calculationId -> {
-			final var proposal = lifecare.readProposal(errand.errandId(), serviceId, calculationId);
-			return toPrefill(proposal, calculationId)
-				.map(prefill -> new LifecareDecisionProposal(calculationId, true, prefill.amount(), prefill.periodFrom().toString(), Optional.ofNullable(prefill.periodTo()).map(
-					LocalDate::toString).orElse(null)))
-				.orElseGet(() -> new LifecareDecisionProposal(calculationId, false, null, null, null));
-		}).orElseGet(() -> new LifecareDecisionProposal(null, false, null, null, null));
 	}
 
 	/**

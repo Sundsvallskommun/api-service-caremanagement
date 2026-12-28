@@ -2,6 +2,10 @@
 
 Every change to the service, newest date first. One short line per change.
 
+## 2026-12-28
+
+- Remove the Lifecare payee create and the decision proposal read, which no client calls.
+
 ## 2026-12-18
 
 - Remove the actualisation create, which pw-drakel now does itself, and drop the `actualisation_requested_at` column.

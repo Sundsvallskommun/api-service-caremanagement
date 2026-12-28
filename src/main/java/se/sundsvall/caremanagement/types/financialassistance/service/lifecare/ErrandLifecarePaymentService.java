@@ -2,28 +2,14 @@ package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
 import java.util.List;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePayee;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePayeeRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentOptions;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentStatus;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareRegisteredPayment;
-import se.sundsvall.dept44.problem.Problem;
 
-import static org.springframework.http.HttpStatus.BAD_GATEWAY;
-import static org.springframework.http.HttpStatus.BAD_REQUEST;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentBodies.buildPayeeCreate;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentBodies.findMatchingPayee;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentMapper.toPayee;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentMapper.toPaymentOptions;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentMapper.toPaymentStatus;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentMapper.toRegisteredPayments;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.array;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.field;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.flag;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.integer;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.text;
 
 /**
  * The utbetalningar, betalsätt and betalningsmottagare of an errand's insats, read and written in Lifecare, the
@@ -95,39 +81,5 @@ public class ErrandLifecarePaymentService {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var registered = client.readLatestPayments(errand.errandId(), errand.requireServiceId());
 		return toRegisteredPayments(registered);
-	}
-
-	/**
-	 * Adds a betalningsmottagare for the person the insats belongs to. Payee/Create is not idempotent, so a payee
-	 * already paying to the same account and clearing with the same betalsätt is returned instead of being created
-	 * twice. The personnummer the payee is filed under is taken from Lifecare's own underlag.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @param  request        the payee
-	 * @return                the created, or already existing, payee
-	 */
-	public LifecarePayee createPayee(final String municipalityId, final String namespace, final String errandId, final LifecarePayeeRequest request) {
-		final var errand = errandService.load(municipalityId, namespace, errandId);
-		final var underlag = client.readPaymentProposal(errand.errandId(), errand.requireServiceId());
-
-		final var methods = array(underlag, "paymentMethods");
-		final var offered = methods.stream()
-			.anyMatch(method -> flag(method, "inUse") && request.paymentMethod().equals(integer(method, "paymentCode")));
-		if (!offered) {
-			throw Problem.valueOf(BAD_REQUEST, "Betalsättet finns inte på insatsen i Lifecare");
-		}
-		final var existing = findMatchingPayee(array(underlag, "payees"), request);
-		if (existing.isPresent()) {
-			return toPayee(existing.get(), methods);
-		}
-		final var personId = text(field(underlag, "payment"), "susPersonId");
-		if (!StringUtils.hasText(personId)) {
-			throw Problem.valueOf(BAD_GATEWAY, "Lifecare angav ingen person för insatsen");
-		}
-
-		final var created = client.createPayee(errand.errandId(), buildPayeeCreate(personId, request));
-		return toPayee(created, methods);
 	}
 }

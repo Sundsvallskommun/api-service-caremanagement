@@ -3,7 +3,6 @@ package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePayeeRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentRequest;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 import tools.jackson.databind.node.ObjectNode;
@@ -11,9 +10,7 @@ import tools.jackson.databind.node.ObjectNode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentBodies.buildPayeeCreate;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentBodies.buildPaymentCreate;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentBodies.findMatchingPayee;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentBodies.findRegisteredPayment;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentBodies.toConcernMonth;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentFixtures.json;
@@ -208,53 +205,6 @@ class LifecarePaymentBodiesTest {
 
 		assertThat(findRegisteredPayment(registered, body)).hasValueSatisfying(found -> assertThat(found.get("paymentId").asInt()).isEqualTo(4));
 		assertThat(findRegisteredPayment(json("[]"), body)).isEmpty();
-	}
-
-	@Test
-	void findsAnActivePayeeOnTheSameAccountAndBetalsattDashesOrNot() {
-		final var payees = List.of(json("""
-			{ "payeeId": 2, "paymentMethod": 14, "accountNumber": "1111-1111", "clearing": "", "isActive": true }
-			"""));
-
-		assertThat(findMatchingPayee(payees, new LifecarePayeeRequest("Ny", null, 14, null, "11111111")))
-			.hasValueSatisfying(payee -> assertThat(payee.get("payeeId").asInt()).isEqualTo(2));
-	}
-
-	@Test
-	void doesNotMatchAnotherBetalsattAnInactivePayeeTheAdressEntryOrAnotherClearing() {
-		final var payees = List.of(
-			json("{ \"payeeId\": 2, \"paymentMethod\": 13, \"accountNumber\": \"11111111\", \"clearing\": \"\", \"isActive\": true }"),
-			json("{ \"payeeId\": 5, \"paymentMethod\": 14, \"accountNumber\": \"11111111\", \"clearing\": \"\", \"isActive\": false }"),
-			json("{ \"payeeId\": 2147483646, \"paymentMethod\": 14, \"accountNumber\": \"11111111\", \"clearing\": \"\", \"isActive\": true }"),
-			json("{ \"payeeId\": 6, \"paymentMethod\": 14, \"accountNumber\": \"11111111\", \"clearing\": \"6000\", \"isActive\": true }"));
-
-		assertThat(findMatchingPayee(payees, new LifecarePayeeRequest("Ny", null, 14, null, "11111111"))).isEmpty();
-	}
-
-	@Test
-	void neverMatchesWithoutAnAccountNumberToCompare() {
-		final var payees = List.of(json("{ \"payeeId\": 2, \"paymentMethod\": 14, \"accountNumber\": \"\", \"isActive\": true }"));
-
-		assertThat(findMatchingPayee(payees, new LifecarePayeeRequest("Ny", null, 14, null, null))).isEmpty();
-	}
-
-	@Test
-	void buildsThePayeeBodyFieldForFieldAsTheLifecareWebAppSendsIt() {
-		final var body = buildPayeeCreate("19800101T001", new LifecarePayeeRequest(" Kontoinnehavare B ", "Konto B", 14, null, "11111111"));
-
-		assertThat(serialised(body)).isEqualTo("""
-			{"payeeId":0,"payeeName":"Konto B","personId":"19800101T001","paymentMethod":14,"paymentMethodText":null,"accountNumber":"11111111",\
-			"memorialAccountNumber":null,"clearing":"","name":"Kontoinnehavare B","streetAddress":null,"careOfAddress":null,"postalCode":"",\
-			"postalAddress":"","ocrCheck":false,"addressFromPerson":false,"updateTimestamp":"","updateSignature":null,"isActive":true,"statusText":null}""");
-	}
-
-	@Test
-	void labelsThePayeeByTheAccountHolderWhenNoLabelIsGiven() {
-		final var body = buildPayeeCreate("19800101T001", new LifecarePayeeRequest("Kontoinnehavare B", " ", 14, "6000 ", null));
-
-		assertThat(body.get("payeeName").asString()).isEqualTo("Kontoinnehavare B");
-		assertThat(body.get("clearing").asString()).isEqualTo("6000");
-		assertThat(body.get("accountNumber").asString()).isEmpty();
 	}
 
 	@Test

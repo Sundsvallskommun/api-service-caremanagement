@@ -17,8 +17,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePayee;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePayeeRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentCreated;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentOptions;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentRequest;
@@ -134,25 +132,5 @@ class FinancialAssistanceLifecarePaymentResource {
 		@Valid @RequestBody final LifecarePaymentRequest request) {
 
 		return status(CREATED).body(registrationService.register(municipalityId, namespace, errandId, request));
-	}
-
-	@PostMapping(path = "/payees", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Add a betalningsmottagare in Lifecare",
-		description = """
-			Adds a betalningsmottagare for the person the errand's insats belongs to. An active payee with the same betalsätt, \
-			account and clearing is returned instead of being created a second time. 400 when the betalsätt is not in use on \
-			the insats.""",
-		responses = {
-			@ApiResponse(responseCode = "201", description = "Created", useReturnTypeSchema = true),
-			@ApiResponse(responseCode = "409", description = "The errand has no Lifecare insats yet", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
-			@ApiResponse(responseCode = "502", description = "Bad Gateway", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
-		})
-	ResponseEntity<LifecarePayee> createPayee(
-		@ValidMunicipalityId @PathVariable final String municipalityId,
-		@Pattern(regexp = NAMESPACE_REGEXP, message = NAMESPACE_VALIDATION_MESSAGE) @PathVariable final String namespace,
-		@ValidUuid @PathVariable final String errandId,
-		@Valid @RequestBody final LifecarePayeeRequest request) {
-
-		return status(CREATED).body(paymentService.createPayee(municipalityId, namespace, errandId, request));
 	}
 }

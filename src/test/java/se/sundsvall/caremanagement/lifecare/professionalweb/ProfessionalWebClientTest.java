@@ -210,15 +210,6 @@ class ProfessionalWebClientTest {
 		assertThat(client.createPayment(ERRAND_ID, 24, body)).isEqualTo(answer);
 	}
 
-	@Test
-	void createPayeePostsTheBodyAsItIs() {
-		final var body = json("{\"name\":\"Hyresvärden\"}");
-		final var answer = json("{\"payeeId\":3}");
-		when(integrator.createPayee(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(answer);
-
-		assertThat(client.createPayee(ERRAND_ID, body)).isEqualTo(answer);
-	}
-
 	// Calculations
 
 	@Test

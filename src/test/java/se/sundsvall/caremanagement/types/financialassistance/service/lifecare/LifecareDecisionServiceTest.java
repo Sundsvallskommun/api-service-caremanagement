@@ -16,7 +16,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebProperties;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionProposal;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionReason;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionSaveRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionType;
@@ -342,31 +341,6 @@ class LifecareDecisionServiceTest {
 		when(clientMock.printDecision(ERRAND_ID, 98)).thenReturn(pdf);
 
 		assertThat(service.pdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isSameAs(pdf);
-	}
-
-	@Test
-	void proposesNothingWithoutANormberakningAndAsksLifecareNothing() {
-		loaded(null);
-
-		assertThat(service.proposal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareDecisionProposal(null, false, null, null, null));
-		verifyNoInteractions(lifecareMock, clientMock);
-	}
-
-	@Test
-	void proposesThePeriodAndAmountOfAFinalNormberakning() {
-		loadedWithCalculation(null);
-		when(lifecareMock.readProposal(ERRAND_ID, 1, 25)).thenReturn(tree(PROPOSAL_FROM_FINAL_CALCULATION));
-
-		assertThat(service.proposal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.isEqualTo(new LifecareDecisionProposal(25, true, new BigDecimal("2068"), "2026-09-01", "2026-09-30"));
-	}
-
-	@Test
-	void proposesNoAmountFromAPreliminaryNormberakning() {
-		loadedWithCalculation(null);
-		when(lifecareMock.readProposal(ERRAND_ID, 1, 25)).thenReturn(tree(PROPOSAL));
-
-		assertThat(service.proposal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareDecisionProposal(25, false, null, null, null));
 	}
 
 	@Test

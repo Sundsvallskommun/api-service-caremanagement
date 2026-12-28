@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import org.springframework.util.StringUtils;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePayeeRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentRequest;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -26,8 +25,8 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.life
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.textOrEmpty;
 
 /**
- * Builds the bodies careM sends to Lifecare's Payment/Create and Payee/Create, and recognises what Lifecare already
- * holds so neither is sent twice.
+ * Builds the body careM sends to Lifecare's Payment/Create, and recognises what Lifecare already holds so it is not
+ * sent twice.
  *
  * <p>
  * Payment/Create is not idempotent and moves money, so anything that cannot be decided safely stops the utbetalning
@@ -191,62 +190,6 @@ final class LifecarePaymentBodies {
 			.filter(payment -> Objects.equals(text(payment, FIELD_PAY_DATE), text(body, FIELD_PAY_DATE)))
 			.filter(payment -> digitsOnly(text(payment, FIELD_ACCOUNT_NUMBER)).equals(account))
 			.findFirst();
-	}
-
-	/**
-	 * An active payee already paying to the same account and clearing with the same betalsätt. Payee/Create is not
-	 * idempotent, so a payee the caseworker re-enters is looked up here instead of being created twice. Account numbers
-	 * are compared on their digits, since the same account is written with and without dashes.
-	 *
-	 * @param  payees    the payees in Lifecare's underlag
-	 * @param  candidate the payee to add
-	 * @return           the existing payee, if there is one
-	 */
-	static Optional<JsonNode> findMatchingPayee(final List<JsonNode> payees, final LifecarePayeeRequest candidate) {
-		final var accountNumber = digitsOnly(candidate.accountNumber());
-		if (accountNumber.isEmpty()) {
-			return Optional.empty();
-		}
-		return payees.stream()
-			.filter(payee -> flag(payee, FIELD_IS_ACTIVE))
-			.filter(payee -> !Objects.equals(integer(payee, FIELD_PAYEE_ID), ADDRESS_PAYEE_ID))
-			.filter(payee -> Objects.equals(integer(payee, FIELD_PAYMENT_METHOD), candidate.paymentMethod()))
-			.filter(payee -> digitsOnly(text(payee, FIELD_ACCOUNT_NUMBER)).equals(accountNumber))
-			.filter(payee -> digitsOnly(text(payee, FIELD_CLEARING)).equals(digitsOnly(candidate.clearing())))
-			.findFirst();
-	}
-
-	/**
-	 * The Payee/Create body, field for field as Lifecare's web app sends it (capture 2026-09-22), including its mix of
-	 * null and empty strings, which Lifecare tells apart.
-	 *
-	 * @param  personId the personnummer the payee is filed under, from Lifecare's own underlag
-	 * @param  payee    the payee to add
-	 * @return          the body to post
-	 */
-	static ObjectNode buildPayeeCreate(final String personId, final LifecarePayeeRequest payee) {
-		final var name = payee.name().trim();
-		final var body = NODES.objectNode();
-		body.put(FIELD_PAYEE_ID, 0);
-		body.put("payeeName", Optional.ofNullable(payee.payeeName()).map(String::trim).filter(StringUtils::hasText).orElse(name));
-		body.put("personId", personId);
-		body.put(FIELD_PAYMENT_METHOD, payee.paymentMethod());
-		body.putNull("paymentMethodText");
-		body.put(FIELD_ACCOUNT_NUMBER, Optional.ofNullable(payee.accountNumber()).map(String::trim).orElse(""));
-		body.putNull("memorialAccountNumber");
-		body.put(FIELD_CLEARING, Optional.ofNullable(payee.clearing()).map(String::trim).orElse(""));
-		body.put("name", name);
-		body.putNull("streetAddress");
-		body.putNull("careOfAddress");
-		body.put("postalCode", "");
-		body.put("postalAddress", "");
-		body.put("ocrCheck", false);
-		body.put("addressFromPerson", false);
-		body.put("updateTimestamp", "");
-		body.putNull("updateSignature");
-		body.put(FIELD_IS_ACTIVE, true);
-		body.putNull("statusText");
-		return body;
 	}
 
 	/** careM's yyyy-MM month as Lifecare's yyyyMM. */
