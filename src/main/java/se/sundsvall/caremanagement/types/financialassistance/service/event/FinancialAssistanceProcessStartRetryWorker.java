@@ -42,7 +42,7 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
  * <li>Skip it when a start was already written to the outbox: the outbox delivers it, and pw-drakel reports the
  * instance once it runs.</li>
  * <li>Run the classification the creation runs ({@link FinancialAssistanceErrandCreatedProcessor#assignAndClassify}) —
- * default caseworker, protected identity, recently closed. The protected-identity check is the hard stop before
+ * default caseworker and protected identity. The protected-identity check is the hard stop before
  * automatic preparation reads SSBTEK and writes to Lifecare: a retry must not be a way around it.</li>
  * <li>Ask for the process through {@link FinancialAssistanceErrandCreatedProcessor#startProcess}, the same path as the
  * normal start.</li>

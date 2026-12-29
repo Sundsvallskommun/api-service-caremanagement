@@ -44,6 +44,14 @@ followed by `URL`, `CLIENT_ID`, `CLIENT_SECRET` or `TOKEN_URI` are ignored and n
 
 Done when they are removed from every environment's configuration.
 
+## The eligibility check no longer answers RECENTLY_CLOSED
+
+The recently-closed guard is removed. The eligibility response no longer has the reason code `RECENTLY_CLOSED` or the
+fields `reopenableErrandId` and `closedAt`, which were set only with it. The guard was off everywhere, so no response
+carried them, but drakel must not depend on them. `FINANCIAL_ASSISTANCE_RECENTLY_CLOSED_ENABLED` is ignored.
+
+Done when drakel is checked and the variable is removed from every environment's configuration.
+
 ## lifecare-integrator's pass-through resources must be deployed first
 
 careM calls lifecare-integrator's pass-through resources under `/{municipalityId}/professional-web/` and no longer

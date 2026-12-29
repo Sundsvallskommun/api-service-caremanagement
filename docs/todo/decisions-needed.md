@@ -33,16 +33,6 @@ because `ErrandEntity` has no `@Version`. A report from a work step that read a 
 Done when errands get optimistic locking and a report with a stale version is answered `412`, or when it is decided
 never to check it.
 
-## The recently-closed guard counts the wrong errands
-
-`financial-assistance.eligibility.recently-closed-enabled` is off. The guard counts careM errands in status `CLOSED`,
-but a careM errand is one month's application and ends `PAID` → `CLOSED`, so next month's ordinary renewal would be
-frozen as `NEEDS_MANUAL_REVIEW` and routed as recently closed. It is meant for an EB insats that ended in Lifecare
-(kvarlistan v07). The window, `recently-closed-window-days` (30), is a policy value not yet confirmed with a jurist.
-See `types/financialassistance/service/RecentlyClosedErrandService.java`.
-
-Done when the guard reads an ended Lifecare insats and its window is confirmed, or the guard is removed.
-
 ## Which FamilyCare statuses mean an open case
 
 `lifecare.case.open-actualisation-statuses` holds `Aktuell`, a guess not checked against production

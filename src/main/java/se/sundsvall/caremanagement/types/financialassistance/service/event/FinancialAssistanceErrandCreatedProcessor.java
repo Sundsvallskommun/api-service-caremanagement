@@ -1,7 +1,6 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.event;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,7 +16,6 @@ import se.sundsvall.caremanagement.types.financialassistance.integration.db.mode
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
 import se.sundsvall.caremanagement.types.financialassistance.service.DefaultAssigneeService;
 import se.sundsvall.caremanagement.types.financialassistance.service.ProtectedIdentityGate;
-import se.sundsvall.caremanagement.types.financialassistance.service.RecentlyClosedErrandService;
 
 import static java.util.Optional.ofNullable;
 import static org.springframework.transaction.annotation.Propagation.REQUIRES_NEW;
@@ -30,8 +28,8 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
  * REQUIRES_NEW}).
  *
  * <p>
- * The errand-envelope writes here ({@link #assignAndClassify} — default-caseworker assignment and the two freezes,
- * protected identity and recently closed) race the {@link ApplicantNameSyncListener}, which updates the same
+ * The errand-envelope writes here ({@link #assignAndClassify} — default-caseworker assignment and the
+ * protected-identity freeze) race the {@link ApplicantNameSyncListener}, which updates the same
  * {@code errand} row from a sibling {@code StakeholderMutated} event the moment the errand is created. MariaDB/InnoDB
  * can surface that concurrency as a
  * hard {@code 1020 "Record has changed since last read"} on the losing writer rather than a
@@ -50,8 +48,8 @@ class FinancialAssistanceErrandCreatedProcessor {
 		/** Not a financial assistance errand (no typed FA data) — nothing to do. */
 		NOT_FINANCIAL_ASSISTANCE,
 		/**
-		 * Held back from automatic preparation — protected identity (or unable to tell), or a recently-closed
-		 * re-application — frozen for manual review, no process.
+		 * Held back from automatic preparation — protected identity (or unable to tell) — frozen for manual review, no
+		 * process.
 		 */
 		FROZEN,
 		/** A normal financial assistance errand — the listener should start the type's process. */
@@ -62,34 +60,26 @@ class FinancialAssistanceErrandCreatedProcessor {
 	private final ErrandService errandService;
 	private final DefaultAssigneeService defaultAssigneeService;
 	private final ProtectedIdentityGate protectedIdentityGate;
-	private final RecentlyClosedErrandService recentlyClosedErrandService;
 	private final FinancialAssistanceProcessStarter processStarter;
 
 	FinancialAssistanceErrandCreatedProcessor(final FinancialAssistanceRepository financialAssistanceRepository, final ErrandService errandService,
 		final DefaultAssigneeService defaultAssigneeService, final ProtectedIdentityGate protectedIdentityGate,
-		final RecentlyClosedErrandService recentlyClosedErrandService, final FinancialAssistanceProcessStarter processStarter) {
+		final FinancialAssistanceProcessStarter processStarter) {
 		this.financialAssistanceRepository = financialAssistanceRepository;
 		this.errandService = errandService;
 		this.defaultAssigneeService = defaultAssigneeService;
 		this.protectedIdentityGate = protectedIdentityGate;
-		this.recentlyClosedErrandService = recentlyClosedErrandService;
 		this.processStarter = processStarter;
 	}
 
 	/**
 	 * Assign the default handläggare (best-effort) and decide whether the errand must be frozen for manual review instead
-	 * of going into automatic preparation. An errand is frozen for either of two reasons, checked in this order:
-	 *
-	 * <ol>
-	 * <li><b>Protected identity, fail closed</b> — the applicant, the co-applicant or a child on the application has
+	 * of going into automatic preparation. It is frozen, failing closed, when the applicant, the co-applicant or a child on
+	 * the application has
 	 * protected identity in the population register or in Lifecare, <em>or</em> that could not be established because a
 	 * lookup failed ({@link ProtectedIdentityGate}). Automatic preparation reads SSBTEK and writes to Lifecare, so an
 	 * errand that may concern a protected person must not start it. The reason is deliberately not recorded on the
-	 * errand: the status is the same {@code NEEDS_MANUAL_REVIEW} as for the second reason, so the protected status is
-	 * not readable from any errand field.</li>
-	 * <li><b>Recently closed</b> — a re-application of a party whose previous errand was closed within the
-	 * recently-closed window ({@link RecentlyClosedErrandService}).</li>
-	 * </ol>
+	 * errand, so the protected status is not readable from any errand field.
 	 *
 	 * A frozen errand still gets the default handläggare, and never has its process started here (a caseworker's release,
 	 * see {@link FinancialAssistanceReleaseListener}, starts it later).
@@ -114,11 +104,6 @@ class FinancialAssistanceErrandCreatedProcessor {
 					return Outcome.FROZEN;
 				}
 
-				// Recently closed → freeze for manual review instead of auto-actualising (skip the process start entirely).
-				if (recentlyClosedErrandService.findRecentlyClosed(event.municipalityId(), event.namespace(), parties(entity)).isPresent()) {
-					freezeForManualReview(event);
-					return Outcome.FROZEN;
-				}
 				return Outcome.PROCEED;
 			})
 			.orElse(Outcome.NOT_FINANCIAL_ASSISTANCE);
@@ -155,19 +140,9 @@ class FinancialAssistanceErrandCreatedProcessor {
 			PatchErrand.create().withStatus(STATUS_NEEDS_MANUAL_REVIEW));
 	}
 
-	/** The applicant and co-applicant partyIds carried on the application, blanks removed. */
-	private static List<String> parties(final FinancialAssistanceEntity entity) {
-		return Optional.ofNullable(entity.getPersons()).orElseGet(List::of).stream()
-			.map(FaPerson::getPartyId)
-			.filter(StringUtils::hasText)
-			.toList();
-	}
-
 	/**
 	 * Everyone on the application the automatic preparation would read about — the applicant and co-applicant, and the
 	 * children (whose income is read from SSBTEK and who are named in warnings) — as distinct partyIds, blanks removed.
-	 * Wider than {@link #parties}: a recently closed errand is looked up by the adults who applied, whereas a protected
-	 * identity matters for every person whose data the preparation touches.
 	 */
 	private static List<String> identityParties(final FinancialAssistanceEntity entity) {
 		return Stream.concat(

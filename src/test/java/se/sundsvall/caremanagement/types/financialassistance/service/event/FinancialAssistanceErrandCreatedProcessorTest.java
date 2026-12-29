@@ -12,7 +12,6 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -26,15 +25,12 @@ import se.sundsvall.caremanagement.types.financialassistance.integration.db.mode
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
 import se.sundsvall.caremanagement.types.financialassistance.service.DefaultAssigneeService;
 import se.sundsvall.caremanagement.types.financialassistance.service.ProtectedIdentityGate;
-import se.sundsvall.caremanagement.types.financialassistance.service.RecentlyClosedErrandService;
-import se.sundsvall.caremanagement.types.financialassistance.service.RecentlyClosedErrandService.RecentlyClosed;
 import se.sundsvall.caremanagement.types.financialassistance.service.event.FinancialAssistanceErrandCreatedProcessor.Outcome;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -68,9 +64,6 @@ class FinancialAssistanceErrandCreatedProcessorTest {
 	private ProtectedIdentityGate protectedIdentityGateMock;
 
 	@Mock
-	private RecentlyClosedErrandService recentlyClosedErrandServiceMock;
-
-	@Mock
 	private FinancialAssistanceProcessStarter processStarterMock;
 
 	@InjectMocks
@@ -99,7 +92,7 @@ class FinancialAssistanceErrandCreatedProcessorTest {
 
 		verify(repositoryMock).findByErrandId(ERRAND_ID);
 		verifyNoMoreInteractions(repositoryMock);
-		verifyNoInteractions(processStarterMock, errandServiceMock, defaultAssigneeServiceMock, protectedIdentityGateMock, recentlyClosedErrandServiceMock);
+		verifyNoInteractions(processStarterMock, errandServiceMock, defaultAssigneeServiceMock, protectedIdentityGateMock);
 	}
 
 	@Test
@@ -126,25 +119,10 @@ class FinancialAssistanceErrandCreatedProcessorTest {
 	}
 
 	@Test
-	void assignAndClassifyFreezesRecentlyClosedReapplication() {
-		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity()));
-		when(recentlyClosedErrandServiceMock.findRecentlyClosed(eq(MUNICIPALITY_ID), eq(NAMESPACE), any()))
-			.thenReturn(Optional.of(new RecentlyClosed("old-errand", OffsetDateTime.parse("2026-06-20T10:15:30Z"))));
-
-		assertThat(processor.assignAndClassify(event(SLUG_RENEWAL))).isEqualTo(Outcome.FROZEN); // even a renewal is frozen rather than started
-
-		final var patchCaptor = ArgumentCaptor.forClass(PatchErrand.class);
-		verify(errandServiceMock).updateErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), patchCaptor.capture());
-		assertThat(patchCaptor.getValue().getStatus()).isEqualTo(STATUS_NEEDS_MANUAL_REVIEW);
-		verifyNoInteractions(processStarterMock);
-	}
-
-	@Test
 	void assignAndClassifyFreezeStillAssignsDefaultHandlaggare() {
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity()));
 		when(defaultAssigneeServiceMock.resolve(MUNICIPALITY_ID)).thenReturn(Optional.of("joa01doe"));
-		when(recentlyClosedErrandServiceMock.findRecentlyClosed(eq(MUNICIPALITY_ID), eq(NAMESPACE), any()))
-			.thenReturn(Optional.of(new RecentlyClosed("old-errand", OffsetDateTime.parse("2026-06-20T10:15:30Z"))));
+		when(protectedIdentityGateMock.protectedOrUnknown(eq(MUNICIPALITY_ID), eq(ERRAND_ID), anyCollection())).thenReturn(true);
 
 		assertThat(processor.assignAndClassify(event(SLUG_RENEWAL, null))).isEqualTo(Outcome.FROZEN);
 
@@ -171,17 +149,6 @@ class FinancialAssistanceErrandCreatedProcessorTest {
 	}
 
 	@Test
-	void assignAndClassifyProtectedFreezeDoesNotConsultRecentlyClosed() {
-		// The protected-identity freeze is checked first and is terminal, so the recently-closed lookup is never made.
-		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity()));
-		when(protectedIdentityGateMock.protectedOrUnknown(eq(MUNICIPALITY_ID), eq(ERRAND_ID), anyCollection())).thenReturn(true);
-
-		assertThat(processor.assignAndClassify(event(SLUG_RENEWAL))).isEqualTo(Outcome.FROZEN);
-
-		verifyNoInteractions(recentlyClosedErrandServiceMock, processStarterMock);
-	}
-
-	@Test
 	void assignAndClassifyChecksApplicantCoApplicantAndChildrenOnce() {
 		final var household = FinancialAssistanceEntity.create()
 			.withErrandId(ERRAND_ID)
@@ -194,7 +161,6 @@ class FinancialAssistanceErrandCreatedProcessorTest {
 				FaChild.create().withPartyId(APPLICANT_PARTY_ID), // repeated id — read once
 				FaChild.create().withFirstName("No id")));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(household));
-		when(recentlyClosedErrandServiceMock.findRecentlyClosed(eq(MUNICIPALITY_ID), eq(NAMESPACE), any())).thenReturn(Optional.empty());
 
 		assertThat(processor.assignAndClassify(event(SLUG_NEW))).isEqualTo(Outcome.PROCEED);
 
@@ -202,21 +168,6 @@ class FinancialAssistanceErrandCreatedProcessorTest {
 		final ArgumentCaptor<Collection<String>> partiesCaptor = ArgumentCaptor.forClass(Collection.class);
 		verify(protectedIdentityGateMock).protectedOrUnknown(eq(MUNICIPALITY_ID), eq(ERRAND_ID), partiesCaptor.capture());
 		assertThat(partiesCaptor.getValue()).containsExactly(APPLICANT_PARTY_ID, CO_APPLICANT_PARTY_ID, CHILD_PARTY_ID);
-	}
-
-	@Test
-	void assignAndClassifyChecksProtectedIdentityBeforeRecentlyClosedWhenNeitherFreezes() {
-		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity()));
-		when(protectedIdentityGateMock.protectedOrUnknown(eq(MUNICIPALITY_ID), eq(ERRAND_ID), anyCollection())).thenReturn(false);
-		when(recentlyClosedErrandServiceMock.findRecentlyClosed(eq(MUNICIPALITY_ID), eq(NAMESPACE), any())).thenReturn(Optional.empty());
-
-		assertThat(processor.assignAndClassify(event(SLUG_RENEWAL))).isEqualTo(Outcome.PROCEED);
-
-		final InOrder order = inOrder(protectedIdentityGateMock, recentlyClosedErrandServiceMock);
-		order.verify(protectedIdentityGateMock).protectedOrUnknown(eq(MUNICIPALITY_ID), eq(ERRAND_ID), anyCollection());
-		order.verify(recentlyClosedErrandServiceMock).findRecentlyClosed(eq(MUNICIPALITY_ID), eq(NAMESPACE), any());
-		verify(errandServiceMock, never()).updateErrand(any(), any(), any(), any());
-		verifyNoInteractions(processStarterMock);
 	}
 
 	@Test

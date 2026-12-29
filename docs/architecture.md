@@ -86,8 +86,7 @@ Tables and migrations: [data-model.md](data-model.md).
    default caseworker.
 3. The errand is frozen as `NEEDS_MANUAL_REVIEW` when the applicant, co-applicant or a child has protected identity,
    or the flag could not be read (`ProtectedIdentityGate`, reading [Citizen](integrations/citizen.md) and
-   [Lifecare FamilyCare](integrations/lifecare-integrator.md)). The recently-closed guard can freeze it too, and is
-   switched off by default.
+   [Lifecare FamilyCare](integrations/lifecare-integrator.md)).
 4. Otherwise a process start is written to the process event outbox, one process per application type, see the
    next flow. `FinancialAssistanceProcessStartRetryScheduler` writes it later if the intake failed before it did.
 5. A caseworker releases a frozen errand, which starts its process then (`FinancialAssistanceReleaseListener`).

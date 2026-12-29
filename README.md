@@ -98,7 +98,6 @@ relaxed binding (`INTEGRATION_OPERATON_URL` and the `operaton` registration unde
 | `FINANCIAL_ASSISTANCE_LIFECARE_RECORD_AREAS`          | `EK`                                        | Lifecare areas whose journal notes and documents are shown               |
 | `FINANCIAL_ASSISTANCE_RECOVERY_CLAIM_LOOKBACK_MONTHS` | `36`                                        | How far back recovery claims are looked for                              |
 | `FINANCIAL_ASSISTANCE_REQUIRE_OPEN_CASE`              | `false`                                     | Eligibility counts only an open Lifecare case                            |
-| `FINANCIAL_ASSISTANCE_RECENTLY_CLOSED_ENABLED`        | `false`                                     | Eligibility's recently-closed guard                                      |
 | `FINANCIAL_ASSISTANCE_RETURN_ALL_TYPES`               | `false`                                     | Test only: offer all three application types, skip routing               |
 | `INTEGRATION_OPERATON_TENANT_ID`                      | none                                        | The Operaton tenant of the rule tables, when they are deployed under one |
 | `FINANCIAL_ASSISTANCE_PROCESS_START_RETRY_ENABLED`    | `true`                                      | The retry of process starts the intake missed                            |

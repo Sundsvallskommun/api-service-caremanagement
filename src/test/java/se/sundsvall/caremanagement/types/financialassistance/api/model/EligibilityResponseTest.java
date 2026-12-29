@@ -57,9 +57,7 @@ class EligibilityResponseTest {
 			.withLatestDecisionPeriodYear(2026)
 			.withHasPreviousCalculation(true)
 			.withLifecareChecked(true)
-			.withHasCoApplicant(true)
-			.withReopenableErrandId("errand-9")
-			.withClosedAt(OffsetDateTime.parse("2026-06-20T10:15:30Z"));
+			.withHasCoApplicant(true);
 
 		assertThat(response.getSuggestions()).isEqualTo(SUGGESTIONS);
 		assertThat(response.getReasonCode()).isEqualTo("EXISTING_CASE");
@@ -80,8 +78,6 @@ class EligibilityResponseTest {
 		assertThat(response.isHasPreviousCalculation()).isTrue();
 		assertThat(response.isLifecareChecked()).isTrue();
 		assertThat(response.isHasCoApplicant()).isTrue();
-		assertThat(response.getReopenableErrandId()).isEqualTo("errand-9");
-		assertThat(response.getClosedAt()).isEqualTo(OffsetDateTime.parse("2026-06-20T10:15:30Z"));
 		assertThat(response).hasNoNullFieldsOrProperties();
 	}
 

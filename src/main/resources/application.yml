@@ -193,9 +193,6 @@ financial-assistance:
     duplicate-window-days: 90
     # Counts only an open Lifecare case (see open-actualisation-statuses) as an existing case, not any Lifecare footprint.
     require-open-case: ${FINANCIAL_ASSISTANCE_REQUIRE_OPEN_CASE:false}
-    # Days after an errand is closed during which a new application is routed as recently closed.
-    recently-closed-window-days: 30
-    recently-closed-enabled: ${FINANCIAL_ASSISTANCE_RECENTLY_CLOSED_ENABLED:false}
     # TEST ONLY: offers all three application types and skips every routing gate, protected identity included.
     return-all-types: ${FINANCIAL_ASSISTANCE_RETURN_ALL_TYPES:false}
   lifecare:

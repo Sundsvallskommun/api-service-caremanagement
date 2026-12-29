@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,7 +74,6 @@ public class EligibilityService {
 
 	static final String REASON_NO_EXISTING_CASE = "NO_EXISTING_CASE";
 	static final String REASON_MARITAL_STATUS_CHANGED = "MARITAL_STATUS_CHANGED";
-	static final String REASON_RECENTLY_CLOSED = "RECENTLY_CLOSED";
 	static final String REASON_NO_RECENT_DECISION = "NO_RECENT_DECISION";
 	static final String REASON_ONGOING_APPLICATION = "ONGOING_APPLICATION";
 	static final String REASON_EXISTING_CASE = "EXISTING_CASE";
@@ -96,14 +94,12 @@ public class EligibilityService {
 	private final FinancialAssistanceRepository financialAssistanceRepository;
 	private final LifecareCaseService lifecareCaseService;
 	private final CitizenService citizenService;
-	private final RecentlyClosedErrandService recentlyClosedErrandService;
 	private final int windowDays;
 	private final boolean requireOpenCase;
 	private final boolean returnAllTypes;
 
 	EligibilityService(final ErrandQueryService errandQueryService, final FinancialAssistanceRepository financialAssistanceRepository,
 		final LifecareCaseService lifecareCaseService, final CitizenService citizenService,
-		final RecentlyClosedErrandService recentlyClosedErrandService,
 		@Value("${financial-assistance.eligibility.duplicate-window-days:90}") final int windowDays,
 		@Value("${financial-assistance.eligibility.require-open-case:false}") final boolean requireOpenCase,
 		@Value("${financial-assistance.eligibility.return-all-types:false}") final boolean returnAllTypes) {
@@ -111,7 +107,6 @@ public class EligibilityService {
 		this.financialAssistanceRepository = financialAssistanceRepository;
 		this.lifecareCaseService = lifecareCaseService;
 		this.citizenService = citizenService;
-		this.recentlyClosedErrandService = recentlyClosedErrandService;
 		this.windowDays = windowDays;
 		this.requireOpenCase = requireOpenCase;
 		this.returnAllTypes = returnAllTypes;
@@ -171,15 +166,8 @@ public class EligibilityService {
 				"Civilståndet skiljer sig från föregående ansökan. Föreslår en nyansökan.");
 		}
 
-		// 2.5) Recently closed — a prior financial assistance errand for either party was closed within the recently-closed
-		// window. Recommend
-		// a renewal and surface the closed errand so a caseworker can reopen it (in Lifecare) and release it for processing.
-		final var recentlyClosed = recentlyClosedErrandService.findRecentlyClosed(municipalityId, namespace, parties(request));
-
-		// 3) Per-month (when not recently closed) — application/decision already present for this/next month?
-		return recentlyClosed
-			.map(closed -> recentlyClosedResponse(response, closed, currentMonth))
-			.orElseGet(() -> perMonthResponse(response, cmRecords, lifecare, currentMonth, nextMonth, cutoff));
+		// 3) Per-month — application/decision already present for this/next month?
+		return perMonthResponse(response, cmRecords, lifecare, currentMonth, nextMonth, cutoff);
 	}
 
 	/** Protected-identity gate across both parties (best-effort per source). */
@@ -253,18 +241,6 @@ public class EligibilityService {
 			return "";
 		}
 		return " (Lifecare kunde inte nås)";
-	}
-
-	/** Gate 2.5 response: recommend a renewal and surface the recently-closed errand for reopening. */
-	private static EligibilityResponse recentlyClosedResponse(final EligibilityResponse response,
-		final RecentlyClosedErrandService.RecentlyClosed recentlyClosed, final YearMonth currentMonth) {
-		response.setReopenableErrandId(recentlyClosed.errandId());
-		response.setClosedAt(recentlyClosed.closedAt());
-		response.setSuggestions(List.of(suggestion(SLUG_RENEWAL, currentMonth, true)));
-		response.setReasonCode(REASON_RECENTLY_CLOSED);
-		response.setMessage("Ett nyligen avslutat ärende hittades. Föreslår en återansökan; en handläggare återöppnar det "
-			+ "tidigare ärendet och släpper det för handläggning.");
-		return response;
 	}
 
 	/**
@@ -484,13 +460,6 @@ public class EligibilityService {
 			.map(FaPerson::getPartyId)
 			.filter(StringUtils::hasText)
 			.findFirst();
-	}
-
-	/** The applicant and (optional) co-applicant partyIds of the request, blanks removed. */
-	private static List<String> parties(final EligibilityRequest request) {
-		return Stream.of(request.getApplicant(), request.getCoApplicant())
-			.filter(StringUtils::hasText)
-			.toList();
 	}
 
 	/**

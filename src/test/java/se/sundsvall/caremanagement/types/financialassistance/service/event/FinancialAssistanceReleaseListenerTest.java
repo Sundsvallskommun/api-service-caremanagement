@@ -65,8 +65,8 @@ class FinancialAssistanceReleaseListenerTest {
 	}
 
 	/**
-	 * The recently-closed freeze is party-based and fires for any application type, so a released errand must resume in
-	 * its own type's flow. A household that applied alone before and now applies as a couple is a nyansökan (the
+	 * The freeze fires for any application type, so a released errand must resume in its own type's flow. A household that
+	 * applied alone before and now applies as a couple is a nyansökan (the
 	 * eligibility check routes it as one) — releasing it must not run it as a återansökan.
 	 */
 	@Test

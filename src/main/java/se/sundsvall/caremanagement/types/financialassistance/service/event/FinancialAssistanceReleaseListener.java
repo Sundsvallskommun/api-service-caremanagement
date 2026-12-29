@@ -11,12 +11,10 @@ import static se.sundsvall.caremanagement.types.financialassistance.configuratio
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.STATUS_UNDER_REVIEW;
 
 /**
- * Releases a manually-reviewed financial assistance errand for processing. After a caseworker has reopened the previous
- * intervention in
- * Lifecare
- * and moves the frozen errand {@code NEEDS_MANUAL_REVIEW → UNDER_REVIEW}, this starts the process belonging to the
- * errand's own application type, so it runs exactly as it would have at creation had the recently-closed freeze not
- * held it back. A frozen renewal resumes the full decision-support flow (SSBTEK → calculation → recommendation →
+ * Releases a manually-reviewed financial assistance errand for processing. When a caseworker moves the frozen errand
+ * {@code NEEDS_MANUAL_REVIEW → UNDER_REVIEW}, this starts the process belonging to the errand's own application type,
+ * so it runs exactly as it would have at creation had the freeze not held it back. A frozen renewal resumes the full
+ * decision-support flow (SSBTEK → calculation → recommendation →
  * caseworker in the loop); a frozen new application still builds its normberäkning from what the citizen declared. The
  * freeze defers a start, it never rewrites the application type — a household that applied as a couple after a
  * single-applicant case is a new application, and the eligibility check has already routed it as one.

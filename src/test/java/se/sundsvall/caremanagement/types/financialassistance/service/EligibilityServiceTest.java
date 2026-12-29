@@ -46,7 +46,6 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.Elig
 import static se.sundsvall.caremanagement.types.financialassistance.service.EligibilityService.REASON_NO_EXISTING_CASE;
 import static se.sundsvall.caremanagement.types.financialassistance.service.EligibilityService.REASON_NO_RECENT_DECISION;
 import static se.sundsvall.caremanagement.types.financialassistance.service.EligibilityService.REASON_ONGOING_APPLICATION;
-import static se.sundsvall.caremanagement.types.financialassistance.service.EligibilityService.REASON_RECENTLY_CLOSED;
 
 @ExtendWith(MockitoExtension.class)
 class EligibilityServiceTest {
@@ -75,24 +74,21 @@ class EligibilityServiceTest {
 	@Mock
 	private CitizenService citizenServiceMock;
 
-	@Mock
-	private RecentlyClosedErrandService recentlyClosedErrandServiceMock;
-
 	private EligibilityService service() {
 		return new EligibilityService(errandQueryServiceMock, financialAssistanceRepositoryMock, lifecareCaseServiceMock,
-			citizenServiceMock, recentlyClosedErrandServiceMock, 90, false, false);
+			citizenServiceMock, 90, false, false);
 	}
 
 	/** The service with the open-case requirement on — off in every other test, as in production. */
 	private EligibilityService serviceRequiringOpenCase() {
 		return new EligibilityService(errandQueryServiceMock, financialAssistanceRepositoryMock, lifecareCaseServiceMock,
-			citizenServiceMock, recentlyClosedErrandServiceMock, 90, true, false);
+			citizenServiceMock, 90, true, false);
 	}
 
 	/** The service with the return-all-types test override on — off in every other test, as in production. */
 	private EligibilityService serviceReturningAllTypes() {
 		return new EligibilityService(errandQueryServiceMock, financialAssistanceRepositoryMock, lifecareCaseServiceMock,
-			citizenServiceMock, recentlyClosedErrandServiceMock, 90, false, true);
+			citizenServiceMock, 90, false, true);
 	}
 
 	private static EligibilityRequest alone() {
@@ -339,27 +335,6 @@ class EligibilityServiceTest {
 		assertThat(response.getSuggestions()).singleElement().satisfies(s -> assertThat(s.getTypeSlug()).isEqualTo(SLUG_NEW));
 	}
 
-	// ---- 2.5) Recently-closed gate -----------------------------------------------------------------------------------
-
-	@Test
-	void recentlyClosedSuggestsRenewalAndSurfacesErrand() {
-		final var closedAt = OffsetDateTime.now().minusDays(5);
-		cmErrand(person(ROLE_APPLICANT, APPLICANT)); // applicant exists → passes existence + marital (alone)
-		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(lifecare(Set.of()));
-		when(recentlyClosedErrandServiceMock.findRecentlyClosed(eq(MUNICIPALITY_ID), eq(NAMESPACE), any()))
-			.thenReturn(Optional.of(new RecentlyClosedErrandService.RecentlyClosed(ERRAND_ID, closedAt)));
-
-		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
-
-		assertThat(response.getReasonCode()).isEqualTo(REASON_RECENTLY_CLOSED);
-		assertThat(response.getReopenableErrandId()).isEqualTo(ERRAND_ID);
-		assertThat(response.getClosedAt()).isEqualTo(closedAt);
-		assertThat(response.getSuggestions()).singleElement()
-			.satisfies(s -> assertThat(s.getTypeSlug()).isEqualTo(SLUG_RENEWAL))
-			.satisfies(s -> assertThat(s.isRecommended()).isTrue())
-			.satisfies(s -> assertThat(s.getPeriodMonth()).isEqualTo(CURRENT.getMonthValue()));
-	}
-
 	// ---- 3) Per-month logic ------------------------------------------------------------------------------------------
 
 	@Test
@@ -581,7 +556,6 @@ class EligibilityServiceTest {
 		assertThat(recommended(response.getSuggestions()).getTypeSlug()).isEqualTo(SLUG_NEW);
 
 		// The override short-circuits ahead of every gate — nothing is read, not even the protected-identity check.
-		verifyNoInteractions(errandQueryServiceMock, financialAssistanceRepositoryMock, lifecareCaseServiceMock, citizenServiceMock,
-			recentlyClosedErrandServiceMock);
+		verifyNoInteractions(errandQueryServiceMock, financialAssistanceRepositoryMock, lifecareCaseServiceMock, citizenServiceMock);
 	}
 }
