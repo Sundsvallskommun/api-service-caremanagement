@@ -2090,7 +2090,8 @@ paths:
       tags:
       - ProfessionalWeb job stimulus
       summary: Save a person's job stimulus periods
-      description: "Lifecare's api2/Calculation/SaveJobStimulus, which replaces all\
+      description: "Deprecated: use POST /{municipalityId}/family-care/services/{serviceId}/job-stimulus-periods\
+        \ instead. Lifecare's api2/Calculation/SaveJobStimulus, which replaces all\
         \ of the person's periods. The body is sent to Lifecare as it is"
       operationId: saveJobStimulus
       parameters:
@@ -2185,6 +2186,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/documents:
     post:
       tags:
@@ -2718,9 +2720,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/RegisteredPayment"
+                $ref: "#/components/schemas/RegisteredPaymentsResponse"
         "400":
           description: Bad request
           content:
@@ -2983,6 +2983,209 @@ paths:
         "503":
           description: "An integration is refused at once while its circuit breaker\
             \ is open, or the access could not be logged"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /{municipalityId}/family-care/services/{serviceId}/job-stimulus-periods:
+    get:
+      tags:
+      - Family care
+      summary: Get the job stimulus periods on a service
+      description: "The applicant's job stimulus (jobbstimulans) periods, then the\
+        \ co-applicant's, in Lifecare's order. Periods Lifecare has marked for removal\
+        \ are left out"
+      operationId: getJobStimulusPeriods
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: serviceId
+        in: path
+        description: The Lifecare service (insats) id
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 24
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      responses:
+        "200":
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobStimulusPeriodsResponse"
+        "422":
+          description: Lifecare refused the request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session or\
+            \ answered with an error"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "Lifecare is refused at once while its circuit breaker is open,\
+            \ or the access could not be logged"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: Lifecare has no such service
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    post:
+      tags:
+      - Family care
+      summary: Add a job stimulus period for the applicant on a service
+      description: "Adds a job stimulus (jobbstimulans) period for the service's applicant,\
+        \ ending where Lifecare says unless toDate is given. Lifecare saves the applicant's\
+        \ and the co-applicant's periods together and gives every period a new id,\
+        \ so the answer holds all the periods after the save with the ids to use from\
+        \ now on"
+      operationId: addJobStimulusPeriod
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: serviceId
+        in: path
+        description: The Lifecare service (insats) id
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 24
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddJobStimulusPeriodRequest"
+        required: true
+      responses:
+        "201":
+          description: "Created, with all the periods after the save"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobStimulusPeriodsResponse"
+        "422":
+          description: "Lifecare refused the period, or the service has no applicant\
+            \ in Lifecare"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session or\
+            \ answered with an error. When Lifecare gives no end date for the period,\
+            \ the detail says so. When the save was answered without the periods,\
+            \ the detail says to read them before adding the period again"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Lifecare is refused at once while its circuit breaker is open
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: Lifecare has no such service
           content:
             application/problem+json:
               schema:
@@ -3986,9 +4189,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Caseworker"
+                $ref: "#/components/schemas/CaseworkersResponse"
         "400":
           description: Bad request
           content:
@@ -4766,7 +4967,8 @@ paths:
       tags:
       - ProfessionalWeb job stimulus
       summary: Get the job stimulus periods on a service
-      description: Lifecare's api2/Calculation/GetJobStimulusForService
+      description: "Deprecated: use GET /{municipalityId}/family-care/services/{serviceId}/job-stimulus-periods\
+        \ instead. Lifecare's api2/Calculation/GetJobStimulusForService"
       operationId: getJobStimulus
       parameters:
       - name: municipalityId
@@ -4856,6 +5058,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/services/{serviceId}/household:
     get:
       tags:
@@ -5569,8 +5772,9 @@ paths:
       tags:
       - ProfessionalWeb job stimulus
       summary: Get the end Lifecare gives a job stimulus period starting on a date
-      description: Lifecare's api2/Calculation/GetJobStimulusToDate. Lifecare answers
-        with a bare JSON string
+      description: "Deprecated: use POST /{municipalityId}/family-care/services/{serviceId}/job-stimulus-periods,\
+        \ which asks for the end, instead. Lifecare's api2/Calculation/GetJobStimulusToDate.\
+        \ Lifecare answers with a bare JSON string"
       operationId: getJobStimulusEndDate
       parameters:
       - name: municipalityId
@@ -5659,6 +5863,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/documents/{id}/pdf:
     get:
       tags:
@@ -6836,9 +7041,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/DecisionType"
+                $ref: "#/components/schemas/DecisionTypesResponse"
         "400":
           description: Bad request
           content:
@@ -7040,9 +7243,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/DecisionReason"
+                $ref: "#/components/schemas/DecisionReasonsResponse"
         "400":
           description: Bad request
           content:
@@ -9019,6 +9220,68 @@ components:
           description: "The result: negative is a deficit"
           examples:
           - -8213
+    AddJobStimulusPeriodRequest:
+      type: object
+      description: A job stimulus (jobbstimulans) period to add for the service's
+        applicant in Lifecare
+      properties:
+        fromDate:
+          type: string
+          format: date
+          description: The first day of the period
+          examples:
+          - 2028-01-15
+        toDate:
+          type: string
+          format: date
+          description: "The last day of the period. Left out, the end Lifecare gives\
+            \ a period starting on fromDate"
+          examples:
+          - 2030-01-14
+      required:
+      - fromDate
+    JobStimulusPeriod:
+      type: object
+      description: A job stimulus (jobbstimulans) period on a service in Lifecare
+      properties:
+        id:
+          type: integer
+          format: int32
+          description: The period's id in Lifecare. Lifecare gives every period a
+            new id each time the periods are saved
+          examples:
+          - 101
+        role:
+          type: string
+          description: Whose period it is
+          enum:
+          - APPLICANT
+          - CO_APPLICANT
+          examples:
+          - APPLICANT
+        fromDate:
+          type: string
+          format: date
+          description: The first day of the period
+          examples:
+          - 2026-01-01
+        toDate:
+          type: string
+          format: date
+          description: The last day of the period. Left out for a period without an
+            end
+          examples:
+          - 2027-12-31
+    JobStimulusPeriodsResponse:
+      type: object
+      description: The job stimulus (jobbstimulans) periods on a service in Lifecare
+      properties:
+        periods:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobStimulusPeriod"
+            description: "The applicant's periods, then the co-applicant's, in Lifecare's\
+              \ order"
     CalculationExpenseRequest:
       type: object
       description: An expense or special expense included in a calculation
@@ -9608,6 +9871,15 @@ components:
           - 12
       required:
       - rowId
+    CaseworkersResponse:
+      type: object
+      description: The caseworker user accounts in the Lifecare family care system
+      properties:
+        caseworkers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Caseworker"
+            description: The caseworkers
     CaseService:
       type: object
       description: A service (insats) from the Lifecare family care system
@@ -10111,6 +10383,15 @@ components:
           description: The payment's status as Lifecare names it
           examples:
           - Utbetald
+    RegisteredPaymentsResponse:
+      type: object
+      description: The payments registered on a service in Lifecare
+      properties:
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegisteredPayment"
+            description: "The payments, the latest payment date first"
     Payee:
       type: object
       description: A payee of the service's person
@@ -10330,6 +10611,15 @@ components:
             \ grant and 10 for a refusal"
           examples:
           - 0
+    DecisionTypesResponse:
+      type: object
+      description: The decision types a decision on a service can be saved with
+      properties:
+        decisionTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/DecisionType"
+            description: "The decision types, in Lifecare's order"
     Calculation:
       type: object
       description: "A calculation from Lifecare Family Care, re-modelled to a common\
@@ -10621,6 +10911,15 @@ components:
           description: The heading the reason sits under in Lifecare's list
           examples:
           - "Arbetar deltid, ofrivilligt"
+    DecisionReasonsResponse:
+      type: object
+      description: The reasons a decision of a decision type can give
+      properties:
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/DecisionReason"
+            description: "The reasons, in Lifecare's order"
     Execution:
       type: object
       description: An execution (verkställighet) from the Lifecare family care system

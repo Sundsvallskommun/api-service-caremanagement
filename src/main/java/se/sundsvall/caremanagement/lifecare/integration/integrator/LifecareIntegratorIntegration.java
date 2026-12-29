@@ -14,6 +14,7 @@ import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
 import generated.se.sundsvall.lifecareintegrator.Person;
 import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
+import generated.se.sundsvall.lifecareintegrator.RegisteredPaymentsResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -250,7 +251,9 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 	}
 
 	public List<RegisteredPayment> readRegisteredPayments(final String municipalityId, final String errandId, final int serviceId) {
-		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.getRegisteredPayments(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId))).orElse(List.of());
+		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.getRegisteredPayments(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId)))
+			.map(RegisteredPaymentsResponse::getPayments)
+			.orElse(List.of());
 	}
 
 	/**

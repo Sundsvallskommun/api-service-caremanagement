@@ -30,6 +30,7 @@ import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
 import generated.se.sundsvall.lifecareintegrator.Person;
 import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
+import generated.se.sundsvall.lifecareintegrator.RegisteredPaymentsResponse;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.math.BigDecimal;
@@ -631,7 +632,7 @@ class LifecareIntegratorIntegrationTest {
 	@Test
 	void readRegisteredPaymentsReadsTheInsatsPayments() {
 		final var answer = List.of(new RegisteredPayment().id(4));
-		when(lifecareIntegratorClientMock.getRegisteredPayments(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
+		when(lifecareIntegratorClientMock.getRegisteredPayments(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(new RegisteredPaymentsResponse().payments(answer));
 
 		assertThat(lifecareIntegratorIntegration.readRegisteredPayments(OTHER_MUNICIPALITY_ID, ERRAND_ID, 24)).isEqualTo(answer);
 	}

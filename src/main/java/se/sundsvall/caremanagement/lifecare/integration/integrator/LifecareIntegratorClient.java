@@ -12,10 +12,9 @@ import generated.se.sundsvall.lifecareintegrator.PagedPaymentResponse;
 import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
 import generated.se.sundsvall.lifecareintegrator.Person;
 import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
-import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
+import generated.se.sundsvall.lifecareintegrator.RegisteredPaymentsResponse;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import java.time.LocalDate;
-import java.util.List;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -126,7 +125,7 @@ public interface LifecareIntegratorClient {
 		@PathVariable final int serviceId);
 
 	@GetMapping(path = "/{municipalityId}/family-care/services/{serviceId}/payments", produces = APPLICATION_JSON_VALUE)
-	List<RegisteredPayment> getRegisteredPayments(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME,
+	RegisteredPaymentsResponse getRegisteredPayments(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME,
 		required = false) final String sentBy,
 		@PathVariable final int serviceId);
 
