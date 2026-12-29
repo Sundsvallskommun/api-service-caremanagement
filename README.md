@@ -89,21 +89,22 @@ relaxed binding (`INTEGRATION_OPERATON_URL` and the `operaton` registration unde
 
 ### Optional environment variables
 
-|                       Variable                        |                   Default                   |                           Used for                            |
-|-------------------------------------------------------|---------------------------------------------|---------------------------------------------------------------|
-| `LIFECARE_ACTUALISATION_TYPE`                         | `Ek Återansökan Digital Ekonomiskt bistånd` | Actualisation type whose service types identify the EB insats |
-| `ARCHIVE_MESSAGE_LIFECARE_DOCUMENT_TYPE`              | `1`                                         | Lifecare document type of the archived conversation           |
-| `ARCHIVE_MESSAGE_LIFECARE_SENDER_TYPE`                | `1`                                         | Lifecare sender type of the archived conversation             |
-| `FINANCIAL_ASSISTANCE_LIFECARE_DECISION_SERVICE_IDS`  | `2`                                         | Lifecare service ids of financial assistance decisions        |
-| `FINANCIAL_ASSISTANCE_LIFECARE_RECORD_AREAS`          | `EK`                                        | Lifecare areas whose journal notes and documents are shown    |
-| `FINANCIAL_ASSISTANCE_RECOVERY_CLAIM_LOOKBACK_MONTHS` | `36`                                        | How far back recovery claims are looked for                   |
-| `FINANCIAL_ASSISTANCE_REQUIRE_OPEN_CASE`              | `false`                                     | Eligibility counts only an open Lifecare case                 |
-| `FINANCIAL_ASSISTANCE_RECENTLY_CLOSED_ENABLED`        | `false`                                     | Eligibility's recently-closed guard                           |
-| `FINANCIAL_ASSISTANCE_RETURN_ALL_TYPES`               | `false`                                     | Test only: offer all three application types, skip routing    |
-| `FINANCIAL_ASSISTANCE_PROCESS_START_RETRY_ENABLED`    | `true`                                      | The retry of process starts the intake missed                 |
-| `FINANCIAL_ASSISTANCE_PROCESS_START_RETRY_MIN_AGE`    | `PT10M`                                     | Youngest errand the retry takes                               |
-| `FINANCIAL_ASSISTANCE_PROCESS_START_RETRY_MAX_AGE`    | `P7D`                                       | Oldest errand the retry takes                                 |
-| `SCHEDULER_PROCESS_START_RETRY_CRON`                  | `0 */5 * * * *`                             | Schedule of the retry, `-` turns it off                       |
+|                       Variable                        |                   Default                   |                                 Used for                                 |
+|-------------------------------------------------------|---------------------------------------------|--------------------------------------------------------------------------|
+| `LIFECARE_ACTUALISATION_TYPE`                         | `Ek Återansökan Digital Ekonomiskt bistånd` | Actualisation type whose service types identify the EB insats            |
+| `ARCHIVE_MESSAGE_LIFECARE_DOCUMENT_TYPE`              | `1`                                         | Lifecare document type of the archived conversation                      |
+| `ARCHIVE_MESSAGE_LIFECARE_SENDER_TYPE`                | `1`                                         | Lifecare sender type of the archived conversation                        |
+| `FINANCIAL_ASSISTANCE_LIFECARE_DECISION_SERVICE_IDS`  | `2`                                         | Lifecare service ids of financial assistance decisions                   |
+| `FINANCIAL_ASSISTANCE_LIFECARE_RECORD_AREAS`          | `EK`                                        | Lifecare areas whose journal notes and documents are shown               |
+| `FINANCIAL_ASSISTANCE_RECOVERY_CLAIM_LOOKBACK_MONTHS` | `36`                                        | How far back recovery claims are looked for                              |
+| `FINANCIAL_ASSISTANCE_REQUIRE_OPEN_CASE`              | `false`                                     | Eligibility counts only an open Lifecare case                            |
+| `FINANCIAL_ASSISTANCE_RECENTLY_CLOSED_ENABLED`        | `false`                                     | Eligibility's recently-closed guard                                      |
+| `FINANCIAL_ASSISTANCE_RETURN_ALL_TYPES`               | `false`                                     | Test only: offer all three application types, skip routing               |
+| `INTEGRATION_OPERATON_TENANT_ID`                      | none                                        | The Operaton tenant of the rule tables, when they are deployed under one |
+| `FINANCIAL_ASSISTANCE_PROCESS_START_RETRY_ENABLED`    | `true`                                      | The retry of process starts the intake missed                            |
+| `FINANCIAL_ASSISTANCE_PROCESS_START_RETRY_MIN_AGE`    | `PT10M`                                     | Youngest errand the retry takes                                          |
+| `FINANCIAL_ASSISTANCE_PROCESS_START_RETRY_MAX_AGE`    | `P7D`                                       | Oldest errand the retry takes                                            |
+| `SCHEDULER_PROCESS_START_RETRY_CRON`                  | `0 */5 * * * *`                             | Schedule of the retry, `-` turns it off                                  |
 
 `FINANCIAL_ASSISTANCE_RETURN_ALL_TYPES=true` also skips the protected identity check. Never set it outside a test
 environment.

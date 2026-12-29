@@ -1,15 +1,13 @@
 {
 	"request": {
 		"method": "POST",
-		"urlPath": "/api-operaton/2281/decision-definitions/evaluate"
+		"urlPathPattern": "/api-operaton/engine-rest/decision-definition/key/[^/]+/evaluate"
 	},
 	"response": {
 		"headers": {
 			"Content-Type": "application/json"
 		},
-		"jsonBody": {
-			"results": []
-		},
+		"jsonBody": [],
 		"status": 200
 	}
 }

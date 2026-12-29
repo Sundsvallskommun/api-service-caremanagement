@@ -89,6 +89,17 @@ a medsökande are out of date.
 Done when every environment runs an integrator with the family-care jobbstimulans before this version is deployed
 there, and drakel's contract no longer names `role`.
 
+## careM calls Operaton's engine-rest before api-operaton drops its facade
+
+careM evaluates the rule tables through `/engine-rest/decision-definition/key/{key}/evaluate` on
+`INTEGRATION_OPERATON_URL`, no longer through api-operaton's `/{municipalityId}/decision-definitions/evaluate`, which
+api-operaton removes. An environment whose `Decision_*` tables are deployed under a tenant sets
+`INTEGRATION_OPERATON_TENANT_ID`; without it those tables answer 404 and every rule check fails. Which tenant they
+have can be read with `GET /engine-rest/decision-definition?key=Decision_utgiftRegelverk&latestVersion=true`.
+
+Done when every environment runs this version, with its tenant set where the tables have one, before api-operaton
+without the facade is deployed there.
+
 ## Deploy careM before lifecare-integrator's access log
 
 lifecare-integrator's access log version answers 400 to a call without `X-Sent-By`. careM sends it from event

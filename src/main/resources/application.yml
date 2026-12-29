@@ -113,6 +113,8 @@ integration:
   operaton:
     connect-timeout: 5
     read-timeout: 30
+    # The tenant the rule tables are deployed under in Operaton; empty when they have none.
+    tenant-id: ${INTEGRATION_OPERATON_TENANT_ID:}
   pw-drakel:
     url: ${INTEGRATION_PW_DRAKEL_URL}
     connect-timeout: 5

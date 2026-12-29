@@ -11,6 +11,7 @@ Every change to the service, newest date first. One short line per change.
 - Read, register and change Lifecare beslut through lifecare-integrator's typed family-care endpoints, which now set the test decision maker.
 - Create, read and change the Lifecare normberäkning through lifecare-integrator's typed family-care endpoints, which now place and count it.
 - Read and add jobbstimulans periods through lifecare-integrator's typed family-care endpoints, and remove the period delete and the request's role.
+- Evaluate the rule tables through Operaton's engine-rest, with typed variables and an optional tenant.
 
 ## 2026-12-28
 
