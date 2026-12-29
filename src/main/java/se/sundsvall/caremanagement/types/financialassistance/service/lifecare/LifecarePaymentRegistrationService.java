@@ -2,19 +2,22 @@ package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
 import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorErrors;
 import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentCreated;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentRequest;
+import se.sundsvall.dept44.exception.ClientProblem;
+import se.sundsvall.dept44.exception.ServerProblem;
 import se.sundsvall.dept44.problem.Problem;
 
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
+import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentMapper.toRegisterPaymentRequest;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
@@ -77,13 +80,17 @@ public class LifecarePaymentRegistrationService {
 		final CreateResponse created;
 		try {
 			created = lifecareIntegratorIntegration.registerPayment(municipalityId, errandId, serviceId, body);
-		} catch (final RuntimeException e) {
-			if (LifecareIntegratorErrors.isPassedOn(e)) {
-				throw e;
-			}
-			if (LifecareIntegratorErrors.isNothingSent(e)) {
+		} catch (final ClientProblem refusal) {
+			throw refusal;
+		} catch (final CallNotPermittedException _) {
+			throw Problem.valueOf(BAD_GATEWAY, NOTHING_SENT);
+		} catch (final ServerProblem problem) {
+			// The integrator answers 503 when it refused without trying.
+			if (problem.getStatus() == SERVICE_UNAVAILABLE) {
 				throw Problem.valueOf(BAD_GATEWAY, NOTHING_SENT);
 			}
+			throw Problem.valueOf(BAD_GATEWAY, NO_ANSWER);
+		} catch (final RuntimeException _) {
 			throw Problem.valueOf(BAD_GATEWAY, NO_ANSWER);
 		}
 		// Lifecare answered, so something may have been paid: without an id the caseworker has to look in Lifecare.

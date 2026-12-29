@@ -103,10 +103,9 @@ it cannot log is refused with 503, which careM passes on as 503, except on the F
 one of careM's Lifecare accesses, and careM does not read it, see
 [adr/0002](../adr/0002-lifecare-access-logged-by-integrator.md).
 
-- `X-Sent-By`: a parameter on each method of the client, filled in by `IntegratorSender` when
-  `LifecareIntegratorIntegration` calls it. On a request thread dept44's own Feign
-  interceptor already sends the caller's identity, so careM passes `null` and the header goes out once. Event
-  listeners and scheduled jobs have no caller, so careM passes `caremanagement; type=custom`. Without it the protected
+- `X-Sent-By`: on a request thread dept44's own Feign interceptor sends the caller's identity. Event listeners and
+  scheduled jobs have no caller, so a request interceptor in `LifecareIntegratorConfiguration` sends
+  `caremanagement; type=custom` instead. Without it the protected
   identity check of a new errand and the nightly message archive would fail.
 - `X-Reference`: the errand id, which the integrator stores on each log row so the rows can be found per errand.
   careM sends it on every call made for an errand, as a parameter on each method of the client. Calls with no

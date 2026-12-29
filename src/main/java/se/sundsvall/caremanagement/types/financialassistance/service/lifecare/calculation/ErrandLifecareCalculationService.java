@@ -12,7 +12,6 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorErrors;
 import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.CalculationDraft;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.NormPersonRow;
@@ -20,6 +19,7 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.NormberakningPreviousCalculation;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrandService;
+import se.sundsvall.dept44.exception.ClientProblem;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 
@@ -192,10 +192,9 @@ public class ErrandLifecareCalculationService {
 	private NormCalculation createInLifecare(final LifecareErrand errand, final int serviceId, final CreateNormCalculationRequest request) {
 		try {
 			return Optional.ofNullable(lifecareIntegratorIntegration.createNormCalculation(errand.municipalityId(), errand.errandId(), serviceId, request)).orElseGet(NormCalculation::new);
+		} catch (final ClientProblem refusal) {
+			throw refusal;
 		} catch (final RuntimeException e) {
-			if (LifecareIntegratorErrors.isPassedOn(e)) {
-				throw e;
-			}
 			LOG.warn("Creating the normberäkning on insats {} got no answer ({})", serviceId, e.getClass().getSimpleName());
 			throw Problem.valueOf(BAD_GATEWAY, ERROR_CREATE_UNCERTAIN);
 		}

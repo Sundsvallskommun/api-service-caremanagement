@@ -7,12 +7,12 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorErrors;
 import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionReason;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionSaveRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionType;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionView;
+import se.sundsvall.dept44.exception.ClientProblem;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 
@@ -107,7 +107,6 @@ public class LifecareDecisionService {
 	 * @return                the beslut as it stands in Lifecare after the save
 	 */
 	public LifecareDecisionView save(final String municipalityId, final String namespace, final String errandId, final LifecareDecisionSaveRequest request) {
-		errandService.caller();
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var serviceId = errand.requireServiceId();
 		requireRegistrable(municipalityId, errand.errandId(), serviceId, request.decisionCode());
@@ -159,10 +158,9 @@ public class LifecareDecisionService {
 		final CreateResponse created;
 		try {
 			created = lifecareIntegratorIntegration.registerDecision(municipalityId, errandId, serviceId, calculationId, body);
-		} catch (final RuntimeException e) {
-			if (LifecareIntegratorErrors.isPassedOn(e)) {
-				throw e;
-			}
+		} catch (final ClientProblem refusal) {
+			throw refusal;
+		} catch (final RuntimeException _) {
 			throw Problem.valueOf(BAD_GATEWAY, ERROR_CREATE_UNCERTAIN);
 		}
 		return Optional.ofNullable(created)

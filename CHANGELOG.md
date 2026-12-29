@@ -26,6 +26,7 @@ Every change to the service, newest date first. One short line per change.
 - Name a normberäkning income by its Lifecare type id when its name is not in the catalogue, and correct what the docs say about 503 and the circuit breaker.
 - Require the caseworker on a Lifecare beslut, keep the co-applicant reason on finalize, send income dates in Swedish time, and keep partyIds out of Lifecare errors.
 - Decode lifecare-integrator errors with dept44's ProblemErrorDecoder and let its circuit breaker ignore client problems, as the other integrations do.
+- Send careM as the lifecare-integrator sender from a request interceptor, and tell a refused Lifecare create apart by dept44's ClientProblem.
 
 ## 2026-12-28
 

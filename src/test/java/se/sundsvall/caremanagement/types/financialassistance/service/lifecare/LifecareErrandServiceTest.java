@@ -115,15 +115,4 @@ class LifecareErrandServiceTest {
 		verify(financialAssistanceErrandService, never()).updateData(any(), any(), any(), any());
 	}
 
-	@Test
-	void caller() {
-		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
-
-		assertThat(service.caller()).isEqualTo("joe01doe");
-	}
-
-	@Test
-	void noCaller() {
-		assertThatThrownBy(service::caller).hasMessageContaining("X-Sent-By");
-	}
 }

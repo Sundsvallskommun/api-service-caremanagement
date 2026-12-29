@@ -19,6 +19,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.transaction.PlatformTransactionManager;
 import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentCreated;
+import se.sundsvall.dept44.exception.ClientProblem;
+import se.sundsvall.dept44.exception.ServerProblem;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 
@@ -96,7 +98,7 @@ class LifecarePaymentRegistrationServiceTest {
 		400, 403, 404, 409, 422
 	})
 	void passesTheIntegratorsAnswerToTheCreateOnWithItsStatusAndDetail(final int status) {
-		final var answer = Problem.valueOf(HttpStatus.valueOf(status), "Lifecare godtog inte uppgifterna.");
+		final var answer = new ClientProblem(HttpStatus.valueOf(status), "Lifecare godtog inte uppgifterna.");
 		when(lifecareIntegratorIntegrationMock.registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenThrow(answer);
 
 		assertThatThrownBy(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())).isSameAs(answer);
@@ -139,7 +141,7 @@ class LifecarePaymentRegistrationServiceTest {
 
 	@Test
 	void saysNothingWasSentWhenTheIntegratorRefusedAtOnce() {
-		when(lifecareIntegratorIntegrationMock.registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenThrow(Problem.valueOf(SERVICE_UNAVAILABLE, "Nothing is sent"));
+		when(lifecareIntegratorIntegrationMock.registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenThrow(new ServerProblem(SERVICE_UNAVAILABLE, "Nothing is sent"));
 
 		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())), BAD_GATEWAY, "skickades inte");
 		verify(errandService, never()).linkPayment(any(), anyString());

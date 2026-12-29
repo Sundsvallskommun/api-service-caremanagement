@@ -1,6 +1,5 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
-import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import se.sundsvall.caremanagement.core.service.ErrandService;
@@ -10,9 +9,7 @@ import se.sundsvall.caremanagement.types.financialassistance.service.FinancialAs
 import se.sundsvall.caremanagement.types.financialassistance.service.HouseholdPartyService;
 import se.sundsvall.caremanagement.types.financialassistance.service.LifecareServiceIdService;
 import se.sundsvall.dept44.problem.Problem;
-import se.sundsvall.dept44.support.Identifier;
 
-import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 
 /**
@@ -122,17 +119,5 @@ public class LifecareErrandService {
 	 */
 	public void lock(final LifecareErrand errand) {
 		financialAssistanceRepository.findByErrandIdForUpdate(errand.errandId());
-	}
-
-	/**
-	 * The signed-in caseworker's account, from X-Sent-By.
-	 *
-	 * @return the account name
-	 */
-	public String caller() {
-		return Optional.ofNullable(Identifier.get())
-			.map(Identifier::getValue)
-			.filter(StringUtils::hasText)
-			.orElseThrow(() -> Problem.valueOf(BAD_REQUEST, "Missing or malformed required header '" + Identifier.HEADER_NAME + "'"));
 	}
 }

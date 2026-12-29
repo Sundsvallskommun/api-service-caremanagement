@@ -22,6 +22,7 @@ import org.springframework.http.HttpStatus;
 import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrandService;
+import se.sundsvall.dept44.exception.ClientProblem;
 import se.sundsvall.dept44.problem.Problem;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -170,7 +171,7 @@ class ErrandLifecareCalculationServiceTest {
 	})
 	void passesOnLifecareIntegratorsAnswerToACreateWithItsStatusAndDetail(final int status) {
 		errandIs(UNLINKED);
-		final var answer = Problem.valueOf(HttpStatus.valueOf(status), "No member is included");
+		final var answer = new ClientProblem(HttpStatus.valueOf(status), "No member is included");
 		when(lifecareIntegratorIntegrationMock.createNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenThrow(answer);
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false)).isSameAs(answer);
