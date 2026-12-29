@@ -187,4 +187,18 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 			.withExpectedResponse(RESPONSE_FILE)
 			.sendRequestAndVerifyResponse();
 	}
+
+	@Test
+	void test11_aReminderIsCreatedThroughTheIntegrator() {
+		setupCall()
+			.withServicePath(PATH + "/" + ERRAND_ID + "/lifecare/reminders")
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY, CASEWORKER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(CREATED)
+			.sendRequest();
+
+		wiremock.verify(1, postRequestedFor(urlPathEqualTo("/api-lifecare-integrator/2281/family-care/services/7700/reminders")));
+		verifyStubs();
+	}
 }

@@ -11,7 +11,9 @@ import generated.se.sundsvall.lifecarefamilycare.PersonBasedPersonDTO;
 import generated.se.sundsvall.lifecarefamilycare.PostCalculationBodyRequest;
 import generated.se.sundsvall.lifecareintegrator.AddJobStimulusPeriodRequest;
 import generated.se.sundsvall.lifecareintegrator.Calculation;
+import generated.se.sundsvall.lifecareintegrator.ChangeReminderRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateNormCalculationRequest;
+import generated.se.sundsvall.lifecareintegrator.CreateReminderRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionReason;
 import generated.se.sundsvall.lifecareintegrator.DecisionReasonsResponse;
@@ -28,6 +30,9 @@ import generated.se.sundsvall.lifecareintegrator.Person;
 import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPaymentsResponse;
+import generated.se.sundsvall.lifecareintegrator.Reminder;
+import generated.se.sundsvall.lifecareintegrator.ReminderOptions;
+import generated.se.sundsvall.lifecareintegrator.RemindersResponse;
 import generated.se.sundsvall.lifecareintegrator.SavedDecision;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -194,32 +199,6 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 	// A problem from the integrator passes on unchanged, so a caseworker sees Lifecare's reason; any other failure is a
 	// 502. The ProfessionalWeb route names Sundsvall's Lifecare, the only one, so its municipality is fixed.
 
-	public JsonNode listReminders(final String errandId, final int serviceId) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.listReminders(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId)));
-	}
-
-	public JsonNode readReminderProposal(final String errandId, final int serviceId) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.readReminderProposal(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId)));
-	}
-
-	public JsonNode readReminder(final String errandId, final int reminderId) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.readReminder(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), reminderId)));
-	}
-
-	/** Creates a bevakning. Not idempotent. */
-	public JsonNode createReminder(final String errandId, final JsonNode body) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.createReminder(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), body)));
-	}
-
-	/** Saves a changed bevakning; the body's reminderId is the one given. */
-	public void updateReminder(final String errandId, final int reminderId, final JsonNode body) {
-		runPassingOn(() -> lifecareIntegratorClient.updateReminder(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), reminderId, body));
-	}
-
-	public void removeReminder(final String errandId, final int reminderId) {
-		runPassingOn(() -> lifecareIntegratorClient.removeReminder(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), reminderId));
-	}
-
 	/** The beslutstyper active on the insats, in Lifecare's order. */
 	public List<DecisionType> readDecisionTypes(final String municipalityId, final String errandId, final int serviceId) {
 		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.getDecisionTypes(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId)))
@@ -267,6 +246,31 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 	 */
 	public CreateResponse registerPayment(final String municipalityId, final String errandId, final int serviceId, final RegisterPaymentRequest body) {
 		return lifecareIntegratorClient.registerPayment(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId, body);
+	}
+
+	/** The bevakningar on the insats and on what is under it, soonest first. */
+	public List<Reminder> readReminders(final String municipalityId, final String errandId, final int serviceId) {
+		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.getReminders(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId)))
+			.map(RemindersResponse::getReminders)
+			.orElse(List.of());
+	}
+
+	public ReminderOptions readReminderOptions(final String municipalityId, final String errandId, final int serviceId) {
+		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.getReminderOptions(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId)))
+			.orElseGet(ReminderOptions::new);
+	}
+
+	/** Creates a bevakning. Not idempotent. */
+	public void createReminder(final String municipalityId, final String errandId, final int serviceId, final CreateReminderRequest body) {
+		runPassingOn(() -> lifecareIntegratorClient.createReminder(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId, body));
+	}
+
+	public void changeReminder(final String municipalityId, final String errandId, final int serviceId, final int reminderId, final ChangeReminderRequest body) {
+		runPassingOn(() -> lifecareIntegratorClient.changeReminder(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId, reminderId, body));
+	}
+
+	public void removeReminder(final String municipalityId, final String errandId, final int serviceId, final int reminderId) {
+		runPassingOn(() -> lifecareIntegratorClient.removeReminder(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId, reminderId));
 	}
 
 	/** The sökandes and then the medsökandes jobbstimulans periods on the insats. */

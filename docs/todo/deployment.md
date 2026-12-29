@@ -89,6 +89,16 @@ a medsökande are out of date.
 Done when every environment runs an integrator with the family-care jobbstimulans before this version is deployed
 there, and drakel's contract no longer names `role`.
 
+## lifecare-integrator's family-care bevakningar
+
+careM reads, creates, changes and removes bevakningar through the integrator's
+`/{municipalityId}/family-care/services/{serviceId}/reminders`, and an integrator without it answers 404. A date in
+the past and an unknown priority or status now answer 422 in the integrator's English words, where careM answered 400
+in Swedish.
+
+Done when every environment runs an integrator with the family-care bevakningar before this version is deployed
+there.
+
 ## careM calls Operaton's engine-rest before api-operaton drops its facade
 
 careM evaluates the rule tables through `/engine-rest/decision-definition/key/{key}/evaluate` on

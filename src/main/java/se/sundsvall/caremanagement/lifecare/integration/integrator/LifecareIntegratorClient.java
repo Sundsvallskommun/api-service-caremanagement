@@ -4,8 +4,10 @@ import generated.se.sundsvall.lifecareintegrator.ActualisationProposal;
 import generated.se.sundsvall.lifecareintegrator.AddJobStimulusPeriodRequest;
 import generated.se.sundsvall.lifecareintegrator.Calculation;
 import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
+import generated.se.sundsvall.lifecareintegrator.ChangeReminderRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateCalculationRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateNormCalculationRequest;
+import generated.se.sundsvall.lifecareintegrator.CreateReminderRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionReasonsResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionRequest;
@@ -23,6 +25,8 @@ import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
 import generated.se.sundsvall.lifecareintegrator.Person;
 import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPaymentsResponse;
+import generated.se.sundsvall.lifecareintegrator.ReminderOptions;
+import generated.se.sundsvall.lifecareintegrator.RemindersResponse;
 import generated.se.sundsvall.lifecareintegrator.SavedDecision;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import java.time.LocalDate;
@@ -166,6 +170,26 @@ public interface LifecareIntegratorClient {
 	void changeDecision(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
 		@PathVariable final int decisionId, @RequestBody final DecisionRequest body);
 
+	@GetMapping(path = "/{municipalityId}/family-care/services/{serviceId}/reminders", produces = APPLICATION_JSON_VALUE)
+	RemindersResponse getReminders(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final int serviceId);
+
+	@GetMapping(path = "/{municipalityId}/family-care/services/{serviceId}/reminders/options", produces = APPLICATION_JSON_VALUE)
+	ReminderOptions getReminderOptions(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final int serviceId);
+
+	@PostMapping(path = "/{municipalityId}/family-care/services/{serviceId}/reminders", consumes = APPLICATION_JSON_VALUE)
+	void createReminder(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final int serviceId, @RequestBody final CreateReminderRequest body);
+
+	@PutMapping(path = "/{municipalityId}/family-care/services/{serviceId}/reminders/{reminderId}", consumes = APPLICATION_JSON_VALUE)
+	void changeReminder(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final int serviceId, @PathVariable final int reminderId, @RequestBody final ChangeReminderRequest body);
+
+	@DeleteMapping(path = "/{municipalityId}/family-care/services/{serviceId}/reminders/{reminderId}")
+	void removeReminder(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final int serviceId, @PathVariable final int reminderId);
+
 	@GetMapping(path = "/{municipalityId}/family-care/services/{serviceId}/job-stimulus-periods", produces = APPLICATION_JSON_VALUE)
 	JobStimulusPeriodsResponse getJobStimulusPeriods(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME,
 		required = false) final String sentBy,
@@ -201,30 +225,6 @@ public interface LifecareIntegratorClient {
 	//
 	// Lifecare's internal api2 surface, which the integrator passes through under /professional-web/. Bodies are
 	// Lifecare's own JSON objects.
-
-	@GetMapping(path = "/{municipalityId}/professional-web/services/{serviceId}/reminders", produces = APPLICATION_JSON_VALUE)
-	JsonNode listReminders(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int serviceId);
-
-	@GetMapping(path = "/{municipalityId}/professional-web/services/{serviceId}/reminders/proposal", produces = APPLICATION_JSON_VALUE)
-	JsonNode readReminderProposal(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int serviceId);
-
-	@GetMapping(path = "/{municipalityId}/professional-web/reminders/{reminderId}", produces = APPLICATION_JSON_VALUE)
-	JsonNode readReminder(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int reminderId);
-
-	@PostMapping(path = "/{municipalityId}/professional-web/reminders", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	JsonNode createReminder(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@RequestBody final JsonNode body);
-
-	@PutMapping(path = "/{municipalityId}/professional-web/reminders/{reminderId}", consumes = APPLICATION_JSON_VALUE)
-	void updateReminder(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int reminderId, @RequestBody final JsonNode body);
-
-	@DeleteMapping(path = "/{municipalityId}/professional-web/reminders/{reminderId}")
-	void removeReminder(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int reminderId);
 
 	@GetMapping(path = "/{municipalityId}/professional-web/services/{serviceId}/calculations/latest", produces = APPLICATION_JSON_VALUE)
 	JsonNode listLatestCalculations(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,

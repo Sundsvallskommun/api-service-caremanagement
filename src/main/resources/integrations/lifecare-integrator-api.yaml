@@ -26,11 +26,11 @@ tags:
 - name: ProfessionalWeb reminders
   description: "Lifecare ProfessionalWeb reminders, with Lifecare's JSON passed through\
     \ untouched"
-- name: Person
-  description: Person master data and contacts from Lifecare family care
 - name: Family care
   description: "Lifecare family care operations: the service makes the Lifecare calls\
     \ an operation takes and answers in its own models"
+- name: Person
+  description: Person master data and contacts from Lifecare family care
 - name: Payments
   description: Payment reads from the Lifecare family care system
 - name: Documents
@@ -66,7 +66,8 @@ paths:
       tags:
       - ProfessionalWeb reminders
       summary: Get a reminder
-      description: Lifecare's api2/Reminders/GetReminderEditComposite
+      description: "Deprecated: use PUT /{municipalityId}/family-care/services/{serviceId}/reminders/{reminderId},\
+        \ which reads the reminder, instead. Lifecare's api2/Reminders/GetReminderEditComposite"
       operationId: getReminder
       parameters:
       - name: municipalityId
@@ -156,12 +157,14 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
     put:
       tags:
       - ProfessionalWeb reminders
       summary: Update a reminder
-      description: "Lifecare's api2/Reminders/UpdateReminder. The body is sent to\
-        \ Lifecare as it is, and its reminderId must be the one in the path"
+      description: "Deprecated: use PUT /{municipalityId}/family-care/services/{serviceId}/reminders/{reminderId}\
+        \ instead. Lifecare's api2/Reminders/UpdateReminder. The body is sent to Lifecare\
+        \ as it is, and its reminderId must be the one in the path"
       operationId: updateReminder
       parameters:
       - name: municipalityId
@@ -253,11 +256,13 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
     delete:
       tags:
       - ProfessionalWeb reminders
       summary: Remove a reminder
-      description: Lifecare's api2/Reminders/RemoveReminder
+      description: "Deprecated: use DELETE /{municipalityId}/family-care/services/{serviceId}/reminders/{reminderId}\
+        \ instead. Lifecare's api2/Reminders/RemoveReminder"
       operationId: removeReminder
       parameters:
       - name: municipalityId
@@ -343,6 +348,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/journal-notes/{id}:
     get:
       tags:
@@ -1258,6 +1264,211 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /{municipalityId}/family-care/services/{serviceId}/reminders/{reminderId}:
+    put:
+      tags:
+      - Family care
+      summary: Change a reminder on a service
+      description: "Changes a reminder's (bevakning's) date, text, priority or status,\
+        \ which is also how one is marked done. A changed date must be today or later;\
+        \ an unchanged one may be in the past"
+      operationId: changeReminder
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: serviceId
+        in: path
+        description: The Lifecare service (insats) id
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 24
+      - name: reminderId
+        in: path
+        description: The Lifecare reminder id
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 40
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeReminderRequest"
+        required: true
+      responses:
+        "204":
+          description: Changed
+        "404":
+          description: "Lifecare has no such service, or the reminder is not on it"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "Lifecare refused the change, or the date was moved into the\
+            \ past, or the priority or status is not an active one. Nothing is changed"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session, answered\
+            \ with an error, or answered without the reminder or the proposal"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Lifecare is refused at once while its circuit breaker is open
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      tags:
+      - Family care
+      summary: Remove a reminder from a service
+      operationId: removeReminder_1
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: serviceId
+        in: path
+        description: The Lifecare service (insats) id
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 24
+      - name: reminderId
+        in: path
+        description: The Lifecare reminder id
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 40
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      responses:
+        "204":
+          description: Removed
+        "404":
+          description: "Lifecare has no such service, or the reminder is not on it"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Lifecare refused the removal
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session or\
+            \ answered with an error"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Lifecare is refused at once while its circuit breaker is open
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /{municipalityId}/family-care/decisions/{decisionId}:
     get:
       tags:
@@ -1788,8 +1999,9 @@ paths:
       tags:
       - ProfessionalWeb reminders
       summary: Create a reminder
-      description: Lifecare's api2/Reminders/CreateReminder. The body is sent to Lifecare
-        as it is
+      description: "Deprecated: use POST /{municipalityId}/family-care/services/{serviceId}/reminders\
+        \ instead. Lifecare's api2/Reminders/CreateReminder. The body is sent to Lifecare\
+        \ as it is"
       operationId: createReminder
       parameters:
       - name: municipalityId
@@ -1883,6 +2095,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/payees:
     post:
       tags:
@@ -2672,6 +2885,206 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
       deprecated: true
+  /{municipalityId}/family-care/services/{serviceId}/reminders:
+    get:
+      tags:
+      - Family care
+      summary: Get the reminders on a service
+      description: "The reminders (bevakningar) on the service and on what is under\
+        \ it, such as its decisions, soonest first"
+      operationId: getReminders
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: serviceId
+        in: path
+        description: The Lifecare service (insats) id
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 24
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      responses:
+        "200":
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemindersResponse"
+        "404":
+          description: Lifecare has no such service
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Lifecare refused the request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session or\
+            \ answered with an error"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "Lifecare is refused at once while its circuit breaker is open,\
+            \ or the access could not be logged"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    post:
+      tags:
+      - Family care
+      summary: Create a reminder on a service
+      description: "Creates a manual reminder (bevakning) on the service for the person,\
+        \ for the service's own caseworker. A second call creates a second reminder"
+      operationId: createReminder_1
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: serviceId
+        in: path
+        description: The Lifecare service (insats) id
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 24
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReminderRequest"
+        required: true
+      responses:
+        "201":
+          description: "Created, with the reminder's id when Lifecare answers it"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateResponse"
+        "404":
+          description: "Lifecare has no such service, or Party has no person with\
+            \ the partyId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "Lifecare refused the reminder, or it cannot be created with\
+            \ what Lifecare offers on the service: a date in the past, no manual reminder\
+            \ on the service, no caseworker, or a priority or status that is not an\
+            \ active one. Nothing is created"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session, answered\
+            \ with an error or answered no proposal"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Lifecare is refused at once while its circuit breaker is open
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /{municipalityId}/family-care/services/{serviceId}/payments:
     get:
       tags:
@@ -4123,7 +4536,8 @@ paths:
     get:
       tags:
       - Users
-      description: Get the family care caseworkers (users)
+      description: "Deprecated: no client uses it, and it goes in a coming release.\
+        \ Get the family care caseworkers (users)"
       operationId: getUsers
       parameters:
       - name: municipalityId
@@ -4211,6 +4625,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/services:
     get:
       tags:
@@ -4486,7 +4901,8 @@ paths:
       tags:
       - ProfessionalWeb reminders
       summary: List the reminders of a service
-      description: Lifecare's api2/Reminders/ListRemindersByServiceId
+      description: "Deprecated: use GET /{municipalityId}/family-care/services/{serviceId}/reminders\
+        \ instead. Lifecare's api2/Reminders/ListRemindersByServiceId"
       operationId: listReminders
       parameters:
       - name: municipalityId
@@ -4576,12 +4992,14 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/services/{serviceId}/reminders/proposal:
     get:
       tags:
       - ProfessionalWeb reminders
       summary: Get Lifecare's proposal for a new reminder on a service
-      description: Lifecare's api2/Reminders/GetProposalForService
+      description: "Deprecated: use GET /{municipalityId}/family-care/services/{serviceId}/reminders/options\
+        \ instead. Lifecare's api2/Reminders/GetProposalForService"
       operationId: getReminderProposal
       parameters:
       - name: municipalityId
@@ -4671,6 +5089,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/services/{serviceId}/payments/proposal:
     get:
       tags:
@@ -6799,6 +7218,102 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
       deprecated: true
+  /{municipalityId}/family-care/services/{serviceId}/reminders/options:
+    get:
+      tags:
+      - Family care
+      summary: Get what a reminder on a service can have
+      description: "The active priorities and statuses a reminder (bevakning) can\
+        \ have, and the ones Lifecare proposes for a new one"
+      operationId: getReminderOptions
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: serviceId
+        in: path
+        description: The Lifecare service (insats) id
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 24
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      responses:
+        "200":
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReminderOptions"
+        "404":
+          description: Lifecare has no such service
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Lifecare refused the request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session, answered\
+            \ with an error or answered no proposal"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "Lifecare is refused at once while its circuit breaker is open,\
+            \ or the access could not be logged"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /{municipalityId}/family-care/services/{serviceId}/payments/options:
     get:
       tags:
@@ -8440,9 +8955,9 @@ components:
         type:
           type: string
           format: uri
-        title:
-          type: string
         detail:
+          type: string
+        title:
           type: string
         status:
           type: integer
@@ -8474,6 +8989,42 @@ components:
           type: string
         message:
           type: string
+    ChangeReminderRequest:
+      type: object
+      description: A change to a reminder (bevakning) on a service in Lifecare. Its
+        status is also how it is marked done
+      properties:
+        reminderDate:
+          type: string
+          format: date
+          description: The reminder date. A changed date must be today or later; an
+            unchanged one may be in the past
+          examples:
+          - 2026-09-30
+        text:
+          type: string
+          description: The reminder's text
+          examples:
+          - Kontrollera hyran
+          maxLength: 4000
+          minLength: 0
+        priority:
+          type: integer
+          format: int32
+          description: "The code of an active priority, from the reminder options"
+          examples:
+          - 2
+        status:
+          type: integer
+          format: int32
+          description: "The code of an active status, from the reminder options"
+          examples:
+          - 2
+      required:
+      - priority
+      - reminderDate
+      - status
+      - text
     DecisionRequest:
       type: object
       description: A decision to save in Lifecare
@@ -8538,6 +9089,57 @@ components:
           - false
       required:
       - decisionTypeCode
+    CreateReminderRequest:
+      type: object
+      description: "A reminder (bevakning) to create on a service in Lifecare, for\
+        \ the service's own caseworker"
+      properties:
+        partyId:
+          type: string
+          description: The party id of the person the reminder is for
+          examples:
+          - 81471222-5798-11e9-ae24-57fa13b361e1
+        reminderDate:
+          type: string
+          format: date
+          description: "The reminder date, today or later"
+          examples:
+          - 2026-09-30
+        text:
+          type: string
+          description: The reminder's text
+          examples:
+          - Kontrollera hyran
+          maxLength: 4000
+          minLength: 0
+        priority:
+          type: integer
+          format: int32
+          description: "The code of an active priority, from the reminder options"
+          examples:
+          - 2
+        status:
+          type: integer
+          format: int32
+          description: "The code of an active status, from the reminder options"
+          examples:
+          - 3
+      required:
+      - partyId
+      - priority
+      - reminderDate
+      - status
+      - text
+    CreateResponse:
+      type: object
+      description: The id of the created resource in Lifecare FC
+      properties:
+        id:
+          type: integer
+          format: int32
+          description: The id of the created resource in Lifecare FC
+          examples:
+          - 12345
     PaymentRecipient:
       type: object
       description: "Who the payment is paid to, in place of the payee's own details"
@@ -8638,16 +9240,6 @@ components:
       - applicationMonth
       - payeeId
       - paymentMethodCode
-    CreateResponse:
-      type: object
-      description: The id of the created resource in Lifecare FC
-      properties:
-        id:
-          type: integer
-          format: int32
-          description: The id of the created resource in Lifecare FC
-          examples:
-          - 12345
     CreateNormCalculationRequest:
       type: object
       description: A normberäkning to create in Lifecare from business values and
@@ -10338,6 +10930,123 @@ components:
         _meta:
           $ref: "#/components/schemas/PagingMetaData"
           readOnly: true
+    Reminder:
+      type: object
+      description: A reminder (bevakning) on a service in Lifecare
+      properties:
+        id:
+          type: integer
+          format: int32
+          description: The reminder's id in Lifecare
+          examples:
+          - 40
+        date:
+          type: string
+          format: date
+          description: The reminder date. Left out when Lifecare gives none
+          examples:
+          - 2026-09-23
+        status:
+          type: string
+          description: "The status's text, empty when Lifecare gives none"
+          examples:
+          - Ej påbörjad
+        statusCode:
+          type: integer
+          format: int32
+          description: The status's code
+          examples:
+          - 3
+        priority:
+          type: string
+          description: "The priority's text, empty when Lifecare gives none"
+          examples:
+          - Normal
+        priorityCode:
+          type: integer
+          format: int32
+          description: The priority's code
+          examples:
+          - 2
+        type:
+          type: string
+          description: "The reminder type's text, empty when Lifecare gives none"
+          examples:
+          - Manuell bevakning insats
+        objectType:
+          type: string
+          description: "What the reminder is on, empty when Lifecare gives none"
+          examples:
+          - IFO.Insats
+        text:
+          type: string
+          description: "The reminder's text, empty when Lifecare gives none"
+          examples:
+          - Kontrollera hyran
+        caseworker:
+          type: string
+          description: "The name of the caseworker the reminder is for, their id when\
+            \ Lifecare gives no name"
+          examples:
+          - Test Handläggare
+        caseworkerId:
+          type: string
+          description: "The id of the caseworker the reminder is for, empty when Lifecare\
+            \ gives none"
+          examples:
+          - TEST
+    RemindersResponse:
+      type: object
+      description: The reminders (bevakningar) on a service in Lifecare
+      properties:
+        reminders:
+          type: array
+          items:
+            $ref: "#/components/schemas/Reminder"
+            description: "The reminders on the service and on what is under it, soonest\
+              \ first, those without a date last"
+    ReminderChoice:
+      type: object
+      description: A priority or status a reminder can have in Lifecare
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: "The code, given as priority or status"
+          examples:
+          - 2
+        text:
+          type: string
+          description: The text
+          examples:
+          - Normal
+    ReminderOptions:
+      type: object
+      description: "The priorities and statuses a reminder on a service can have in\
+        \ Lifecare, and the ones Lifecare proposes for a new one"
+      properties:
+        priorities:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReminderChoice"
+            description: The active priorities
+        statuses:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReminderChoice"
+            description: The active statuses
+        defaultPriority:
+          type: integer
+          format: int32
+          description: The priority Lifecare proposes for a new reminder
+          examples:
+          - 2
+        defaultStatus:
+          type: integer
+          format: int32
+          description: The status Lifecare proposes for a new reminder
+          examples:
+          - 3
     RegisteredPayment:
       type: object
       description: A payment registered on a service in Lifecare

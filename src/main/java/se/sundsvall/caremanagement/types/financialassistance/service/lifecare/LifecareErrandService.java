@@ -3,7 +3,6 @@ package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-import se.sundsvall.caremanagement.citizen.service.CitizenService;
 import se.sundsvall.caremanagement.core.service.ErrandService;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
@@ -32,17 +31,15 @@ public class LifecareErrandService {
 	private final FinancialAssistanceErrandService financialAssistanceErrandService;
 	private final LifecareServiceIdService lifecareServiceIdService;
 	private final HouseholdPartyService householdPartyService;
-	private final CitizenService citizenService;
 
 	LifecareErrandService(final ErrandService errandService, final FinancialAssistanceRepository financialAssistanceRepository,
 		final FinancialAssistanceErrandService financialAssistanceErrandService, final LifecareServiceIdService lifecareServiceIdService,
-		final HouseholdPartyService householdPartyService, final CitizenService citizenService) {
+		final HouseholdPartyService householdPartyService) {
 		this.errandService = errandService;
 		this.financialAssistanceRepository = financialAssistanceRepository;
 		this.financialAssistanceErrandService = financialAssistanceErrandService;
 		this.lifecareServiceIdService = lifecareServiceIdService;
 		this.householdPartyService = householdPartyService;
-		this.citizenService = citizenService;
 	}
 
 	/**
@@ -65,19 +62,6 @@ public class LifecareErrandService {
 			entity.map(FinancialAssistanceEntity::getLifecarePaymentIds).orElse(null),
 			entity.map(FinancialAssistanceEntity::getPeriodYear).orElse(null),
 			entity.map(FinancialAssistanceEntity::getPeriodMonth).orElse(null));
-	}
-
-	/**
-	 * The applicant's personnummer, which the body of a new bevakning carries because Lifecare reads it from there.
-	 *
-	 * @param  errand the errand
-	 * @return        the personnummer, 12 digits
-	 */
-	public String applicantPersonalNumber(final LifecareErrand errand) {
-		return householdPartyService.household(errand.municipalityId(), errand.namespace(), errand.errandId()).applicantPartyId()
-			.flatMap(partyId -> citizenService.getPersonalNumber(errand.municipalityId(), partyId))
-			.filter(StringUtils::hasText)
-			.orElseThrow(() -> Problem.valueOf(CONFLICT, "The applicant's personnummer could not be resolved"));
 	}
 
 	/**

@@ -126,13 +126,12 @@ class LifecareRecordServiceTest {
 	}
 
 	@Test
-	void listReadsTheRecordByPartyIdWithoutLookingUpThePersonnummer() {
+	void listReadsTheRecordByPartyId() {
 		givenClientList();
 
 		service.list(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
 		verify(lifecareIntegratorIntegrationMock).listDocuments(ERRAND_ID, PARTY_ID);
-		verify(errandService, never()).applicantPersonalNumber(any());
 	}
 
 	@Test

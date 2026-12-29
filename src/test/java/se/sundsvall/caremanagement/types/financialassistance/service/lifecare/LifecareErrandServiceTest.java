@@ -8,7 +8,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import se.sundsvall.caremanagement.citizen.service.CitizenService;
 import se.sundsvall.caremanagement.core.service.ErrandService;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
@@ -42,8 +41,6 @@ class LifecareErrandServiceTest {
 	private LifecareServiceIdService lifecareServiceIdService;
 	@Mock
 	private HouseholdPartyService householdPartyService;
-	@Mock
-	private CitizenService citizenService;
 
 	@InjectMocks
 	private LifecareErrandService service;
@@ -74,23 +71,6 @@ class LifecareErrandServiceTest {
 
 		assertThat(service.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.isEqualTo(new LifecareErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, null, null, null, List.of(), null, null));
-	}
-
-	@Test
-	void applicantPersonalNumber() {
-		when(householdPartyService.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.thenReturn(new HouseholdPartyService.Household(Optional.of("party"), false, Optional.empty(), Optional.empty()));
-		when(citizenService.getPersonalNumber(MUNICIPALITY_ID, "party")).thenReturn(Optional.of("199001012385"));
-
-		assertThat(service.applicantPersonalNumber(ERRAND)).isEqualTo("199001012385");
-	}
-
-	@Test
-	void applicantPersonalNumberUnresolved() {
-		when(householdPartyService.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.thenReturn(new HouseholdPartyService.Household(Optional.empty(), false, Optional.empty(), Optional.empty()));
-
-		assertThatThrownBy(() -> service.applicantPersonalNumber(ERRAND)).hasMessageContaining("could not be resolved");
 	}
 
 	@Test

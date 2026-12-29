@@ -321,8 +321,8 @@ paths:
       summary: Change a bevakning on the errand's insats
       description: "Changes the date, text, priority or status of a bevakning (also\
         \ how it is marked done). A changed date may not be in the past; an unchanged\
-        \ one may. 404 when Lifecare does not list the bevakning on this errand's\
-        \ insats."
+        \ one may (422 otherwise, as for an unknown priority or status). 404 when\
+        \ the bevakning is not on this errand's insats."
       operationId: updateReminder
       parameters:
       - name: municipalityId
@@ -378,6 +378,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "500":
           description: Internal server error
           content:
@@ -394,8 +400,8 @@ paths:
       tags:
       - Financial Assistance · Lifecare
       summary: Remove a bevakning from the errand's insats
-      description: Removes a bevakning in Lifecare. 404 when Lifecare does not list
-        the bevakning on this errand's insats.
+      description: Removes a bevakning in Lifecare. 404 when the bevakning is not
+        on this errand's insats.
       operationId: removeReminder
       parameters:
       - name: municipalityId
@@ -441,6 +447,12 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "409":
           description: Conflict - the errand has no Lifecare insats yet
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Unprocessable Content
           content:
             application/problem+json:
               schema:
@@ -3035,6 +3047,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "500":
           description: Internal server error
           content:
@@ -3051,11 +3069,11 @@ paths:
       tags:
       - Financial Assistance · Lifecare
       summary: Add a bevakning on the errand's insats
-      description: "Creates a manual bevakning on the errand's Lifecare insats, for\
-        \ the applicant, bevakad av the insats's caseworker. The date may not be in\
-        \ the past (Swedish time). Not idempotent. 400 when Lifecare offers no manual\
-        \ insats bevakning, the insats has no caseworker, or the priority or status\
-        \ is not one of Lifecare's."
+      description: "Creates a manual bevakning on the errand's Lifecare insats through\
+        \ lifecare-integrator, for the applicant, bevakad av the insats's caseworker.\
+        \ Not idempotent. 422, in the integrator's words, when the date is in the\
+        \ past, Lifecare offers no manual insats bevakning, the insats has no caseworker,\
+        \ or the priority or status is not one of Lifecare's."
       operationId: createReminder
       parameters:
       - name: municipalityId
@@ -3099,6 +3117,12 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "409":
           description: Conflict - the errand has no Lifecare insats yet
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Unprocessable Content
           content:
             application/problem+json:
               schema:
@@ -7853,6 +7877,12 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "409":
           description: Conflict - the errand has no Lifecare insats yet
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Unprocessable Content
           content:
             application/problem+json:
               schema:

@@ -15,8 +15,10 @@ import generated.se.sundsvall.lifecareintegrator.CalculationExpense;
 import generated.se.sundsvall.lifecareintegrator.CalculationIncome;
 import generated.se.sundsvall.lifecareintegrator.CalculationPerson;
 import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
+import generated.se.sundsvall.lifecareintegrator.ChangeReminderRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateCalculationRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateNormCalculationRequest;
+import generated.se.sundsvall.lifecareintegrator.CreateReminderRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
 import generated.se.sundsvall.lifecareintegrator.Decision;
 import generated.se.sundsvall.lifecareintegrator.DecisionReason;
@@ -44,6 +46,9 @@ import generated.se.sundsvall.lifecareintegrator.Person;
 import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPaymentsResponse;
+import generated.se.sundsvall.lifecareintegrator.Reminder;
+import generated.se.sundsvall.lifecareintegrator.ReminderOptions;
+import generated.se.sundsvall.lifecareintegrator.RemindersResponse;
 import generated.se.sundsvall.lifecareintegrator.SavedDecision;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
@@ -514,52 +519,58 @@ class LifecareIntegratorIntegrationTest {
 	// Reminders
 
 	@Test
-	void listRemindersReadsTheInsatsReminders() {
-		final var answer = json("{\"reminders\":[{\"reminderId\":40}]}");
-		when(lifecareIntegratorClientMock.listReminders(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenReturn(answer);
+	void readRemindersReadsTheInsatsReminders() {
+		final var reminders = List.of(new Reminder().id(40));
+		when(lifecareIntegratorClientMock.getReminders(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenReturn(new RemindersResponse().reminders(reminders));
 
-		assertThat(lifecareIntegratorIntegration.listReminders(ERRAND_ID, 53)).isEqualTo(answer);
+		assertThat(lifecareIntegratorIntegration.readReminders(OTHER_MUNICIPALITY_ID, ERRAND_ID, 53)).isEqualTo(reminders);
 	}
 
 	@Test
-	void readReminderProposalReadsTheInsatsProposal() {
-		final var answer = json("{\"reminderForAdd\":{}}");
-		when(lifecareIntegratorClientMock.readReminderProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenReturn(answer);
+	void readRemindersIsEmptyWithoutAnAnswer() {
+		when(lifecareIntegratorClientMock.getReminders(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenReturn(null);
 
-		assertThat(lifecareIntegratorIntegration.readReminderProposal(ERRAND_ID, 53)).isEqualTo(answer);
+		assertThat(lifecareIntegratorIntegration.readReminders(OTHER_MUNICIPALITY_ID, ERRAND_ID, 53)).isEmpty();
 	}
 
 	@Test
-	void readReminderReadsTheReminder() {
-		final var answer = json("{\"reminder\":{\"reminderId\":40}}");
-		when(lifecareIntegratorClientMock.readReminder(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 40)).thenReturn(answer);
+	void readReminderOptionsReadsTheInsatsOptions() {
+		final var options = new ReminderOptions().defaultPriority(2);
+		when(lifecareIntegratorClientMock.getReminderOptions(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenReturn(options);
 
-		assertThat(lifecareIntegratorIntegration.readReminder(ERRAND_ID, 40)).isEqualTo(answer);
+		assertThat(lifecareIntegratorIntegration.readReminderOptions(OTHER_MUNICIPALITY_ID, ERRAND_ID, 53)).isEqualTo(options);
 	}
 
 	@Test
-	void createReminderPostsTheBodyAsItIs() {
-		final var body = json("{\"text\":\"Hej\"}");
-		final var answer = json("{\"reminderId\":41}");
-		when(lifecareIntegratorClientMock.createReminder(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(answer);
+	void readReminderOptionsIsEmptyWithoutAnAnswer() {
+		when(lifecareIntegratorClientMock.getReminderOptions(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenReturn(null);
 
-		assertThat(lifecareIntegratorIntegration.createReminder(ERRAND_ID, body)).isEqualTo(answer);
+		assertThat(lifecareIntegratorIntegration.readReminderOptions(OTHER_MUNICIPALITY_ID, ERRAND_ID, 53)).isEqualTo(new ReminderOptions());
 	}
 
 	@Test
-	void updateReminderPutsTheBodyOnTheReminder() {
-		final var body = json("{\"reminderId\":40}");
+	void createReminderPostsTheRequestOnTheInsats() {
+		final var body = new CreateReminderRequest().text("Kontrollera hyran");
 
-		lifecareIntegratorIntegration.updateReminder(ERRAND_ID, 40, body);
+		lifecareIntegratorIntegration.createReminder(OTHER_MUNICIPALITY_ID, ERRAND_ID, 53, body);
 
-		verify(lifecareIntegratorClientMock).updateReminder(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 40, body);
+		verify(lifecareIntegratorClientMock).createReminder(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53, body);
+	}
+
+	@Test
+	void changeReminderPutsTheRequestOnTheReminder() {
+		final var body = new ChangeReminderRequest().text("Klar");
+
+		lifecareIntegratorIntegration.changeReminder(OTHER_MUNICIPALITY_ID, ERRAND_ID, 53, 40, body);
+
+		verify(lifecareIntegratorClientMock).changeReminder(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53, 40, body);
 	}
 
 	@Test
 	void removeReminderRemovesTheReminder() {
-		lifecareIntegratorIntegration.removeReminder(ERRAND_ID, 40);
+		lifecareIntegratorIntegration.removeReminder(OTHER_MUNICIPALITY_ID, ERRAND_ID, 53, 40);
 
-		verify(lifecareIntegratorClientMock).removeReminder(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 40);
+		verify(lifecareIntegratorClientMock).removeReminder(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53, 40);
 	}
 
 	// Job stimulus
@@ -906,24 +917,25 @@ class LifecareIntegratorIntegrationTest {
 	@Test
 	void aRefusalFromTheIntegratorPassesUnchanged() {
 		final var refusal = Problem.valueOf(UNPROCESSABLE_CONTENT, "Datum i framtiden");
-		when(lifecareIntegratorClientMock.createReminder(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, json("{}"))).thenThrow(refusal);
+		final var body = new CreateReminderRequest();
+		doThrow(refusal).when(lifecareIntegratorClientMock).createReminder(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53, body);
 
-		assertThatThrownBy(() -> lifecareIntegratorIntegration.createReminder(ERRAND_ID, json("{}"))).isSameAs(refusal);
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.createReminder(OTHER_MUNICIPALITY_ID, ERRAND_ID, 53, body)).isSameAs(refusal);
 	}
 
 	@Test
 	void aNotFoundFromTheIntegratorPassesUnchanged() {
 		final var notFound = Problem.valueOf(NOT_FOUND, "Bevakningen finns inte");
-		doThrow(notFound).when(lifecareIntegratorClientMock).removeReminder(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 40);
+		doThrow(notFound).when(lifecareIntegratorClientMock).removeReminder(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53, 40);
 
-		assertThatThrownBy(() -> lifecareIntegratorIntegration.removeReminder(ERRAND_ID, 40)).isSameAs(notFound);
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.removeReminder(OTHER_MUNICIPALITY_ID, ERRAND_ID, 53, 40)).isSameAs(notFound);
 	}
 
 	@Test
 	void anIntegratorThatCannotBeReachedIsABadGateway() {
-		when(lifecareIntegratorClientMock.listReminders(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenThrow(new IllegalStateException("connection reset"));
+		when(lifecareIntegratorClientMock.listLatestCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenThrow(new IllegalStateException("connection reset"));
 
-		assertThatThrownBy(() -> lifecareIntegratorIntegration.listReminders(ERRAND_ID, 53))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.listLatestCalculations(ERRAND_ID, 53))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY));
 	}
 
@@ -931,9 +943,9 @@ class LifecareIntegratorIntegrationTest {
 	void aTimeoutIsABadGateway() {
 		final var timeout = new RetryableException(-1, "Read timed out", Request.HttpMethod.GET, (Long) null,
 			Request.create(Request.HttpMethod.GET, "http://integrator", Map.of(), null, StandardCharsets.UTF_8, null));
-		when(lifecareIntegratorClientMock.listReminders(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenThrow(timeout);
+		when(lifecareIntegratorClientMock.listLatestCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenThrow(timeout);
 
-		assertThatThrownBy(() -> lifecareIntegratorIntegration.listReminders(ERRAND_ID, 53))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.listLatestCalculations(ERRAND_ID, 53))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> {
 				assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY);
 				assertThat(problem.getDetail()).isEqualTo("The call to lifecare-integrator failed (RetryableException)");
@@ -942,17 +954,17 @@ class LifecareIntegratorIntegrationTest {
 
 	@Test
 	void anOpenCircuitIsABadGateway() {
-		when(lifecareIntegratorClientMock.listReminders(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53))
+		when(lifecareIntegratorClientMock.listLatestCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53))
 			.thenThrow(CallNotPermittedException.createCallNotPermittedException(CircuitBreaker.ofDefaults("x")));
 
-		assertThatThrownBy(() -> lifecareIntegratorIntegration.listReminders(ERRAND_ID, 53))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.listLatestCalculations(ERRAND_ID, 53))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getDetail()).isEqualTo("The call to lifecare-integrator failed (CallNotPermittedException)"));
 	}
 
 	@Test
 	void anAnswerWithoutABodyIsAMissingNode() {
-		when(lifecareIntegratorClientMock.listReminders(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenReturn(null);
+		when(lifecareIntegratorClientMock.listLatestCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenReturn(null);
 
-		assertThat(lifecareIntegratorIntegration.listReminders(ERRAND_ID, 53)).isSameAs(MissingNode.getInstance());
+		assertThat(lifecareIntegratorIntegration.listLatestCalculations(ERRAND_ID, 53)).isSameAs(MissingNode.getInstance());
 	}
 }

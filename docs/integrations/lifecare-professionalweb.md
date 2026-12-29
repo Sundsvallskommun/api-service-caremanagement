@@ -1,8 +1,8 @@
 # Lifecare ProfessionalWeb
 
 The internal api2 endpoints Lifecare's own web client calls, in the module `WESE.FC.ProfessionalWeb`, reached through
-lifecare-integrator's resources. The service uses them for what the public FamilyCare API lacks: reminders,
-journal notes and documents, the normberäkning's removal and section status, and
+lifecare-integrator's resources. The service uses them for what the public FamilyCare API lacks: journal notes
+and documents, the normberäkning's removal and section status, and
 Lifecare's PDF prints. The API is undocumented and unversioned on Lifecare's side, so all of it stays behind
 `LifecareIntegratorIntegration`.
 
@@ -16,7 +16,6 @@ The financial assistance resources under `/{municipalityId}/{namespace}/errands/
 | `calculation/SurplusCalculationRemover`                 | The removal of a beräkning careM created twice                            |
 | `LifecareDecisionService`                               | The beslut PDF of `FinancialAssistanceLifecareDecisionResource`           |
 | `LifecareRecordService`                                 | `FinancialAssistanceLifecareRecordResource` (journal notes and documents) |
-| `LifecareReminderService`                               | `FinancialAssistanceLifecareReminderResource`                             |
 | `LifecareSectionStatusService`                          | `FinancialAssistanceLifecareSectionStatusResource`                        |
 
 ## Calls
@@ -29,7 +28,6 @@ returns Lifecare's JSON untouched. `LifecareIntegratorIntegration` has one metho
 |-----------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Calculation                 | `GET services/{serviceId}/calculations/latest`; `DELETE calculations/{calculationId}`                                                                                                                                                                                 |
 | Journal notes and documents | `GET persons/{partyId}/documents`; `GET journal-notes/{id}`, `/edit`; `GET documents/{id}`, `/edit`; `GET services/{serviceId}/journal-notes/proposal`, `/documents/proposal`; `POST journal-notes`, `POST documents`; `PUT journal-notes/{id}`, `PUT documents/{id}` |
-| Reminders                   | `GET services/{serviceId}/reminders`, `/reminders/proposal`; `POST reminders`; `GET`, `PUT`, `DELETE reminders/{reminderId}`                                                                                                                                          |
 | Prints                      | `GET calculations/{calculationId}/pdf`, `GET decisions/{decisionId}/pdf`, `GET documents/{id}/pdf`, with `Accept: application/pdf`                                                                                                                                    |
 
 A write sends back the object Lifecare handed out, a proposal or the current record, with a few fields changed. The

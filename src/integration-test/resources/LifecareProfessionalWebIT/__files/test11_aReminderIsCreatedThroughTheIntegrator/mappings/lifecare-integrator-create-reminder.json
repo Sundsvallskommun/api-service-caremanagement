@@ -1,0 +1,34 @@
+{
+	"request": {
+		"method": "POST",
+		"urlPath": "/api-lifecare-integrator/2281/family-care/services/7700/reminders",
+		"headers": {
+			"X-Reference": {
+				"equalTo": "77777777-7777-7777-7777-777777777777"
+			},
+			"X-Sent-By": {
+				"equalTo": "joe01doe; type=adAccount"
+			}
+		},
+		"bodyPatterns": [
+			{
+				"equalToJson": {
+					"partyId": "aaaaaaaa-0000-4000-8000-000000000001",
+					"reminderDate": "2099-09-30",
+					"text": "Kontrollera hyran",
+					"priority": 2,
+					"status": 3
+				}
+			}
+		]
+	},
+	"response": {
+		"headers": {
+			"Content-Type": "application/json"
+		},
+		"jsonBody": {
+			"id": 41
+		},
+		"status": 201
+	}
+}

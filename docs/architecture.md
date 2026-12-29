@@ -231,11 +231,10 @@ module's own tables.
 | `…/fa/{errandId}/lifecare/job-stimulus-periods/**`                                           | `FinancialAssistanceLifecareJobStimulusResource.java`                                     | lifecare-integrator family-care job stimulus                                                           |
 | `…/fa/{errandId}/lifecare/payment-options`, `…/payment-status`, `…/payments`                 | `FinancialAssistanceLifecarePaymentResource.java`                                         | lifecare-integrator family-care payments                                                               |
 | `…/fa/{errandId}/lifecare/documents/**`, `…/journal-note-bodies`, `…/document-bodies`        | `FinancialAssistanceLifecareRecordResource.java`                                          | ProfessionalWeb journal notes and documents                                                            |
-| `…/fa/{errandId}/lifecare/reminders/**`                                                      | `FinancialAssistanceLifecareReminderResource.java`                                        | ProfessionalWeb reminders                                                                              |
+| `…/fa/{errandId}/lifecare/reminders/**`                                                      | `FinancialAssistanceLifecareReminderResource.java`                                        | lifecare-integrator family-care reminders                                                              |
 | `…/fa/{errandId}/lifecare/section-status`                                                    | `FinancialAssistanceLifecareSectionStatusResource.java`                                   | ProfessionalWeb                                                                                        |
 
 The financial assistance resources are in `types/financialassistance/api/`. Every `…/fa/{errandId}/lifecare/…`
 endpoint takes its Lifecare keys from the errand through `LifecareErrandService`, never from the caller. Citizen is
-asked for personnummer in two places: `NormberakningDraftReader` resolves those of the draft's persons, and of the
-members of a beräkning saved in Lifecare, for the Normberäkning tab of `…/lifecare/normberakning/**`, and
-a new reminder resolves the applicant's, which Lifecare wants in the reminder's body.
+asked for personnummer in one place: `NormberakningDraftReader` resolves those of the draft's persons, and of the
+members of a beräkning saved in Lifecare, for the Normberäkning tab of `…/lifecare/normberakning/**`.

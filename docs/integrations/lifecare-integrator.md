@@ -33,23 +33,27 @@ FamilyCare, all under `/{municipalityId}`:
 
 Family care, typed, under `/{municipalityId}/family-care`:
 
-|                          Call                           |                                             What it does                                              |
-|---------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
-| `GET /services/{serviceId}/payments/options`            | What a payment can be registered with: betalsätt, payees, konteringsrader, saldon, months, a proposal |
-| `GET /services/{serviceId}/payments`                    | The payments registered on the insats                                                                 |
-| `POST /services/{serviceId}/payments`                   | Registers a payment, answering its id                                                                 |
-| `GET /services/{serviceId}/decision-types`              | The beslutstyper active on the insats, each with Lifecare's category                                  |
-| `GET /decision-types/{code}/reasons`                    | The orsaker a beslut of the beslutstyp can give                                                       |
-| `GET /decisions/{decisionId}`                           | A saved beslut, without personnummer                                                                  |
-| `POST /services/{serviceId}/decisions`                  | Registers a beslut, read with the normberäkning given as `calculationId`, answering its id            |
-| `PUT /decisions/{decisionId}`                           | Changes a saved beslut                                                                                |
-| `GET /services/{serviceId}/norm-calculations/catalogue` | The norms and types a new normberäkning on the insats can name                                        |
-| `POST /services/{serviceId}/norm-calculations`          | Creates a normberäkning from careM's draft, answering it as Lifecare counted it                       |
-| `GET /norm-calculations/{calculationId}`                | A saved normberäkning with its rows, summering and catalogue                                          |
-| `PATCH /norm-calculations/{calculationId}`              | Makes one change to a normberäkning, or saves it again or as slutlig, answering it recounted          |
-| `GET /persons/{partyId}/calculations/previous?before=`  | The person's normberäkning with the latest period before the month                                    |
-| `GET /services/{serviceId}/job-stimulus-periods`        | The sökandes and then the medsökandes jobbstimulans periods                                           |
-| `POST /services/{serviceId}/job-stimulus-periods`       | Adds a jobbstimulans period for the sökande, answering every period after the save                    |
+|                             Call                             |                                             What it does                                              |
+|--------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| `GET /services/{serviceId}/payments/options`                 | What a payment can be registered with: betalsätt, payees, konteringsrader, saldon, months, a proposal |
+| `GET /services/{serviceId}/payments`                         | The payments registered on the insats                                                                 |
+| `POST /services/{serviceId}/payments`                        | Registers a payment, answering its id                                                                 |
+| `GET /services/{serviceId}/decision-types`                   | The beslutstyper active on the insats, each with Lifecare's category                                  |
+| `GET /decision-types/{code}/reasons`                         | The orsaker a beslut of the beslutstyp can give                                                       |
+| `GET /decisions/{decisionId}`                                | A saved beslut, without personnummer                                                                  |
+| `POST /services/{serviceId}/decisions`                       | Registers a beslut, read with the normberäkning given as `calculationId`, answering its id            |
+| `PUT /decisions/{decisionId}`                                | Changes a saved beslut                                                                                |
+| `GET /services/{serviceId}/norm-calculations/catalogue`      | The norms and types a new normberäkning on the insats can name                                        |
+| `POST /services/{serviceId}/norm-calculations`               | Creates a normberäkning from careM's draft, answering it as Lifecare counted it                       |
+| `GET /norm-calculations/{calculationId}`                     | A saved normberäkning with its rows, summering and catalogue                                          |
+| `PATCH /norm-calculations/{calculationId}`                   | Makes one change to a normberäkning, or saves it again or as slutlig, answering it recounted          |
+| `GET /persons/{partyId}/calculations/previous?before=`       | The person's normberäkning with the latest period before the month                                    |
+| `GET /services/{serviceId}/job-stimulus-periods`             | The sökandes and then the medsökandes jobbstimulans periods                                           |
+| `GET /services/{serviceId}/reminders`                        | The bevakningar on the insats and on what is under it, soonest first, without personnummer            |
+| `GET /services/{serviceId}/reminders/options`                | The active priorities and statuses, and the ones Lifecare proposes                                    |
+| `POST /services/{serviceId}/reminders`                       | Creates a manual bevakning for the applicant's partyId, bevakad av the insats's caseworker            |
+| `PUT`, `DELETE /services/{serviceId}/reminders/{reminderId}` | Changes or removes a bevakning on the insats                                                          |
+| `POST /services/{serviceId}/job-stimulus-periods`            | Adds a jobbstimulans period for the sökande, answering every period after the save                    |
 
 ProfessionalWeb: one resource per operation under `/2281/professional-web/`, listed in
 [lifecare-professionalweb.md](lifecare-professionalweb.md#calls). The integrator answers with Lifecare's JSON untouched, or
@@ -92,8 +96,7 @@ one of careM's Lifecare accesses, and careM does not read it, see
 
 - **The integrator takes partyIds.** Arguments pass straight through, and FamilyCare responses carry partyIds. careM
   never passes it a personnummer as an argument. ProfessionalWeb bodies and answers are Lifecare's own objects and
-  carry Lifecare's personnummer, and the body of a new reminder carries the applicant's, because Lifecare reads it
-  from there.
+  carry Lifecare's personnummer.
 - **Responses are mapped back to FamilyCare's types.** The `Integrator*Mapper` classes turn the integrator's model
   into the generated FamilyCare DTOs. Amounts lose `BigDecimal` precision on the way, and an id that is not a number
   becomes `null` rather than failing the page. See `IntegratorValues`.
@@ -141,5 +144,8 @@ one of careM's Lifecare accesses, and careM does not read it, see
 - **The jobbstimulans period is added by the integrator.** careM sends the start and, when the caseworker set one,
   the end; the integrator keeps the other periods and, without an end, sets Lifecare's. A period is only ever added
   for the sökande, and careM removes none. Its 502 means the period may have been saved.
+- **The bevakning is checked by the integrator.** It finds the insats's manual bevakning type and caseworker, and
+  refuses with 422, in English, a date in the past (on a change only when the date changes), a priority or status
+  that is not active, and an insats without a caseworker. A bevakning that is not on the insats answers 404.
 - **Nothing is logged.** Feign logging is pinned to `NONE`.
 
