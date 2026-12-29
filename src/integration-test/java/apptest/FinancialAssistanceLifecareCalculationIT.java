@@ -26,20 +26,6 @@ import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpStatus.NO_CONTENT;
 import static org.springframework.http.HttpStatus.OK;
 
-/**
- * The contract between Draken and careM around the Lifecare normberäkning. The first daily prepare that finds the
- * SSBTEK basis complete posts careM's draft to Lifecare as the proposal and links it on the errand as
- * {@code lifecareCalculationId}; when that create fails — or the caseworker saves a calculation first — careM creates
- * it
- * through the errand's /lifecare calculation route and links it there. Either way, from then on the daily prepare
- * leaves careM's draft alone, and only then may a
- * granting decision be finalized.
- *
- * <p>
- * One application type (återansökan) is covered: none of these paths — the link, the frozen draft or the
- * finalize — reads the application type, so a nyansökan takes exactly the same route.
- * </p>
- */
 @WireMockAppTestSuite(files = "classpath:/FinancialAssistanceLifecareCalculationIT/", classes = Application.class)
 @Sql({
 	"/db/scripts/truncate.sql",
@@ -73,7 +59,6 @@ class FinancialAssistanceLifecareCalculationIT extends AbstractAppTest {
 
 	@Test
 	void test01_patchIgnoresTheLifecareReferencesAndTheLinkedOneIsServed() {
-		// A client may not point the errand at a Lifecare object: the references are careM's to link.
 		setupCall()
 			.withServicePath(ERRAND_PATH + "/data")
 			.withHttpMethod(PATCH)
@@ -82,10 +67,9 @@ class FinancialAssistanceLifecareCalculationIT extends AbstractAppTest {
 			.sendRequest();
 		assertThat(financialAssistanceRepository.findByErrandId(ERRAND_ID)).hasValueSatisfying(entity -> {
 			assertThat(entity.getLifecareCalculationId()).isNull();
-			assertThat(entity.getLifecareDecisionId()).isEqualTo(815); // the seeded beslut, not the client's 4712
+			assertThat(entity.getLifecareDecisionId()).isEqualTo(815); // the seeded decision, not the request's 4712
 		});
 
-		// Linked the way careM links it when it saves the calculation in Lifecare, it is served on the errand.
 		linkCalculation(4711);
 		setupCall()
 			.withServicePath(ERRAND_PATH)
@@ -115,7 +99,6 @@ class FinancialAssistanceLifecareCalculationIT extends AbstractAppTest {
 
 	@Test
 	void test07_paymentStatusFindsTheBifallsPaymentOnTheInsatsAndLinksIt() {
-		// A bifall as Draken makes it today: the payment is registered in Lifecare, careM is told nothing about it.
 		linkCalculation(4711);
 		setupCall()
 			.withServicePath(ERRAND_PATH + "/finalize")
@@ -125,8 +108,7 @@ class FinancialAssistanceLifecareCalculationIT extends AbstractAppTest {
 			.withExpectedResponseStatus(OK)
 			.sendRequest();
 
-		// The process's check: of the applicant's Lifecare payments, only the one on the errand's insats (7700) for the
-		// application month counts - not the other insats's, not the previous month's.
+		// Only payment 90210 counts: 90211 is on another service, 90212 is for the previous month.
 		setupCall()
 			.withServicePath(PATH + "/payment-status")
 			.withHttpMethod(POST)
@@ -136,25 +118,20 @@ class FinancialAssistanceLifecareCalculationIT extends AbstractAppTest {
 			.withExpectedResponse(RESPONSE_FILE)
 			.sendRequest();
 
-		// Paid, so it is now this errand's: linked, and never available to another errand.
 		assertThat(financialAssistanceRepository.findLifecarePaymentIdsLinkedElsewhere(List.of("90210", "90211", "90212"), "another-errand"))
 			.containsExactly("90210");
 	}
 
 	@Test
 	void test13_prepareCreatesTheProposalInLifecareAndFreezesTheDraft() throws JacksonException {
-		// Run 1 finds the basis complete and posts the draft to Lifecare — the applicant's personnummer on the body and on
-		// the household row, the errand's EB insats (the stub matches on all three) — and links the created id.
 		prepare();
 		assertThat(financialAssistanceRepository.findByErrandId(ERRAND_ID)).hasValueSatisfying(entity -> assertThat(entity.getLifecareCalculationId()).isEqualTo(9001));
 		final var proposed = draft();
 
-		// The link is first-come: a second create (Draken's BFF racing the prepare) cannot replace it.
+		// The first link wins, so a racing create cannot replace it.
 		assertThat(financialAssistanceRepository.linkLifecareCalculationIfAbsent(ERRAND_ID, 9002)).isZero();
 		assertThat(financialAssistanceRepository.findByErrandId(ERRAND_ID)).hasValueSatisfying(entity -> assertThat(entity.getLifecareCalculationId()).isEqualTo(9001));
 
-		// Run 2, after the application gains a cost: the proposal is frozen, so the draft is not refreshed and nothing
-		// new is created in Lifecare.
 		patchData("""
 			{"costs": [{"costType": "RENT", "appliedAmount": 6500}, {"costType": "ELECTRICITY", "appliedAmount": 400}]}""");
 		prepare();
@@ -163,9 +140,6 @@ class FinancialAssistanceLifecareCalculationIT extends AbstractAppTest {
 		wiremock.verify(1, postRequestedFor(urlPathEqualTo("/api-lifecare-integrator/2281/calculations")));
 	}
 
-	/**
-	 * One daily prepare run. Its stubs are not verified here; the calling test checks what the run did.
-	 */
 	private void prepare() {
 		setupCall()
 			.withServicePath(PATH + "/calculation/prepare")
@@ -176,7 +150,6 @@ class FinancialAssistanceLifecareCalculationIT extends AbstractAppTest {
 			.sendRequest();
 	}
 
-	/** Links a calculation the way careM does once it has saved one in Lifecare. */
 	private void linkCalculation(final int calculationId) {
 		assertThat(financialAssistanceRepository.linkLifecareCalculationIfAbsent(ERRAND_ID, calculationId)).isOne();
 	}

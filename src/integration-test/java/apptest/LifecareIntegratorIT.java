@@ -72,7 +72,6 @@ class LifecareIntegratorIT extends AbstractAppTest {
 
 	@Test
 	void test03_paymentIsRegisteredThroughTheIntegrator() {
-		// The stub matches the request the form's values become.
 		setupCall()
 			.withServicePath(PATH + "/" + ERRAND_ID + "/lifecare/payments")
 			.withHttpMethod(POST)
@@ -92,7 +91,6 @@ class LifecareIntegratorIT extends AbstractAppTest {
 
 	@Test
 	void test04_aDecisionIsCreatedThroughTheIntegrator() {
-		// The create stub matches the caseworker's beslut as the integrator takes it.
 		setupCall()
 			.withServicePath(PATH + "/" + ERRAND_WITHOUT_DECISION_ID + "/lifecare/decision")
 			.withHttpMethod(PUT)
@@ -147,7 +145,6 @@ class LifecareIntegratorIT extends AbstractAppTest {
 
 	@Test
 	void test08_aNormberakningIsCreatedThroughTheIntegrator() {
-		// The create stub matches careM's draft as the integrator takes it.
 		setupCall()
 			.withServicePath(PATH + "/" + ERRAND_WITHOUT_DECISION_ID + "/lifecare/calculation")
 			.withHttpMethod(POST)
