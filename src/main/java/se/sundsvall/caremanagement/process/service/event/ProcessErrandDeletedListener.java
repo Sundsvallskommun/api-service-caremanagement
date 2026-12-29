@@ -8,10 +8,6 @@ import se.sundsvall.caremanagement.process.service.ProcessEventPublisher;
 
 import static se.sundsvall.caremanagement.process.service.ProcessEventPublisher.EVENT_TYPE_CREATE;
 
-/**
- * Tells pw-drakel that an errand is gone. Rows still waiting for the errand are dropped, and a deletion is written only
- * when pw-drakel has taken a process start for it.
- */
 @Component
 class ProcessErrandDeletedListener {
 

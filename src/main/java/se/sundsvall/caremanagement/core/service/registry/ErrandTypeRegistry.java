@@ -7,14 +7,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
-/**
- * Read-only view of registered errand types, aggregated from the {@link ErrandTypeContribution} beans of the type
- * modules at startup.
- *
- * Type modules don't talk to this — they contribute via {@link ErrandTypeContribution}
- * beans. Core and other modules use this to validate slugs, look up displayable names,
- * and verify status transitions.
- */
 @Component
 public class ErrandTypeRegistry {
 
@@ -52,14 +44,12 @@ public class ErrandTypeRegistry {
 			.orElse(false);
 	}
 
-	/** Whether the type limits its status changes to a table. False for an unknown type. */
 	public boolean hasTransitionTable(final String typeSlug) {
 		return Optional.ofNullable(bySlug.get(typeSlug))
 			.map(ErrandTypeContribution::hasTransitionTable)
 			.orElse(false);
 	}
 
-	/** Whether this type may only be created via its module's dedicated endpoint, not the generic POST /errands. */
 	public boolean requiresTypedCreate(final String typeSlug) {
 		return Optional.ofNullable(bySlug.get(typeSlug))
 			.map(ErrandTypeContribution::typedCreateOnly)

@@ -56,7 +56,6 @@ import static se.sundsvall.caremanagement.process.service.mapper.ErrandProcessMa
 import static se.sundsvall.dept44.support.Identifier.Type.AD_ACCOUNT;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
-/** The state pw-drakel reports about the process of an errand, and the reading of it. */
 @Service
 public class ErrandProcessService {
 
@@ -109,11 +108,6 @@ public class ErrandProcessService {
 		this.clock = clock;
 	}
 
-	/**
-	 * Takes the report of a work step, creating the row for the instance on the first report about it. A completed
-	 * instance, and a failed one once another instance of the errand has completed, stays as it is whatever is reported.
-	 * The errand's process instance is set from the first report on an errand that has none.
-	 */
 	public ErrandProcessResult reportProcess(final String municipalityId, final String namespace, final String errandId, final String processInstanceId,
 		final ErrandProcessReport report) {
 		if (nonNull(report.getProcessInstanceId()) && !processInstanceId.equals(report.getProcessInstanceId())) {
@@ -128,10 +122,6 @@ public class ErrandProcessService {
 		});
 	}
 
-	/**
-	 * Asks pw-drakel to start the errand's failed process again. Only a caseworker may ask, and only while the errand's
-	 * newest process is reported FAILED.
-	 */
 	@Transactional
 	public void retryProcess(final String municipalityId, final String namespace, final String errandId) {
 		verifySenderIsAPerson();
@@ -149,7 +139,6 @@ public class ErrandProcessService {
 		return toErrandProcesses(processRepository.findByErrandIdOrderByCreatedDesc(errandId));
 	}
 
-	/** Narrowing to an instance the errand never had answers an empty page. */
 	@Transactional(readOnly = true)
 	public Page<ProcessActivity> readProcessActivities(final String municipalityId, final String namespace, final String errandId, final String processInstanceId,
 		final Pageable pageable) {
@@ -218,10 +207,7 @@ public class ErrandProcessService {
 		return new ErrandProcessResult(toErrandProcess(saved), true);
 	}
 
-	/**
-	 * Runs the write in its own transaction, and once more after losing the race for a process instance id to another
-	 * errand. The errand lock serialises writes on one errand, so the retry reads what won. Other violations are thrown on.
-	 */
+	// Retried once: the errand lock serialises writes on one errand, so the retry reads what won the race.
 	private ErrandProcessResult writeWithCollisionRecovery(final String errandId, final String processInstanceId, final Supplier<ErrandProcessResult> attempt) {
 		try {
 			return transactionTemplate.execute(_ -> attempt.get());
@@ -235,7 +221,7 @@ public class ErrandProcessService {
 		}
 	}
 
-	/** MariaDB names the violated unique key in the message of the driver's exception. */
+	// MariaDB names the violated unique key in the message of the driver's exception.
 	private static boolean isProcessInstanceIdClash(final DataIntegrityViolationException violation) {
 		return ofNullable(violation.getMostSpecificCause().getMessage())
 			.map(message -> message.contains(PROCESS_INSTANCE_ID_KEY))
@@ -299,14 +285,12 @@ public class ErrandProcessService {
 		}
 	}
 
-	/** An errand whose process failed may still be given a new instance; one whose process completed may not. */
 	private static void verifyProcessLifeNotOver(final List<ErrandProcessEntity> instances, final String errandId) {
 		if (hasCompletedProcess(instances)) {
 			throw Problem.valueOf(CONFLICT, PROCESS_LIFE_OVER.formatted(errandId));
 		}
 	}
 
-	/** A report of FAILED is taken while another instance lives on. */
 	private static void verifyNoOtherLiveInstance(final List<ErrandProcessEntity> instances, final String errandId, final String processInstanceId,
 		final ErrandProcessReport report) {
 		if (FAILED == toProcessStatus(report)) {
@@ -325,10 +309,6 @@ public class ErrandProcessService {
 		return instances.stream().anyMatch(instance -> COMPLETED == instance.getProcessStatus());
 	}
 
-	/**
-	 * Whether a report leaves the instance as it is: a completed one by anything but COMPLETED, a failed one likewise once
-	 * another has completed.
-	 */
 	private boolean isSettled(final ErrandProcessEntity existing, final ErrandProcessReport report) {
 		final var reported = toProcessStatus(report);
 		return switch (existing.getProcessStatus()) {
@@ -338,10 +318,6 @@ public class ErrandProcessService {
 		};
 	}
 
-	/**
-	 * Notes which external task works on the instance: RUNNING takes the place, a later report from the same task empties
-	 * it. Answers the task that already stood there when another one reports RUNNING, or null.
-	 */
 	private static String trackOutstandingTask(final ErrandProcessEntity entity, final ErrandProcessReport report) {
 		final var reporting = report.getExternalTaskId();
 		final var outstanding = entity.getOutstandingExternalTaskId();
@@ -359,7 +335,6 @@ public class ErrandProcessService {
 		return null;
 	}
 
-	/** Logs every occurrence, and writes the activity once per instance. */
 	private void logConcurrentTasks(final ErrandProcessEntity process, final String errandId, final String externalTaskId, final String displacedTaskId) {
 		LOG.warn("Concurrent external tasks on process instance '{}' of errand '{}': task '{}' reported RUNNING while task '{}' was still working",
 			sanitizeForLogging(process.getProcessInstanceId()), sanitizeForLogging(errandId), sanitizeForLogging(externalTaskId), sanitizeForLogging(displacedTaskId));
@@ -378,10 +353,6 @@ public class ErrandProcessService {
 			.withOccurredAt(OffsetDateTime.now(clock).truncatedTo(MICROS)));
 	}
 
-	/**
-	 * Appends the activities of a report. An entry already logged for the same instance, external task and activity id,
-	 * or repeated within the report, is left out; entries without an external task id or activity id are always appended.
-	 */
 	private void storeActivities(final ErrandProcessEntity process, final String errandId, final ErrandProcessReport report) {
 		final var activities = ofNullable(report.getActivities()).orElse(emptyList());
 		if (activities.isEmpty()) {

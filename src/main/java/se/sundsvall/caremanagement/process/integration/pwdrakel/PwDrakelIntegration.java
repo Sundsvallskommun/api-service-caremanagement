@@ -14,10 +14,6 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
-/**
- * Hands errand events to pw-drakel and decides what its answers mean. A 400 or a 422 refuses the event for good; every
- * other failure is worth trying again.
- */
 @Component
 public class PwDrakelIntegration {
 
@@ -31,11 +27,6 @@ public class PwDrakelIntegration {
 		this.client = client;
 	}
 
-	/**
-	 * Hands an event to pw-drakel. An event refused for good is logged and counts as handed over.
-	 *
-	 * @throws PwDrakelUnavailableException when the event did not go through and is worth trying again
-	 */
 	public void sendErrandEvent(final String municipalityId, final String namespace, final ErrandEvent errandEvent) {
 		try {
 			client.handleErrandEvent(municipalityId, namespace, errandEvent);

@@ -1,10 +1,6 @@
 /**
- * Process module. Hands errand events to pw-drakel through a transactional outbox and takes the process reports
- * pw-drakel
- * sends back.
- *
- * Declared as a Modulith shared module (see {@link se.sundsvall.caremanagement.Application}) so the type modules can
- * publish process events without listing it in {@code allowedDependencies}.
+ * Hands errand events to pw-drakel through a transactional outbox and takes the process reports it sends back. A
+ * shared module, so type modules can publish process events without declaring the dependency.
  */
 @ApplicationModule(displayName = "Process")
 package se.sundsvall.caremanagement.process;

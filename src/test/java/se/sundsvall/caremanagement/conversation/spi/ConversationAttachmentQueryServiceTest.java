@@ -73,7 +73,6 @@ class ConversationAttachmentQueryServiceTest {
 		assertThat(result.getFirst().fileName()).isEqualTo("intyg.pdf");
 		assertThat(result.getFirst().contentType()).isEqualTo("application/pdf");
 		assertThat(new String(result.getFirst().content(), UTF_8)).isEqualTo("hello");
-		// The caseworker attachment's blob is never loaded.
 		verify(attachmentDataRepositoryMock, never()).findByMessageAttachmentId("a2");
 	}
 

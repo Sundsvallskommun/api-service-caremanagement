@@ -55,12 +55,6 @@ public final class MessageMapper {
 			.orElse(null);
 	}
 
-	/**
-	 * Build the attachment metadata row for an uploaded file. The binary content is stored separately via
-	 * {@link #toMessageAttachmentDataEntity(String, MultipartFile)} once this row's id is known. {@code senderRole} is
-	 * denormalised from the message {@code direction} (INBOUND = CLIENT, OUTBOUND = CASEWORKER) so the unified
-	 * attachment list and the client-attachment consolidation never have to re-join to the message.
-	 */
 	public static MessageAttachmentEntity toMessageAttachmentEntity(final String messageId, final String direction, final MultipartFile file) {
 		if (messageId == null || file == null) {
 			return null;
@@ -74,7 +68,6 @@ public final class MessageMapper {
 			.withCreated(now(systemDefault()).truncatedTo(MILLIS));
 	}
 
-	/** INBOUND messages come from the applicant (CLIENT); everything else is the caseworker (CASEWORKER). */
 	private static String senderRoleFromDirection(final String direction) {
 		if (Direction.INBOUND.name().equals(direction)) {
 			return Direction.INBOUND.role();
@@ -82,9 +75,6 @@ public final class MessageMapper {
 		return Direction.OUTBOUND.role();
 	}
 
-	/**
-	 * Build the blob row holding an uploaded file's content, keyed to its already-persisted attachment metadata row.
-	 */
 	public static MessageAttachmentDataEntity toMessageAttachmentDataEntity(final String messageAttachmentId, final MultipartFile file) {
 		if (messageAttachmentId == null || file == null) {
 			return null;

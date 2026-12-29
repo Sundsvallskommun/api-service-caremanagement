@@ -15,7 +15,7 @@ public final class ProcessEventMapper {
 
 	private ProcessEventMapper() {}
 
-	/** The row as pw-drakel's event. The row id is the event id, so a row sent twice is recognisable as one event. */
+	// The row id is the event id, so a row sent twice is recognisable as one event.
 	public static ErrandEvent toErrandEvent(final ProcessEventOutboxEntity row) {
 		return new ErrandEvent()
 			.eventId(row.getId())

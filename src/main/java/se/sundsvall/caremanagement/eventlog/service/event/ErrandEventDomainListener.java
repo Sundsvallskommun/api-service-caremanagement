@@ -11,17 +11,6 @@ import se.sundsvall.caremanagement.core.service.event.ErrandStatusChanged;
 import se.sundsvall.caremanagement.eventlog.integration.db.model.ErrandEventEntity;
 import se.sundsvall.caremanagement.eventlog.service.ErrandEventService;
 
-/**
- * Records the published envelope {@link ErrandEvent}s into {@code errand_event} as the change log
- * ({@code source = EVENT}). Origin-agnostic: it fires whether the change came from a human request, an Operaton worker
- * or in-process logic, so process- and system-driven changes are captured even when no HTTP request carried them — most
- * importantly errand creation, which the request interceptor cannot see (the create call has no errand id in its path).
- *
- * The actor comes from the event (it ran on a different thread after commit, so the request-scoped {@code Identifier}
- * is
- * gone); when the event carries none, the actor is {@code system}. For reliable human attribution, the HTTP access log
- * ({@code source = HTTP}, populated from {@code X-Sent-By}) remains authoritative.
- */
 @Component
 class ErrandEventDomainListener {
 
@@ -54,9 +43,7 @@ class ErrandEventDomainListener {
 				.withTarget("assignment")
 				.withDescription("Tilldelad " + Optional.ofNullable(assigned.previousAssignee()).orElse("ingen") + " → " + Optional.ofNullable(assigned.newAssignee()).orElse("ingen"))
 				.withActor(actorOr(assigned.changedBy())));
-			// The errand is being deleted (gallrat): dispose its whole activity log rather than appending a delete row —
-			// the log is a legal record kept for the life of the errand, and the other modules likewise clean up their
-			// errand-scoped data on ErrandDeleted. Without this, every deleted errand's history would linger forever.
+			// The log lives exactly as long as the errand, so a deletion disposes it instead of appending a row.
 			case final ErrandDeleted deleted -> service.deleteForErrand(deleted.municipalityId(), deleted.namespace(), deleted.errandId());
 		}
 	}

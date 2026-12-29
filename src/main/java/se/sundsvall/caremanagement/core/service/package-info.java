@@ -1,6 +1,5 @@
 /**
- * Exposed so type modules can create and read errand envelopes via {@link ErrandService}
- * (per the modulith migration plan — type modules depend directly on the concrete service).
+ * The errand service, exposed so type modules can create and read errand envelopes.
  */
 @NamedInterface("service")
 package se.sundsvall.caremanagement.core.service;

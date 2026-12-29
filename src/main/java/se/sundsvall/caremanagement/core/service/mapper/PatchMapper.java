@@ -5,11 +5,6 @@ import se.sundsvall.caremanagement.core.integration.db.model.ErrandEntity;
 
 import static java.util.Optional.ofNullable;
 
-/**
- * CaseData-style PATCH semantics: {@code null} on a field means leave the entity property untouched.
- * Subcollections (attachments / stakeholders / decisions) are <b>not</b> patched here — they have
- * their own subresources. Type-slug is immutable post-create.
- */
 public final class PatchMapper {
 
 	private PatchMapper() {}

@@ -236,8 +236,6 @@ class ErrandEventInterceptorTest {
 		lenient().when(requestMock.getRequestURI()).thenReturn(uri);
 	}
 
-	// --- Sökträffar: verksamhetens "loggas på ärendet men även på användare" -------------------------------------
-
 	private static final String HIT_ONE = UUID.randomUUID().toString();
 	private static final String HIT_TWO = UUID.randomUUID().toString();
 
@@ -258,7 +256,6 @@ class ErrandEventInterceptorTest {
 			.containsExactly(
 				tuple(HIT_ONE, "errands/search", "READ", "joe001doe"),
 				tuple(HIT_TWO, "errands/search", "READ", "joe001doe"));
-		// The row has to say it was a list sighting, not an opened case — the two are different disclosures.
 		assertThat(captor.getValue()).allSatisfy(entity -> assertThat(entity.getDescription()).isEqualTo("Såg ärendet i en sökträfflista (2 träffar)"));
 	}
 
@@ -269,7 +266,6 @@ class ErrandEventInterceptorTest {
 
 		interceptor().afterCompletion(requestMock, responseMock, new Object(), null);
 
-		// Nothing was shown, so nothing was disclosed.
 		verifyNoInteractions(serviceMock);
 	}
 

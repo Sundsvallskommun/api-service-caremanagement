@@ -10,11 +10,6 @@ import static java.time.OffsetDateTime.now;
 import static java.time.ZoneId.systemDefault;
 import static java.time.temporal.ChronoUnit.MILLIS;
 
-/**
- * Records a published {@link StakeholderMutated} as a change-log row ({@code source = EVENT}) on the errand. The event
- * carries only the errand coordinates — no operation kind, actor or timestamp — so this is a coarse "stakeholder
- * changed" note stamped at handling time; the precise who/when for the triggering request is in the HTTP access row.
- */
 @Component
 class StakeholderMutatedEventListener {
 

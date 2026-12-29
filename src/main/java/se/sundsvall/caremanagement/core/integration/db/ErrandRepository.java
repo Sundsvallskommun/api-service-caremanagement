@@ -27,19 +27,8 @@ public interface ErrandRepository extends JpaRepository<ErrandEntity, String>, J
 
 	Optional<ErrandEntity> findByIdAndNamespaceAndMunicipalityId(String id, String namespace, String municipalityId);
 
-	/**
-	 * Errands in the given status whose last envelope change ({@code touched}) is at or before the cutoff — i.e. that
-	 * have been in that status, untouched, since before the cutoff. Backed by the
-	 * {@code (municipality_id, namespace, status, touched)} index.
-	 */
 	List<ErrandEntity> findByMunicipalityIdAndNamespaceAndStatusAndTouchedLessThanEqual(String municipalityId, String namespace, String status, OffsetDateTime cutoff);
 
-	/**
-	 * Errands of the given types that are in {@code status} and have no process instance linked, created within
-	 * {@code createdFrom}..{@code createdTo} (both inclusive), oldest first. Backs the recovery of a process start that
-	 * failed: an errand still in its first status with nothing linked, some time after it was created. Narrowed by the
-	 * {@code (municipality_id, namespace, status)} index.
-	 */
 	@Query("""
 		select e from ErrandEntity e
 		where e.municipalityId = :municipalityId and e.namespace = :namespace and e.status = :status
@@ -51,16 +40,11 @@ public interface ErrandRepository extends JpaRepository<ErrandEntity, String>, J
 		@Param("typeSlugs") Collection<String> typeSlugs, @Param("status") String status,
 		@Param("createdFrom") OffsetDateTime createdFrom, @Param("createdTo") OffsetDateTime createdTo);
 
-	/**
-	 * Sets the denormalized {@code applicant_name} read-model field. A targeted bulk update on purpose: it bypasses the
-	 * {@code @PreUpdate} lifecycle callback so refreshing the applicant name does <b>not</b> bump {@code touched} (the
-	 * default errand-list sort) — a stakeholder edit must not resurface an errand as recently touched.
-	 */
+	// A bulk update on purpose: it skips @PreUpdate, so a stakeholder edit does not bump touched, the default sort.
 	@Modifying(clearAutomatically = true)
 	@Query("update ErrandEntity e set e.applicantName = :applicantName where e.id = :errandId")
 	int updateApplicantName(@Param("errandId") String errandId, @Param("applicantName") String applicantName);
 
-	/** Sets the process instance only on an errand that has none yet; 0 rows when it has one or does not exist. */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("update ErrandEntity e set e.processInstanceId = :processInstanceId where e.id = :errandId and e.namespace = :namespace and e.municipalityId = :municipalityId and e.processInstanceId is null")
 	int updateProcessInstanceIdWhereUnset(@Param("municipalityId") String municipalityId, @Param("namespace") String namespace, @Param("errandId") String errandId,

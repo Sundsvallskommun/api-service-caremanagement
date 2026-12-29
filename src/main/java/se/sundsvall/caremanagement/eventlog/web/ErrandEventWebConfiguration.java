@@ -4,21 +4,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-/**
- * Wires the event-log interceptors:
- * <ul>
- * <li>{@link RequireIdentifierInterceptor} on the whole municipality-scoped business surface — rejects requests without
- * an {@code X-Sent-By} identity, so every logged action is attributable. Registered first so anonymous requests are
- * turned away before the access log engages.</li>
- * <li>{@link ErrandEventInterceptor} on errand-scoped routes — records the who/what/when access log.</li>
- * </ul>
- *
- * <p>
- * The {@code municipalityId} path variable is constrained to {@code [0-9]+} so the patterns match only real
- * municipality-scoped paths ({@code /2281/...}). Without it, {@code /{municipalityId}/**} would greedily capture any
- * first segment — {@code /api-docs}, {@code /swagger-ui/...} — and 400 the API docs. (Actuator is served by a separate
- * handler mapping and is unaffected by MVC interceptors regardless.)
- */
+// municipalityId is [0-9]+ so the patterns leave /api-docs and /swagger-ui alone.
 @Configuration
 class ErrandEventWebConfiguration implements WebMvcConfigurer {
 

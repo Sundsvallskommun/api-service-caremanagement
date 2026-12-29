@@ -23,7 +23,6 @@ import static java.time.temporal.ChronoUnit.MICROS;
 import static java.util.Objects.nonNull;
 import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
 
-/** The state of a process instance attached to an errand, as pw-drakel last reported it. */
 @Entity
 @Table(name = "errand_process",
 	indexes = {
@@ -70,7 +69,7 @@ public class ErrandProcessEntity {
 	@Column(name = "current_activity_name", length = 255)
 	private String currentActivityName;
 
-	/** The external task that reported RUNNING and has not reported since. A second one meeting it is a parallel branch. */
+	// Another task reporting RUNNING while this is set means a parallel branch.
 	@Column(name = "outstanding_external_task_id", length = 64)
 	private String outstandingExternalTaskId;
 
@@ -88,7 +87,7 @@ public class ErrandProcessEntity {
 	@TimeZoneStorage(NORMALIZE)
 	private OffsetDateTime ended;
 
-	/** TRUE while live and null once terminal, never FALSE, so the unique key allows one live instance per errand. */
+	// TRUE while live and null once terminal, never FALSE, so the unique key allows one live instance per errand.
 	@Column(name = "active_marker")
 	private Boolean activeMarker;
 
@@ -114,10 +113,6 @@ public class ErrandProcessEntity {
 		modified = now().truncatedTo(MICROS);
 	}
 
-	/**
-	 * The only way to set the status: a terminal status clears the active marker and sets the end time (kept when the
-	 * same terminal status is reported again), a live one gives the marker back and clears the end time.
-	 */
 	public void applyStatus(final ProcessStatus status, final Clock clock) {
 		final var repeated = status == processStatus && nonNull(ended);
 		processStatus = status;

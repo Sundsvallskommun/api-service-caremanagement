@@ -12,11 +12,6 @@ import org.hibernate.annotations.UuidGenerator;
 
 import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
 
-/**
- * Metadata of a file attached to a conversation {@link MessageEntity} — scoped to its message (which is in turn scoped
- * to an errand). The binary content lives in a separate {@link MessageAttachmentDataEntity} row keyed by this row's id,
- * so loading attachment metadata (e.g. when listing a thread) never pulls the blob into memory.
- */
 @Entity
 @Table(name = "message_attachment",
 	indexes = {

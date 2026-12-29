@@ -14,12 +14,7 @@ import se.sundsvall.dept44.problem.Problem;
 
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 
-/**
- * Read-only cross-module view of an errand's conversation attachments. Exposed (via the {@code spi} named interface) to
- * the attachments module, which folds the metadata into the unified errand attachment list and combines the client
- * (INBOUND) files into the consolidated client-attachment PDF. Binary content is fully materialised to {@code byte[]}
- * inside this service's own transaction so no {@code Blob} ever escapes the module boundary.
- */
+// Content is read into byte[] inside this transaction, so no Blob leaves the module.
 @Service
 public class ConversationAttachmentQueryService {
 
@@ -34,9 +29,6 @@ public class ConversationAttachmentQueryService {
 		this.attachmentDataRepository = attachmentDataRepository;
 	}
 
-	/**
-	 * All conversation attachments on the errand (both directions), oldest first, as metadata only.
-	 */
 	@Transactional(readOnly = true)
 	public List<ConversationAttachment> listForErrand(final String errandId) {
 		return attachmentRepository.findByErrandIdOrderByCreatedAsc(errandId).stream()
@@ -44,10 +36,6 @@ public class ConversationAttachmentQueryService {
 			.toList();
 	}
 
-	/**
-	 * The client-sent (INBOUND) conversation attachments on the errand, oldest first, with their binary content read
-	 * fully into memory. Attachments whose blob row is missing are skipped rather than failing the whole consolidation.
-	 */
 	@Transactional(readOnly = true)
 	public List<SourceFile> clientAttachmentContentsForErrand(final String errandId) {
 		return attachmentRepository.findByErrandIdOrderByCreatedAsc(errandId).stream()

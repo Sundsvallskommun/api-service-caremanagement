@@ -88,7 +88,6 @@ class ActorEventResourceTest {
 
 	@Test
 	void listForActorReportsTheTotalSeparatelyFromThePage() {
-		// The cap has to be visible: 2 rows out of 4213 must not read like the whole answer.
 		when(serviceMock.listForActor(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ACTOR), isNull(), isNull(), isNull(), isNull()))
 			.thenReturn(new ActorEventLog(List.of(entry(), entry()), 4213));
 

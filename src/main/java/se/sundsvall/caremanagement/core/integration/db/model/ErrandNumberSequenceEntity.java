@@ -10,12 +10,6 @@ import java.util.Objects;
 
 import static jakarta.persistence.GenerationType.IDENTITY;
 
-/**
- * Running counter backing the human-readable errand number. One row per
- * {@code (municipalityId, namespace, sequenceYear, sequenceMonth)}; {@code currentValue} holds the last number handed
- * out and is incremented under a pessimistic write lock when an errand is created. The month is part of the key so the
- * count restarts every month.
- */
 @Entity
 @Table(name = "errand_number_sequence",
 	uniqueConstraints = {

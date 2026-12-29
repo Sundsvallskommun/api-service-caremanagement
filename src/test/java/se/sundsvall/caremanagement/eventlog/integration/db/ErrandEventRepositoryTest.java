@@ -14,10 +14,7 @@ import se.sundsvall.caremanagement.eventlog.integration.db.model.ErrandEventEnti
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase.Replace.NONE;
 
-/**
- * The actor filter compares the column as-is so MariaDB can use the (actor, created) index; the case-insensitive match
- * the logguppföljning relies on comes from the column's utf8mb4_general_ci collation. This proves it against MariaDB.
- */
+// Runs against MariaDB: the case-insensitive actor match comes from the column collation, not the query.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = NONE)
 @ActiveProfiles("junit")

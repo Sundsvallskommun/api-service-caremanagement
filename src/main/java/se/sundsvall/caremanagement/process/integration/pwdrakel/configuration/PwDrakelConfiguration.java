@@ -18,10 +18,7 @@ public class PwDrakelConfiguration {
 
 	public static final String CLIENT_ID = "pw-drakel";
 
-	/**
-	 * Kept as themselves rather than turned into a bad gateway, so the relay can tell a refusal for good (400, 422) and a
-	 * process not yet ready for the event (409) apart.
-	 */
+	// Passed on as they are, so the relay can tell a refusal for good (400, 422) from a process not yet ready (409).
 	private static final List<Integer> BYPASS_RESPONSE_CODES = List.of(BAD_REQUEST.value(), CONFLICT.value(), UNPROCESSABLE_CONTENT.value());
 
 	@Bean

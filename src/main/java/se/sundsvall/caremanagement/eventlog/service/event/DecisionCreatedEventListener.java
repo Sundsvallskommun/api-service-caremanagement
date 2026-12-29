@@ -9,13 +9,6 @@ import se.sundsvall.caremanagement.eventlog.service.ErrandEventService;
 
 import static org.springframework.util.StringUtils.hasText;
 
-/**
- * Records a published {@link DecisionCreated} as a descriptive change-log row ({@code source = EVENT}) on the errand,
- * mirroring {@link ErrandEventDomainListener}. A decision (a RECOMMENDATION from the process, a PAYMENT etc. from a
- * handläggare) is the most significant errand activity, so it gets a "Beslut registrerat: `<type>` = `<outcome>`"
- * entry;
- * the actor is the decision's {@code decidedBy} (the process actor for system decisions, the caseworker otherwise).
- */
 @Component
 class DecisionCreatedEventListener {
 

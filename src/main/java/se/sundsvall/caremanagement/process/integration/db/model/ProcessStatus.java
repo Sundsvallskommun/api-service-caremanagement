@@ -1,6 +1,5 @@
 package se.sundsvall.caremanagement.process.integration.db.model;
 
-/** The state of a process instance, as pw-drakel reports it. */
 public enum ProcessStatus {
 
 	RUNNING(false),
@@ -15,7 +14,6 @@ public enum ProcessStatus {
 		this.terminal = terminal;
 	}
 
-	/** Whether the process has run its course. A terminal instance gives up the errand's one live place. */
 	public boolean isTerminal() {
 		return terminal;
 	}

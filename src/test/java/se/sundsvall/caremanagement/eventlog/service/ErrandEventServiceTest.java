@@ -133,7 +133,6 @@ class ErrandEventServiceTest {
 		final var result = service.listForActor("2281", "ns", "joe001doe", "read", "http", from, to);
 
 		assertThat(result.events()).extracting("id", "action", "actor").containsExactly(tuple("ev2", "READ", "joe001doe"));
-		// A follow-up that shows one row out of 4213 and does not say so is worse than showing nothing.
 		assertThat(result.total()).isEqualTo(4213);
 	}
 

@@ -35,13 +35,6 @@ import static se.sundsvall.caremanagement.conversation.service.mapper.MessageMap
 import static se.sundsvall.caremanagement.conversation.service.mapper.MessageMapper.toMessageAttachmentDataEntity;
 import static se.sundsvall.caremanagement.conversation.service.mapper.MessageMapper.toMessageAttachmentEntity;
 
-/**
- * Per-errand message thread between caseworker and applicant. Universal across all errand types — a message is
- * {@code (errandId, direction, body, author, created)} plus any number of file attachments. Persists the message (and
- * its attachments) and publishes a {@link MessageCreated} event so other modules can notify (typically a content-free
- * notification on OUTBOUND — the caseworker's message to the applicant); the body and attachments never leave this
- * in-app thread.
- */
 @Service
 @Transactional
 public class MessageService {
@@ -136,10 +129,6 @@ public class MessageService {
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, MESSAGE_NOT_FOUND_MESSAGE.formatted(messageId)));
 	}
 
-	/**
-	 * A reply may only reference a message on the same errand. A null reference (the common case) is allowed; a
-	 * non-null one that does not resolve to a message on this errand is a client error.
-	 */
 	private void validateInReplyTo(final String errandId, final String inReplyToId) {
 		if (inReplyToId == null) {
 			return;

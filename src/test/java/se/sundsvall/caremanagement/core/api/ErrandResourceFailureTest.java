@@ -43,10 +43,6 @@ class ErrandResourceFailureTest {
 		return Errand.create().withTypeSlug("case-type-slug").withTitle("A title");
 	}
 
-	// ---------------------------------------------------------------------
-	// createErrand — path-variable validation
-	// ---------------------------------------------------------------------
-
 	@Test
 	void createErrandBadMunicipalityId() {
 		webTestClient.post()
@@ -74,10 +70,6 @@ class ErrandResourceFailureTest {
 
 		verifyNoInteractions(serviceMock);
 	}
-
-	// ---------------------------------------------------------------------
-	// createErrand — body validation (OnCreate group)
-	// ---------------------------------------------------------------------
 
 	@Test
 	void createErrandBlankTypeSlug() {
@@ -121,10 +113,6 @@ class ErrandResourceFailureTest {
 		verifyNoInteractions(serviceMock);
 	}
 
-	// ---------------------------------------------------------------------
-	// readErrand — path-variable validation
-	// ---------------------------------------------------------------------
-
 	@Test
 	void readErrandBadMunicipalityId() {
 		webTestClient.get()
@@ -164,10 +152,6 @@ class ErrandResourceFailureTest {
 		verifyNoInteractions(serviceMock);
 	}
 
-	// ---------------------------------------------------------------------
-	// findErrands — path-variable validation
-	// ---------------------------------------------------------------------
-
 	@Test
 	void findErrandsBadMunicipalityId() {
 		webTestClient.get()
@@ -194,10 +178,6 @@ class ErrandResourceFailureTest {
 		verifyNoInteractions(serviceMock);
 	}
 
-	// ---------------------------------------------------------------------
-	// countErrands — path-variable validation
-	// ---------------------------------------------------------------------
-
 	@Test
 	void countErrandsBadMunicipalityId() {
 		webTestClient.get()
@@ -223,10 +203,6 @@ class ErrandResourceFailureTest {
 
 		verifyNoInteractions(serviceMock);
 	}
-
-	// ---------------------------------------------------------------------
-	// updateErrand — path-variable validation
-	// ---------------------------------------------------------------------
 
 	@Test
 	void updateErrandBadMunicipalityId() {
@@ -269,10 +245,6 @@ class ErrandResourceFailureTest {
 
 		verifyNoInteractions(serviceMock);
 	}
-
-	// ---------------------------------------------------------------------
-	// deleteErrand — path-variable validation
-	// ---------------------------------------------------------------------
 
 	@Test
 	void deleteErrandBadMunicipalityId() {

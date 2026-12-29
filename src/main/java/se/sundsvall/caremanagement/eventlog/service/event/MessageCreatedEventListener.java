@@ -7,12 +7,7 @@ import se.sundsvall.caremanagement.conversation.service.event.MessageCreated;
 import se.sundsvall.caremanagement.eventlog.integration.db.model.ErrandEventEntity;
 import se.sundsvall.caremanagement.eventlog.service.ErrandEventService;
 
-/**
- * Records a published {@link MessageCreated} as a descriptive change-log row ({@code source = EVENT}) on the errand,
- * mirroring {@link ErrandEventDomainListener}. The message body never leaves the in-app thread — only the fact that a
- * message was posted is logged, worded by direction (OUTBOUND = caseworker → applicant, INBOUND = applicant →
- * caseworker), with the actor taken from the message's {@code author}.
- */
+// Only the fact that a message was posted is logged, never its body.
 @Component
 class MessageCreatedEventListener {
 

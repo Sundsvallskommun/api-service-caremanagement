@@ -7,12 +7,6 @@ import se.sundsvall.caremanagement.eventlog.integration.db.model.ErrandEventEnti
 import se.sundsvall.caremanagement.eventlog.service.ErrandEventService;
 import se.sundsvall.caremanagement.notes.service.event.NoteCreated;
 
-/**
- * Records a published {@link NoteCreated} as a descriptive change-log row ({@code source = EVENT}) on the errand,
- * mirroring {@link ErrandEventDomainListener}. The raw HTTP access row is still captured by the request interceptor;
- * this adds the human-readable change entry, with the actor taken from the note's {@code author} (the request-scoped
- * {@code Identifier} is gone by the time this async listener runs after commit).
- */
 @Component
 class NoteCreatedEventListener {
 

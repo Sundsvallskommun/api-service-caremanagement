@@ -63,8 +63,6 @@ class ActorEventResourceFailureTest {
 
 	@Test
 	void listForActorWithBlankActor() {
-		// An empty actor would quietly return the whole namespace's log to whoever asked — the audit read has to name
-		// the person it is following up.
 		webTestClient.get()
 			.uri(uri -> uri.path(PATH).queryParam("actor", " ").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
 			.exchange()

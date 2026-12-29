@@ -12,11 +12,6 @@ import org.hibernate.annotations.UuidGenerator;
 
 import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
 
-/**
- * Records that a reader side ({@code CASEWORKER} or {@code CLIENT}) has read a specific message. A side's unread count
- * is the messages addressed to it (the opposite {@code direction}) that have no receipt for that side. The
- * {@code (message_id, reader_side)} pair is unique, so reading a message twice is idempotent.
- */
 @Entity
 @Table(name = "message_read_receipt",
 	uniqueConstraints = @UniqueConstraint(name = "uk_message_read_receipt_message_side", columnNames = {

@@ -42,12 +42,10 @@ public final class ErrandProcessMapper {
 			.toList();
 	}
 
-	/** The status has been held to the enum's names by validation before it gets here. */
 	public static ProcessStatus toProcessStatus(final ErrandProcessReport report) {
 		return ProcessStatus.valueOf(report.getProcessStatus());
 	}
 
-	/** A new instance with everything but the state, which {@link ErrandProcessEntity#applyStatus} owns. */
 	public static ErrandProcessEntity toErrandProcessEntity(final String municipalityId, final String namespace, final String errandId, final String processInstanceId,
 		final ErrandProcessReport report) {
 		return ErrandProcessEntity.create()
@@ -64,10 +62,6 @@ public final class ErrandProcessMapper {
 			.withStarted(report.getStarted());
 	}
 
-	/**
-	 * Lays a report over an existing instance. The activity and the error are replaced, so a report without an error clears
-	 * the stored one; the start time is kept when the report leaves it out.
-	 */
 	public static void updateErrandProcessEntity(final ErrandProcessEntity entity, final ErrandProcessReport report, final Clock clock) {
 		entity.setCurrentActivityId(report.getCurrentActivityId());
 		entity.setCurrentActivityName(report.getCurrentActivityName());
@@ -92,7 +86,6 @@ public final class ErrandProcessMapper {
 			.withOccurredAt(activity.getOccurredAt());
 	}
 
-	/** {@code processInstanceIdByRowId} maps the id of every process row the entries point at to its instance id. */
 	public static ProcessActivity toProcessActivity(final ErrandProcessActivityEntity entity, final Map<String, String> processInstanceIdByRowId) {
 		return ProcessActivity.create()
 			.withId(entity.getId())
