@@ -4,23 +4,11 @@ import java.util.List;
 import se.sundsvall.caremanagement.journal.api.model.JournalEntryMetadata;
 import se.sundsvall.caremanagement.journal.api.model.JournalEntryType;
 
-/**
- * The provisional journal entry type catalogue — an English {@code code} paired with the Swedish Lifecare label.
- *
- * <p>
- * Lifecare journal types ("Typ"/Journaltyp) are configured per municipality (IFO-handbok §3.4.16.4 / §3.4.17), so this
- * is <em>not</em> an authoritative Sundsvall set. It exists so the Draken template admin has a dropdown source and a
- * Lifecare label to select. Replace
- * with the real Sundsvall Lifecare configuration once known. {@code "Journalfört meddelande"} is the one confirmed
- * value
- * (from the Lifecare screens); the rest are common IFO journal types, provisional until verified.
- * </p>
- */
+/** Fallback only: Lifecare journal types are configured per municipality, so this set is provisional. */
 public final class JournalEntryTypes {
 
 	private JournalEntryTypes() {}
 
-	/** Provisional journal entry types. The Swedish {@code displayName} is what gets selected in Lifecare. */
 	public static final List<JournalEntryType> TYPES = List.of(
 		type("JOURNALED_MESSAGE", "Journalfört meddelande"),
 		type("SERVICE_NOTE", "Tjänsteanteckning"),
@@ -30,7 +18,6 @@ public final class JournalEntryTypes {
 		type("INCOMING_DOCUMENT", "Inkommen handling"),
 		type("OTHER", "Övrigt"));
 
-	/** The assembled metadata response the metadata endpoint returns. */
 	public static JournalEntryMetadata metadata() {
 		return JournalEntryMetadata.create().withTypes(TYPES);
 	}

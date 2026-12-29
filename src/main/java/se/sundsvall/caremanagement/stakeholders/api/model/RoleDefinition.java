@@ -1,8 +1,8 @@
 package se.sundsvall.caremanagement.stakeholders.api.model;
 
 public record RoleDefinition(
-	String code,             // FOSTER_PARENT
-	String displayName,      // "Familjehemsförälder"
+	String code,
+	String displayName,
 	int maxOccurrences,      // 0 = unbounded
 	boolean required) {
 	public RoleDefinition {

@@ -16,11 +16,6 @@ import static se.sundsvall.caremanagement.referral.service.mapper.ReferralMapper
 import static se.sundsvall.caremanagement.referral.service.mapper.ReferralMapper.toReferralEntity;
 import static se.sundsvall.caremanagement.referral.service.mapper.ReferralMapper.toReferralList;
 
-/**
- * Sends and manages referrals/consultations on an errand. Type-agnostic and keyed by {@code errandId}: an errand can be
- * referred to one or more external authorities for their response. On {@code create}, {@code sentAt} defaults to today
- * and {@code status} to SENT; {@code registerResponse} stores the response and flips status to RESPONDED.
- */
 @Service
 @Transactional
 public class ReferralService {
@@ -61,9 +56,6 @@ public class ReferralService {
 		return toReferralList(referralRepository.findByErrandIdOrderByCreatedDesc(errandId));
 	}
 
-	/**
-	 * Registers a response on a referral — stores the text and sets status to RESPONDED.
-	 */
 	public void registerResponse(final String municipalityId, final String namespace, final String errandId, final String referralId, final String responseText) {
 		final var entity = findReferral(municipalityId, namespace, errandId, referralId);
 		entity.setResponseText(responseText);

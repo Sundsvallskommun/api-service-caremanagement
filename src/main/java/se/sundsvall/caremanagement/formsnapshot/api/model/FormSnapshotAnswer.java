@@ -3,12 +3,6 @@ package se.sundsvall.caremanagement.formsnapshot.api.model;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
-/**
- * The answer the applicant gave to a field, captured as it was presented. {@code display} is always the human-readable
- * string the applicant saw (and a renderer prints); {@code code} (for ENUM/option answers) and {@code value} (for
- * free-text/number/boolean answers) are retained for machine reconciliation against the typed application data. A
- * boolean answer carries both, e.g. {@code value="true"}, {@code display="Ja"}.
- */
 @Schema(description = "The answer given to a field, as it was presented to the applicant.")
 public class FormSnapshotAnswer {
 

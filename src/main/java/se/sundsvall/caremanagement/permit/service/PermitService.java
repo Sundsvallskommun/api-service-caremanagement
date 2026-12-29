@@ -16,12 +16,6 @@ import static se.sundsvall.caremanagement.permit.service.mapper.PermitMapper.toP
 import static se.sundsvall.caremanagement.permit.service.mapper.PermitMapper.toPermitEntity;
 import static se.sundsvall.caremanagement.permit.service.mapper.PermitMapper.toPermitList;
 
-/**
- * Issues and manages permits on an errand. Type-agnostic and keyed by {@code errandId}: a decision on an errand can
- * issue a structured, time-bound, revocable permit that the flat {@code Decision} row cannot hold. On {@code issue},
- * {@code validFrom} defaults to today and {@code status} to ACTIVE; {@code validUntil} is whatever the caller supplied
- * (open-ended when omitted).
- */
 @Service
 @Transactional
 public class PermitService {
@@ -62,18 +56,12 @@ public class PermitService {
 		return toPermitList(permitRepository.findByErrandIdOrderByCreatedDesc(errandId));
 	}
 
-	/**
-	 * Revokes a single permit — sets status to REVOKED.
-	 */
 	public void revoke(final String municipalityId, final String namespace, final String errandId, final String permitId) {
 		final var entity = findPermit(municipalityId, namespace, errandId, permitId);
 		entity.setStatus(STATUS_REVOKED);
 		permitRepository.save(entity);
 	}
 
-	/**
-	 * Revokes every permit on an errand that is not already REVOKED.
-	 */
 	public void revokeAllForErrand(final String municipalityId, final String namespace, final String errandId) {
 		errandGuard.verifyExistingErrand(municipalityId, namespace, errandId);
 		permitRepository.findByErrandIdOrderByCreatedDesc(errandId).stream()

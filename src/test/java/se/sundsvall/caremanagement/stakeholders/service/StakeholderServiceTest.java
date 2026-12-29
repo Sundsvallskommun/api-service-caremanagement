@@ -130,11 +130,6 @@ class StakeholderServiceTest {
 		verify(eventPublisherMock).publishEvent(new StakeholderMutated(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID));
 	}
 
-	/**
-	 * Update is a PATCH — role is only {@code @NotBlank} on create — so a body that changes an address and leaves the
-	 * role out must keep the stored role and pass validation on it. Validating the incoming null instead rejects every
-	 * partial update of a type that declared a role catalogue.
-	 */
 	@Test
 	void updateWithoutARoleValidatesTheStoredOneAndKeepsIt() {
 		when(errandQueryServiceMock.findErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
@@ -154,7 +149,6 @@ class StakeholderServiceTest {
 		verify(eventPublisherMock).publishEvent(new StakeholderMutated(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID));
 	}
 
-	/** A missing stakeholder is a 404, not a role complaint — the lookup has to come before the verdict. */
 	@Test
 	void updateOfAMissingStakeholderThrowsNotFound() {
 		when(errandQueryServiceMock.findErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))

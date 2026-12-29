@@ -15,11 +15,6 @@ import static io.swagger.v3.oas.annotations.media.Schema.AccessMode.READ_ONLY;
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE;
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME;
 
-/**
- * An issued permit on an errand — the structured validity period, conditions and status that the flat {@code Decision}
- * cannot hold. Type-agnostic: {@code permitType} is namespace-defined free text. {@code validFrom} defaults to today
- * when omitted; {@code validUntil} is open-ended unless supplied. {@code status} moves ACTIVE → REVOKED on revocation.
- */
 @Schema(description = "An issued permit with a validity period, conditions and status.")
 public class Permit {
 

@@ -17,10 +17,8 @@ import static org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTest
 import static org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED;
 
 /**
- * The nightly cleanup calls {@link NotificationRepository#deleteByExpiresBefore} from a scheduler, with no transaction
- * of its own. Spring Data gives a derived delete no transaction either, so the repository method has to carry one —
- * which a {@code @DataJpaTest} cannot show while it wraps every test in a transaction. This class runs without one,
- * commits its setup and removes it afterwards.
+ * Runs without a test transaction: the nightly cleanup calls deleteByExpiresBefore with none, so the repository
+ * method must carry its own, which a @DataJpaTest would hide.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = NONE)

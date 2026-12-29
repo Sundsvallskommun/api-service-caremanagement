@@ -24,7 +24,7 @@ import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
 	@UniqueConstraint(name = "uq_namespace_config_namespace_municipality_id", columnNames = {
 		"namespace", "municipality_id"
 	}),
-	// A short code duplicated within a municipality would mint colliding errand numbers (the prefix segment).
+	// Unique per municipality: the short code is the errand number prefix.
 	@UniqueConstraint(name = "uq_namespace_config_municipality_id_short_code", columnNames = {
 		"municipality_id", "short_code"
 	})

@@ -28,12 +28,12 @@ class AttachmentDataEntityTest {
 		final var sameIdDifferentBlob = AttachmentDataEntity.create().withId(1).withFile(new MariaDbBlob("z".getBytes()));
 		final var differentId = AttachmentDataEntity.create().withId(2);
 
-		assertThat(entity.equals(entity)).isTrue();               // same instance
-		assertThat(entity.equals(null)).isFalse();                // null
-		assertThat(entity.equals("not an entity")).isFalse();     // different class
-		assertThat(entity).isEqualTo(sameIdDifferentBlob)        // same id, blob excluded
-			.isNotEqualTo(differentId);             // different id
-		assertThat(AttachmentDataEntity.create()).isNotEqualTo(AttachmentDataEntity.create()); // two transient rows (id 0)
+		assertThat(entity.equals(entity)).isTrue();
+		assertThat(entity.equals(null)).isFalse();
+		assertThat(entity.equals("not an entity")).isFalse();
+		assertThat(entity).isEqualTo(sameIdDifferentBlob)
+			.isNotEqualTo(differentId);
+		assertThat(AttachmentDataEntity.create()).isNotEqualTo(AttachmentDataEntity.create());
 	}
 
 	@Test
@@ -41,7 +41,6 @@ class AttachmentDataEntityTest {
 		final var withBlob = AttachmentDataEntity.create().withId(1).withFile(new MariaDbBlob("a".getBytes()));
 		final var transientEntity = AttachmentDataEntity.create();
 
-		// constant across instances and lifecycle (transient/persisted), never reads the blob
 		assertThat(withBlob).hasSameHashCodeAs(AttachmentDataEntity.class);
 		assertThat(transientEntity).hasSameHashCodeAs(AttachmentDataEntity.class);
 	}

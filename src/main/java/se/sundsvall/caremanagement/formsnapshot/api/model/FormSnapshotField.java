@@ -5,11 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * A single field as it was rendered to the applicant: its label, any help / info / notice text shown alongside it, the
- * full set of options as presented, and the answer given. For a {@code REPEATING_GROUP} (e.g. incomes, children) the
- * repeated instances are carried in {@code items}, each a {@link FormSnapshotGroup} of nested fields.
- */
 @Schema(description = "A single form field as it was rendered and answered.")
 public class FormSnapshotField {
 

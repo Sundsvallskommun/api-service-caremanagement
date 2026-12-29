@@ -6,12 +6,6 @@ import se.sundsvall.caremanagement.core.service.event.ErrandStatusChanged;
 import se.sundsvall.caremanagement.statushistory.integration.db.StatusHistoryRepository;
 import se.sundsvall.caremanagement.statushistory.integration.db.model.StatusHistoryEntity;
 
-/**
- * Persists every {@link ErrandStatusChanged} as a row in {@code errand_status_history}.
- *
- * {@code @ApplicationModuleListener} runs asynchronously after the originating transaction
- * commits, with the event durably persisted to the Modulith outbox in between.
- */
 @Component
 class StatusHistoryListener {
 

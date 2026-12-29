@@ -3,11 +3,6 @@ package se.sundsvall.caremanagement.formsnapshot.api.model;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
-/**
- * A single option (radio button / checkbox / select entry) exactly as it was presented to the applicant, in render
- * order. Captures both the machine {@code code} and the human {@code label} the applicant saw — closing the gap that
- * the backend schema holds only codes while the labels live in the frontend.
- */
 @Schema(description = "An option as presented to the applicant.")
 public class FormSnapshotOption {
 

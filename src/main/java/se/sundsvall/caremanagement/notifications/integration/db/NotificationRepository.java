@@ -18,13 +18,7 @@ public interface NotificationRepository extends JpaRepository<NotificationEntity
 
 	List<NotificationEntity> findAllByNamespaceAndMunicipalityIdAndErrandId(String namespace, String municipalityId, String errandId, Sort sort);
 
-	/**
-	 * Widens "notifications for this recipient" beyond direct ownership: also matches notifications on any errand
-	 * where {@code userId} is a co-caseworker (see the {@code cocaseworkers} module). Referenced by entity name only
-	 * (no Java import of {@code CoCaseworkerEntity}) to keep the module dependency out of the compiled graph — the two
-	 * modules are coupled only through this JPQL string, resolved against the shared persistence unit at runtime.
-	 * Notifications stay single rows: this only widens who can see one, never duplicates it.
-	 */
+	/** Names CoCaseworkerEntity only in JPQL, with no import, to keep the module dependency out of the compiled graph. */
 	@Query("""
 		select n from NotificationEntity n
 		where n.namespace = ?1

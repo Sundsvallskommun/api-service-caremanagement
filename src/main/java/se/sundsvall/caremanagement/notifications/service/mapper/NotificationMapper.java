@@ -23,13 +23,11 @@ public final class NotificationMapper {
 
 	private NotificationMapper() {}
 
-	/** Notification type → Swedish display name for the frontend (the machine {@code type} stays for logic/filtering). */
 	private static final Map<NotificationType, String> TYPE_DISPLAY_NAME = Map.of(
 		CREATE, "Skapad",
 		UPDATE, "Uppdaterad",
 		DELETE, "Borttagen");
 
-	/** Notification sub-type → Swedish display name for the frontend. */
 	private static final Map<NotificationSubType, String> SUBTYPE_DISPLAY_NAME = Map.of(
 		ERRAND, "Ärende",
 		DECISION, "Beslut",
@@ -92,11 +90,7 @@ public final class NotificationMapper {
 		ofNullable(patch.getHandled()).ifPresent(handled -> applyHandled(target, handled));
 	}
 
-	/**
-	 * Marking a notification handled also acknowledges it - a caseworker cannot have acted on something they have not
-	 * seen, and leaving it unacknowledged would keep the errand in the unread filter after it was dealt with. Unmarking
-	 * handled leaves the acknowledgement alone.
-	 */
+	/** Handled implies acknowledged, or the errand would stay in the unread filter after it was dealt with. */
 	private static void applyHandled(final NotificationEntity target, final boolean handled) {
 		target.setHandled(handled);
 		if (handled) {

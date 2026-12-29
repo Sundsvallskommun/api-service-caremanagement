@@ -14,10 +14,6 @@ class NotificationMapperTest {
 
 	private static final OffsetDateTime FIXED_TIMESTAMP = OffsetDateTime.parse("2024-01-01T12:00:00Z");
 
-	// ---------------------------------------------------------------------
-	// toEntity
-	// ---------------------------------------------------------------------
-
 	@Test
 	void toEntityMapsAllFields() {
 		final var expires = FIXED_TIMESTAMP.plusDays(30);
@@ -36,12 +32,10 @@ class NotificationMapperTest {
 		final var entity = NotificationMapper.toEntity(notification, "2281", "FINANCIAL_ASSISTANCE", "errand-123", expires);
 
 		assertThat(entity).isNotNull().hasNoNullFieldsOrPropertiesExcept("id", "created", "modified");
-		// path/argument-supplied fields, not from the source notification
 		assertThat(entity.getErrandId()).isEqualTo("errand-123");
 		assertThat(entity.getMunicipalityId()).isEqualTo("2281");
 		assertThat(entity.getNamespace()).isEqualTo("FINANCIAL_ASSISTANCE");
 		assertThat(entity.getExpires()).isEqualTo(expires);
-		// fields copied from the source notification
 		assertThat(entity.getOwnerId()).isEqualTo("jane01doe");
 		assertThat(entity.getCreatedBy()).isEqualTo("john02doe");
 		assertThat(entity.getType()).isEqualTo(NotificationType.CREATE);
@@ -50,7 +44,6 @@ class NotificationMapperTest {
 		assertThat(entity.getContent()).isEqualTo("A longer body of text");
 		assertThat(entity.isAcknowledged()).isTrue();
 		assertThat(entity.isHandled()).isTrue();
-		// id is server-assigned, never carried over from the dto
 		assertThat(entity.getId()).isNull();
 	}
 
@@ -96,10 +89,6 @@ class NotificationMapperTest {
 		assertThatThrownBy(() -> NotificationMapper.toEntity(notification, "2281", "ns", "errand-1", FIXED_TIMESTAMP))
 			.isInstanceOf(IllegalArgumentException.class);
 	}
-
-	// ---------------------------------------------------------------------
-	// toDto
-	// ---------------------------------------------------------------------
 
 	@Test
 	void toDtoMapsAllFieldsIncludingDisplayNames() {
@@ -164,10 +153,6 @@ class NotificationMapperTest {
 		assertThat(NotificationMapper.toDto(null)).isNull();
 	}
 
-	// ---------------------------------------------------------------------
-	// applyPatch
-	// ---------------------------------------------------------------------
-
 	@Test
 	void applyPatchUpdatesOnlyNonNullFields() {
 		final var target = NotificationEntity.create()
@@ -202,7 +187,6 @@ class NotificationMapperTest {
 			.withContent("kept content")
 			.withAcknowledged(true);
 
-		// every patch field is null -> nothing should change
 		final var patch = Notification.create();
 
 		NotificationMapper.applyPatch(target, patch);
@@ -249,7 +233,6 @@ class NotificationMapperTest {
 
 	@Test
 	void applyPatchNullTargetIsNoOp() {
-		// must not throw
 		NotificationMapper.applyPatch(null, Notification.create().withDescription("x"));
 	}
 

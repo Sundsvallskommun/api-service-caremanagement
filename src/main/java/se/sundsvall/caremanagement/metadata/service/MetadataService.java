@@ -46,16 +46,10 @@ public class MetadataService {
 		return toLookupList(lookupRepository.findAllByKindAndNamespaceAndMunicipalityId(kind, namespace, municipalityId));
 	}
 
-	/**
-	 * Cross-module read of a lookup catalogue by its {@link LookupKind} name — lets other modules back their own type
-	 * catalogue with seeded, namespace-scoped lookups without depending on the internal kind enum. An unrecognised kind
-	 * name yields an empty list (rather than throwing) so callers can fall back to a built-in default.
-	 */
 	@Transactional(readOnly = true)
 	public List<Lookup> readAll(final String municipalityId, final String namespace, final String kind) {
 		try {
-			// NullPointerException covers a null kind, IllegalArgumentException an unrecognised one — both map to "no
-			// such kind", honouring the empty-list contract rather than surfacing a 500.
+			// A null or unknown kind yields an empty list, so callers can fall back to a built-in catalogue.
 			return readAll(municipalityId, namespace, LookupKind.valueOf(kind));
 		} catch (final IllegalArgumentException | NullPointerException e) {
 			return List.of();

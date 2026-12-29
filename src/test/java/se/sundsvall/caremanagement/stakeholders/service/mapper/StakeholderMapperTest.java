@@ -61,7 +61,6 @@ class StakeholderMapperTest {
 		assertThat(stakeholder.getCity()).isEqualTo(CITY);
 		assertThat(stakeholder.getCountry()).isEqualTo(COUNTRY);
 		assertThat(stakeholder.getContactChannels()).hasSize(2);
-		// TagEmbeddable -> ContactChannel: key/value round-trip
 		assertThat(stakeholder.getContactChannels().get(0).getKey()).isEqualTo("EMAIL");
 		assertThat(stakeholder.getContactChannels().get(0).getValue()).isEqualTo("joe.doe@example.com");
 		assertThat(stakeholder.getContactChannels().get(1).getKey()).isEqualTo("PHONE");
@@ -95,7 +94,6 @@ class StakeholderMapperTest {
 		final var entity = StakeholderMapper.toStakeholderEntity(stakeholder, ERRAND_ID);
 
 		assertThat(entity).isNotNull().hasNoNullFieldsOrPropertiesExcept("id", "created", "modified");
-		// errandId comes from the argument; id/created/modified are JPA-assigned and not carried over
 		assertThat(entity.getErrandId()).isEqualTo(ERRAND_ID);
 		assertThat(entity.getId()).isNull();
 		assertThat(entity.getCreated()).isNull();
@@ -112,7 +110,6 @@ class StakeholderMapperTest {
 		assertThat(entity.getCity()).isEqualTo(CITY);
 		assertThat(entity.getCountry()).isEqualTo(COUNTRY);
 		assertThat(entity.getContactChannels()).hasSize(2);
-		// ContactChannel -> TagEmbeddable: key/value round-trip
 		assertThat(entity.getContactChannels().get(0).getKey()).isEqualTo("EMAIL");
 		assertThat(entity.getContactChannels().get(0).getValue()).isEqualTo("joe.doe@example.com");
 		assertThat(entity.getContactChannels().get(1).getKey()).isEqualTo("PHONE");
@@ -169,12 +166,9 @@ class StakeholderMapperTest {
 
 		final var result = StakeholderMapper.updateStakeholderEntity(entity, source);
 
-		// updates in place and returns the same instance
 		assertThat(result).isSameAs(entity).hasNoNullFieldsOrPropertiesExcept("created", "modified");
-		// untouched identity fields preserved
 		assertThat(result.getId()).isEqualTo(ID);
 		assertThat(result.getErrandId()).isEqualTo(ERRAND_ID);
-		// all 12 updatable fields overwritten
 		assertThat(result.getExternalId()).isEqualTo(EXTERNAL_ID);
 		assertThat(result.getExternalIdType()).isEqualTo(EXTERNAL_ID_TYPE);
 		assertThat(result.getRole()).isEqualTo(ROLE);
@@ -210,7 +204,6 @@ class StakeholderMapperTest {
 			.withCountry(COUNTRY)
 			.withContactChannels(existingChannels);
 
-		// PATCH: only firstName supplied — everything else null means "leave untouched"
 		final var source = Stakeholder.create().withFirstName("Updated");
 
 		final var result = StakeholderMapper.updateStakeholderEntity(entity, source);
@@ -226,7 +219,6 @@ class StakeholderMapperTest {
 		assertThat(result.getZipCode()).isEqualTo(ZIP_CODE);
 		assertThat(result.getCity()).isEqualTo(CITY);
 		assertThat(result.getCountry()).isEqualTo(COUNTRY);
-		// null contactChannels on source -> existing list untouched
 		assertThat(result.getContactChannels()).isEqualTo(existingChannels);
 	}
 

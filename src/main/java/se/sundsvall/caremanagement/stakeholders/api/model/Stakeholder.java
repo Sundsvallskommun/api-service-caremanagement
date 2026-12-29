@@ -12,10 +12,6 @@ import se.sundsvall.caremanagement.core.api.validation.groups.OnCreate;
 
 import static io.swagger.v3.oas.annotations.media.Schema.AccessMode.READ_ONLY;
 
-/**
- * Slim stakeholder DTO. The parameter swamp has been deleted — if a type-specific need
- * surfaces, that data goes on the type module's own table, not here.
- */
 @Schema(description = "Stakeholder")
 public class Stakeholder {
 

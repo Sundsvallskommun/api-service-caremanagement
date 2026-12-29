@@ -73,7 +73,7 @@ class FinancialAidIntegrationTest {
 
 	@Test
 	void transportFailureMessageIsNotLeakedIntoProblemDetail() {
-		// A transport failure embeds the request URL (carrying personalNumber) in its message — must be dropped.
+		// A transport failure's message embeds the request URL, personal number included.
 		final var leaky = "GET http://financial-aid/2281/financial-aid?personalNumber=200001012384&fromDate=2026-04-01 failed";
 		when(clientMock.getFinancialAidBasis(MUNICIPALITY_ID, PERSONAL_NUMBER, FROM_DATE, TO_DATE))
 			.thenThrow(new RuntimeException(leaky));

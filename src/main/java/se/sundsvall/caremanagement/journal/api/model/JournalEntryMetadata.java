@@ -5,11 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * The journal metadata response — the provisional catalogue of journal entry types the frontend offers in the "Typ"
- * dropdown. Journal types are municipality-configured in Lifecare; this set is a starting point and is not enforced on
- * {@code JournalEntry.type}.
- */
 @Schema(description = "Journal metadata — the provisional catalogue of selectable journal entry types.")
 public class JournalEntryMetadata {
 

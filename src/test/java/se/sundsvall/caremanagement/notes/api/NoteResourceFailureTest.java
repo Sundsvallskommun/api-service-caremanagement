@@ -40,8 +40,6 @@ class NoteResourceFailureTest {
 	@Autowired
 	private WebTestClient webTestClient;
 
-	// --- POST (add) ---
-
 	@Test
 	void addWithInvalidMunicipalityId() {
 		webTestClient.post()
@@ -98,12 +96,6 @@ class NoteResourceFailureTest {
 		verifyNoInteractions(serviceMock);
 	}
 
-	// --- GET list ---
-
-	// --- GET read (by id) ---
-
-	// --- PATCH (update) ---
-
 	@Test
 	void updateWithBlankBody() {
 		webTestClient.patch()
@@ -118,8 +110,6 @@ class NoteResourceFailureTest {
 
 		verifyNoInteractions(serviceMock);
 	}
-
-	// --- DELETE ---
 
 	private static void assertConstraintViolation(final ConstraintViolationProblem response, final Tuple... violations) {
 		assertThat(response).isNotNull();

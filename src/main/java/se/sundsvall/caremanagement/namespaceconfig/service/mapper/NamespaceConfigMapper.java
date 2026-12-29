@@ -30,10 +30,6 @@ public final class NamespaceConfigMapper {
 			.orElse(null);
 	}
 
-	/**
-	 * Applies non-null fields from {@code source} onto {@code entity}. Null fields on the source mean
-	 * "leave existing value untouched" (PATCH semantics).
-	 */
 	public static NamespaceConfigEntity updateNamespaceConfigEntity(final NamespaceConfigEntity entity, final NamespaceConfig source) {
 		if (entity == null || source == null) {
 			return entity;

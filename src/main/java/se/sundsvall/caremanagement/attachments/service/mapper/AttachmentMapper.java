@@ -75,7 +75,6 @@ public final class AttachmentMapper {
 				.withFile(Hibernate.getLobHelper().createBlob(source.content())));
 	}
 
-	/** Project a conversation attachment into the unified errand attachment list, tagged with documentType CONVERSATION. */
 	public static Attachment toAttachment(final ConversationAttachment attachment) {
 		return ofNullable(attachment)
 			.map(a -> Attachment.create()

@@ -7,10 +7,6 @@ import static java.time.OffsetDateTime.now;
 import static java.time.ZoneId.systemDefault;
 import static java.time.temporal.ChronoUnit.MILLIS;
 
-/**
- * Shared {@code @PrePersist}/{@code @PreUpdate} callback for all {@link Auditable} entities. Attach via
- * {@code @EntityListeners(AuditableListener.class)}.
- */
 public class AuditableListener {
 
 	@PrePersist

@@ -4,12 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Describes a single field a type's {@code data} payload can carry, as form guidance for the frontend. The server
- * stores
- * the superset and does not enforce per-type requiredness — these descriptors say which fields a given application type
- * should collect, their kind, allowable enum values and any conditional gate.
- */
 @Schema(description = "Form-guidance descriptor for a single data field of an errand type.")
 public class FieldDescriptor {
 

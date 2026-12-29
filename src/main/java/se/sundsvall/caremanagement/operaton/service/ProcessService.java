@@ -14,9 +14,6 @@ import se.sundsvall.caremanagement.operaton.integration.model.TypedValue;
 import static java.util.Optional.ofNullable;
 import static org.springframework.util.StringUtils.hasText;
 
-/**
- * Evaluates DMN decisions in Operaton for the type modules.
- */
 @Service
 public class ProcessService {
 
@@ -28,13 +25,7 @@ public class ProcessService {
 		this.operatonProperties = operatonProperties;
 	}
 
-	/**
-	 * Evaluate a deployed DMN decision in the engine and return its result rows (one map of output name → value per
-	 * matched rule). Used by type modules to run modeler-editable rules — e.g. the calculation expense cap — without
-	 * reaching into the Operaton REST client directly. Returns an empty list when the decision produces no rows. Operaton
-	 * has no municipality of its own, so
-	 * municipalityId does not choose the table.
-	 */
+	/** Operaton has no municipality of its own, so municipalityId does not choose the decision. */
 	public List<Map<String, Object>> evaluateDecision(final String municipalityId, final String decisionKey, final Map<String, Object> variables) {
 		final var request = new EvaluateDecisionRequest(toTypedValues(ofNullable(variables).orElseGet(Map::of)));
 		return ofNullable(evaluate(decisionKey, request)).orElseGet(List::of).stream()

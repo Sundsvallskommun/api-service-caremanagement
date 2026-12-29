@@ -11,10 +11,7 @@ import static se.sundsvall.caremanagement.usersettings.service.mapper.UserSettin
 import static se.sundsvall.caremanagement.usersettings.service.mapper.UserSettingsMapper.toUserSettingsEntity;
 import static se.sundsvall.caremanagement.usersettings.service.mapper.UserSettingsMapper.updateUserSettingsEntity;
 
-/**
- * AD accounts are case-insensitive, so they are stored and looked up in lower case — {@code JOE01DOE} and
- * {@code joe01doe} are the same user.
- */
+/** AD accounts are case-insensitive, so they are stored and looked up in lower case. */
 @Service
 @Transactional
 public class UserSettingsService {
@@ -32,9 +29,6 @@ public class UserSettingsService {
 			.orElseGet(() -> toDefaultUserSettings(normalized));
 	}
 
-	/**
-	 * Creates the user's settings on first save and replaces them after that.
-	 */
 	public void save(final String municipalityId, final String adAccount, final UserSettings settings) {
 		final var normalized = normalize(adAccount);
 		final var entity = userSettingsRepository.findByMunicipalityIdAndAdAccount(municipalityId, normalized)
@@ -43,9 +37,6 @@ public class UserSettingsService {
 		userSettingsRepository.save(entity);
 	}
 
-	/**
-	 * Resets the user to the defaults. Idempotent: a user already on defaults is left as is.
-	 */
 	public void delete(final String municipalityId, final String adAccount) {
 		userSettingsRepository.deleteByMunicipalityIdAndAdAccount(municipalityId, normalize(adAccount));
 	}

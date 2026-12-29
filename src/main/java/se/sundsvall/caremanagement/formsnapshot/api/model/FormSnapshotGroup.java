@@ -5,11 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * One repeated instance of a {@code REPEATING_GROUP} field (e.g. one income, one child) — the nested fields captured
- * for that instance, in render order. A named wrapper around the group's fields so the repeated structure is not an
- * anonymous nested list, and there is room for per-group metadata later.
- */
 @Schema(description = "One repeated instance of a REPEATING_GROUP field — its nested fields, in render order.")
 public class FormSnapshotGroup {
 

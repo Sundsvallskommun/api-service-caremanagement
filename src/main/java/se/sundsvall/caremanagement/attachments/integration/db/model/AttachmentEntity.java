@@ -58,7 +58,6 @@ public class AttachmentEntity implements Auditable {
 	@Column(name = "file_size")
 	private Integer fileSize;
 
-	// Physical column kept as the legacy name "origin" so no migration is needed; the field and API are "documentType".
 	@Column(name = "origin", length = 32)
 	private String documentType;
 
@@ -252,8 +251,7 @@ public class AttachmentEntity implements Auditable {
 			&& Objects.equals(created, that.created) && Objects.equals(modified, that.modified);
 	}
 
-	// attachmentData (the lazily-loaded blob) is deliberately excluded from equals/hashCode: including it would force
-	// reading the whole attachment into memory just to compare or hash an entity. Identity/metadata fields suffice.
+	// attachmentData is left out so comparing or hashing never loads the blob.
 	@Override
 	public int hashCode() {
 		return Objects.hash(id, errandId, namespace, municipalityId, fileName, mimeType, fileSize, documentType, senderRole, created, modified);

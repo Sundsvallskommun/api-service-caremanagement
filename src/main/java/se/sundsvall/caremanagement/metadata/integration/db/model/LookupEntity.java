@@ -18,12 +18,6 @@ import se.sundsvall.caremanagement.shared.AuditableListener;
 import static jakarta.persistence.GenerationType.IDENTITY;
 import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
 
-/**
- * Generic namespace-scoped, municipality-scoped named reference value. The {@code kind} discriminator separates what
- * would otherwise have been five near-identical tables (category/status/type/role/contact_reason) into a single table
- * with one entity.
- * Typed service facades live above this class.
- */
 @Entity
 @Table(name = "lookup",
 	uniqueConstraints = {

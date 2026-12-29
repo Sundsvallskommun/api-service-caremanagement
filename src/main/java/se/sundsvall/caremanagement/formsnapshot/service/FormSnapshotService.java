@@ -18,16 +18,7 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
-/**
- * Captures and reads the immutable form snapshot of an errand — the citizen-facing application form as it was rendered
- * and answered, authored by the frontend and stored verbatim. Write-once: one snapshot per errand, enforced by the
- * {@code existsByErrandId} guard here and the unique constraint on the table; there is no update path.
- *
- * <p>
- * The payload is sensitive personal data. Logging is deliberately limited to {@code errandId}, {@code typeSlug}, the
- * section count and the hash — never field values or the payload itself.
- * </p>
- */
+/** Logs never carry the payload or its field values: they are personal data. */
 @Service
 @Transactional
 public class FormSnapshotService {
@@ -42,18 +33,11 @@ public class FormSnapshotService {
 		this.objectMapper = objectMapper;
 	}
 
-	/**
-	 * Persist the form snapshot for an errand, write-once. {@code payload} is the verbatim JSON the frontend rendered;
-	 * it is parsed only to validate it and lift the envelope metadata onto indexed columns, then stored as received so
-	 * the {@code contentHash} stays reproducible. Rejects with {@code 400} when the payload is blank, malformed, or
-	 * structurally invalid, or when a snapshot already exists for the errand.
-	 */
 	public void saveErrandFormSnapshot(final String municipalityId, final String namespace, final String errandId, final String typeSlug, final String payload) {
 		if (!StringUtils.hasText(payload)) {
 			throw Problem.valueOf(BAD_REQUEST, "formSnapshot is blank");
 		}
 
-		// Fail fast: reject a malformed or structurally-invalid snapshot on its own merits, before any DB round-trip.
 		final var snapshot = toFormSnapshot(payload);
 		validateFormSnapshot(snapshot);
 
@@ -67,10 +51,7 @@ public class FormSnapshotService {
 			sanitizeForLogging(errandId), sanitizeForLogging(typeSlug), snapshot.getSections().size(), abbreviate(saved.getContentHash()));
 	}
 
-	/**
-	 * The structured snapshot for an errand, for re-display. Throws {@code 404} when no snapshot was captured. Callers
-	 * are responsible for the municipality/namespace scope check before calling this.
-	 */
+	/** Not tenant-scoped: the caller checks municipality and namespace first. */
 	@Transactional(readOnly = true)
 	public FormSnapshot readErrandFormSnapshot(final String errandId) {
 		return formSnapshotRepository.findByErrandId(errandId)
@@ -82,7 +63,7 @@ public class FormSnapshotService {
 		try {
 			return objectMapper.readValue(payload, FormSnapshot.class);
 		} catch (final JacksonException e) {
-			// Do not include the payload (sensitive data) in the message.
+			// The payload is personal data, so it stays out of the message.
 			throw Problem.valueOf(BAD_REQUEST, "formSnapshot is not valid JSON");
 		}
 	}

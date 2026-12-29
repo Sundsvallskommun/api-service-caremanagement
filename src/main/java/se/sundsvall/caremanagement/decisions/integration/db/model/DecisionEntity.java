@@ -36,7 +36,6 @@ public class DecisionEntity {
 	@Column(name = "description", length = 4096)
 	private String description;
 
-	/** The co-applicant's orsak, when the household has one; {@link #description} carries the applicant's. */
 	@Column(name = "co_applicant_reason", length = 255)
 	private String coApplicantReason;
 
@@ -58,11 +57,6 @@ public class DecisionEntity {
 	@Column(name = "created_by")
 	private String createdBy;
 
-	/**
-	 * Where the decision stands in Lifecare: {@code PENDING} when finalize creates it, {@code SYNCED} once finalize has
-	 * receipted it against the beslut careM saved in Lifecare, in the same transaction. Null for a decision that is never
-	 * written to Lifecare (a recommendation, say).
-	 */
 	@Column(name = "lifecare_status", length = 16)
 	private String lifecareStatus;
 

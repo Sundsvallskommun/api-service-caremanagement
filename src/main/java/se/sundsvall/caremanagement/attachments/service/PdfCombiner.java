@@ -32,17 +32,6 @@ import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 import static org.springframework.http.HttpStatus.PAYLOAD_TOO_LARGE;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
-/**
- * Merges a heterogeneous list of uploaded files into a single PDF.
- *
- * <p>
- * Each source is parsed into a {@link PDDocument} first — existing PDFs are loaded, images are rasterised onto a page
- * sized to the image, {@code .docx} is rendered via POI/XDocReport, and legacy {@code .doc} (HWPF) is laid out as its
- * extracted text. Anything we cannot parse (an unknown or corrupt file) becomes a one-page placeholder naming the file,
- * so combining a list <em>never</em> fails because of a single odd attachment. The per-source documents are then
- * concatenated with PDFBox.
- * </p>
- */
 final class PdfCombiner {
 
 	private static final Logger LOG = LoggerFactory.getLogger(PdfCombiner.class);
@@ -57,21 +46,11 @@ final class PdfCombiner {
 	private static final float LEADING = 16f;
 	private static final int WRAP = 90;
 
-	/**
-	 * Upper bound on the combined input size. Every source is held in memory as bytes and again as a live
-	 * {@link PDDocument} during the merge, so the peak heap is a multiple of this; cap the total to fail fast with a 413
-	 * rather than OOM the request/listener thread on a pathological attachment set.
-	 */
+	/** Every source is held in memory as bytes and again as a PDDocument, so the total is capped. */
 	private static final long MAX_TOTAL_INPUT_BYTES = 50L * 1024 * 1024;
 
 	private PdfCombiner() {}
 
-	/**
-	 * Concatenate the given sources into one PDF.
-	 *
-	 * @param  sources the files to combine, in order (must contain at least one element)
-	 * @return         the combined PDF as bytes
-	 */
 	static byte[] combine(final List<SourceFile> sources) {
 		final var totalBytes = sources.stream()
 			.map(SourceFile::content)
@@ -82,8 +61,7 @@ final class PdfCombiner {
 			throw Problem.valueOf(PAYLOAD_TOO_LARGE, "Attachments are too large to combine into a single PDF (%d bytes, max %d).".formatted(totalBytes, MAX_TOTAL_INPUT_BYTES));
 		}
 
-		// The source documents must stay open until the merged result is saved — PDFBox's appendDocument keeps lazy
-		// references into them — so they are closed only afterwards, in the finally block.
+		// PDFBox's appendDocument keeps lazy references into the sources, so close them only after saving.
 		final var documents = new ArrayList<PDDocument>();
 		try (final var result = new PDDocument()) {
 			final var merger = new PDFMergerUtility();
@@ -103,9 +81,7 @@ final class PdfCombiner {
 		}
 	}
 
-	/**
-	 * Parse a single source into a PDF document. Falls back to a placeholder page rather than ever propagating a failure.
-	 */
+	/** Never throws: a file that cannot be rendered becomes a placeholder page. */
 	private static PDDocument toDocument(final SourceFile source) {
 		final var name = ofNullable(source.fileName()).orElse("bilaga");
 		try {
@@ -124,7 +100,7 @@ final class PdfCombiner {
 			LOG.info("Attachment '{}' (type '{}') has no inline renderer — using a placeholder page in the combined PDF", sanitizeForLogging(name), sanitizeForLogging(source.contentType()));
 			return textDocument("Bilaga: %s (filtypen kunde inte infogas i sammanställningen)".formatted(name));
 		} catch (final Exception e) {
-			// Log without content/PII so a silently-dropped source is auditable; the content itself is never logged.
+			// Log the exception class only; the file content is never logged.
 			LOG.warn("Attachment '{}' could not be rendered into the combined PDF ({}) — using a placeholder page", sanitizeForLogging(name), e.getClass().getSimpleName());
 			return textDocument("Bilaga: %s (kunde inte läsas: %s)".formatted(name, e.getMessage()));
 		}
@@ -155,10 +131,6 @@ final class PdfCombiner {
 		final var document = new PDDocument();
 		final var image = PDImageXObject.createFromByteArray(document, content, name);
 
-		// Normalise every image onto a standard A4 page — landscape for images wider than tall, portrait otherwise — so a
-		// wide wallpaper and a portrait scan end up the same page size in the combined PDF rather than each keeping its own
-		// pixel dimensions. The image is scaled to fit within the page margins, preserving aspect ratio, and centred;
-		// images already smaller than that are left at their natural size (never upscaled).
 		final PDRectangle pageSize;
 		if (image.getWidth() > image.getHeight()) {
 			pageSize = new PDRectangle(PDRectangle.A4.getHeight(), PDRectangle.A4.getWidth());
@@ -189,7 +161,7 @@ final class PdfCombiner {
 		}
 	}
 
-	/** Legacy binary {@code .doc}: there is no in-process renderer, so lay out the document's extracted text. */
+	/** Legacy .doc has no in-process renderer, so lay out its extracted text. */
 	private static PDDocument docToDocument(final byte[] content) throws IOException {
 		try (final var input = new ByteArrayInputStream(content);
 			final var document = new HWPFDocument(input);
@@ -198,7 +170,6 @@ final class PdfCombiner {
 		}
 	}
 
-	/** Render the given text across as many A4 pages as it takes; also serves as the placeholder page renderer. */
 	static PDDocument textDocument(final String text) {
 		try {
 			final var lines = layout(text);
@@ -228,7 +199,6 @@ final class PdfCombiner {
 		}
 	}
 
-	/** Split on line breaks, sanitise each line, and wrap it to the page width. */
 	private static List<String> layout(final String text) {
 		final var lines = new ArrayList<String>();
 		for (final var raw : text.split("\r\n|\r|\n", -1)) {
@@ -247,7 +217,7 @@ final class PdfCombiner {
 		return lines;
 	}
 
-	/** Keep a single line to glyphs the standard Helvetica font can render (tabs and control chars become spaces). */
+	/** The standard Helvetica font cannot render characters above Latin-1. */
 	private static String sanitize(final String text) {
 		final var builder = new StringBuilder(text.length());
 		for (final var character : text.toCharArray()) {

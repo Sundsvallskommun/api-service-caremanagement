@@ -53,10 +53,6 @@ public final class StakeholderMapper {
 			.withContactChannels(new ArrayList<>(toTagEmbeddableList(stakeholder.getContactChannels())));
 	}
 
-	/**
-	 * Applies non-null fields from {@code source} onto {@code entity}. Null fields on the source mean
-	 * "leave existing value untouched" (PATCH semantics).
-	 */
 	public static StakeholderEntity updateStakeholderEntity(final StakeholderEntity entity, final Stakeholder source) {
 		if (entity == null || source == null) {
 			return entity;

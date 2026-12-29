@@ -1,6 +1,5 @@
 /**
- * Namespace configuration module — per-namespace settings (display name, notification
- * config, etc.). Read by other modules when they need to resolve namespace-scoped behavior.
+ * Per-namespace configuration, such as display name and short code.
  */
 @ApplicationModule(displayName = "Namespace Config")
 package se.sundsvall.caremanagement.namespaceconfig;

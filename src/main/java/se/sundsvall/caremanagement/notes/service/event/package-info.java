@@ -1,5 +1,5 @@
 /**
- * Exposed so the event log can record note domain events (e.g. {@link NoteCreated}) as errand activity.
+ * Exposed so the event log can record note events.
  */
 @NamedInterface("events")
 package se.sundsvall.caremanagement.notes.service.event;

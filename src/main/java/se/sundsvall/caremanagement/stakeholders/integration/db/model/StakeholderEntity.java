@@ -21,10 +21,6 @@ import se.sundsvall.caremanagement.shared.AuditableListener;
 
 import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
 
-/**
- * Stakeholder owned entirely by this module. Refers to the errand via a plain
- * {@code errand_id} column — no JPA back-reference to {@code ErrandEntity}.
- */
 @Entity
 @Table(name = "stakeholder",
 	indexes = {

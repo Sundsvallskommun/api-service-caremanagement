@@ -88,9 +88,7 @@ class DecisionMapperTest {
 		final var entity = DecisionMapper.toDecisionEntity(decision, ERRAND_ID);
 
 		assertThat(entity).isNotNull().hasNoNullFieldsOrPropertiesExcept("id", "created", "lifecareId");
-		// only the status is carried over: a new decision has no Lifecare id or message yet
 		assertThat(entity.getLifecareStatus()).isEqualTo("PENDING");
-		// errandId comes from the argument, not the source DTO
 		assertThat(entity.getErrandId()).isEqualTo(ERRAND_ID);
 		assertThat(entity.getDecisionType()).isEqualTo(DECISION_TYPE);
 		assertThat(entity.getValue()).isEqualTo(VALUE);
@@ -102,7 +100,6 @@ class DecisionMapperTest {
 		assertThat(entity.getPeriodTo()).isEqualTo(PERIOD_TO);
 		assertThat(entity.getCreatedBy()).isEqualTo(CREATED_BY);
 		assertThat(entity.getCoApplicantReason()).isEqualTo("Beviljad");
-		// id and created are server/JPA-assigned and must not be carried over from the DTO
 		assertThat(entity.getId()).isNull();
 		assertThat(entity.getCreated()).isNull();
 	}

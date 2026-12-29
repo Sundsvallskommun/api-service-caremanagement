@@ -60,13 +60,7 @@ public class StakeholderService {
 		return toStakeholderList(stakeholderRepository.findByErrandId(errandId));
 	}
 
-	/**
-	 * Applies a partial update. The body carries PATCH semantics — {@code role} is only {@code @NotBlank} on create —
-	 * so the role that gets validated is the effective one: the incoming role when the body carries it, the stored one
-	 * otherwise. Validating the incoming value alone would reject every update that leaves the role out, on any type
-	 * that declared a role catalogue, since a null role is never a valid one. That is also why the stakeholder is
-	 * loaded before the verdict rather than after.
-	 */
+	/** Validates the effective role: role is optional on update, so a missing one falls back to the stored role. */
 	public void update(final String municipalityId, final String namespace, final String errandId, final String stakeholderId, final Stakeholder stakeholder) {
 		final var errand = ensureErrandExists(municipalityId, namespace, errandId);
 		final var entity = findStakeholder(municipalityId, namespace, errandId, stakeholderId);
@@ -88,10 +82,7 @@ public class StakeholderService {
 	}
 
 	private void validateRole(final String typeSlug, final String role) {
-		// Only enforce the role catalogue for types that declared one (via a StakeholderRoleContribution bean). A type
-		// with no contribution is absent from knownTypes(), so its roles are intentionally unconstrained (open by
-		// default) rather than all-rejected — this lets a type module accept stakeholders before it declares a role
-		// catalogue. Covered by StakeholderServiceTest#createWithUnconstrainedTypeSkipsRoleValidation.
+		// A type without a role catalogue accepts any role.
 		if (roleRegistry.knownTypes().contains(typeSlug) && !roleRegistry.isValidRole(typeSlug, role)) {
 			throw Problem.valueOf(BAD_REQUEST, INVALID_ROLE_MESSAGE.formatted(role, typeSlug));
 		}

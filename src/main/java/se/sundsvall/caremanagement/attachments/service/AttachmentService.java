@@ -44,22 +44,17 @@ public class AttachmentService {
 	private static final String STREAM_ERROR_MESSAGE = "%s occurred when copying file with attachment id '%s' to response: %s";
 	private static final String READ_ERROR_MESSAGE = "Could not read input stream: %s";
 
-	/** Filename of the create-time combined PDF that merges the citizen's application files. */
 	private static final String COMBINED_PDF_FILE_NAME = "sammanstallning.pdf";
-	/** Filename of the living consolidation of the client's conversation attachments (regenerated in place). */
 	private static final String CLIENT_PDF_FILE_NAME = "klientbilagor.pdf";
 
-	/** Attachment documentType facet — see the {@code Attachment} schema. */
 	private static final String DOCUMENT_TYPE_APPLICATION = "APPLICATION";
 	private static final String DOCUMENT_TYPE_CONVERSATION = "CONVERSATION";
 	private static final String DOCUMENT_TYPE_GENERATED = "GENERATED";
 	private static final String DOCUMENT_TYPE_ERRAND = "ERRAND";
 	private static final String DOCUMENT_TYPE_CASE_DATA = "CASE_DATA";
 	private static final String DOCUMENT_TYPE_MESSAGE_HISTORY = "MESSAGE_HISTORY";
-	/** Extension forced on the case-data attachment, whose file is renamed to {errandNumber}.pdf. */
 	private static final String CASE_DATA_FILE_EXTENSION = ".pdf";
 	private static final String MESSAGE_HISTORY_ALREADY_EXISTS_MESSAGE = "A message-history attachment already exists on errand '%s' in namespace '%s' for municipality id '%s'";
-	/** Sender-role facet — the application files and the consolidated client PDF are the applicant's. */
 	private static final String SENDER_CLIENT = Direction.INBOUND.role();
 
 	private final ErrandQueryService errandQueryService;
@@ -77,8 +72,6 @@ public class AttachmentService {
 		final var errand = getErrand(municipalityId, namespace, errandId);
 		final var resolvedDocumentType = ofNullable(documentType).orElse(DOCUMENT_TYPE_ERRAND);
 
-		// A case-data attachment is unique per errand and is renamed to {errandNumber}.pdf. Lock the
-		// errand row first so two concurrent CASE_DATA uploads serialize instead of both passing the existence check.
 		if (DOCUMENT_TYPE_CASE_DATA.equals(resolvedDocumentType)) {
 			lockErrand(municipalityId, namespace, errandId);
 			if (attachmentRepository.existsByErrandIdAndDocumentType(errandId, DOCUMENT_TYPE_CASE_DATA)) {
@@ -94,45 +87,21 @@ public class AttachmentService {
 		return attachmentRepository.save(entity).getId();
 	}
 
-	/**
-	 * Store the case-data snapshot for the errand — a convenience over {@link #createAttachment} that
-	 * pins documentType {@code CASE_DATA}, so the file is renamed to {@code {errandNumber}.pdf} and the one-per-errand rule
-	 * applies. Used by the financial assistance create bundle so the whole errand is created in a single call.
-	 */
 	public String createCaseDataAttachment(final String municipalityId, final String namespace, final String errandId, final MultipartFile file) {
 		return createAttachment(municipalityId, namespace, errandId, DOCUMENT_TYPE_CASE_DATA, file);
 	}
 
-	/**
-	 * Whether the errand carries any of the citizen's own uploaded application files ({@code documentType = APPLICATION})
-	 * — the existence question a type module needs (e.g. the financial assistance återansökan attachment rule) without
-	 * listing the attachments, so the {@code Attachment} model never crosses the module boundary.
-	 */
 	@Transactional(readOnly = true)
 	public boolean applicationAttachmentsExist(final String errandId) {
 		return attachmentRepository.existsByErrandIdAndDocumentType(errandId, DOCUMENT_TYPE_APPLICATION);
 	}
 
-	/**
-	 * Whether the errand already carries its message-history archive. Used by the archiving job as
-	 * its idempotency guard — an errand whose conversation has already been archived is skipped.
-	 */
 	@Transactional(readOnly = true)
 	public boolean messageHistoryExists(final String errandId) {
 		return attachmentRepository.existsByErrandIdAndDocumentType(errandId, DOCUMENT_TYPE_MESSAGE_HISTORY);
 	}
 
-	/**
-	 * Store the platform-generated message-history PDF for the errand as a {@code MESSAGE_HISTORY}
-	 * attachment under the given file name. Unique per errand — a second one is rejected — so the row doubles as the
-	 * archived-marker for the archiving job.
-	 *
-	 * @param  fileName the file name to store the PDF under
-	 * @param  content  the rendered PDF bytes
-	 * @return          the id of the created attachment
-	 */
 	public String createMessageHistoryAttachment(final String municipalityId, final String namespace, final String errandId, final String fileName, final byte[] content) {
-		// Lock the errand row so the one-per-errand check-then-insert can't race a concurrent archiving run.
 		lockErrand(municipalityId, namespace, errandId);
 		if (attachmentRepository.existsByErrandIdAndDocumentType(errandId, DOCUMENT_TYPE_MESSAGE_HISTORY)) {
 			throw Problem.valueOf(BAD_REQUEST, MESSAGE_HISTORY_ALREADY_EXISTS_MESSAGE.formatted(errandId, namespace, municipalityId));
@@ -142,27 +111,10 @@ public class AttachmentService {
 		return attachmentRepository.save(entity).getId();
 	}
 
-	/**
-	 * Combine a list of heterogeneous files into a single PDF (PDFs inlined, images rasterised, {@code .docx} rendered,
-	 * anything else a placeholder page), in order. Exposed for the conversation-archiving job, which merges the rendered
-	 * message pages with the errand's conversation attachments.
-	 *
-	 * @param  sources the files to combine, in order (must contain at least one element)
-	 * @return         the combined PDF as bytes
-	 */
 	public byte[] combineToPdf(final List<SourceFile> sources) {
 		return PdfCombiner.combine(sources);
 	}
 
-	/**
-	 * Persist each uploaded file as its own attachment and, in addition, a single combined PDF that merges them all (in
-	 * order). The combined PDF is stored as a further attachment named {@value #COMBINED_PDF_FILE_NAME}. The file list is
-	 * type-agnostic — PDFs, images and {@code .docx} are inlined, anything else becomes a placeholder page — so an odd
-	 * attachment never blocks the merge.
-	 *
-	 * @param  files the uploaded files (must contain at least one element)
-	 * @return       the ids of the created attachments — the sources in order, followed by the combined PDF
-	 */
 	public List<String> storeAndCombine(final String municipalityId, final String namespace, final String errandId, final List<MultipartFile> files) {
 		ensureErrandExists(municipalityId, namespace, errandId);
 
@@ -181,19 +133,8 @@ public class AttachmentService {
 		return ids;
 	}
 
-	/**
-	 * Rebuild the consolidated client-attachment PDF for the errand from all client-sent (INBOUND) conversation
-	 * attachments and store it in place as a single {@code CONVERSATION} attachment named {@value #CLIENT_PDF_FILE_NAME}
-	 * (it consolidates conversation files, so it shares their documentType — a {@code ?documentType=CONVERSATION} listing
-	 * returns the
-	 * client's conversation files together with this consolidation). Idempotent: if the row already exists its content is
-	 * overwritten (same id/URL), otherwise it is created — safe to call repeatedly (incl. on Modulith event
-	 * re-delivery). No-op when the client has not sent any attachments yet.
-	 */
 	public void regenerateClientAttachmentPdf(final String municipalityId, final String namespace, final String errandId) {
-		// Take the errand lock up front — before the read — so two near-simultaneous conversation events can't both read
-		// the client attachments and each insert a fresh consolidation. The second blocks here, then reads the content
-		// and the row the first already wrote and overwrites it in place (same id/URL) from a consistent snapshot.
+		// Lock before the read, so two concurrent conversation events cannot each insert a consolidation.
 		lockErrand(municipalityId, namespace, errandId);
 
 		final var contents = conversationAttachmentQueryService.clientAttachmentContentsForErrand(errandId);
@@ -212,12 +153,6 @@ public class AttachmentService {
 			}, () -> attachmentRepository.save(rebuilt));
 	}
 
-	/**
-	 * The unified errand document list: the errand's own attachments (application files, generated PDFs, manual
-	 * uploads) merged with the conversation's attachments, each tagged with {@code documentType} + {@code senderRole},
-	 * oldest
-	 * first. {@code documentType} and {@code senderRole} are optional filters — a null value matches everything.
-	 */
 	@Transactional(readOnly = true)
 	public List<Attachment> readAttachments(final String municipalityId, final String namespace, final String errandId, final String documentType, final String senderRole) {
 		ensureErrandExists(municipalityId, namespace, errandId);
@@ -255,9 +190,6 @@ public class AttachmentService {
 		attachmentRepository.delete(entity);
 	}
 
-	/**
-	 * Read a multipart file fully into memory once, so it can be both persisted and merged without re-reading the stream.
-	 */
 	private static SourceFile toSourceFile(final MultipartFile file) {
 		try {
 			return new SourceFile(file.getOriginalFilename(), file.getContentType(), file.getBytes());
@@ -270,11 +202,7 @@ public class AttachmentService {
 		getErrand(municipalityId, namespace, errandId);
 	}
 
-	/**
-	 * Acquires a pessimistic write lock on the errand row so the check-then-insert uniqueness guards (one CASE_DATA, one
-	 * MESSAGE_HISTORY and one consolidated client PDF per errand) are serialized: concurrent calls for the same errand
-	 * block here rather than both passing the existence check and inserting duplicates.
-	 */
+	/** Serializes the one-per-errand check-then-insert guards (CASE_DATA, MESSAGE_HISTORY, client PDF). */
 	private void lockErrand(final String municipalityId, final String namespace, final String errandId) {
 		if (!errandQueryService.existsWithLock(municipalityId, namespace, errandId)) {
 			throw Problem.valueOf(NOT_FOUND, ERRAND_NOT_FOUND_MESSAGE.formatted(errandId, namespace, municipalityId));

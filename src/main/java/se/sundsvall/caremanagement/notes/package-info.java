@@ -1,7 +1,5 @@
 /**
- * Notes module — free-form notes attached to an errand. Universal across all errand types.
- *
- * No relation to the parameter swamp — notes are just {@code (errandId, body, author, createdAt)}.
+ * Free-text notes on an errand.
  */
 @ApplicationModule(displayName = "Notes")
 package se.sundsvall.caremanagement.notes;

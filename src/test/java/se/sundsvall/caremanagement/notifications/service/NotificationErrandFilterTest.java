@@ -101,7 +101,6 @@ class NotificationErrandFilterTest {
 		verify(cbMock).isFalse(any());
 		verify(notificationRootMock).get("acknowledged");
 		verify(cbMock).exists(subqueryMock);
-		// widens the owner match with a nested co-caseworker EXISTS, correlated on the same errand
 		verify(coCaseworkerSubqueryMock).from(CoCaseworkerEntity.class);
 		verify(cbMock).exists(coCaseworkerSubqueryMock);
 		verify(cbMock).or(any(), same(coCaseworkerExistsMock));

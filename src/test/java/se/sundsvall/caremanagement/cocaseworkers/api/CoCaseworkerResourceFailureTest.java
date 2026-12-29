@@ -39,8 +39,6 @@ class CoCaseworkerResourceFailureTest {
 	@Autowired
 	private WebTestClient webTestClient;
 
-	// --- POST (add) ---
-
 	@Test
 	void addWithInvalidMunicipalityId() {
 		webTestClient.post()
@@ -96,10 +94,6 @@ class CoCaseworkerResourceFailureTest {
 
 		verifyNoInteractions(serviceMock);
 	}
-
-	// --- GET list ---
-
-	// --- DELETE ---
 
 	private static void assertConstraintViolation(final ConstraintViolationProblem response, final Tuple... violations) {
 		assertThat(response).isNotNull();

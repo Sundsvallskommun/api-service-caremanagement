@@ -1,10 +1,5 @@
 /**
- * Operaton service layer.
- *
- * <p>
- * Exposed so type modules can evaluate their DMN decisions through
- * {@link se.sundsvall.caremanagement.operaton.service.ProcessService}.
- * </p>
+ * Exposed so type modules can evaluate DMN decisions.
  */
 @NamedInterface("service")
 package se.sundsvall.caremanagement.operaton.service;

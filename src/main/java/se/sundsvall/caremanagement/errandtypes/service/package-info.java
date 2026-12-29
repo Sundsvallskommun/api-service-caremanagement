@@ -1,6 +1,5 @@
 /**
- * Exposed so type modules can contribute an {@link ErrandTypeSchemaContribution} bean declaring the field specification
- * of their slug's data payload.
+ * Exposed so type modules can contribute the field specification of their type.
  */
 @NamedInterface("service")
 package se.sundsvall.caremanagement.errandtypes.service;

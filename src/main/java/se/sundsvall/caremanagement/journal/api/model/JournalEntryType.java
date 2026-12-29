@@ -3,12 +3,6 @@ package se.sundsvall.caremanagement.journal.api.model;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
-/**
- * One selectable journal entry type — a machine {@code code} paired with the Swedish Lifecare label the frontend shows
- * and that is selected in the Lifecare "Typ" dropdown when the entry is written there. Journal types are
- * municipality-configured in Lifecare, so the served catalogue is provisional and {@code JournalEntry.type} is not
- * validated against it.
- */
 @Schema(description = "A selectable journal entry type — the code and the Swedish Lifecare label.")
 public class JournalEntryType {
 

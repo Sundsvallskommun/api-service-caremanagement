@@ -12,18 +12,6 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME;
 
-/**
- * A self-describing, re-renderable snapshot of the citizen-facing application form exactly as it was rendered and
- * answered in Mina sidor. Every node carries its own display text, so a generic renderer can walk
- * {@code sections → fields → (options | items) → answer.display} and reproduce what the applicant saw without any
- * access to the frontend that produced it.
- *
- * <p>
- * {@code schemaVersion} is <em>our</em> envelope contract version (lets the storage shape evolve);
- * {@code formDefinitionVersion} is the frontend's form/i18n bundle version (what the verksamhet means by "the June
- * form").
- * </p>
- */
 @Schema(description = "Self-describing snapshot of the form as it was rendered and answered.")
 public class FormSnapshot {
 

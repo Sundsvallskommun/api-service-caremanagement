@@ -67,7 +67,6 @@ public class NotificationEntity implements Auditable {
 	@Column(name = "acknowledged", nullable = false)
 	private boolean acknowledged;
 
-	/** Whether the caseworker has acted on the notification — a separate state from having merely read it. */
 	@Column(name = "handled", nullable = false)
 	private boolean handled;
 
