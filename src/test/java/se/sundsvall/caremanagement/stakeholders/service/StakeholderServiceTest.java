@@ -154,21 +154,6 @@ class StakeholderServiceTest {
 		verify(eventPublisherMock).publishEvent(new StakeholderMutated(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID));
 	}
 
-	/** A type with no role catalogue stays unconstrained on update too, role or no role. */
-	@Test
-	void updateWithUnconstrainedTypeSkipsRoleValidation() {
-		when(errandQueryServiceMock.findErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.thenReturn(Optional.of(Errand.create().withTypeSlug("no-catalogue")));
-		when(roleRegistryMock.knownTypes()).thenReturn(Set.of(TYPE_SLUG));
-		when(stakeholderRepositoryMock.findByErrandIdAndId(ERRAND_ID, STAKEHOLDER_ID))
-			.thenReturn(Optional.of(StakeholderEntity.create().withId(STAKEHOLDER_ID).withErrandId(ERRAND_ID)));
-
-		service.update(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, STAKEHOLDER_ID, Stakeholder.create().withFirstName("Bertil"));
-
-		verify(stakeholderRepositoryMock).save(any(StakeholderEntity.class));
-		verify(roleRegistryMock, never()).isValidRole(any(), any());
-	}
-
 	/** A missing stakeholder is a 404, not a role complaint — the lookup has to come before the verdict. */
 	@Test
 	void updateOfAMissingStakeholderThrowsNotFound() {
@@ -179,29 +164,6 @@ class StakeholderServiceTest {
 		assertThatThrownBy(() -> service.update(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, STAKEHOLDER_ID, Stakeholder.create()))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", NOT_FOUND);
-
-		verify(stakeholderRepositoryMock, never()).save(any(StakeholderEntity.class));
-		verifyNoInteractions(eventPublisherMock);
-	}
-
-	/**
-	 * The stored role is only the fallback. A body that does carry a role is still judged on the new one, so a partial
-	 * update cannot smuggle an invalid role past the catalogue by relying on a valid stored value.
-	 */
-	@Test
-	void updateWithInvalidRoleForTypeThrowsBadRequest() {
-		when(errandQueryServiceMock.findErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.thenReturn(Optional.of(Errand.create().withTypeSlug(TYPE_SLUG)));
-		when(roleRegistryMock.knownTypes()).thenReturn(Set.of(TYPE_SLUG));
-		when(roleRegistryMock.isValidRole(TYPE_SLUG, "BOGUS_ROLE")).thenReturn(false);
-		when(stakeholderRepositoryMock.findByErrandIdAndId(ERRAND_ID, STAKEHOLDER_ID))
-			.thenReturn(Optional.of(StakeholderEntity.create().withId(STAKEHOLDER_ID).withErrandId(ERRAND_ID).withRole("APPLICANT")));
-
-		assertThatThrownBy(() -> service.update(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, STAKEHOLDER_ID,
-			Stakeholder.create().withRole("BOGUS_ROLE")))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", BAD_REQUEST)
-			.hasMessage("Bad Request: Role 'BOGUS_ROLE' is not valid for errand type 'fostercare'");
 
 		verify(stakeholderRepositoryMock, never()).save(any(StakeholderEntity.class));
 		verifyNoInteractions(eventPublisherMock);

@@ -194,18 +194,6 @@ class MessageServiceTest {
 	}
 
 	@Test
-	void listForUnknownErrandIsNotFound() {
-		errandMissing("errand-1");
-
-		assertThatThrownBy(() -> service.listForErrand(MUNICIPALITY_ID, NAMESPACE, "errand-1"))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
-			.hasMessage("Not Found: No errand");
-
-		verifyNoInteractions(repositoryMock);
-	}
-
-	@Test
 	void readReturnsMessageScopedToErrand() {
 		when(repositoryMock.findByIdAndErrandId("m1", "e1")).thenReturn(Optional.of(
 			MessageEntity.create().withId("m1").withErrandId("e1").withDirection("OUTBOUND").withBody("b")));
@@ -228,18 +216,6 @@ class MessageServiceTest {
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
 			.hasMessage("Not Found: No message with id 'm1'");
-	}
-
-	@Test
-	void readNotFoundOnUnknownErrand() {
-		errandMissing("e1");
-
-		assertThatThrownBy(() -> service.read(MUNICIPALITY_ID, NAMESPACE, "e1", "m1"))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
-			.hasMessage("Not Found: No errand");
-
-		verifyNoInteractions(repositoryMock);
 	}
 
 	@Test

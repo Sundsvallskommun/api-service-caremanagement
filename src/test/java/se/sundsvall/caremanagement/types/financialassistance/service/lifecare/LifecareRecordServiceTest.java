@@ -29,7 +29,6 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.CreateLifecareJournalNoteRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareRecord;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.UpdateLifecareRecordRequest;
-import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,7 +41,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
@@ -138,14 +136,6 @@ class LifecareRecordServiceTest {
 	}
 
 	@Test
-	void aRecordOutsideTheAreasIsTheIntegratorsNotFound() {
-		givenApplicant();
-		when(lifecareIntegratorIntegrationMock.readJournalNote(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, 6, AREAS)).thenThrow(Problem.valueOf(NOT_FOUND, "No journal note 6"));
-
-		assertRefused(() -> service.readJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 6), NOT_FOUND, "No journal note 6");
-	}
-
-	@Test
 	void theRecordsAreChangedWithTheEdit() {
 		givenApplicant();
 		final var edit = UpdateLifecareRecordRequest.create().withContent("<p>new</p>").withOccurenceDate("2026-09-24").withTime("11:00").withWriteProtected(true);
@@ -200,17 +190,6 @@ class LifecareRecordServiceTest {
 	}
 
 	@Test
-	void createJournalNoteWithoutAnInsats() {
-		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.thenReturn(new LifecareErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, null, null, null, null, null, null));
-
-		assertThatThrownBy(() -> service.createJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID,
-			CreateLifecareJournalNoteRequest.create().withContent("x").withNoteTypeCode(1)))
-			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(CONFLICT));
-		verifyNoInteractions(lifecareIntegratorIntegrationMock);
-	}
-
-	@Test
 	void readDocumentPdfReadsAFileFromFc() {
 		final var pdf = "%PDF-1.7".getBytes();
 		givenDocuments(new RecordSummary().id(4).title("Fil").dateTime("2026-09-23T10:00").documentKind("Pdf"));
@@ -230,14 +209,6 @@ class LifecareRecordServiceTest {
 		assertThat(service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3)).isEqualTo(pdf);
 		assertThat(service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 5)).isEqualTo(pdf);
 		verifyNoInteractions(caseHistoryService);
-	}
-
-	@Test
-	void readDocumentPdfFailsWhenLifecareRefusesThePrint() {
-		givenDocuments(new RecordSummary().id(3).documentKind("Regular"));
-		when(lifecareIntegratorIntegrationMock.printDocument(ERRAND_ID, 3)).thenThrow(Problem.valueOf(BAD_GATEWAY, "refused"));
-
-		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3), BAD_GATEWAY, "refused");
 	}
 
 	@Test

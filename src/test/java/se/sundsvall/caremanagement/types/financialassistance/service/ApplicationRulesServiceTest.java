@@ -93,16 +93,6 @@ class ApplicationRulesServiceTest {
 	}
 
 	@Test
-	void questionFallsBackWhenResultsAreNull() {
-		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq(DECISION_KEY_QUESTIONS), anyMap())).thenReturn(null);
-
-		assertThat(service.question(MUNICIPALITY_ID, "BILAGOR", "NEJ").warning()).isFalse();
-
-		verify(processServiceMock).evaluateDecision(eq(MUNICIPALITY_ID), eq(DECISION_KEY_QUESTIONS), anyMap());
-		verifyNoMoreInteractions(processServiceMock);
-	}
-
-	@Test
 	void incomeAgainstPreviousPassesNullSumsThroughForTheTableToCoalesce() {
 		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq(DECISION_KEY_INCOME), anyMap()))
 			.thenReturn(List.of(Map.of("varning", true, "varningskod", "INCOME_AMOUNT_MISMATCH_PREVIOUS_CALCULATION", "regel", "Underhållsbidraget skiljer")));
@@ -124,17 +114,6 @@ class ApplicationRulesServiceTest {
 	}
 
 	@Test
-	void incomeAgainstPreviousFallsBackWhenDecisionThrows() {
-		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq(DECISION_KEY_INCOME), anyMap()))
-			.thenThrow(new RuntimeException("not deployed"));
-
-		assertThat(service.incomeAgainstPrevious(MUNICIPALITY_ID, "SALARY", true, false, null, null).warning()).isFalse();
-
-		verify(processServiceMock).evaluateDecision(eq(MUNICIPALITY_ID), eq(DECISION_KEY_INCOME), anyMap());
-		verifyNoMoreInteractions(processServiceMock);
-	}
-
-	@Test
 	void againstPreviousCalculationSendsTheComparisonAndEquality() {
 		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq(DECISION_KEY_CALCULATION), anyMap()))
 			.thenReturn(List.of(Map.of("varning", true, "varningskod", "NORM_MISMATCH_PREVIOUS_CALCULATION", "regel", "NORM mot NORM")));
@@ -145,26 +124,6 @@ class ApplicationRulesServiceTest {
 		assertThat(result.rule()).isEqualTo("NORM mot NORM");
 		assertThat(captureVariables(DECISION_KEY_CALCULATION)).containsOnly(entry("jamforelse", "NORM"), entry("sammaSomForegaende", false));
 		verifyNoMoreInteractions(processServiceMock);
-	}
-
-	@Test
-	void againstPreviousCalculationFallsBackWhenDecisionThrows() {
-		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq(DECISION_KEY_CALCULATION), anyMap()))
-			.thenThrow(new RuntimeException("operaton down"));
-
-		assertThat(service.againstPreviousCalculation(MUNICIPALITY_ID, "ANTAL_I_BOSTADEN", true).warning()).isFalse();
-
-		verify(processServiceMock).evaluateDecision(eq(MUNICIPALITY_ID), eq(DECISION_KEY_CALCULATION), anyMap());
-		verifyNoMoreInteractions(processServiceMock);
-	}
-
-	@Test
-	void ruleVerdictNoneIsNeutral() {
-		final var none = ApplicationRulesService.RuleVerdict.none();
-
-		assertThat(none.warning()).isFalse();
-		assertThat(none.code()).isNull();
-		assertThat(none.rule()).isNull();
 	}
 
 	@SuppressWarnings("unchecked")

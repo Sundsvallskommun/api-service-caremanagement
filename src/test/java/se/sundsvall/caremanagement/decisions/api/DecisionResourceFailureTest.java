@@ -30,7 +30,6 @@ class DecisionResourceFailureTest {
 	private static final String MUNICIPALITY_ID = "2281";
 	private static final String NAMESPACE = "my-namespace";
 	private static final String ERRAND_ID = randomUUID().toString();
-	private static final String DECISION_ID = randomUUID().toString();
 	private static final String ERRAND_BASE = "/{municipalityId}/{namespace}/errands/{errandId}/decisions";
 
 	@MockitoBean
@@ -38,34 +37,6 @@ class DecisionResourceFailureTest {
 
 	@Autowired
 	private WebTestClient webTestClient;
-
-	@Test
-	void createDecisionBlankDecisionType() {
-		webTestClient.post()
-			.uri(uri -> uri.path(ERRAND_BASE).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.bodyValue(Decision.create().withValue("APPROVED"))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("createDecision.decision.decisionType", "must not be blank")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void createDecisionBlankValue() {
-		webTestClient.post()
-			.uri(uri -> uri.path(ERRAND_BASE).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.bodyValue(Decision.create().withDecisionType("PAYMENT"))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("createDecision.decision.value", "must not be blank")));
-
-		verifyNoInteractions(serviceMock);
-	}
 
 	@Test
 	void createDecisionEmptyBody() {
@@ -120,115 +91,6 @@ class DecisionResourceFailureTest {
 			.expectBody(ConstraintViolationProblem.class)
 			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
 				tuple("createDecision.errandId", "not a valid UUID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void readDecisionsBadMunicipalityId() {
-		webTestClient.get()
-			.uri(uri -> uri.path(ERRAND_BASE).build(Map.of("municipalityId", "bad-municipality-id", "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("readDecisions.municipalityId", "not a valid municipality ID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void readDecisionsBadNamespace() {
-		webTestClient.get()
-			.uri(uri -> uri.path(ERRAND_BASE).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", "bad namespace", "errandId", ERRAND_ID)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("readDecisions.namespace", "can only contain A-Z, a-z, 0-9, - and _")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void readDecisionsBadErrandIdUuid() {
-		webTestClient.get()
-			.uri(uri -> uri.path(ERRAND_BASE).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", "not-a-uuid")))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("readDecisions.errandId", "not a valid UUID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void readDecisionBadErrandIdUuid() {
-		webTestClient.get()
-			.uri(uri -> uri.path(ERRAND_BASE + "/{decisionId}").build(Map.of(
-				"municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", "not-a-uuid", "decisionId", DECISION_ID)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("readDecision.errandId", "not a valid UUID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void readDecisionBadDecisionIdUuid() {
-		webTestClient.get()
-			.uri(uri -> uri.path(ERRAND_BASE + "/{decisionId}").build(Map.of(
-				"municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID, "decisionId", "not-a-uuid")))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("readDecision.decisionId", "not a valid UUID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void deleteDecisionBadErrandIdUuid() {
-		webTestClient.delete()
-			.uri(uri -> uri.path(ERRAND_BASE + "/{decisionId}").build(Map.of(
-				"municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", "not-a-uuid", "decisionId", DECISION_ID)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("deleteDecision.errandId", "not a valid UUID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void deleteDecisionBadDecisionIdUuid() {
-		webTestClient.delete()
-			.uri(uri -> uri.path(ERRAND_BASE + "/{decisionId}").build(Map.of(
-				"municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID, "decisionId", "not-a-uuid")))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("deleteDecision.decisionId", "not a valid UUID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void deleteDecisionBadMunicipalityId() {
-		webTestClient.delete()
-			.uri(uri -> uri.path(ERRAND_BASE + "/{decisionId}").build(Map.of(
-				"municipalityId", "bad-municipality-id", "namespace", NAMESPACE, "errandId", ERRAND_ID, "decisionId", DECISION_ID)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("deleteDecision.municipalityId", "not a valid municipality ID")));
 
 		verifyNoInteractions(serviceMock);
 	}

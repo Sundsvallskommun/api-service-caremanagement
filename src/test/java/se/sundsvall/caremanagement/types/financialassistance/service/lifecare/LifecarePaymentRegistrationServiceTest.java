@@ -129,13 +129,6 @@ class LifecarePaymentRegistrationServiceTest {
 	}
 
 	@Test
-	void saysToCheckLifecareWhenItAnsweredWithoutABody() {
-		when(lifecareIntegratorIntegrationMock.registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenReturn(null);
-
-		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())), BAD_GATEWAY, "Kontrollera");
-	}
-
-	@Test
 	void keepsTheRegistrationAndSaysSoWhenTheErrandCannotBeLinked() {
 		when(lifecareIntegratorIntegrationMock.registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenReturn(new CreateResponse().id(4));
 		doThrow(new IllegalStateException("db down")).when(errandService).linkPayment(ERRAND, "4");

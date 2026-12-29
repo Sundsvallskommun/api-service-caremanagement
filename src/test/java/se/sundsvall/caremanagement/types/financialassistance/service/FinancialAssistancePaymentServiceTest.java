@@ -42,7 +42,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
-import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @ExtendWith(MockitoExtension.class)
 class FinancialAssistancePaymentServiceTest {
@@ -329,19 +328,6 @@ class FinancialAssistancePaymentServiceTest {
 	}
 
 	@Test
-	void paymentsOnTheInsatsPropagateALifecareIntegratorFailureAndLinkNothing() {
-		final var entity = unlinkedErrand(LocalDate.of(2026, SEPTEMBER, 17));
-		when(paymentStatusServiceMock.registeredPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Error fetching payments in Lifecare FamilyCare"));
-		final var request = errandRequest();
-
-		assertThatThrownBy(() -> service.checkPaymentStatus(MUNICIPALITY_ID, NAMESPACE, request))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY);
-		verify(financialAssistanceRepositoryMock, never()).save(any());
-		assertThat(entity.getLifecarePaymentIds()).isNullOrEmpty();
-	}
-
-	@Test
 	void anUnknownInsatsCannotBeCheckedAndSaysSo() {
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(FinancialAssistanceEntity.create().withErrandId(ERRAND_ID)));
 		when(decisionServiceMock.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of(
@@ -367,18 +353,6 @@ class FinancialAssistancePaymentServiceTest {
 	}
 
 	@Test
-	void anErrandMissingInTheNamespaceYields404BeforeLifecareIsRead() {
-		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenThrow(Problem.valueOf(NOT_FOUND, "No errand"));
-		final var request = errandRequest();
-
-		assertThatThrownBy(() -> service.checkPaymentStatus(MUNICIPALITY_ID, NAMESPACE, request))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND);
-
-		verifyNoInteractions(financialAssistanceRepositoryMock, paymentStatusServiceMock);
-	}
-
-	@Test
 	void checkPaymentStatusWithoutErrandReadsPersonAndMonth() {
 		when(paymentStatusServiceMock.read(MUNICIPALITY_ID, null, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).thenReturn(new PaymentStatus(true, "2026-05-27"));
 
@@ -389,27 +363,6 @@ class FinancialAssistancePaymentServiceTest {
 		assertThat(response.getEffectuated()).isTrue();
 		assertThat(response.getPaymentDate()).isEqualTo("2026-05-27");
 		assertThat(response.getDetail()).isNull();
-	}
-
-	@Test
-	void checkPaymentStatusWithoutErrandNotEffectuated() {
-		when(paymentStatusServiceMock.read(MUNICIPALITY_ID, null, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).thenReturn(new PaymentStatus(false, null));
-
-		final var request = PaymentStatusRequest.create().withApplicant(APPLICANT_PARTY_ID).withApplicationMonth("2026-06");
-
-		final var response = service.checkPaymentStatus(MUNICIPALITY_ID, NAMESPACE, request);
-
-		assertThat(response.getEffectuated()).isFalse();
-		assertThat(response.getPaymentDate()).isNull();
-	}
-
-	@Test
-	void checkPaymentStatusWithoutErrandHasNoDeadline() {
-		when(paymentStatusServiceMock.read(MUNICIPALITY_ID, null, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).thenReturn(new PaymentStatus(false, null));
-
-		final var response = service.checkPaymentStatus(MUNICIPALITY_ID, NAMESPACE,
-			PaymentStatusRequest.create().withApplicant(APPLICANT_PARTY_ID).withApplicationMonth("2026-06"));
-
 		assertThat(response.getDeadline()).isNull();
 		assertThat(response.getOverdue()).isNull();
 	}

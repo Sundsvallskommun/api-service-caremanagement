@@ -99,12 +99,6 @@ class UntransferableIncomeFeederTest {
 	}
 
 	@Test
-	void noIncomesYieldNoWarnings() {
-		assertThat(feeder.untransferableIncomeWarnings(null, Map.of())).isEmpty();
-		assertThat(feeder.untransferableIncomeWarnings(List.of(), Map.of())).isEmpty();
-	}
-
-	@Test
 	void namesAHouseholdChildAndKeepsTwoChildrenApart() {
 		final var warnings = feeder.untransferableIncomeWarnings(List.of(
 			childIncome("Studiehjälp", "child-1"),

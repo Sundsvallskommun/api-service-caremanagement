@@ -392,17 +392,6 @@ class DecisionProposalServiceTest {
 		assertThat(proposal.getReason()).isNull();
 	}
 
-	@Test
-	void theOrsakCatalogueIsLifecaresOwnList() {
-		assertThat(DEFAULT_REASON_OPTIONS)
-			.hasSize(23)
-			.doesNotHaveDuplicates()
-			.startsWith("Arbetar deltid ofrivilligt, otillräcklig inkomst")
-			.contains("Sjukskriven m läkarintyg, ingen sjukpenning", "Etableringsers. saknas (prestationsförmåga <25%)")
-			.endsWith("Utan försörjningshinder")
-			.doesNotContain("Arbetar deltid, ofrivilligt", "Arbetslös", "Sjukskriven med läkarintyg"); // dropdown group headings are not pickable
-	}
-
 	private static List<String> withPreviousReason(final String reason) {
 		return Stream.concat(DEFAULT_REASON_OPTIONS.stream(), Stream.of(reason)).toList();
 	}

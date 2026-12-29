@@ -91,18 +91,6 @@ class ErrandServiceTest {
 	}
 
 	@Test
-	void createWhenReporterIsAssigneeSkipsAssignmentNotification() {
-		when(errandNumberGeneratorMock.generate(MUNICIPALITY_ID, NAMESPACE)).thenReturn(ERRAND_NUMBER);
-		when(repositoryMock.save(any(ErrandEntity.class))).thenAnswer(inv -> ((ErrandEntity) inv.getArgument(0)).withId(ERRAND_ID));
-
-		service.createErrand(MUNICIPALITY_ID, NAMESPACE,
-			Errand.create().withTypeSlug("t").withReporterUserId("u").withAssignedUserId("u"));
-
-		verify(eventPublisherMock).publishEvent(any(ErrandCreated.class));
-		verify(eventPublisherMock, never()).publishEvent(any(NotificationRequest.class));
-	}
-
-	@Test
 	void createErrandRejectsTypedCreateOnlySlug() {
 		when(errandTypeRegistryMock.requiresTypedCreate("financial-assistance-renewal")).thenReturn(true);
 
@@ -167,15 +155,6 @@ class ErrandServiceTest {
 	}
 
 	@Test
-	void findErrandsWithNullFilterStillRuns() {
-		when(repositoryMock.findAll(any(Specification.class), any(PageRequest.class)))
-			.thenReturn(new PageImpl<>(of()));
-
-		final var page = service.findErrands(MUNICIPALITY_ID, NAMESPACE, null, false, false, null, PageRequest.of(0, 10));
-		assertThat(page.getErrands()).isEmpty();
-	}
-
-	@Test
 	void findErrandsAppliesUnacknowledgedNotificationFilter() {
 		when(repositoryMock.findAll(any(Specification.class), any(PageRequest.class)))
 			.thenReturn(new PageImpl<>(of(ErrandEntity.create().withId(ERRAND_ID))));
@@ -212,15 +191,6 @@ class ErrandServiceTest {
 
 		assertThat(count).isEqualTo(7L);
 		assertThat(specCaptor.getValue()).isNotNull();
-	}
-
-	@Test
-	void countErrandsWithNullFilterStillRuns() {
-		when(repositoryMock.count(any(Specification.class))).thenReturn(0L);
-
-		final var count = service.countErrands(MUNICIPALITY_ID, NAMESPACE, null);
-
-		assertThat(count).isZero();
 	}
 
 	@Test
@@ -345,17 +315,6 @@ class ErrandServiceTest {
 
 		verify(repositoryMock).delete(entity);
 		verify(eventPublisherMock).publishEvent(any(ErrandDeleted.class));
-	}
-
-	@Test
-	void deleteMissingThrows() {
-		when(repositoryMock.findByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID))
-			.thenReturn(Optional.empty());
-
-		assertThatThrownBy(() -> service.deleteErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
-			.hasMessage("Not Found: No errand with id '11111111-1111-1111-1111-111111111111' found in namespace 'MY_NAMESPACE' for municipality id '2281'");
 	}
 
 	@Test

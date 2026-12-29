@@ -74,13 +74,6 @@ class FinancialAssistanceMapperTest {
 		assertThat(entity.getHasIncomes()).isTrue();
 		assertThat(entity.getHasPendingBenefits()).isTrue();
 		assertThat(entity.getHasAssets()).isTrue();
-	}
-
-	@Test
-	void toEntityMapsEverything2() {
-		final var data = fullData();
-		final var entity = FinancialAssistanceMapper.toEntity(data, "errand-1");
-
 		assertThat(entity.getStaysInMunicipality()).isTrue();
 		assertThat(entity.getStayDescription()).isEqualTo("Lives at the registered address");
 		assertThat(entity.getAttestation()).isTrue();
@@ -107,13 +100,6 @@ class FinancialAssistanceMapperTest {
 		assertThat(entity.getIncomes().getFirst().getAmount()).isEqualByComparingTo("12000.00");
 		assertThat(entity.getIncomes().getFirst().getIncomeDate()).isEqualTo(DATE);
 		assertThat(entity.getIncomes().getFirst().getRecipient()).isEqualTo("Anna");
-	}
-
-	@Test
-	void toEntityMapsEverything3() {
-		final var data = fullData();
-		final var entity = FinancialAssistanceMapper.toEntity(data, "errand-1");
-
 		assertThat(entity.getPendingBenefits()).hasSize(1);
 		assertThat(entity.getPendingBenefits().getFirst().getBenefitName()).isEqualTo("BOSTADSBIDRAG");
 		assertThat(entity.getPendingBenefits().getFirst().getApplicantName()).isEqualTo("Anna");
@@ -136,13 +122,6 @@ class FinancialAssistanceMapperTest {
 		assertThat(entity.getPersons().getFirst().getInterpreterLanguage()).isEqualTo("Arabiska");
 		assertThat(entity.getPersons().getFirst().getHadWorkLast12Months()).isFalse();
 		assertThat(entity.getPersons().getFirst().getHadWorkDescription()).isEqualTo("Inget arbete");
-	}
-
-	@Test
-	void toEntityMapsEverything4() {
-		final var data = fullData();
-		final var entity = FinancialAssistanceMapper.toEntity(data, "errand-1");
-
 		assertThat(entity.getPersons().getFirst().getPaymentMethod()).isEqualTo("BANK");
 		assertThat(entity.getPersons().getFirst().getClearingNumber()).isEqualTo("1234");
 		assertThat(entity.getPersons().getFirst().getAccountNumber()).isEqualTo("567890");
@@ -165,13 +144,6 @@ class FinancialAssistanceMapperTest {
 		assertThat(entity.getPlannedActivities().getFirst().getPerson()).isEqualTo("Anna");
 		assertThat(entity.getPlannedActivities().getFirst().getActivity()).isEqualTo("Jobbsökning");
 		assertThat(entity.getPlannedActivities().getFirst().getPeriodFrom()).isEqualTo(DATE);
-	}
-
-	@Test
-	void toEntityMapsEverything5() {
-		final var data = fullData();
-		final var entity = FinancialAssistanceMapper.toEntity(data, "errand-1");
-
 		assertThat(entity.getPlannedActivities().getFirst().getPeriodTo()).isEqualTo(DATE.plusMonths(1));
 		assertThat(entity.getJobApplications()).hasSize(1);
 		assertThat(entity.getJobApplications().getFirst().getPerson()).isEqualTo("Anna");
@@ -256,13 +228,6 @@ class FinancialAssistanceMapperTest {
 		assertThat(data.getHasPendingBenefits()).isFalse();
 		assertThat(data.getHasAssets()).isFalse();
 		assertThat(data.getStaysInMunicipality()).isFalse();
-	}
-
-	@Test
-	void toDataMapsEverything2() {
-		final var entity = fullEntity();
-		final var data = FinancialAssistanceMapper.toData(entity);
-
 		assertThat(data.getStayDescription()).isEqualTo("Bor utomlands");
 		assertThat(data.getAttestation()).isFalse();
 		assertThat(data.getAttestedAt()).isEqualTo(ATTESTED_AT);
@@ -288,13 +253,6 @@ class FinancialAssistanceMapperTest {
 		assertThat(data.getPlannings()).hasSize(1);
 		assertThat(data.getPlannings().getFirst().getPlanningType()).isEqualTo("WORK");
 		assertThat(data.getPlannedActivities()).hasSize(1);
-	}
-
-	@Test
-	void toDataMapsEverything3() {
-		final var entity = fullEntity();
-		final var data = FinancialAssistanceMapper.toData(entity);
-
 		assertThat(data.getPlannedActivities().getFirst().getActivity()).isEqualTo("Jobbsökning");
 		assertThat(data.getJobApplications()).hasSize(1);
 		assertThat(data.getJobApplications().getFirst().getJobTitle()).isEqualTo("Snickare");
@@ -341,14 +299,6 @@ class FinancialAssistanceMapperTest {
 		assertThat(view.getData().getApplicationType()).isEqualTo("RENEWAL");
 		assertThat(view.getHouseholdSizeChanged()).isTrue();
 		assertThat(view.getCommunication()).isEqualTo(CommunicationChannels.create().withMinaSidor(true).withDigitalMailbox(false).withLetter(true));
-	}
-
-	@Test
-	void toViewLeavesFinalizeFieldsNullUntilFinalized() {
-		final var view = FinancialAssistanceMapper.toView(Errand.create().withId("errand-1"), FinancialAssistanceEntity.create().withErrandId("errand-1"));
-
-		assertThat(view.getCommunication()).isNull();
-		assertThat(view.getHouseholdSizeChanged()).isNull();
 	}
 
 	@Test

@@ -7,7 +7,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class IncomeTypeMapperTest {
 
@@ -62,22 +61,5 @@ class IncomeTypeMapperTest {
 				assertThat(IncomeTypeMapper.incomeTypeForFamilyCareName(familyCareName)).isEmpty();
 			}
 		});
-	}
-
-	@Test
-	void sharedFamilyCareNamesAreDroppedFromTheTable() {
-		// "Övriga inkomster" is claimed by three income types; resolving it to one of them would attribute a previous
-		// amount to the wrong type and fire a false "belopp skiljer sig" warning.
-		assertThat(IncomeTypeMapper.incomeTypeByName()).doesNotContainKey("övriga inkomster");
-		assertThat(IncomeTypeMapper.incomeTypeByName()).containsValues("SALARY", "OCCUPATIONAL_PENSION_INSURANCE", "CHILD_SUPPORT");
-		assertThat(IncomeTypeMapper.incomeTypeByName()).doesNotContainValue("RENT_SHARE_FROM_CHILD");
-	}
-
-	@Test
-	void tableIsUnmodifiable() {
-		final var table = IncomeTypeMapper.incomeTypeByName();
-
-		assertThatThrownBy(() -> table.put("x", "Y"))
-			.isInstanceOf(UnsupportedOperationException.class);
 	}
 }

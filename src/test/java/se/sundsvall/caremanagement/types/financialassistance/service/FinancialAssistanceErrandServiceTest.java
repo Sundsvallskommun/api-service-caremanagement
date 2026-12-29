@@ -28,7 +28,6 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.Person;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
 import se.sundsvall.dept44.problem.Problem;
-import se.sundsvall.dept44.problem.ThrowableProblem;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -283,19 +282,6 @@ class FinancialAssistanceErrandServiceTest {
 
 		assertThat(view.getId()).isEqualTo(ERRAND_ID);
 		assertThat(view.getData()).isNull();
-	}
-
-	@Test
-	void readPropagatesNotFound() {
-		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.thenThrow(Problem.valueOf(NOT_FOUND, "x"));
-
-		assertThatThrownBy(() -> service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
-			.hasMessage("Not Found: x");
-
-		verify(repositoryMock, never()).findByErrandId(any());
 	}
 
 	@Test

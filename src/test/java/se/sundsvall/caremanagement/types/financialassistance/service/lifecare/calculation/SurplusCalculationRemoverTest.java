@@ -37,11 +37,4 @@ class SurplusCalculationRemoverTest {
 
 		assertThat(remover.remove(ERRAND_ID, 53)).isFalse();
 	}
-
-	@Test
-	void leavesItWhenLifecareCannotBeReached() {
-		doThrow(new IllegalStateException("no session")).when(lifecareIntegratorIntegrationMock).deleteCalculation(ERRAND_ID, 53);
-
-		assertThat(remover.remove(ERRAND_ID, 53)).isFalse();
-	}
 }

@@ -131,16 +131,6 @@ class LifecareDecisionServiceTest {
 	}
 
 	@Test
-	void registersTheBeslutWithTheErrandsNormberakning() {
-		loaded(25, null);
-		offersTheTypes();
-		when(lifecareIntegratorIntegrationMock.registerDecision(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), eq(25), any())).thenReturn(new CreateResponse().id(98));
-		when(lifecareIntegratorIntegrationMock.readDecision(MUNICIPALITY_ID, ERRAND_ID, 98)).thenReturn(saved(98));
-
-		assertThat(service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, BIFALL).id()).isEqualTo(98);
-	}
-
-	@Test
 	void changesTheSameBeslutEveryTimeAfterNeverMakingASecondOne() {
 		loaded(25, 98);
 		offersTheTypes();

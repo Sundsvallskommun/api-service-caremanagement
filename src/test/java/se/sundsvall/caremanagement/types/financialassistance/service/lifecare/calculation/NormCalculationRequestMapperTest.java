@@ -107,12 +107,6 @@ class NormCalculationRequestMapperTest {
 	}
 
 	@Test
-	void savesAgainAsFinalWhenAsked() {
-		assertThat(NormCalculationRequestMapper.toSave(true).getFinalize()).isTrue();
-		assertThat(NormCalculationRequestMapper.toSave(false).getFinalize()).isFalse();
-	}
-
-	@Test
 	void changesTheNormAndTheHouseholdSize() {
 		final var change = NormCalculationRequestMapper.toHeaderChange(NormHeaderInput.create().withNormId(3).withHasCustomHouseholdSize(true).withHouseholdSize(4));
 

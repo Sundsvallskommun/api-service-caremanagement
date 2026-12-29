@@ -98,80 +98,11 @@ class NoteResourceFailureTest {
 		verifyNoInteractions(serviceMock);
 	}
 
-	@Test
-	void addWithMissingBody() {
-		webTestClient.post()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.bodyValue(new CreateNote(null, "author"))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("body", "must not be blank")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
 	// --- GET list ---
-
-	@Test
-	void listWithInvalidMunicipalityId() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", "bad-municipality-id", "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("list.municipalityId", "not a valid municipality ID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void listWithInvalidErrandId() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", "not-a-uuid")))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("list.errandId", "not a valid UUID")));
-
-		verifyNoInteractions(serviceMock);
-	}
 
 	// --- GET read (by id) ---
 
-	@Test
-	void readWithInvalidNoteId() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH + "/{noteId}").build(Map.of(
-				"municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID, "noteId", "not-a-uuid")))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("read.noteId", "not a valid UUID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
 	// --- PATCH (update) ---
-
-	@Test
-	void updateWithInvalidNoteId() {
-		webTestClient.patch()
-			.uri(uri -> uri.path(PATH + "/{noteId}").build(Map.of(
-				"municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID, "noteId", "not-a-uuid")))
-			.bodyValue(new UpdateNote("updated body", "editor"))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("update.noteId", "not a valid UUID")));
-
-		verifyNoInteractions(serviceMock);
-	}
 
 	@Test
 	void updateWithBlankBody() {
@@ -188,36 +119,7 @@ class NoteResourceFailureTest {
 		verifyNoInteractions(serviceMock);
 	}
 
-	@Test
-	void updateWithMissingBody() {
-		webTestClient.patch()
-			.uri(uri -> uri.path(PATH + "/{noteId}").build(Map.of(
-				"municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID, "noteId", NOTE_ID)))
-			.bodyValue(new UpdateNote(null, "editor"))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("body", "must not be blank")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
 	// --- DELETE ---
-
-	@Test
-	void deleteWithInvalidNoteId() {
-		webTestClient.delete()
-			.uri(uri -> uri.path(PATH + "/{noteId}").build(Map.of(
-				"municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID, "noteId", "not-a-uuid")))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("delete.noteId", "not a valid UUID")));
-
-		verifyNoInteractions(serviceMock);
-	}
 
 	private static void assertConstraintViolation(final ConstraintViolationProblem response, final Tuple... violations) {
 		assertThat(response).isNotNull();

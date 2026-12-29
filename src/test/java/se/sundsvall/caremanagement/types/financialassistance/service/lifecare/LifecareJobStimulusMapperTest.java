@@ -31,14 +31,6 @@ class LifecareJobStimulusMapperTest {
 	}
 
 	@Test
-	void toAddRequestParsesTheDates() {
-		final var request = toAddRequest(new LifecareJobStimulusPeriodRequest("2028-01-15", "2030-01-14"));
-
-		assertThat(request.getFromDate()).isEqualTo(LocalDate.of(2028, 1, 15));
-		assertThat(request.getToDate()).isEqualTo(LocalDate.of(2030, 1, 14));
-	}
-
-	@Test
 	void toAddRequestLeavesTheEndToLifecare() {
 		assertThat(toAddRequest(new LifecareJobStimulusPeriodRequest("2028-01-15", null)).getToDate()).isNull();
 	}

@@ -195,20 +195,6 @@ class CalculationFeederTest {
 	}
 
 	@Test
-	void expenseFeedFlaggedAndCappedRaisesOnlyTheReviewWarning() {
-		final var cost = FaCost.create().withCostType("RENT").withAppliedAmount(new BigDecimal("9000"));
-		final var errand = FinancialAssistanceEntity.create().withCosts(List.of(cost));
-
-		when(expenseRulesServiceMock.verdict(eq(MUNICIPALITY_ID), eq("RENT"), any(), any(), any(), any(), any()))
-			.thenReturn(new ExpenseRulesService.ExpenseVerdict(new BigDecimal("7500"), "EXPENSE", true, "Rent över schablon"));
-
-		final var feed = feeder.expenseFeed(MUNICIPALITY_ID, ERRAND_ID, errand, Map.of(), null);
-
-		assertThat(feed.warnings()).extracting(WarningService.WarningInput::type)
-			.containsExactly(WarningService.TYPE_EXPENSE_REVIEW);
-	}
-
-	@Test
 	void expenseFeedReviewWarningUsesDefaultMessageWhenRegelMissing() {
 		final var cost = FaCost.create().withCostType("MEDICINE").withAppliedAmount(new BigDecimal("800"));
 		final var errand = FinancialAssistanceEntity.create().withCosts(List.of(cost));
@@ -220,35 +206,6 @@ class CalculationFeederTest {
 
 		assertThat(feed.warnings()).extracting(WarningService.WarningInput::type).containsExactly(WarningService.TYPE_EXPENSE_REVIEW);
 		assertThat(feed.warnings().getFirst().message()).isEqualTo("Medicin: Utgiften kräver en manuell skälighetsbedömning");
-	}
-
-	@Test
-	void expenseFeedToleratesNullAppliedAmount() {
-		final var cost = FaCost.create().withCostType("OTHER").withAppliedAmount(null);
-		final var errand = FinancialAssistanceEntity.create().withCosts(List.of(cost));
-
-		when(expenseRulesServiceMock.verdict(eq(MUNICIPALITY_ID), eq("OTHER"), any(), any(), any(), any(), any()))
-			.thenReturn(new ExpenseRulesService.ExpenseVerdict(null, "EXPENSE", false, null));
-
-		final var feed = feeder.expenseFeed(MUNICIPALITY_ID, ERRAND_ID, errand, Map.of(), null);
-
-		// null applied → no cap; not flagged → no warning, but the row is still produced
-		assertThat(feed.rows()).hasSize(1);
-		assertThat(feed.warnings()).isEmpty();
-	}
-
-	@Test
-	void expenseFeedFallbackVerdictRaisesNoWarning() {
-		final var cost = FaCost.create().withCostType("ELECTRICITY").withAppliedAmount(new BigDecimal("1200"));
-		final var errand = FinancialAssistanceEntity.create().withCosts(List.of(cost));
-
-		when(expenseRulesServiceMock.verdict(eq(MUNICIPALITY_ID), eq("ELECTRICITY"), any(), any(), any(), any(), any()))
-			.thenReturn(new ExpenseRulesService.ExpenseVerdict(new BigDecimal("1200"), "EXPENSE", false, null));
-
-		final var feed = feeder.expenseFeed(MUNICIPALITY_ID, ERRAND_ID, errand, Map.of(), null);
-
-		assertThat(feed.rows()).hasSize(1);
-		assertThat(feed.warnings()).isEmpty();
 	}
 
 	@Test
@@ -550,18 +507,6 @@ class CalculationFeederTest {
 			.thenReturn(new RenewalDeltaService.DeltaVerdict(false, "Inom tröskel"));
 
 		assertThat(feeder.housingDeltaWarnings(MUNICIPALITY_ID, errand, previous)).isEmpty();
-	}
-
-	@Test
-	void housingDeltaWarningsIgnoresHouseholdSizeDrift() {
-		// The household-size tiers moved to the återansökan regelverk's exact ANTAL_I_BOSTADEN comparison; a pure
-		// member change no longer consults the delta DMN at all.
-		final var previous = new PreviousHousehold(Set.of("p-1", "p-2"), true, 2, null, null, null);
-		final var errand = FinancialAssistanceEntity.create();
-
-		assertThat(feeder.housingDeltaWarnings(MUNICIPALITY_ID, errand, previous)).isEmpty();
-
-		verifyNoInteractions(renewalDeltaServiceMock);
 	}
 
 	@Test

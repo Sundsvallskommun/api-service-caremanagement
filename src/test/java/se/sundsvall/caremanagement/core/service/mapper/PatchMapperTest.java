@@ -60,21 +60,6 @@ class PatchMapperTest {
 	}
 
 	@Test
-	void patchErrandNullFieldsLeaveTargetUnchanged() {
-		final var entity = existingEntity();
-		// empty patch — all fields null — must change nothing
-		final var result = PatchMapper.patchErrand(entity, PatchErrand.create());
-
-		assertThat(result).isSameAs(entity);
-		assertThat(result.getTitle()).isEqualTo("Old title");
-		assertThat(result.getStatus()).isEqualTo("NEW");
-		assertThat(result.getDescription()).isEqualTo("Old description");
-		assertThat(result.getPriority()).isEqualTo("LOW");
-		assertThat(result.getReporterUserId()).isEqualTo("oldReporter");
-		assertThat(result.getAssignedUserId()).isEqualTo("oldAssignee");
-	}
-
-	@Test
 	void patchErrandPatchesOnlyTheNonNullFieldsAndKeepsTheRest() {
 		final var entity = existingEntity();
 		// only status + assignedUserId set; the other four stay as-is

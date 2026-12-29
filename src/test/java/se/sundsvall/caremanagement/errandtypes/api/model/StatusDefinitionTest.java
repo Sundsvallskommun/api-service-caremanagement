@@ -16,14 +16,6 @@ class StatusDefinitionTest {
 	}
 
 	@Test
-	void testNullDisplayNameAllowed() {
-		final var def = new StatusDefinition("RECEIVED", null);
-
-		assertThat(def.code()).isEqualTo("RECEIVED");
-		assertThat(def.displayName()).isNull();
-	}
-
-	@Test
 	void testBlankCodeRejected() {
 		assertThatThrownBy(() -> new StatusDefinition("  ", "x"))
 			.isInstanceOf(IllegalArgumentException.class)

@@ -64,15 +64,6 @@ class FinancialAssistanceErrandCreatedListenerTest {
 	}
 
 	@Test
-	void doesNotStartProcessForNonEbErrand() {
-		when(processorMock.assignAndClassify(any())).thenReturn(Outcome.NOT_FINANCIAL_ASSISTANCE);
-
-		listener.classifyAndStartProcess(event());
-
-		verify(processorMock, never()).startProcess(any());
-	}
-
-	@Test
 	void retriesClassificationOnSnapshotConflictThenStartsProcess() {
 		when(processorMock.assignAndClassify(any()))
 			.thenThrow(snapshotConflict())

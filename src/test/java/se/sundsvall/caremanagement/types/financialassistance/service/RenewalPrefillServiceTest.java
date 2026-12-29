@@ -17,7 +17,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
-import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @ExtendWith(MockitoExtension.class)
 class RenewalPrefillServiceTest {
@@ -90,17 +89,6 @@ class RenewalPrefillServiceTest {
 		final var prefill = service().prefill(MUNICIPALITY_ID, PARTY_ID);
 
 		assertThat(prefill.isLifecareChecked()).isTrue();
-		assertThat(prefill.getChildren()).isEmpty();
-	}
-
-	@Test
-	void unknownApplicantPartyIdYieldsEmptyResult() {
-		when(lifecareCaseServiceMock.latestRoster(eq(MUNICIPALITY_ID), isNull(), eq(PARTY_ID), any()))
-			.thenThrow(Problem.valueOf(NOT_FOUND, "No citizen found for partyId " + PARTY_ID));
-
-		final var prefill = service().prefill(MUNICIPALITY_ID, PARTY_ID);
-
-		assertThat(prefill.isLifecareChecked()).isFalse();
 		assertThat(prefill.getChildren()).isEmpty();
 	}
 

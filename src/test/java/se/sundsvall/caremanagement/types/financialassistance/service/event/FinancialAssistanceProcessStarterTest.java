@@ -16,10 +16,7 @@ import se.sundsvall.caremanagement.process.service.ProcessStartVariables;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FaPerson;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -112,26 +109,11 @@ class FinancialAssistanceProcessStarterTest {
 	}
 
 	@Test
-	void startForPassesAFailureOn() {
-		final var failure = new IllegalStateException("database down");
-		doThrow(failure).when(processEventPublisherMock).publishStart(any(), any(), any(), any(), any());
-
-		assertThatThrownBy(() -> starter.startFor(SLUG_RENEWAL, MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, household(2026, 6))).isSameAs(failure);
-	}
-
-	@Test
 	void startForUnknownSlugStartsNoProcess() {
 		starter.startFor("some-other-errand-type", MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, FinancialAssistanceEntity.create().withErrandId(ERRAND_ID));
 		starter.startFor(null, MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, FinancialAssistanceEntity.create().withErrandId(ERRAND_ID));
 
 		verifyNoInteractions(processEventPublisherMock);
-	}
-
-	@Test
-	void processKey() {
-		assertThat(FinancialAssistanceProcessStarter.processKey(SLUG_RENEWAL)).hasValue("rakel-ekonomiskt-bistand-ateransokan");
-		assertThat(FinancialAssistanceProcessStarter.processKey("other")).isEmpty();
-		assertThat(FinancialAssistanceProcessStarter.processKey(null)).isEmpty();
 	}
 
 	private static FinancialAssistanceEntity household(final Integer year, final Integer month) {

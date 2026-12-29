@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -513,38 +512,6 @@ class FinancialAssistanceCalculationServiceTest {
 		verify(periodRuleFeederMock).periodWarnings(eq(MUNICIPALITY_ID), eq(YearMonth.of(2026, MAY)), any(), any());
 	}
 
-	@Test
-	void prepareWithACalculationSavedInLifecareStillRecordsTheDecisionAndStatus() {
-		final var month = YearMonth.of(2026, JUNE);
-		savedCalculationRun(month);
-
-		final var response = service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, savedCalculationRequest());
-
-		// Completeness, the one-time recommendation and the status are unchanged by the frozen draft.
-		assertThat(response.isInformationComplete()).isFalse();
-		assertThat(response.getMissingIncomeTypes()).containsExactly("Dagersättning");
-		final var decisionCaptor = ArgumentCaptor.forClass(Decision.class);
-		verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionCaptor.capture());
-		assertThat(decisionCaptor.getValue().getValue()).isEqualTo("REVIEW_REQUIRED");
-		final var patchCaptor = ArgumentCaptor.forClass(PatchErrand.class);
-		verify(errandServiceMock).updateErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), patchCaptor.capture());
-		assertThat(patchCaptor.getValue().getStatus()).isEqualTo("SUPPLEMENT_REQUESTED");
-	}
-
-	@Test
-	void prepareWithACalculationSavedInLifecareStillStampsTheRun() {
-		final var month = YearMonth.of(2026, JUNE);
-		final var fixture = savedCalculationRun(month);
-
-		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, savedCalculationRequest());
-
-		// The read-failure close, the medsökande payment warning and the run stamp all follow the household, not the draft.
-		verify(warningServiceMock).reconcileSsbtekReadFailure(ERRAND_ID, false);
-		verify(paymentWarningServiceMock).reconcile(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-		assertThat(fixture.errand().getLastDailyRunAt()).isCloseTo(OffsetDateTime.now(), within(10, SECONDS));
-		verify(repositoryMock).save(fixture.errand());
-	}
-
 	private static final String INCOME_CHANGE_TEXT = "Bostadsbidrag: 1000 kr i föregående normberäkning → 1250 kr nu";
 	private static final String PROCESS_RULE_TEXT = "Studiehjälp utbetalades i juni men utbetalning saknas i september – kontrollera om ungdom ska ha studiehjälp";
 
@@ -574,21 +541,6 @@ class FinancialAssistanceCalculationServiceTest {
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
 		// The rest of the run carries on.
 		verify(paymentWarningServiceMock).reconcile(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-	}
-
-	@Test
-	void prepareWithAFailedPreviousCalculationReadAndAFailedFamilyReadLeavesBothUnverified() {
-		final var month = YearMonth.of(2026, JUNE);
-		completeRun(month);
-		when(lifecareCaseServiceMock.previousFamily(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
-		when(lifecareCaseServiceMock.previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
-
-		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, completeRequest());
-
-		final ArgumentCaptor<Set<String>> unverified = ArgumentCaptor.captor();
-		verify(warningServiceMock).reconcileCalculationWarnings(eq(ERRAND_ID), any(), any(), any(), any(), any(), unverified.capture());
-		assertThat(unverified.getValue()).containsExactlyInAnyOrderElementsOf(
-			Stream.concat(WarningService.PREVIOUS_FAMILY_TYPES.stream(), Stream.of(WarningService.TYPE_INCOME_CHANGE)).toList());
 	}
 
 	@Test

@@ -196,16 +196,6 @@ class DraftServiceTest {
 	}
 
 	@Test
-	void duplicateIncomeIsSilentWhenAllRowsComeFromTheProcess() {
-		// two SSBTEK rows of the same type are summed by the feeder, not double-counted - nothing to warn about
-		when(incomeRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(
-			FaNormIncomeEntity.create().withOrigin(ORIGIN_SYSTEM).withTypeId(20).withTypeName("Bostadsbidrag"),
-			FaNormIncomeEntity.create().withOrigin(ORIGIN_SYSTEM).withTypeId(21).withTypeName("Barnbidrag")));
-
-		assertThat(service.duplicateIncomeWarnings(ERRAND_ID)).isEmpty();
-	}
-
-	@Test
 	void duplicateIncomeClearsOnceTheCaseworkerDeletesOneSideOfThePair() {
 		// deleting the duplicate row is how the warning is resolved; the source key stops being produced and it auto-closes
 		when(incomeRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(
@@ -371,14 +361,6 @@ class DraftServiceTest {
 		assertThat(service.liveIncomes(ERRAND_ID)).hasSize(1);
 		assertThat(service.liveExpenses(ERRAND_ID)).hasSize(1);
 		assertThat(service.livePersons(ERRAND_ID)).hasSize(1); // p2 excluded (is included = false)
-	}
-
-	@Test
-	void headerDelegatesToRepository() {
-		final var header = FaCalculationDraftEntity.create().withErrandId(ERRAND_ID);
-		when(headerRepositoryMock.findById(ERRAND_ID)).thenReturn(Optional.of(header));
-
-		assertThat(service.header(ERRAND_ID)).contains(header);
 	}
 
 	@Test

@@ -49,17 +49,6 @@ class RenewalDeltaServiceTest {
 	}
 
 	@Test
-	void classifyReturnsUnflaggedWhenRowHasNoWarning() {
-		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq(DECISION_KEY), anyMap()))
-			.thenReturn(List.of(Map.of("regel", "Inom tröskel")));
-
-		final var result = service.classify(MUNICIPALITY_ID, "HOUSING_COST", 0, new BigDecimal("5"));
-
-		assertThat(result.warning()).isFalse();
-		assertThat(result.rule()).isEqualTo("Inom tröskel");
-	}
-
-	@Test
 	void classifyFallsBackWhenDecisionThrows() {
 		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq(DECISION_KEY), anyMap()))
 			.thenThrow(new RuntimeException("operaton down"));

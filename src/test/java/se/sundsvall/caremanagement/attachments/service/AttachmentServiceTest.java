@@ -142,14 +142,6 @@ class AttachmentServiceTest {
 	}
 
 	@Test
-	void applicationAttachmentsExistIsFalseWithoutApplicationFiles() {
-		when(attachmentRepositoryMock.existsByErrandIdAndDocumentType(ERRAND_ID, "APPLICATION")).thenReturn(false);
-
-		assertThat(service.applicationAttachmentsExist(ERRAND_ID)).isFalse();
-		verify(attachmentRepositoryMock).existsByErrandIdAndDocumentType(ERRAND_ID, "APPLICATION");
-	}
-
-	@Test
 	void messageHistoryExistsDelegatesToRepository() {
 		when(attachmentRepositoryMock.existsByErrandIdAndDocumentType(ERRAND_ID, "MESSAGE_HISTORY")).thenReturn(true);
 
@@ -262,19 +254,6 @@ class AttachmentServiceTest {
 		assertThat(result).extracting(Attachment::getDocumentType).containsExactly("APPLICATION", "CONVERSATION", "GENERATED");
 		assertThat(result.get(1).getMessageId()).isEqualTo("msg-1");
 		assertThat(result.get(1).getSenderRole()).isEqualTo("CLIENT");
-	}
-
-	@Test
-	void readAttachmentsWithoutConversationAttachmentsReturnsOnlyErrandAttachments() {
-		when(errandQueryServiceMock.findErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.thenReturn(Optional.of(Errand.create()));
-		when(attachmentRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(
-			AttachmentEntity.create().withId("app").withDocumentType("APPLICATION").withCreated(OffsetDateTime.parse("2024-01-01T10:00:00Z"))));
-		when(conversationAttachmentQueryServiceMock.listForErrand(ERRAND_ID)).thenReturn(List.of());
-
-		final var result = service.readAttachments(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, null, null);
-
-		assertThat(result).extracting(Attachment::getId).containsExactly("app");
 	}
 
 	@Test

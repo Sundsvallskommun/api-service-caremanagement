@@ -41,19 +41,6 @@ class ExpenseRulesServiceTest {
 	}
 
 	@Test
-	void verdictRoutesMedicineToItsOwnDecision() {
-		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq("Decision_medicin"), anyMap()))
-			.thenReturn(List.of(Map.of("approvedAmount", "400", "bucket", "SPECIAL_EXPENSE")));
-
-		final var result = service.verdict(MUNICIPALITY_ID, "MEDICINE", new BigDecimal("400"), new BigDecimal("400"), null, null, null);
-
-		assertThat(result.processAmount()).isEqualByComparingTo(new BigDecimal("400"));
-		assertThat(result.bucket()).isEqualTo("SPECIAL_EXPENSE");
-		assertThat(result.warning()).isFalse();
-		assertThat(result.rule()).isNull();
-	}
-
-	@Test
 	void verdictFlagsForReviewWhenTheDecisionMatchesNoRule() {
 		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq("Decision_medicin"), anyMap())).thenReturn(List.of());
 
@@ -100,13 +87,5 @@ class ExpenseRulesServiceTest {
 		assertThat(result.bucket()).isEqualTo("EXPENSE");
 		assertThat(result.warning()).isFalse();
 		verifyNoInteractions(processServiceMock);
-	}
-
-	@Test
-	void bucketForCostTypeMapsToTheFamilyCareArray() {
-		assertThat(ExpenseRulesService.bucketForCostType("RENT")).isEqualTo("EXPENSE");
-		assertThat(ExpenseRulesService.bucketForCostType("MEDICINE")).isEqualTo("SPECIAL_EXPENSE");
-		assertThat(ExpenseRulesService.bucketForCostType("OTHER")).isEqualTo("SPECIAL_EXPENSE");
-		assertThat(ExpenseRulesService.bucketForCostType("GADGETS")).isEqualTo("EXPENSE");
 	}
 }

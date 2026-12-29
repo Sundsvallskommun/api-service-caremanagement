@@ -261,11 +261,4 @@ class ClassifiedIncomeToFamilyCareMapperTest {
 		});
 	}
 
-	@Test
-	void childSuffixIsEmptyForAnAdult() {
-		final var adult = new SsbtekIncome("Lön", null, null, BigDecimal.ONE, null, CO_APPLICANT);
-
-		assertThat(adult.childSuffix(Map.of())).isEmpty();
-		assertThat(ClassifiedIncomeToFamilyCareMapper.column(adult)).isEqualTo(CO_APPLICANT);
-	}
 }

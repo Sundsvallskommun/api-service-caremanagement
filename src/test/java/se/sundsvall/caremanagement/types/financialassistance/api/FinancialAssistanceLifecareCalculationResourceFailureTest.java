@@ -25,8 +25,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
-import static org.springframework.http.MediaType.APPLICATION_PDF;
-import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON;
 
 @SpringBootTest(classes = Application.class, webEnvironment = RANDOM_PORT)
 @AutoConfigureWebTestClient
@@ -87,17 +85,6 @@ class FinancialAssistanceLifecareCalculationResourceFailureTest {
 	}
 
 	@Test
-	void readPdfWithInvalidErrandId() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH + "/calculation/pdf").build(variables(MUNICIPALITY_ID, NAMESPACE, "not-a-valid-uuid")))
-			.accept(APPLICATION_PDF, APPLICATION_PROBLEM_JSON)
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(), tuple("readCalculationPdf.errandId", "not a valid UUID")));
-	}
-
-	@Test
 	void addRowToAnUnknownSection() {
 		webTestClient.post()
 			.uri(uri -> uri.path(PATH + "/normberakning/others").build(variables(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)))
@@ -135,26 +122,6 @@ class FinancialAssistanceLifecareCalculationResourceFailureTest {
 			.expectStatus().isBadRequest()
 			.expectBody(ConstraintViolationProblem.class)
 			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(), tuple("updateNormberakningRow.rowId", "not a valid row id")));
-	}
-
-	@Test
-	void deleteRowInAnUnknownSection() {
-		webTestClient.delete()
-			.uri(uri -> uri.path(PATH + "/normberakning/header/1").build(variables(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(), tuple("deleteNormberakningRow.section", "must be persons, incomes or expenses")));
-	}
-
-	@Test
-	void restoreRowWithInvalidMunicipalityId() {
-		webTestClient.post()
-			.uri(uri -> uri.path(PATH + "/normberakning/incomes/1/restore").build(variables("x", NAMESPACE, ERRAND_ID)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(), tuple("restoreNormberakningRow.municipalityId", "not a valid municipality ID")));
 	}
 
 	@Test

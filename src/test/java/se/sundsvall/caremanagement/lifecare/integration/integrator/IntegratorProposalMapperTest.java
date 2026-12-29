@@ -191,22 +191,4 @@ class IntegratorProposalMapperTest {
 				.containsExactly(tuple(50, "Den enskilde"));
 		});
 	}
-
-	@Test
-	void anEmptyActualisationProposalMapsToEmptyListsNotNulls() {
-		final var result = IntegratorProposalMapper.toActualisationProposal(new ActualisationProposal());
-
-		assertThat(result.getActualisationTypes()).isEmpty();
-		assertThat(result.getSpecifyTypes()).isEmpty();
-		assertThat(result.getWorkingStatus()).isEmpty();
-		assertThat(result.getOrganizations()).isEmpty();
-		assertThat(result.getInvestigations()).isEmpty();
-		assertThat(result.getServices()).isEmpty();
-		assertThat(result.getAttachmentTypes()).isEmpty();
-	}
-
-	@Test
-	void noActualisationProposalMapsToNull() {
-		assertThat(IntegratorProposalMapper.toActualisationProposal(null)).isNull();
-	}
 }

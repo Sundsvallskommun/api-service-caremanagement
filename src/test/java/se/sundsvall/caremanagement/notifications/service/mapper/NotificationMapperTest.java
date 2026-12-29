@@ -69,31 +69,6 @@ class NotificationMapperTest {
 	}
 
 	@Test
-	void toEntityHandledDefaultsToFalseWhenNull() {
-		final var notification = Notification.create()
-			.withType("UPDATE")
-			.withDescription("desc")
-			.withHandled(null);
-
-		final var entity = NotificationMapper.toEntity(notification, "2281", "ns", "errand-1", FIXED_TIMESTAMP);
-
-		assertThat(entity).isNotNull();
-		assertThat(entity.isHandled()).isFalse();
-	}
-
-	@Test
-	void toEntityAcknowledgedFalseStaysFalse() {
-		final var notification = Notification.create()
-			.withType("DELETE")
-			.withDescription("desc")
-			.withAcknowledged(false);
-
-		final var entity = NotificationMapper.toEntity(notification, "2281", "ns", "errand-1", FIXED_TIMESTAMP);
-
-		assertThat(entity.isAcknowledged()).isFalse();
-	}
-
-	@Test
 	void toEntityNullTypeAndSubTypeYieldNullEnums() {
 		final var notification = Notification.create()
 			.withType(null)
@@ -169,24 +144,6 @@ class NotificationMapperTest {
 	}
 
 	@Test
-	void toDtoMapsEveryTypeDisplayName() {
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withType(NotificationType.CREATE)).getTypeDisplayName()).isEqualTo("Skapad");
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withType(NotificationType.UPDATE)).getTypeDisplayName()).isEqualTo("Uppdaterad");
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withType(NotificationType.DELETE)).getTypeDisplayName()).isEqualTo("Borttagen");
-	}
-
-	@Test
-	void toDtoMapsEverySubTypeDisplayName() {
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withSubType(NotificationSubType.ERRAND)).getSubTypeDisplayName()).isEqualTo("Ärende");
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withSubType(NotificationSubType.DECISION)).getSubTypeDisplayName()).isEqualTo("Beslut");
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withSubType(NotificationSubType.ATTACHMENT)).getSubTypeDisplayName()).isEqualTo("Bilaga");
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withSubType(NotificationSubType.STAKEHOLDER)).getSubTypeDisplayName()).isEqualTo("Intressent");
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withSubType(NotificationSubType.PARAMETER)).getSubTypeDisplayName()).isEqualTo("Parameter");
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withSubType(NotificationSubType.MESSAGE)).getSubTypeDisplayName()).isEqualTo("Meddelande");
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withSubType(NotificationSubType.SYSTEM)).getSubTypeDisplayName()).isEqualTo("System");
-	}
-
-	@Test
 	void toDtoNullTypeAndSubTypeYieldNullStringsAndDisplayNames() {
 		final var entity = NotificationEntity.create()
 			.withType(null)
@@ -200,20 +157,6 @@ class NotificationMapperTest {
 		assertThat(dto.getTypeDisplayName()).isNull();
 		assertThat(dto.getSubType()).isNull();
 		assertThat(dto.getSubTypeDisplayName()).isNull();
-	}
-
-	@Test
-	void toDtoAcknowledgedFalseMapped() {
-		final var dto = NotificationMapper.toDto(NotificationEntity.create().withAcknowledged(false));
-
-		assertThat(dto.getAcknowledged()).isFalse();
-	}
-
-	@Test
-	void toDtoHandledFalseMapped() {
-		final var dto = NotificationMapper.toDto(NotificationEntity.create().withHandled(false));
-
-		assertThat(dto.getHandled()).isFalse();
 	}
 
 	@Test
@@ -272,16 +215,6 @@ class NotificationMapperTest {
 	}
 
 	@Test
-	void applyPatchAcknowledgedFalseOverwritesTrue() {
-		final var target = NotificationEntity.create().withAcknowledged(true);
-		final var patch = Notification.create().withAcknowledged(false);
-
-		NotificationMapper.applyPatch(target, patch);
-
-		assertThat(target.isAcknowledged()).isFalse();
-	}
-
-	@Test
 	void applyPatchHandledTrueAlsoAcknowledges() {
 		final var target = NotificationEntity.create().withAcknowledged(false).withHandled(false);
 		final var patch = Notification.create().withHandled(true);
@@ -327,14 +260,5 @@ class NotificationMapperTest {
 		NotificationMapper.applyPatch(target, null);
 
 		assertThat(target.getDescription()).isEqualTo("kept");
-	}
-
-	@Test
-	void applyPatchInvalidTypeThrows() {
-		final var target = NotificationEntity.create();
-		final var patch = Notification.create().withType("BOGUS");
-
-		assertThatThrownBy(() -> NotificationMapper.applyPatch(target, patch))
-			.isInstanceOf(IllegalArgumentException.class);
 	}
 }

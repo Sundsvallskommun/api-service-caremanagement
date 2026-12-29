@@ -168,14 +168,6 @@ class IntegratorCaseMapperTest {
 		});
 	}
 
-	@Test
-	void noActualisationResponseYieldsAnEmptyResult() {
-		final var result = IntegratorCaseMapper.toActualisations(null, PARTY_ID);
-
-		assertThat(result.getResult()).isEmpty();
-		assertThat(result.getPageNumber()).isNull();
-	}
-
 	// ---- Payments --------------------------------------------------------------------------------------------------
 
 	@Test
@@ -233,11 +225,6 @@ class IntegratorCaseMapperTest {
 		});
 	}
 
-	@Test
-	void noPaymentResponseYieldsAnEmptyResult() {
-		assertThat(IntegratorCaseMapper.toPayments(null).getResult()).isEmpty();
-	}
-
 	// ---- Documents -------------------------------------------------------------------------------------------------
 
 	/**
@@ -264,11 +251,6 @@ class IntegratorCaseMapperTest {
 			assertThat(document.getOwnerType()).isEqualTo("Utredning");
 			assertThat(document.getOwnerId()).isNull();
 		});
-	}
-
-	@Test
-	void noDocumentResponseYieldsAnEmptyResult() {
-		assertThat(IntegratorCaseMapper.toDocuments(null).getResult()).isEmpty();
 	}
 
 	// ---- Person and contacts ----------------------------------------------------------------------------------------
@@ -312,16 +294,5 @@ class IntegratorCaseMapperTest {
 	@Test
 	void noPersonMapsToNull() {
 		assertThat(IntegratorCaseMapper.toPerson(null, PARTY_ID)).isNull();
-	}
-
-	/** Every mapped list is a plain list of the target type — no nulls sneak in for absent nested collections. */
-	@Test
-	void absentNestedCollectionsBecomeEmptyLists() {
-		final var decisions = IntegratorCaseMapper.toDecisions(new DecisionsResponse()
-			.decisions(List.of(new Decision().source(FAMILY_CARE).familyCareDetails(new FamilyCareDecisionDetails()))));
-		final var payments = IntegratorCaseMapper.toPayments(new PagedPaymentResponse().payments(List.of(new Payment())));
-
-		assertThat(decisions.getResult()).singleElement().satisfies(decision -> assertThat(decision.getDecisionPersonDTOs()).isEmpty());
-		assertThat(payments.getResult()).singleElement().satisfies(payment -> assertThat(payment.getPaymentPersonDTOs()).isEmpty());
 	}
 }

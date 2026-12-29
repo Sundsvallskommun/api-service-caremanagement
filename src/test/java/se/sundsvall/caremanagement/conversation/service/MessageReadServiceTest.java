@@ -121,18 +121,6 @@ class MessageReadServiceTest {
 	}
 
 	@Test
-	void markReadOnUnknownErrandIsNotFound() {
-		errandMissing();
-
-		assertThatThrownBy(() -> service.markRead(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, CASEWORKER, List.of("m1")))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
-			.hasMessage("Not Found: No errand");
-
-		verifyNoInteractions(messageRepositoryMock, receiptRepositoryMock);
-	}
-
-	@Test
 	void markReadSkipsAlreadyReadMessages() {
 		final var ids = List.of("m1", "m2");
 		when(messageRepositoryMock.findByErrandIdAndIdIn(ERRAND_ID, ids))

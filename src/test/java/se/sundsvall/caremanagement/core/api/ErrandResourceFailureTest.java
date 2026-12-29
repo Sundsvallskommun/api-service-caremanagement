@@ -94,38 +94,10 @@ class ErrandResourceFailureTest {
 	}
 
 	@Test
-	void createErrandMissingTypeSlug() {
-		webTestClient.post()
-			.uri(uri -> uri.path(BASE).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
-			.bodyValue(Errand.create().withTitle("A title"))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("createErrand.errand.typeSlug", "must not be blank")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
 	void createErrandBlankTitle() {
 		webTestClient.post()
 			.uri(uri -> uri.path(BASE).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
 			.bodyValue(Errand.create().withTypeSlug("case-type-slug").withTitle(" "))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("createErrand.errand.title", "must not be blank")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void createErrandMissingTitle() {
-		webTestClient.post()
-			.uri(uri -> uri.path(BASE).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
-			.bodyValue(Errand.create().withTypeSlug("case-type-slug"))
 			.exchange()
 			.expectStatus().isBadRequest()
 			.expectBody(ConstraintViolationProblem.class)

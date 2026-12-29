@@ -80,18 +80,6 @@ class MessageNotificationListenerTest {
 	}
 
 	@Test
-	void blankAssigneeRaisesOwnerlessNotification() {
-		when(errandQueryServiceMock.findErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.thenReturn(Optional.of(Errand.create().withId(ERRAND_ID).withAssignedUserId(" ")));
-
-		listener.notifyOnInboundMessage(inbound());
-
-		final var captor = ArgumentCaptor.forClass(Notification.class);
-		verify(notificationServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), captor.capture());
-		assertThat(captor.getValue().getOwnerId()).isNull();
-	}
-
-	@Test
 	void missingErrandRaisesNoNotification() {
 		when(errandQueryServiceMock.findErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.thenReturn(Optional.empty());

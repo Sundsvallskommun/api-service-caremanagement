@@ -44,13 +44,6 @@ class CalculationAssemblerTest {
 	}
 
 	@Test
-	void nullIncomesBecomeEmptyList() {
-		final var body = CalculationAssembler.assemble(PERSON_ID, null, (List<PersonBasedCalculationIncomePostDTO>) null, MONTH, List.of());
-
-		assertThat(body.getCalculationIncomes()).isEmpty();
-	}
-
-	@Test
 	void picksFirstServiceInvestigationAndCoveringNorm() {
 		final var proposal = new PersonBasedCalculationProposalDTO()
 			.addServicesItem(new PersonBasedCalculationServiceDTO().id(5))

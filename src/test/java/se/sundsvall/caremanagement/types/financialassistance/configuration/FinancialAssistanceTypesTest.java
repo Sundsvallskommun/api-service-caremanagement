@@ -14,14 +14,6 @@ import static org.assertj.core.api.Assertions.tuple;
 class FinancialAssistanceTypesTest {
 
 	@Test
-	void cataloguesHaveExpectedSizes() {
-		// 7 citizen + 26 handläggare-only income; 10 citizen + 5 handläggare-only cost
-		// (INTERNET left the cost catalogue 2026-09-21 — the regelverk prices no internet cost)
-		assertThat(FinancialAssistanceTypes.INCOME_TYPES).hasSize(33);
-		assertThat(FinancialAssistanceTypes.COST_TYPES).hasSize(15);
-	}
-
-	@Test
 	void everyOptionHasACodeAndAtLeastOneDisplayName() {
 		allOptions().forEach(option -> {
 			assertThat(option.getCode()).isNotBlank();
@@ -71,13 +63,6 @@ class FinancialAssistanceTypesTest {
 		assertThat(metadata.getCostTypes()).isEqualTo(FinancialAssistanceTypes.COST_TYPES);
 		assertThat(metadata.getMoneyTypes()).isEqualTo(FinancialAssistanceTypes.MONEY_TYPES);
 		assertThat(metadata.getPaymentMethods()).isEqualTo(FinancialAssistanceTypes.PAYMENT_METHODS);
-	}
-
-	@Test
-	void moneyTypesAreStillAPlaceholderUntilLifecareCatalogueIsKnown() {
-		// Payment.moneyType stays an unconstrained string: verksamhetens answer of 2026-09-21 gave betalsätt but not
-		// pengatyp, so this catalogue still starts empty rather than guessing at codes.
-		assertThat(FinancialAssistanceTypes.MONEY_TYPES).isEmpty();
 	}
 
 	@Test

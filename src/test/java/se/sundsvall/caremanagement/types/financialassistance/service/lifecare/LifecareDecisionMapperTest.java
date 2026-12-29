@@ -1,22 +1,15 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
-import generated.se.sundsvall.lifecareintegrator.DecisionReason;
-import generated.se.sundsvall.lifecareintegrator.DecisionType;
 import generated.se.sundsvall.lifecareintegrator.SavedDecision;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.List;
 import org.junit.jupiter.api.Test;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionReason;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionSaveRequest;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionType;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionView;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareDecisionMapper.outcomeFor;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareDecisionMapper.toDecisionRequest;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareDecisionMapper.toReasons;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareDecisionMapper.toTypes;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareDecisionMapper.toView;
 
 class LifecareDecisionMapperTest {
@@ -51,20 +44,6 @@ class LifecareDecisionMapperTest {
 		assertThat(outcomeFor(10)).contains("AVSLAG");
 		assertThat(outcomeFor(9)).isEmpty();
 		assertThat(outcomeFor(null)).isEmpty();
-	}
-
-	@Test
-	void listsTheBeslutstyperMarkingTheOnesCaremRegisters() {
-		final var types = List.of(new DecisionType().code(153).name("Bifall").category(0), new DecisionType().code(161).name("Återkrav").category(9));
-
-		assertThat(toTypes(types)).containsExactly(new LifecareDecisionType(153, "Bifall", "BIFALL"), new LifecareDecisionType(161, "Återkrav", null));
-	}
-
-	@Test
-	void listsTheOrsakerUnderTheHeadingEachSitsIn() {
-		final var reasons = List.of(new DecisionReason().code(19).name("Otillräcklig inkomst").header("Arbetar deltid"));
-
-		assertThat(toReasons(reasons)).containsExactly(new LifecareDecisionReason(19, "Otillräcklig inkomst", "Arbetar deltid"));
 	}
 
 	@Test

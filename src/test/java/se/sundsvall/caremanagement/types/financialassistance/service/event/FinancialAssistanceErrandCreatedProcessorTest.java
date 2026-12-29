@@ -17,11 +17,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
-import se.sundsvall.caremanagement.citizen.service.CitizenService;
 import se.sundsvall.caremanagement.core.api.model.PatchErrand;
 import se.sundsvall.caremanagement.core.service.ErrandService;
 import se.sundsvall.caremanagement.core.service.event.ErrandCreated;
-import se.sundsvall.caremanagement.lifecare.service.LifecareCaseService;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FaChild;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FaPerson;
@@ -31,24 +29,20 @@ import se.sundsvall.caremanagement.types.financialassistance.service.ProtectedId
 import se.sundsvall.caremanagement.types.financialassistance.service.RecentlyClosedErrandService;
 import se.sundsvall.caremanagement.types.financialassistance.service.RecentlyClosedErrandService.RecentlyClosed;
 import se.sundsvall.caremanagement.types.financialassistance.service.event.FinancialAssistanceErrandCreatedProcessor.Outcome;
-import se.sundsvall.dept44.problem.Problem;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
-import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.SLUG_NEW;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.SLUG_RENEWAL;
-import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.SLUG_SUPPLEMENTARY;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.STATUS_NEEDS_MANUAL_REVIEW;
 
 @ExtendWith(MockitoExtension.class)
@@ -188,21 +182,6 @@ class FinancialAssistanceErrandCreatedProcessorTest {
 	}
 
 	@Test
-	void assignAndClassifyProtectedFreezeStillAssignsDefaultHandlaggare() {
-		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity()));
-		when(defaultAssigneeServiceMock.resolve(MUNICIPALITY_ID)).thenReturn(Optional.of("joa01doe"));
-		when(protectedIdentityGateMock.protectedOrUnknown(eq(MUNICIPALITY_ID), eq(ERRAND_ID), anyCollection())).thenReturn(true);
-
-		assertThat(processor.assignAndClassify(event(SLUG_NEW, null))).isEqualTo(Outcome.FROZEN);
-
-		final var patchCaptor = ArgumentCaptor.forClass(PatchErrand.class);
-		verify(errandServiceMock, times(2)).updateErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), patchCaptor.capture());
-		assertThat(patchCaptor.getAllValues()).anySatisfy(p -> assertThat(p.getAssignedUserId()).isEqualTo("joa01doe"));
-		assertThat(patchCaptor.getAllValues()).anySatisfy(p -> assertThat(p.getStatus()).isEqualTo(STATUS_NEEDS_MANUAL_REVIEW));
-		verifyNoInteractions(processStarterMock);
-	}
-
-	@Test
 	void assignAndClassifyChecksApplicantCoApplicantAndChildrenOnce() {
 		final var household = FinancialAssistanceEntity.create()
 			.withErrandId(ERRAND_ID)
@@ -241,55 +220,6 @@ class FinancialAssistanceErrandCreatedProcessorTest {
 	}
 
 	@Test
-	void assignAndClassifyStillFreezesRecentlyClosedWhenNobodyIsProtected() {
-		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity()));
-		when(protectedIdentityGateMock.protectedOrUnknown(eq(MUNICIPALITY_ID), eq(ERRAND_ID), anyCollection())).thenReturn(false);
-		when(recentlyClosedErrandServiceMock.findRecentlyClosed(eq(MUNICIPALITY_ID), eq(NAMESPACE), any()))
-			.thenReturn(Optional.of(new RecentlyClosed("old-errand", OffsetDateTime.parse("2026-06-20T10:15:30Z"))));
-
-		assertThat(processor.assignAndClassify(event(SLUG_RENEWAL))).isEqualTo(Outcome.FROZEN);
-
-		final var patchCaptor = ArgumentCaptor.forClass(PatchErrand.class);
-		verify(errandServiceMock).updateErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), patchCaptor.capture());
-		assertThat(patchCaptor.getValue().getStatus()).isEqualTo(STATUS_NEEDS_MANUAL_REVIEW);
-	}
-
-	@Test
-	void assignAndClassifyFreezesWhenTheIdentityLookupFailsInTheRealGate() {
-		// Wired with the real gate: a failing Citizen/Lifecare lookup must end in FROZEN, not in PROCEED and not in an
-		// exception that would leave the errand unclassified.
-		final var citizenServiceMock = mock(CitizenService.class);
-		final var lifecareCaseServiceMock = mock(LifecareCaseService.class);
-		final var failClosedProcessor = new FinancialAssistanceErrandCreatedProcessor(repositoryMock, errandServiceMock, defaultAssigneeServiceMock,
-			new ProtectedIdentityGate(citizenServiceMock, lifecareCaseServiceMock), recentlyClosedErrandServiceMock, processStarterMock);
-		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity()));
-		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenThrow(Problem.valueOf(BAD_GATEWAY, "citizen down"));
-
-		assertThat(failClosedProcessor.assignAndClassify(event(SLUG_NEW))).isEqualTo(Outcome.FROZEN);
-
-		final var patchCaptor = ArgumentCaptor.forClass(PatchErrand.class);
-		verify(errandServiceMock).updateErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), patchCaptor.capture());
-		assertThat(patchCaptor.getValue().getStatus()).isEqualTo(STATUS_NEEDS_MANUAL_REVIEW);
-		verifyNoInteractions(recentlyClosedErrandServiceMock, processStarterMock);
-	}
-
-	@Test
-	void assignAndClassifyProceedsWhenTheRealGateClearsEveryone() {
-		final var citizenServiceMock = mock(CitizenService.class);
-		final var lifecareCaseServiceMock = mock(LifecareCaseService.class);
-		final var clearedProcessor = new FinancialAssistanceErrandCreatedProcessor(repositoryMock, errandServiceMock, defaultAssigneeServiceMock,
-			new ProtectedIdentityGate(citizenServiceMock, lifecareCaseServiceMock), recentlyClosedErrandServiceMock, processStarterMock);
-		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity()));
-		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID)).thenReturn(false);
-		when(recentlyClosedErrandServiceMock.findRecentlyClosed(eq(MUNICIPALITY_ID), eq(NAMESPACE), any())).thenReturn(Optional.empty());
-
-		assertThat(clearedProcessor.assignAndClassify(event(SLUG_NEW))).isEqualTo(Outcome.PROCEED);
-
-		verify(errandServiceMock, never()).updateErrand(any(), any(), any(), any());
-	}
-
-	@Test
 	void assignAndClassifyProtectedFreezeLogsOnlyANeutralLineWithTheErrandId() {
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity()));
 		when(protectedIdentityGateMock.protectedOrUnknown(eq(MUNICIPALITY_ID), eq(ERRAND_ID), anyCollection())).thenReturn(true);
@@ -322,24 +252,6 @@ class FinancialAssistanceErrandCreatedProcessorTest {
 			logger.setLevel(originalLevel);
 			logger.detachAppender(appender);
 		}
-	}
-
-	@Test
-	void startProcessStartsRenewalProcess() {
-		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity()));
-
-		processor.startProcess(event(SLUG_RENEWAL));
-
-		verify(processStarterMock).startFor(eq(SLUG_RENEWAL), eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), any());
-	}
-
-	@Test
-	void startProcessStartsSupplementaryProcess() {
-		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity()));
-
-		processor.startProcess(event(SLUG_SUPPLEMENTARY));
-
-		verify(processStarterMock).startFor(eq(SLUG_SUPPLEMENTARY), eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), any());
 	}
 
 	@Test

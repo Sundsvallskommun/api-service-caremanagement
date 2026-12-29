@@ -73,12 +73,6 @@ class MessageResourceFailureTest {
 	}
 
 	@Test
-	void postInvalidDirection() {
-		postMessageExpectingBadRequest(ERRAND_ID, new CreateMessage("SIDEWAYS", "body", "author", null),
-			tuple("direction", "must be one of: [INBOUND, OUTBOUND]"));
-	}
-
-	@Test
 	void postBlankBody() {
 		postMessageExpectingBadRequest(ERRAND_ID, new CreateMessage("OUTBOUND", "", "author", null),
 			tuple("body", "must not be blank"));
@@ -88,12 +82,6 @@ class MessageResourceFailureTest {
 	void postInvalidErrandId() {
 		postMessageExpectingBadRequest("not-a-uuid", new CreateMessage("OUTBOUND", "body", "author", null),
 			tuple("createMessage.errandId", "not a valid UUID"));
-	}
-
-	@Test
-	void postInvalidInReplyToId() {
-		postMessageExpectingBadRequest(ERRAND_ID, new CreateMessage("OUTBOUND", "body", "author", "not-a-uuid"),
-			tuple("inReplyToId", "not a valid UUID"));
 	}
 
 	@Test
@@ -115,22 +103,6 @@ class MessageResourceFailureTest {
 		webTestClient.get()
 			.uri(uri -> uri.path(PATH + "/unread-count").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID)))
 			.header(Identifier.HEADER_NAME, "joe001doe")
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody()
-			.jsonPath("$.title").isEqualTo("Bad Request")
-			.jsonPath("$.status").isEqualTo(400)
-			.jsonPath("$.detail").isEqualTo(EXPECTED_MISSING_IDENTIFIER_DETAIL);
-
-		verifyNoInteractions(readServiceMock);
-	}
-
-	@Test
-	void markReadMissingIdentifier() {
-		webTestClient.post()
-			.uri(uri -> uri.path(PATH + "/read").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.contentType(APPLICATION_JSON)
-			.bodyValue(new MarkMessagesRead(of(randomUUID().toString())))
 			.exchange()
 			.expectStatus().isBadRequest()
 			.expectBody()

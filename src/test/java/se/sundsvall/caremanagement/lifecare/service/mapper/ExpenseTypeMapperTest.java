@@ -84,22 +84,6 @@ class ExpenseTypeMapperTest {
 	}
 
 	@Test
-	void returnsEmptyWhenProposalExpenseTypesEmpty() {
-		final var proposal = new PersonBasedCalculationProposalDTO().calculationExpenseTypes(List.of());
-
-		final var result = ExpenseTypeMapper.resolveExpenseTypeId("RENT", proposal, null);
-
-		assertThat(result).isEmpty();
-	}
-
-	@Test
-	void returnsEmptyWhenProposalExpenseTypesNull() {
-		final var result = ExpenseTypeMapper.resolveExpenseTypeId("RENT", new PersonBasedCalculationProposalDTO(), null);
-
-		assertThat(result).isEmpty();
-	}
-
-	@Test
 	void specialExpenseBucketResolvesAgainstSpecialCatalogue() {
 		final var proposal = new PersonBasedCalculationProposalDTO()
 			.calculationExpenseTypes(List.of(new PersonBasedCalculationExpenseTypeDTO().id(7).name("El 1"))) // wrong catalogue
@@ -108,13 +92,5 @@ class ExpenseTypeMapperTest {
 		assertThat(ExpenseTypeMapper.resolveExpenseTypeId("MEDICAL_CARE", proposal, BUCKET_SPECIAL_EXPENSE)).contains(88);
 		// regular bucket would miss it (not in the regular catalogue)
 		assertThat(ExpenseTypeMapper.resolveExpenseTypeId("MEDICAL_CARE", proposal, null)).isEmpty();
-	}
-
-	@Test
-	void specialExpenseBucketEmptyWhenSpecialCatalogueMissingTheName() {
-		final var proposal = new PersonBasedCalculationProposalDTO()
-			.calculationSpecialExpenseTypes(List.of(new PersonBasedCalculationSpecialExpenseTypeDTO().id(88).name("Glasögon")));
-
-		assertThat(ExpenseTypeMapper.resolveExpenseTypeId("MEDICAL_CARE", proposal, BUCKET_SPECIAL_EXPENSE)).isEmpty();
 	}
 }

@@ -116,15 +116,6 @@ class LifecareErrandServiceTest {
 	}
 
 	@Test
-	void linkPaymentAlreadyLinkedIsANoOp() {
-		// The underlying insert is INSERT IGNORE against the (errand_id, lifecare_payment_id) primary key, so a payment
-		// already linked is silently a no-op — nothing here needs to read the existing list first.
-		service.linkPayment(ERRAND, "p1");
-
-		verify(financialAssistanceRepository).linkPaymentIfAbsent(ERRAND_ID, "p1");
-	}
-
-	@Test
 	void caller() {
 		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
 

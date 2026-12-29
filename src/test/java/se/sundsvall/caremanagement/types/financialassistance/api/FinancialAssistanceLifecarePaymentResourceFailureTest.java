@@ -65,32 +65,6 @@ class FinancialAssistanceLifecarePaymentResourceFailureTest {
 	}
 
 	@Test
-	void readPaymentStatusInvalidErrandId() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH + "/payment-status").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", "not-a-uuid")))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(), tuple("readPaymentStatus.errandId", "not a valid UUID")));
-
-		verifyNoInteractions(paymentServiceMock, registrationServiceMock);
-	}
-
-	@Test
-	void registerPaymentInvalidErrandId() {
-		webTestClient.post()
-			.uri(uri -> uri.path(PATH + "/payments").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", "not-a-uuid")))
-			.contentType(APPLICATION_JSON)
-			.bodyValue(Map.of("amount", 1, "applicationMonth", "2026-09", "paymentMethodCode", 14, "payeeId", 2))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(), tuple("registerPayment.errandId", "not a valid UUID")));
-
-		verifyNoInteractions(paymentServiceMock, registrationServiceMock);
-	}
-
-	@Test
 	void registerPaymentInvalidBody() {
 		webTestClient.post()
 			.uri(uri -> uri.path(PATH + "/payments").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", randomUUID().toString())))

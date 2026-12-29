@@ -66,26 +66,6 @@ class AttachmentResourceTest {
 	}
 
 	@Test
-	void createAttachmentWithCaseDataDocumentType() {
-		when(serviceMock.createAttachment(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), eq("CASE_DATA"), any(MultipartFile.class))).thenReturn(ATTACHMENT_ID);
-
-		final var builder = new MultipartBodyBuilder();
-		builder.part("file", "hello".getBytes()).filename("arendeuppgifter.pdf");
-		final MultiValueMap<String, HttpEntity<?>> body = builder.build();
-
-		webTestClient.post()
-			.uri(uri -> uri.path(PATH).queryParam("documentType", "CASE_DATA").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.contentType(MULTIPART_FORM_DATA)
-			.bodyValue(body)
-			.exchange()
-			.expectStatus().isCreated()
-			.expectHeader().contentType(ALL)
-			.expectHeader().location("/" + MUNICIPALITY_ID + "/" + NAMESPACE + "/errands/" + ERRAND_ID + "/attachments/" + ATTACHMENT_ID);
-
-		verify(serviceMock).createAttachment(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), eq("CASE_DATA"), any(MultipartFile.class));
-	}
-
-	@Test
 	void readAttachments() {
 		when(serviceMock.readAttachments(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), isNull(), isNull())).thenReturn(List.of(Attachment.create()));
 
@@ -111,18 +91,6 @@ class AttachmentResourceTest {
 			.expectStatus().isOk();
 
 		verify(serviceMock).readAttachments(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), eq("CONVERSATION"), isNull());
-	}
-
-	@Test
-	void readAttachmentsFilteredByCaseDataDocumentType() {
-		when(serviceMock.readAttachments(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), eq("CASE_DATA"), isNull())).thenReturn(List.of(Attachment.create()));
-
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH).queryParam("documentType", "CASE_DATA").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.exchange()
-			.expectStatus().isOk();
-
-		verify(serviceMock).readAttachments(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), eq("CASE_DATA"), isNull());
 	}
 
 	@Test

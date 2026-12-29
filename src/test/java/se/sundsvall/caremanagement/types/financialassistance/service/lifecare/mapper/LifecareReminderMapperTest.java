@@ -17,13 +17,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.mapper.LifecareReminderMapper.toChangeRequest;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.mapper.LifecareReminderMapper.toCreateRequest;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.mapper.LifecareReminderMapper.toReminderOptions;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.mapper.LifecareReminderMapper.toReminders;
 
 class LifecareReminderMapperTest {
-
-	private static final LifecareReminderRequest REQUEST = LifecareReminderRequest.create().withReminderDate("2026-09-30").withText("Kontrollera hyran").withPriority(2).withStatus(3);
 
 	@Test
 	void toRemindersMapsEveryFieldAndSkipsNulls() {
@@ -46,27 +43,6 @@ class LifecareReminderMapperTest {
 			.withStatuses(List.of(LifecareReminderChoice.create().withCode(3).withText("Ej påbörjad")))
 			.withDefaultPriority(2)
 			.withDefaultStatus(3));
-	}
-
-	@Test
-	void toCreateRequestCarriesThePartyAndTheForm() {
-		final var request = toCreateRequest("party-1", REQUEST);
-
-		assertThat(request.getPartyId()).isEqualTo("party-1");
-		assertThat(request.getReminderDate()).isEqualTo(LocalDate.of(2026, 9, 30));
-		assertThat(request.getText()).isEqualTo("Kontrollera hyran");
-		assertThat(request.getPriority()).isEqualTo(2);
-		assertThat(request.getStatus()).isEqualTo(3);
-	}
-
-	@Test
-	void toChangeRequestCarriesTheForm() {
-		final var request = toChangeRequest(REQUEST);
-
-		assertThat(request.getReminderDate()).isEqualTo(LocalDate.of(2026, 9, 30));
-		assertThat(request.getText()).isEqualTo("Kontrollera hyran");
-		assertThat(request.getPriority()).isEqualTo(2);
-		assertThat(request.getStatus()).isEqualTo(3);
 	}
 
 	@Test

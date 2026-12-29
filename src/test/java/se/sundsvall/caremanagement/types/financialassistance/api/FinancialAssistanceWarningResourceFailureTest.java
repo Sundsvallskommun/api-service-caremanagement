@@ -65,19 +65,6 @@ class FinancialAssistanceWarningResourceFailureTest {
 	}
 
 	@Test
-	void listWarningsInvalidMunicipalityId() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH + "/" + ERRAND_ID + "/warnings").build(Map.of("municipalityId", "x", "namespace", NAMESPACE)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("listWarnings.municipalityId", "not a valid municipality ID")));
-
-		verifyNoInteractions(warningServiceMock);
-	}
-
-	@Test
 	void updateWarningInvalidErrandIdAndWarningId() {
 		webTestClient.patch()
 			.uri(uri -> uri.path(PATH + "/not-a-uuid/warnings/also-not-a-uuid").queryParam("status", "CLOSED").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))

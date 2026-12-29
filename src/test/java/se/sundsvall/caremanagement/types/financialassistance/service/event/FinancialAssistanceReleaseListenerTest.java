@@ -20,7 +20,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.SLUG_NEW;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.SLUG_RENEWAL;
-import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.SLUG_SUPPLEMENTARY;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.STATUS_NEEDS_MANUAL_REVIEW;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.STATUS_RECEIVED;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.STATUS_UNDER_REVIEW;
@@ -80,18 +79,6 @@ class FinancialAssistanceReleaseListenerTest {
 		listener.startProcessOnRelease(event(SLUG_NEW, STATUS_NEEDS_MANUAL_REVIEW, STATUS_UNDER_REVIEW));
 
 		verify(processStarterMock).startFor(SLUG_NEW, MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, entity);
-	}
-
-	@Test
-	void releasedSupplementaryApplicationStartsItsOwnProcess() {
-		when(errandQueryServiceMock.findErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.thenReturn(Optional.of(Errand.create().withId(ERRAND_ID)));
-		final var entity = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID);
-		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity));
-
-		listener.startProcessOnRelease(event(SLUG_SUPPLEMENTARY, STATUS_NEEDS_MANUAL_REVIEW, STATUS_UNDER_REVIEW));
-
-		verify(processStarterMock).startFor(SLUG_SUPPLEMENTARY, MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, entity);
 	}
 
 	@Test

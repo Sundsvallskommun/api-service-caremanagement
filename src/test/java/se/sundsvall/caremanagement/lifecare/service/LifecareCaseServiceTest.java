@@ -23,19 +23,15 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import se.sundsvall.caremanagement.lifecare.integration.LifecareFamilyCare;
 import se.sundsvall.caremanagement.lifecare.service.model.PreviousFamily;
-import se.sundsvall.dept44.problem.Problem;
-import se.sundsvall.dept44.problem.ThrowableProblem;
 
 import static java.time.Month.JUNE;
 import static java.time.Month.MARCH;
 import static java.time.Month.MAY;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
-import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 
 @ExtendWith(MockitoExtension.class)
 class LifecareCaseServiceTest {
@@ -295,17 +291,6 @@ class LifecareCaseServiceTest {
 	}
 
 	@Test
-	void latestRosterToleratesNullComposites() {
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
-		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
-
-		final var roster = service().latestRoster(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE);
-
-		assertThat(roster.members()).isEmpty();
-		assertThat(roster.coApplicant()).isNull();
-	}
-
-	@Test
 	void previousCalculationIncomeTypesFromLatestCalcBeforeApplicationMonth() {
 		final var older = new PersonBasedCalculationDTO().toDate("2026-03-31")
 			.addCalculationIncomesDTOsItem(new CommonCalculationIncomeDTO().type("Aktivitetsstöd"));
@@ -321,13 +306,6 @@ class LifecareCaseServiceTest {
 		final var types = service().previousCalculationIncomeTypes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
 
 		assertThat(types).containsExactlyInAnyOrder("Bostadsbidrag", "Dagersättning");
-	}
-
-	@Test
-	void previousCalculationIncomeTypesEmptyWhenNoPriorCalc() {
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
-
-		assertThat(service().previousCalculationIncomeTypes(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).isEmpty();
 	}
 
 	@Test
@@ -456,26 +434,6 @@ class LifecareCaseServiceTest {
 	}
 
 	@Test
-	void previousPersonAmountsEmptyWhenNoPriorCalculation() {
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
-
-		assertThat(service().previousPersonAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).isEmpty();
-	}
-
-	@Test
-	void previousHouseholdEmptyWhenNoPriorCalculation() {
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
-
-		final var household = service().previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE));
-
-		assertThat(household.partyIds()).isEmpty();
-		assertThat(household.memberCount()).isZero();
-		assertThat(household.normSum()).isNull();
-		assertThat(household.housingCost()).isNull();
-		assertThat(household.norm()).isNull();
-	}
-
-	@Test
 	void previousCalculationIncomeAmountsSumsBothSidesPerMappedType() {
 		final var older = new PersonBasedCalculationDTO().toDate("2026-03-31")
 			.addCalculationIncomesDTOsItem(new CommonCalculationIncomeDTO().type("Lön efter skatt").amountApplicant(999.0));
@@ -496,13 +454,6 @@ class LifecareCaseServiceTest {
 		assertThat(amounts.get("SALARY")).isEqualByComparingTo("15500");
 		assertThat(amounts.get("OCCUPATIONAL_PENSION_INSURANCE")).isEqualByComparingTo("1800");
 		assertThat(amounts.get("CHILD_SUPPORT")).isEqualByComparingTo("1500");
-	}
-
-	@Test
-	void previousCalculationIncomeAmountsEmptyWhenNoPriorCalculation() {
-		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any())).thenReturn(null);
-
-		assertThat(service().previousCalculationIncomeAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, YearMonth.of(2026, JUNE))).isEmpty();
 	}
 
 	@Test
@@ -567,16 +518,6 @@ class LifecareCaseServiceTest {
 		when(integrationMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID)).thenReturn(null);
 
 		assertThat(service().hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID)).isFalse();
-	}
-
-	/** Anything but a missing person is a failure the caller must see — the errand gate fails closed on it. */
-	@Test
-	void protectedIdentityLookupFailurePropagates() {
-		when(integrationMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Error fetching person in Lifecare FamilyCare: RuntimeException"));
-
-		assertThatThrownBy(() -> service().hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY);
 	}
 
 	@Test

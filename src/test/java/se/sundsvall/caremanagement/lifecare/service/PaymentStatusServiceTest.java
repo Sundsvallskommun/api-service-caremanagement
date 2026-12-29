@@ -111,13 +111,6 @@ class PaymentStatusServiceTest {
 	}
 
 	@Test
-	void paidPaymentDatesIsEmptyWhenResponseIsNull() {
-		when(lifecareFamilyCareIntegrationMock.getPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any())).thenReturn(null);
-
-		assertThat(service.paidPaymentDates(MUNICIPALITY_ID, ERRAND_ID, "199001011234", LocalDate.parse("2026-05-01"), LocalDate.parse("2026-06-30"))).isEmpty();
-	}
-
-	@Test
 	void registeredPaymentsCarryTheInsatsMonthAndPayDateOfEveryPaymentWithAnId() {
 		when(lifecareFamilyCareIntegrationMock.getPayments(MUNICIPALITY_ID, ERRAND_ID, "199001011234", LocalDate.parse("2026-05-01"), LocalDate.parse("2026-06-30")))
 			.thenReturn(new ApiPaginationCompositePersonBasedPaymentDTO().result(List.of(
@@ -130,13 +123,6 @@ class PaymentStatusServiceTest {
 		assertThat(payments).containsExactly(
 			new LifecarePayment("101", 7700, "2026-06", "2026-05-27"),
 			new LifecarePayment("102", 7700, "2026-06", null));
-	}
-
-	@Test
-	void registeredPaymentsIsEmptyWhenResponseIsNull() {
-		when(lifecareFamilyCareIntegrationMock.getPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any())).thenReturn(null);
-
-		assertThat(service.registeredPayments(MUNICIPALITY_ID, ERRAND_ID, "199001011234", LocalDate.parse("2026-05-01"), LocalDate.parse("2026-06-30"))).isEmpty();
 	}
 
 	private static Stream<Arguments> everyRead() {

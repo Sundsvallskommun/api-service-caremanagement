@@ -207,10 +207,13 @@ class EligibilityServiceTest {
 		assertThat(response.getReasonCode()).isEqualTo(REASON_NO_EXISTING_CASE);
 		assertThat(response.isExistsInCm()).isFalse();
 		assertThat(response.isExistsInLc()).isFalse();
+		assertThat(response.getIntroText()).isEqualTo(INTRO_TEXT_SINGLE);
+		assertThat(response.getWindowDays()).isEqualTo(90); // from the service config, not the request
 		assertThat(response.getSuggestions()).singleElement()
 			.satisfies(s -> assertThat(s.getTypeSlug()).isEqualTo(SLUG_NEW))
 			.satisfies(s -> assertThat(s.getPeriodMonth()).isNull())
-			.satisfies(s -> assertThat(s.isRecommended()).isTrue());
+			.satisfies(s -> assertThat(s.isRecommended()).isTrue())
+			.satisfies(s -> assertThat(s.getDescription()).isEqualTo(DESCRIPTION_NEW));
 	}
 
 	@Test
@@ -355,19 +358,6 @@ class EligibilityServiceTest {
 			.satisfies(s -> assertThat(s.getTypeSlug()).isEqualTo(SLUG_RENEWAL))
 			.satisfies(s -> assertThat(s.isRecommended()).isTrue())
 			.satisfies(s -> assertThat(s.getPeriodMonth()).isEqualTo(CURRENT.getMonthValue()));
-	}
-
-	@Test
-	void noRecentlyClosedFallsThroughToPerMonth() {
-		// Recently-closed service finds nothing → routing continues to the normal per-month logic.
-		cmErrand(person(ROLE_APPLICANT, APPLICANT));
-		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(lifecare(Set.of(PREVIOUS)));
-		when(recentlyClosedErrandServiceMock.findRecentlyClosed(eq(MUNICIPALITY_ID), eq(NAMESPACE), any())).thenReturn(Optional.empty());
-
-		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
-
-		assertThat(response.getReasonCode()).isEqualTo(REASON_EXISTING_CASE);
-		assertThat(response.getReopenableErrandId()).isNull();
 	}
 
 	// ---- 3) Per-month logic ------------------------------------------------------------------------------------------
@@ -532,16 +522,6 @@ class EligibilityServiceTest {
 	// ---- Citizen-facing texts ----------------------------------------------------------------------------------------
 
 	@Test
-	void introTextIsPhrasedForASingleApplicant() {
-		noCmErrands();
-		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(LifecareCaseSummary.none());
-
-		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
-
-		assertThat(response.getIntroText()).isEqualTo(INTRO_TEXT_SINGLE);
-	}
-
-	@Test
 	void introTextIsPhrasedForTwoApplicants() {
 		noCmErrands();
 		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(LifecareCaseSummary.none());
@@ -550,17 +530,6 @@ class EligibilityServiceTest {
 		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, together());
 
 		assertThat(response.getIntroText()).isEqualTo(INTRO_TEXT_JOINT);
-	}
-
-	@Test
-	void newApplicationCarriesItsCitizenDescription() {
-		noCmErrands();
-		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(LifecareCaseSummary.none());
-
-		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
-
-		assertThat(response.getSuggestions()).singleElement()
-			.satisfies(s -> assertThat(s.getDescription()).isEqualTo(DESCRIPTION_NEW));
 	}
 
 	@Test
@@ -598,16 +567,6 @@ class EligibilityServiceTest {
 		assertThat(recommended(response.getSuggestions()).getTypeSlug()).isEqualTo(SLUG_RENEWAL);
 	}
 
-	@Test
-	void configuredWindowIsReflected() {
-		noCmErrands();
-		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(LifecareCaseSummary.none());
-
-		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
-
-		assertThat(response.getWindowDays()).isEqualTo(90); // from the service config, not the request
-	}
-
 	// ---- The return-all-types test override --------------------------------------------------------------------------
 
 	@Test
@@ -624,15 +583,5 @@ class EligibilityServiceTest {
 		// The override short-circuits ahead of every gate — nothing is read, not even the protected-identity check.
 		verifyNoInteractions(errandQueryServiceMock, financialAssistanceRepositoryMock, lifecareCaseServiceMock, citizenServiceMock,
 			recentlyClosedErrandServiceMock);
-	}
-
-	@Test
-	void routingIsOnByDefaultWhenTheOverrideIsUnset() {
-		noCmErrands();
-		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(LifecareCaseSummary.none());
-
-		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
-
-		assertThat(response.getReasonCode()).isEqualTo(REASON_NO_EXISTING_CASE).isNotEqualTo(REASON_ALL_TYPES_TEST);
 	}
 }

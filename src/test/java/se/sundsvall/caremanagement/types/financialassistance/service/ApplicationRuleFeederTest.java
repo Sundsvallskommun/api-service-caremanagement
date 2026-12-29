@@ -252,14 +252,6 @@ class ApplicationRuleFeederTest {
 	}
 
 	@Test
-	void incomeComparisonWarningsToleratesNullPreviousAmounts() {
-		final var warnings = feeder.incomeComparisonWarnings(MUNICIPALITY_ID, FinancialAssistanceEntity.create(), null);
-
-		assertThat(warnings).isEmpty();
-		verifyNoInteractions(applicationRulesServiceMock);
-	}
-
-	@Test
 	void incomeComparisonWarningsFlagsAnIncomeThePreviousCalculationHadAndTheApplicationLacks() {
 		when(applicationRulesServiceMock.incomeAgainstPrevious(MUNICIPALITY_ID, "SALARY", true, false, new BigDecimal("15500"), null))
 			.thenReturn(flagged("INCOME_MISSING_VS_PREVIOUS_CALCULATION", "Det fanns lön i föregående normberäkning"));

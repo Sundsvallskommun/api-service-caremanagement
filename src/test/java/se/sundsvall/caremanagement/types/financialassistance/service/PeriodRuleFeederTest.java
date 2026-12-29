@@ -154,18 +154,6 @@ class PeriodRuleFeederTest {
 	}
 
 	@Test
-	void julaftonAndNyarsaftonAreErsattningsdagar() {
-		when(periodRulesServiceMock.dayCheck(any(), any())).thenReturn(PeriodVerdict.none());
-		final var payment = control(dayBenefit(LocalDate.of(2026, Month.DECEMBER, 1), LocalDate.of(2026, Month.DECEMBER, 31), BigDecimal.valueOf(22)));
-
-		feeder.periodWarnings(MUNICIPALITY_ID, YearMonth.of(2027, Month.JANUARY), List.of(payment),
-			DayCheckBasis.create().withEconomicDecisionPeriods(List.of(period(LocalDate.of(2026, Month.AUGUST, 1), null))).withAllDaysConsumed(false));
-
-		// Decided in verksamhetens svar 2026-09-24 section 1: December has one exact count, with both eves as ordinary days.
-		verify(periodRulesServiceMock).dayCheck(MUNICIPALITY_ID, new DayCheck(true, false, true, true, BigDecimal.valueOf(22), 22, 22));
-	}
-
-	@Test
 	void aPeriodSpanningTwoMonthsIsUnreadable() {
 		when(periodRulesServiceMock.dayCheck(any(), any())).thenReturn(new PeriodVerdict(true, "Gick ej att läsa ut antal dagar"));
 		final var payment = control(dayBenefit(LocalDate.of(2026, Month.JULY, 1), LocalDate.of(2026, Month.AUGUST, 31), BigDecimal.valueOf(40)));
@@ -294,5 +282,17 @@ class PeriodRuleFeederTest {
 
 	private static ClassifiedIncome comparison(final SsbtekIncome income) {
 		return new ClassifiedIncome(income, "TA_MED", "Dagersättning", false, null, true);
+	}
+
+	@Test
+	void julaftonAndNyarsaftonAreErsattningsdagar() {
+		when(periodRulesServiceMock.dayCheck(any(), any())).thenReturn(PeriodVerdict.none());
+		final var payment = control(dayBenefit(LocalDate.of(2026, Month.DECEMBER, 1), LocalDate.of(2026, Month.DECEMBER, 31), BigDecimal.valueOf(22)));
+
+		feeder.periodWarnings(MUNICIPALITY_ID, YearMonth.of(2027, Month.JANUARY), List.of(payment),
+			DayCheckBasis.create().withEconomicDecisionPeriods(List.of(period(LocalDate.of(2026, Month.AUGUST, 1), null))).withAllDaysConsumed(false));
+
+		// Decided in verksamhetens svar 2026-09-24 section 1: December has one exact count, with both eves as ordinary days.
+		verify(periodRulesServiceMock).dayCheck(MUNICIPALITY_ID, new DayCheck(true, false, true, true, BigDecimal.valueOf(22), 22, 22));
 	}
 }

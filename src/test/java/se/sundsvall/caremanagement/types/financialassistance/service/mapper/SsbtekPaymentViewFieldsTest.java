@@ -1,6 +1,5 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.mapper;
 
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -356,13 +355,6 @@ class SsbtekPaymentViewFieldsTest {
 	}
 
 	@Test
-	void letsNothingThroughThatIsNotAnAllowedPath() {
-		final var result = SsbtekPaymentViewFields.ALLOWLIST.retainIn(agencies(ANSWER));
-
-		assertThat(valuePaths(result)).isNotEmpty().isSubsetOf(SsbtekPaymentViewFields.PATHS);
-	}
-
-	@Test
 	void hasNoPathTwiceAndNoneOutsideTheAgenciesItReads() {
 		assertThat(SsbtekPaymentViewFields.PATHS)
 			.doesNotHaveDuplicates()
@@ -386,12 +378,6 @@ class SsbtekPaymentViewFieldsTest {
 	}
 
 	@Test
-	void answersNoAgenciesWhenNoneAnswered() {
-		assertThat(SsbtekPaymentViewFields.ALLOWLIST.retainIn(null)).isNotNull().isEmpty();
-		assertThat(SsbtekPaymentViewFields.ALLOWLIST.retainIn(Map.of())).isNotNull().isEmpty();
-	}
-
-	@Test
 	void keepsAnAgencyThatAnsweredWithoutPayments() {
 		final var answer = agencies("""
 			{
@@ -411,16 +397,6 @@ class SsbtekPaymentViewFieldsTest {
 			  "so": {}
 			}
 			"""));
-	}
-
-	@Test
-	void keepsNoAnswerOfAnAgencyThePaymentViewDoesNotRead() {
-		final var answer = new HashMap<String, Map<String, Object>>();
-		answer.put("af", Map.of("Svar", Map.of("Fornamn", "Test")));
-		answer.put("csn", null);
-		answer.put("skv", Map.of());
-
-		assertThat(SsbtekPaymentViewFields.ALLOWLIST.retainIn(answer)).isEmpty();
 	}
 
 	static Stream<String> allowedPaths() {

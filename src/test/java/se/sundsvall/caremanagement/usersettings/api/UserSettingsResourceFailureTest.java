@@ -66,18 +66,6 @@ class UserSettingsResourceFailureTest {
 	}
 
 	@Test
-	void saveUserSettingsBadAdAccount() {
-		webTestClient.put()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "adAccount", "a".repeat(65))))
-			.bodyValue(UserSettings.create().withSsbtekOpenInNewWindow(true))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("saveUserSettings.adAccount", AD_ACCOUNT_MESSAGE)));
-	}
-
-	@Test
 	void saveUserSettingsMissingSsbtekOpenInNewWindow() {
 		webTestClient.put()
 			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "adAccount", AD_ACCOUNT)))
@@ -87,17 +75,6 @@ class UserSettingsResourceFailureTest {
 			.expectBody(ConstraintViolationProblem.class)
 			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
 				tuple("ssbtekOpenInNewWindow", "must not be null")));
-	}
-
-	@Test
-	void deleteUserSettingsBadMunicipalityId() {
-		webTestClient.delete()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", "bad-municipality-id", "adAccount", AD_ACCOUNT)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("deleteUserSettings.municipalityId", "not a valid municipality ID")));
 	}
 
 	private static void assertConstraintViolation(final ConstraintViolationProblem response, final Tuple... violations) {

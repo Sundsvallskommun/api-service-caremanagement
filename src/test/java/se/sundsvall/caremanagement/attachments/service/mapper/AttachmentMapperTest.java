@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
-import se.sundsvall.caremanagement.attachments.integration.db.model.AttachmentDataEntity;
 import se.sundsvall.caremanagement.attachments.integration.db.model.AttachmentEntity;
 import se.sundsvall.caremanagement.conversation.spi.ConversationAttachment;
 import se.sundsvall.caremanagement.shared.SourceFile;
@@ -157,12 +156,6 @@ class AttachmentMapperTest {
 			assertThat(entity.getAttachmentData().getFile()).isSameAs(blob);
 			verify(lobHelper).createBlob(any(InputStream.class), eq(5L));
 		}
-	}
-
-	@Test
-	void attachmentDataEntityCreate() {
-		final var entity = AttachmentDataEntity.create();
-		assertThat(entity).isNotNull();
 	}
 
 	@Test

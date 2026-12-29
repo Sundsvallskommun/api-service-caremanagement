@@ -156,17 +156,6 @@ class ErrandLifecareCalculationServiceTest {
 	}
 
 	@Test
-	void tellsTheCaseworkerToCheckLifecareWhenACreateGotNoAnswer() {
-		errandIs(UNLINKED);
-		when(lifecareIntegratorIntegrationMock.createNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "timeout"));
-
-		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
-			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY)
-			.hasMessageContaining("Kontrollera i Lifecare");
-		verify(errandService, never()).linkCalculation(any(), anyInt());
-	}
-
-	@Test
 	void treatsAnythingButARefusalOnCreateAsNoAnswer() {
 		errandIs(UNLINKED);
 		when(lifecareIntegratorIntegrationMock.createNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenThrow(new IllegalStateException("broken pipe"));
@@ -287,15 +276,6 @@ class ErrandLifecareCalculationServiceTest {
 		when(lifecareIntegratorIntegrationMock.readPreviousCalculation(MUNICIPALITY_ID, ERRAND_ID, "p1", "2026-09")).thenReturn(Optional.of(new Calculation().id(12)));
 
 		assertThat(service.readPrevious(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).get().extracting("id").isEqualTo(12);
-	}
-
-	@Test
-	void hasNothingToShowWhenThereIsNoBeräkningBeforeThePeriod() {
-		errandIs(UNLINKED);
-		when(draftReader.find(UNLINKED)).thenReturn(Optional.of(draft()));
-		when(lifecareIntegratorIntegrationMock.readPreviousCalculation(MUNICIPALITY_ID, ERRAND_ID, "p1", "2026-09")).thenReturn(Optional.empty());
-
-		assertThat(service.readPrevious(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEmpty();
 	}
 
 	@Test

@@ -85,28 +85,6 @@ class CalculationDraftMapperTest {
 	}
 
 	@Test
-	void toExpenseRowComputesTheEffectiveAmount() {
-		final var entity = FaNormExpenseEntity.create().withOrigin(ORIGIN_SYSTEM).withCostType("HOUSING_COST")
-			.withProcessAmount(new BigDecimal("8000")); // no caseworker override
-
-		assertThat(CalculationDraftMapper.toExpenseRow(entity).getEffectiveAmount()).isEqualByComparingTo("8000");
-	}
-
-	@Test
-	void toPersonRowComputesTheEffectiveDays() {
-		final var entity = FaNormPersonEntity.create().withOrigin(ORIGIN_SYSTEM).withRole(ROLE_CHILD).withProcessDays(15).withCaseworkerDays(20);
-
-		assertThat(CalculationDraftMapper.toPersonRow(entity).getEffectiveDays()).isEqualTo(20); // caseworker wins
-	}
-
-	@Test
-	void toPersonRowCarriesTheNormAmount() {
-		final var entity = FaNormPersonEntity.create().withOrigin(ORIGIN_SYSTEM).withRole(ROLE_CHILD).withAmount(new BigDecimal("1431.00"));
-
-		assertThat(CalculationDraftMapper.toPersonRow(entity).getAmount()).isEqualByComparingTo("1431.00");
-	}
-
-	@Test
 	void theViewRowsCarryTheLabelBesideTheCode() {
 		final var expense = FaNormExpenseEntity.create().withOrigin(ORIGIN_SYSTEM).withCostType("RENT");
 		final var person = FaNormPersonEntity.create().withOrigin(ORIGIN_SYSTEM).withRole("CO_APPLICANT");

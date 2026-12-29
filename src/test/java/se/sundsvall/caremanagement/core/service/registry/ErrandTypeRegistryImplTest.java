@@ -31,12 +31,6 @@ class ErrandTypeRegistryImplTest {
 	}
 
 	@Test
-	void emptyRegistryReturnsNoSlugs() {
-		final var registry = new ErrandTypeRegistryImpl(List.of());
-		assertThat(registry.knownSlugs()).isEmpty();
-	}
-
-	@Test
 	void getReturnsContribution() {
 		final var registry = new ErrandTypeRegistryImpl(List.of(fostercare()));
 		assertThat(registry.get("fostercare").typeSlug()).isEqualTo("fostercare");

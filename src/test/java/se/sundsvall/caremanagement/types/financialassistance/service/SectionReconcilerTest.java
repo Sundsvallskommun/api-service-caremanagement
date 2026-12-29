@@ -230,18 +230,6 @@ class SectionReconcilerTest {
 		verify(expenseRepositoryMock).save(fresh);
 	}
 
-	@Test
-	void nullFreshListIsTreatedAsEmpty() {
-		final var existing = systemRow(20, "Bostadsbidrag", "1850");
-		when(incomeRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(new ArrayList<>(List.of(existing)));
-
-		final var diff = sectionReconciler.reconcileIncomes(ERRAND_ID, null);
-
-		assertThat(diff.added()).isEmpty();
-		assertThat(diff.dropped()).containsExactly("Bostadsbidrag");
-		verify(incomeRepositoryMock, never()).save(existing);
-	}
-
 	private static FaNormIncomeEntity applicationRow(final Integer typeId, final String typeName, final String processAmount) {
 		return systemRow(typeId, typeName, processAmount).withOrigin(ORIGIN_APPLICATION);
 	}

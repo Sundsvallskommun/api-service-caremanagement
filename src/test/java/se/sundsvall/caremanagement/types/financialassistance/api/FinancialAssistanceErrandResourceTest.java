@@ -92,47 +92,6 @@ class FinancialAssistanceErrandResourceTest {
 	}
 
 	@Test
-	void createErrandWithCaseDataSnapshot() {
-		when(errandServiceMock.create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(SLUG), any(CreateFinancialAssistanceRequest.class), any(), any(), any())).thenReturn(ERRAND_ID);
-
-		final var builder = new MultipartBodyBuilder();
-		builder.part("request", CreateFinancialAssistanceRequest.create().withTitle("Med ärendeuppgifter").withData(FinancialAssistanceData.create()), APPLICATION_JSON);
-		builder.part("caseData", "%PDF-1.4".getBytes()).filename("snapshot.pdf");
-
-		webTestClient.post()
-			.uri(uri -> uri.path(CREATE_PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
-			.contentType(MULTIPART_FORM_DATA)
-			.bodyValue(builder.build())
-			.exchange()
-			.expectStatus().isCreated()
-			.expectHeader().contentType(ALL)
-			.expectHeader().location("/" + MUNICIPALITY_ID + "/" + NAMESPACE + "/errands/financial-assistance/" + ERRAND_ID);
-
-		verify(errandServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(SLUG), any(CreateFinancialAssistanceRequest.class), any(), any(), any());
-	}
-
-	@Test
-	void createErrandWithAttachments() {
-		when(errandServiceMock.create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(SLUG), any(CreateFinancialAssistanceRequest.class), any(), any(), any())).thenReturn(ERRAND_ID);
-
-		final var builder = new MultipartBodyBuilder();
-		builder.part("request", CreateFinancialAssistanceRequest.create().withTitle("Med bilagor").withData(FinancialAssistanceData.create()), APPLICATION_JSON);
-		builder.part("attachments", "hyreskontrakt".getBytes()).filename("hyreskontrakt.pdf");
-		builder.part("attachments", "hyresavi".getBytes()).filename("hyresavi.png");
-
-		webTestClient.post()
-			.uri(uri -> uri.path(CREATE_PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
-			.contentType(MULTIPART_FORM_DATA)
-			.bodyValue(builder.build())
-			.exchange()
-			.expectStatus().isCreated()
-			.expectHeader().contentType(ALL)
-			.expectHeader().location("/" + MUNICIPALITY_ID + "/" + NAMESPACE + "/errands/financial-assistance/" + ERRAND_ID);
-
-		verify(errandServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(SLUG), any(CreateFinancialAssistanceRequest.class), any(), any(), any());
-	}
-
-	@Test
 	void createErrandWithFormSnapshot() {
 		when(errandServiceMock.create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(SLUG), any(CreateFinancialAssistanceRequest.class), any(), any(), any())).thenReturn(ERRAND_ID);
 

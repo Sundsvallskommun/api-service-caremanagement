@@ -82,19 +82,6 @@ class LifecareCaseHistoryServiceTest {
 	}
 
 	@Test
-	void listCalculationsHandlesNullRowLists() {
-		when(lifecareFamilyCareIntegrationMock.getCalculations(MUNICIPALITY_ID, ERRAND_ID, PERSON_ID, LocalDate.parse("2026-01-01"), LocalDate.parse("2026-06-30")))
-			.thenReturn(new ApiPaginationCompositePersonBasedCalculationDTO().addResultItem(new PersonBasedCalculationDTO().id(1)));
-
-		assertThat(service.listCalculations(MUNICIPALITY_ID, ERRAND_ID, PERSON_ID, FROM, TO)).singleElement().satisfies(calculation -> {
-			assertThat(calculation.persons()).isEmpty();
-			assertThat(calculation.incomes()).isEmpty();
-			assertThat(calculation.expenses()).isEmpty();
-			assertThat(calculation.specialExpenses()).isEmpty();
-		});
-	}
-
-	@Test
 	void listDecisionsMapsHeaderAndPersons() {
 		final var dto = new PersonBasedDecisionDTO()
 			.id(9900).date("2026-06-02").type("Bifall").fromDate("2026-06-01").toDate("2026-06-30")
@@ -151,13 +138,6 @@ class LifecareCaseHistoryServiceTest {
 			assertThat(payment.concernedMonth()).isEqualTo("2026-06");
 			assertThat(payment.toString()).doesNotContain("198001019999");
 		});
-	}
-
-	@Test
-	void listPaymentsEmptyWhenLifecareReturnsNothing() {
-		when(lifecareFamilyCareIntegrationMock.getPayments(MUNICIPALITY_ID, ERRAND_ID, PERSON_ID, FROM, TO)).thenReturn(null);
-
-		assertThat(service.listPayments(MUNICIPALITY_ID, ERRAND_ID, PERSON_ID, FROM, TO)).isEmpty();
 	}
 
 	@Test

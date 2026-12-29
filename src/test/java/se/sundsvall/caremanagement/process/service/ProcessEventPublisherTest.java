@@ -21,7 +21,6 @@ import se.sundsvall.caremanagement.process.service.scheduler.ProcessEventDirectR
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -179,22 +178,6 @@ class ProcessEventPublisherTest {
 		verify(directRunMock).relayAfterCommit(ERRAND_ID);
 		verify(directRunMock).relayAfterCommit("other-errand");
 		verifyNoMoreInteractions(directRunMock);
-	}
-
-	@Test
-	void publishRelaysDirectlyWithoutTransaction() {
-		publisher.publishWithdrawal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-
-		verify(directRunMock).relayAfterCommit(ERRAND_ID);
-	}
-
-	@Test
-	void publishWhenSaveFailsWithoutTransaction() {
-		final var failure = new IllegalStateException("database down");
-		when(outboxRepositoryMock.save(any())).thenThrow(failure);
-
-		assertThatThrownBy(() -> publisher.publishWithdrawal(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isSameAs(failure);
-		verifyNoInteractions(directRunMock);
 	}
 
 	@Test

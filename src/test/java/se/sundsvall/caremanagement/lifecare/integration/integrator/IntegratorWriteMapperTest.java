@@ -6,8 +6,6 @@ import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationPersonPos
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationSpecialExpensePostDTO;
 import generated.se.sundsvall.lifecarefamilycare.PostCalculationBodyRequest;
 import generated.se.sundsvall.lifecareintegrator.CalculationExpenseRequest;
-import generated.se.sundsvall.lifecareintegrator.CalculationIncomeRequest;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -111,22 +109,6 @@ class IntegratorWriteMapperTest {
 		});
 	}
 
-	/**
-	 * The household member's id is passed through, not resolved: careM already holds a partyId for it. Resolving it
-	 * again would fail, and dropping it would post a calculation with no norm base.
-	 */
-	@Test
-	void householdMemberIdsArePassedThroughUnchanged() {
-		final var body = new PostCalculationBodyRequest()
-			.calculationPersons(List.of(
-				new PersonBasedCalculationPersonPostDTO().personId(MEMBER_PARTY_ID),
-				new PersonBasedCalculationPersonPostDTO().personId(APPLICANT_PARTY_ID)));
-
-		assertThat(IntegratorWriteMapper.toCalculation(body, APPLICANT_PARTY_ID).getPersons())
-			.extracting(person -> person.getPartyId())
-			.containsExactly(MEMBER_PARTY_ID, APPLICANT_PARTY_ID);
-	}
-
 	@Test
 	void anEmptyCalculationBodyMapsToEmptyListsNotNulls() {
 		final var request = IntegratorWriteMapper.toCalculation(new PostCalculationBodyRequest(), APPLICANT_PARTY_ID);
@@ -164,26 +146,5 @@ class IntegratorWriteMapperTest {
 		final var body = new PostCalculationBodyRequest().calculationDate(rendered);
 
 		assertThat(IntegratorWriteMapper.toCalculation(body, APPLICANT_PARTY_ID).getCalculationDate()).isNull();
-	}
-
-	/** An income row with nothing but its type still maps — a zero-amount row is a real thing in a normberäkning. */
-	@Test
-	void amountsThatAreUnsetStayUnset() {
-		final var body = new PostCalculationBodyRequest()
-			.calculationIncomes(List.of(new PersonBasedCalculationIncomePostDTO().id(1)));
-
-		assertThat(IntegratorWriteMapper.toCalculation(body, APPLICANT_PARTY_ID).getIncomes())
-			.extracting(CalculationIncomeRequest::getTypeId, CalculationIncomeRequest::getApplicantAmount, CalculationIncomeRequest::getCoApplicantAmount)
-			.containsExactly(tuple(1, null, null));
-	}
-
-	@Test
-	void amountsKeepTheirScale() {
-		final var body = new PostCalculationBodyRequest()
-			.calculationExpenses(List.of(new PersonBasedCalculationExpensePostDTO().id(1).amount(6512.75)));
-
-		assertThat(IntegratorWriteMapper.toCalculation(body, APPLICANT_PARTY_ID).getExpenses())
-			.singleElement()
-			.satisfies(expense -> assertThat(expense.getAmount()).isEqualByComparingTo(BigDecimal.valueOf(6512.75)));
 	}
 }

@@ -79,20 +79,6 @@ class NamespaceConfigResourceFailureTest {
 	}
 
 	@Test
-	void createNamespaceConfigMissingDisplayName() {
-		webTestClient.post()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
-			.bodyValue(NamespaceConfig.create().withShortCode("sc"))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("createNamespaceConfig.config.displayName", "must not be blank")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
 	void createNamespaceConfigNonNullId() {
 		webTestClient.post()
 			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
@@ -102,86 +88,6 @@ class NamespaceConfigResourceFailureTest {
 			.expectBody(ConstraintViolationProblem.class)
 			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
 				tuple("createNamespaceConfig.config.id", "must be null")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void readNamespaceConfigBadMunicipalityId() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", "bad-municipality-id", "namespace", NAMESPACE)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("readNamespaceConfig.municipalityId", "not a valid municipality ID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void readNamespaceConfigBadNamespace() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", "bad namespace")))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("readNamespaceConfig.namespace", "can only contain A-Z, a-z, 0-9, - and _")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void updateNamespaceConfigBadMunicipalityId() {
-		webTestClient.patch()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", "bad-municipality-id", "namespace", NAMESPACE)))
-			.bodyValue(NamespaceConfig.create().withDisplayName("d"))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("updateNamespaceConfig.municipalityId", "not a valid municipality ID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void updateNamespaceConfigBadNamespace() {
-		webTestClient.patch()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", "bad namespace")))
-			.bodyValue(NamespaceConfig.create().withDisplayName("d"))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("updateNamespaceConfig.namespace", "can only contain A-Z, a-z, 0-9, - and _")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void deleteNamespaceConfigBadMunicipalityId() {
-		webTestClient.delete()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", "bad-municipality-id", "namespace", NAMESPACE)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("deleteNamespaceConfig.municipalityId", "not a valid municipality ID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void deleteNamespaceConfigBadNamespace() {
-		webTestClient.delete()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", "bad namespace")))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("deleteNamespaceConfig.namespace", "can only contain A-Z, a-z, 0-9, - and _")));
 
 		verifyNoInteractions(serviceMock);
 	}

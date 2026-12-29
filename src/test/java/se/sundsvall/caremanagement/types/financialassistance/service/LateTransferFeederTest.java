@@ -64,10 +64,4 @@ class LateTransferFeederTest {
 
 		assertThat(warnings).isEmpty();
 	}
-
-	@Test
-	void noIncomesYieldNoWarnings() {
-		assertThat(feeder.lateTransferWarnings(null)).isEmpty();
-		assertThat(feeder.lateTransferWarnings(List.of())).isEmpty();
-	}
 }

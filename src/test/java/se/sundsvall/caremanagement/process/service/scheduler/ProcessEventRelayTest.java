@@ -256,15 +256,6 @@ class ProcessEventRelayTest {
 		assertThat(relay.findHealthFault()).isEmpty();
 	}
 
-	@Test
-	void relayAsksForTheBatchSizeOldestFirst() {
-		stubWaitingRows();
-
-		relay.relay();
-
-		verify(outboxRepositoryMock).findByDeliveredAtIsNullAndCreatedBefore(eq(BUFFERED_BEFORE), argThat(page -> page.getPageSize() == 10 && page.getSort().isSorted()));
-	}
-
 	private void stubWaitingRows(final ProcessEventOutboxEntity... rows) {
 		when(outboxRepositoryMock.findByDeliveredAtIsNullAndCreatedBefore(eq(AGED_OUT_BEFORE), any(Pageable.class))).thenReturn(List.of());
 		when(outboxRepositoryMock.findByDeliveredAtIsNullAndCreatedBefore(eq(BUFFERED_BEFORE), any(Pageable.class))).thenReturn(List.of(rows));

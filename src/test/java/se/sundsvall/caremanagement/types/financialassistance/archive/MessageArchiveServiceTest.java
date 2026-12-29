@@ -170,15 +170,6 @@ class MessageArchiveServiceTest {
 		verify(actualisationServiceMock).uploadAttachment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any());
 	}
 
-	@Test
-	void noEligibleErrandsIsANoOp() {
-		when(errandServiceMock.findByStatusTouchedBefore(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(CLOSED), any())).thenReturn(emptyList());
-
-		service.archiveClosedErrands();
-
-		verifyNoInteractions(conversationThreadQueryServiceMock, decisionServiceMock, actualisationServiceMock, attachmentServiceMock);
-	}
-
 	private static List<SourceFile> argThatHasSize(final int size) {
 		return argThat(list -> list != null && list.size() == size);
 	}

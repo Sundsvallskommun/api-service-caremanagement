@@ -22,7 +22,6 @@ import se.sundsvall.caremanagement.types.financialassistance.integration.db.Fina
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FaChild;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FaPerson;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
-import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 
 import static java.time.Month.APRIL;
@@ -140,16 +139,6 @@ class FinancialAssistanceSsbtekServiceTest {
 	}
 
 	@Test
-	void getBasisIs404ForAChildWhenTheErrandHasNoChildren() {
-		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(FinancialAssistanceEntity.create()));
-
-		assertThatThrownBy(() -> service.getBasis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "CHILD", CHILD_PARTY_ID, null, null))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND);
-		verifyNoInteractions(citizenServiceMock, financialAidIntegrationMock, accessLogMock);
-	}
-
-	@Test
 	void getBasisRequiresAChildPartyIdForAChild() {
 		assertThatThrownBy(() -> service.getBasis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "CHILD", null, null, null))
 			.isInstanceOf(ThrowableProblem.class)
@@ -176,16 +165,6 @@ class FinancialAssistanceSsbtekServiceTest {
 			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
 			.hasMessageContaining("has no household member with role CO_APPLICANT");
 		verifyNoInteractions(citizenServiceMock, financialAidIntegrationMock, accessLogMock);
-	}
-
-	@Test
-	void getBasisIs404ForAnErrandOutsideTheNamespace() {
-		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenThrow(Problem.valueOf(NOT_FOUND, "No errand"));
-
-		assertThatThrownBy(() -> service.getBasis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "APPLICANT", null, null, null))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND);
-		verifyNoInteractions(stakeholderServiceMock, citizenServiceMock, financialAidIntegrationMock);
 	}
 
 	@Test

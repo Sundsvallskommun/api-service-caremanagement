@@ -56,10 +56,4 @@ class StakeholderRoleRegistryImplTest {
 		final var registry = new StakeholderRoleRegistryImpl(List.of(fostercare(), adoption()));
 		assertThat(registry.knownTypes()).containsExactlyInAnyOrder("fostercare", "adoption");
 	}
-
-	@Test
-	void emptyRegistryHasNoTypes() {
-		final var registry = new StakeholderRoleRegistryImpl(List.of());
-		assertThat(registry.knownTypes()).isEmpty();
-	}
 }

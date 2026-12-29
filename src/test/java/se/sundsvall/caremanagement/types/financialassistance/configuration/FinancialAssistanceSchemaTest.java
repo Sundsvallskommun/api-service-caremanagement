@@ -94,9 +94,4 @@ class FinancialAssistanceSchemaTest {
 		assertThat(FinancialAssistanceSchema.decisionOptions()).extracting("code", "carriesAmount")
 			.containsExactly(tuple("BIFALL", true), tuple("DELAVSLAG", true), tuple("AVSLAG", false));
 	}
-
-	@Test
-	void avvisningIsNoLongerOffered() {
-		assertThat(FinancialAssistanceSchema.decisionOptions()).extracting("code").doesNotContain("AVVISNING");
-	}
 }

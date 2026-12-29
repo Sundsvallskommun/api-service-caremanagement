@@ -458,14 +458,6 @@ class WarningServiceTest {
 	}
 
 	@Test
-	void theReadFailureMessageKeepsSwedishTimeAcrossTheWinterOffset() {
-		// Same instant in January is +01:00, not +02:00 — the zone is honoured, not a fixed offset.
-		final var failedAt = OffsetDateTime.parse("2026-01-15T12:53:38Z");
-
-		assertThat(WarningService.ssbtekReadFailureMessage(failedAt)).contains("2026-01-15 13:53");
-	}
-
-	@Test
 	void reconcileSsbtekReadFailureClosesItselfOnARunThatSucceeded() {
 		// The whole point of the type: the handläggare never has to dismiss it, the next readable day removes it.
 		final var readFailure = warning("SSBTEK_READ_FAILED", "SSBTEK", "OPEN");
@@ -621,5 +613,13 @@ class WarningServiceTest {
 		verify(repositoryMock, times(2)).save(captor.capture());
 		assertThat(captor.getAllValues()).extracting(FaWarningEntity::getSourceKey, FaWarningEntity::getStatus, FaWarningEntity::isAutoResolved)
 			.containsExactly(tuple("Barnbidrag", "CLOSED", true), tuple("Bostadsbidrag", "CLOSED", true));
+	}
+
+	@Test
+	void theReadFailureMessageKeepsSwedishTimeAcrossTheWinterOffset() {
+		// Same instant in January is +01:00, not +02:00 — the zone is honoured, not a fixed offset.
+		final var failedAt = OffsetDateTime.parse("2026-01-15T12:53:38Z");
+
+		assertThat(WarningService.ssbtekReadFailureMessage(failedAt)).contains("2026-01-15 13:53");
 	}
 }

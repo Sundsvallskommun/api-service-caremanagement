@@ -1,6 +1,5 @@
 package se.sundsvall.caremanagement.types.financialassistance.service;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -59,24 +58,6 @@ class PeriodRulesServiceTest {
 	}
 
 	@Test
-	void nullRowsMeanNoWarning() {
-		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq(DECISION_KEY_DAY_CHECK), anyMap())).thenReturn(null);
-
-		assertThat(service.dayCheck(MUNICIPALITY_ID, UNREAD_GATE).warning()).isFalse();
-	}
-
-	@Test
-	void aFlaggedRowWithoutARuleTextStillWarns() {
-		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq(DECISION_KEY_DAY_CHECK), anyMap()))
-			.thenReturn(List.of(mapWithNullRule()));
-
-		final var result = service.dayCheck(MUNICIPALITY_ID, UNREAD_GATE);
-
-		assertThat(result.warning()).isTrue();
-		assertThat(result.rule()).isNull();
-	}
-
-	@Test
 	void anUnavailableDecisionDegradesToNoWarningRatherThanFailing() {
 		// The whole point of the best-effort contract: the daily prepare must never be blocked because the engine
 		// blinked or the table is not deployed. Silence here is a deliberate choice, not an accident - and it is the
@@ -88,13 +69,6 @@ class PeriodRulesServiceTest {
 
 		assertThat(result.warning()).isFalse();
 		assertThat(result.rule()).isNull();
-	}
-
-	private static Map<String, Object> mapWithNullRule() {
-		final var row = new HashMap<String, Object>();
-		row.put("varning", true);
-		row.put("regel", null);
-		return row;
 	}
 
 	@SuppressWarnings("unchecked")

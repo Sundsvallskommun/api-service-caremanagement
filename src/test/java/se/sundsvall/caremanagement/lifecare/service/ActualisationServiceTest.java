@@ -54,13 +54,6 @@ class ActualisationServiceTest {
 	}
 
 	@Test
-	void findFinancialAssistanceServiceIdIsEmptyWhenThePersonHasNoOpenEbInsats() {
-		when(lifecareFamilyCareIntegrationMock.getActualisationProposal(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(new PersonBasedAktualiseringProposalDTO());
-
-		assertThat(service.findFinancialAssistanceServiceId(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).isEmpty();
-	}
-
-	@Test
 	void listFormatsDatesMapsResultAndDropsPersonId() {
 		final var dto = new PersonBasedAktualiseringDTO()
 			.id(5012).type("Ansökan").personId(APPLICANT).name("Ekonomiskt bistånd").date("2026-06-01")

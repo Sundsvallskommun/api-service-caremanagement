@@ -4,10 +4,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import se.sundsvall.caremanagement.process.api.model.ErrandProcess;
 import se.sundsvall.caremanagement.process.api.model.ErrandProcessReport;
 import se.sundsvall.caremanagement.process.api.model.ProcessActivity;
 import se.sundsvall.caremanagement.process.api.model.ProcessError;
@@ -60,16 +58,6 @@ class ErrandProcessMapperTest {
 		final var result = ErrandProcessMapper.toErrandProcess(entity(RETRYING).withErrorMessage("message"));
 
 		assertThat(result.getError()).isEqualTo(ProcessError.create().withMessage("message"));
-	}
-
-	@Test
-	void toErrandProcessesKeepsTheOrder() {
-		final var first = entity(WAITING).withId("row-1");
-		final var second = entity(WAITING).withId("row-2");
-
-		final var result = ErrandProcessMapper.toErrandProcesses(List.of(first, second));
-
-		assertThat(result).extracting(ErrandProcess::getId).containsExactly("row-1", "row-2");
 	}
 
 	@Test
@@ -175,13 +163,6 @@ class ErrandProcessMapperTest {
 			.withErrorCode("code")
 			.withOccurredAt(TIMESTAMP)
 			.withCreated(TIMESTAMP.plusSeconds(1)));
-	}
-
-	@Test
-	void toProcessActivityWithoutInstance() {
-		final var result = ErrandProcessMapper.toProcessActivity(ErrandProcessActivityEntity.create().withId("activity-1").withSeverity(INFO), Map.of());
-
-		assertThat(result.getProcessInstanceId()).isNull();
 	}
 
 	private static ErrandProcessEntity entity(final ProcessStatus status) {
