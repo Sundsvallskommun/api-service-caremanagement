@@ -1,6 +1,5 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.StreamSupport;
@@ -15,19 +14,6 @@ final class LifecareJson {
 	private LifecareJson() {}
 
 	/**
-	 * A non-empty string.
-	 *
-	 * @param  node the node
-	 * @return      the string, empty when the node is not a string or is an empty one
-	 */
-	static Optional<String> text(final JsonNode node) {
-		return Optional.ofNullable(node)
-			.filter(JsonNode::isString)
-			.map(JsonNode::stringValue)
-			.filter(value -> !value.isEmpty());
-	}
-
-	/**
 	 * A whole number.
 	 *
 	 * @param  node the node
@@ -37,18 +23,6 @@ final class LifecareJson {
 		return Optional.ofNullable(node)
 			.filter(JsonNode::isNumber)
 			.map(JsonNode::asInt);
-	}
-
-	/**
-	 * A number.
-	 *
-	 * @param  node the node
-	 * @return      the number, empty when the node is not a number
-	 */
-	static Optional<BigDecimal> decimal(final JsonNode node) {
-		return Optional.ofNullable(node)
-			.filter(JsonNode::isNumber)
-			.map(JsonNode::asDecimal);
 	}
 
 	/**

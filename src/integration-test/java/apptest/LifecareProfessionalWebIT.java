@@ -86,7 +86,7 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 
 	@Test
 	void test04_aDecisionIsCreatedThroughTheIntegrator() {
-		// The create stub matches the body built from the underlag and the caseworker's beslut.
+		// The create stub matches the caseworker's beslut as the integrator takes it.
 		setupCall()
 			.withServicePath(PATH + "/" + ERRAND_WITHOUT_DECISION_ID + "/lifecare/decision")
 			.withHttpMethod(PUT)
@@ -96,7 +96,7 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 			.withExpectedResponse(RESPONSE_FILE)
 			.sendRequest();
 
-		wiremock.verify(1, postRequestedFor(urlPathEqualTo("/api-lifecare-integrator/2281/professional-web/services/8800/decisions")));
+		wiremock.verify(1, postRequestedFor(urlPathEqualTo("/api-lifecare-integrator/2281/family-care/services/8800/decisions")));
 		verifyStubs();
 
 		assertThat(financialAssistanceRepository.findByErrandId(ERRAND_WITHOUT_DECISION_ID))

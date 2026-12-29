@@ -1,7 +1,7 @@
 {
 	"request": {
 		"method": "POST",
-		"urlPath": "/api-lifecare-integrator/2281/professional-web/services/8800/decisions",
+		"urlPath": "/api-lifecare-integrator/2281/family-care/services/8800/decisions",
 		"headers": {
 			"X-Reference": {
 				"equalTo": "88888888-8888-8888-8888-888888888888"
@@ -10,27 +10,31 @@
 				"equalTo": "joe01doe; type=adAccount"
 			}
 		},
+		"queryParameters": {
+			"calculationId": {
+				"absent": true
+			}
+		},
 		"bodyPatterns": [
 			{
-				"matchesJsonPath": "$[?(@.serviceId == 8800)]"
-			},
-			{
-				"matchesJsonPath": "$[?(@.decisionCode == 152)]"
-			},
-			{
-				"matchesJsonPath": "$[?(@.decisionMaker == 'JOE01DOE')]"
-			},
-			{
-				"matchesJsonPath": "$[?(@.reasonCode == 16 && @.message == '<p>Avslag</p>')]"
+				"equalToJson": {
+					"decisionTypeCode": 152,
+					"date": "2026-09-23",
+					"reasonCode": 16,
+					"message": "<p>Avslag</p>",
+					"writeProtect": false
+				},
+				"ignoreExtraElements": false
 			}
 		]
 	},
 	"response": {
 		"headers": {
-			"Content-Type": "application/json"
+			"Content-Type": "application/json",
+			"Location": "/2281/family-care/decisions/9900"
 		},
 		"jsonBody": {
-			"decisionId": 9900
+			"id": 9900
 		},
 		"status": 201
 	}

@@ -1,5 +1,6 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
+import generated.se.sundsvall.lifecareintegrator.SavedDecision;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import java.math.BigDecimal;
@@ -18,7 +19,6 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.FinalizeR
 import se.sundsvall.caremanagement.types.financialassistance.api.model.FinalizeResponse;
 import se.sundsvall.caremanagement.types.financialassistance.service.FinancialAssistanceFinalizeService;
 import se.sundsvall.dept44.problem.ThrowableProblem;
-import tools.jackson.databind.node.ObjectNode;
 
 import static java.time.Month.SEPTEMBER;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,8 +32,6 @@ import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareDecisionMapperTest.SAVED;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareDecisionMapperTest.tree;
 
 /**
  * Ported from the Draken BFF's finalize-request.test.ts and errand-finalize.service.test.ts: the finalize request is
@@ -41,6 +39,11 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.life
  */
 @ExtendWith(MockitoExtension.class)
 class LifecareFinalizeServiceTest {
+
+	private static SavedDecision saved() {
+		return new SavedDecision().id(98).decisionTypeCode(153).category(0).date("2026-09-23").periodFrom("2026-09-01").periodTo("2026-09-30")
+			.reasonCode(19).reason("Arbetar deltid ofrivilligt, otillräcklig inkomst").amount(new BigDecimal("3000")).message("<p>Beslut</p>").locked(false);
+	}
 
 	private static final String MUNICIPALITY_ID = "2281";
 	private static final String NAMESPACE = "FINANCIAL_ASSISTANCE";
@@ -91,7 +94,7 @@ class LifecareFinalizeServiceTest {
 	@Test
 	void buildsTheDecisionFromTheLifecareBeslut() {
 		linkedTo(98);
-		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
+		when(lifecareIntegratorIntegrationMock.readDecision(MUNICIPALITY_ID, ERRAND_ID, 98)).thenReturn(saved());
 		final var response = FinalizeResponse.create().withDecisionId("decision-1");
 		when(finalizeServiceMock.finalizeErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), requestCaptor.capture(), eq(DECIDED_BY))).thenReturn(response);
 
@@ -112,9 +115,8 @@ class LifecareFinalizeServiceTest {
 	@Test
 	void sendsNoAmountForAnAvslagAndReadsAPeriodWithATime() {
 		linkedTo(98);
-		final var avslag = (ObjectNode) tree(SAVED);
-		avslag.put("decisionType", 10).put("amount", 500).put("fromDate", "2026-09-01T00:00:00").put("toDate", "");
-		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 98)).thenReturn(avslag);
+		final var avslag = saved().category(10).amount(new BigDecimal("500")).periodFrom("2026-09-01T00:00:00").periodTo("");
+		when(lifecareIntegratorIntegrationMock.readDecision(MUNICIPALITY_ID, ERRAND_ID, 98)).thenReturn(avslag);
 		when(finalizeServiceMock.finalizeErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), requestCaptor.capture(), eq(DECIDED_BY)))
 			.thenReturn(FinalizeResponse.create());
 
@@ -141,9 +143,8 @@ class LifecareFinalizeServiceTest {
 	@Test
 	void refusesALifecareBeslutstypCaremDoesNotFinalize() {
 		linkedTo(98);
-		final var recovery = (ObjectNode) tree(SAVED);
-		recovery.put("decisionType", 9);
-		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 98)).thenReturn(recovery);
+		final var recovery = saved().category(9);
+		when(lifecareIntegratorIntegrationMock.readDecision(MUNICIPALITY_ID, ERRAND_ID, 98)).thenReturn(recovery);
 
 		assertThatThrownBy(() -> service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, withoutDecision(), DECIDED_BY))
 			.isInstanceOf(ThrowableProblem.class)
@@ -155,9 +156,8 @@ class LifecareFinalizeServiceTest {
 	@Test
 	void refusesABeslutThatBreaksTheDecisionsRules() {
 		linkedTo(98);
-		final var tooLong = (ObjectNode) tree(SAVED);
-		tooLong.put("message", "x".repeat(8193)).put("toDate", "2026-08-31");
-		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 98)).thenReturn(tooLong);
+		final var tooLong = saved().message("x".repeat(8193)).periodTo("2026-08-31");
+		when(lifecareIntegratorIntegrationMock.readDecision(MUNICIPALITY_ID, ERRAND_ID, 98)).thenReturn(tooLong);
 
 		assertThatThrownBy(() -> service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, withoutDecision(), DECIDED_BY))
 			.isInstanceOf(ThrowableProblem.class)
@@ -170,9 +170,8 @@ class LifecareFinalizeServiceTest {
 	@Test
 	void refusesAPeriodLifecareWroteInAnUnreadableForm() {
 		linkedTo(98);
-		final var odd = (ObjectNode) tree(SAVED);
-		odd.put("fromDate", "01.09.2026");
-		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 98)).thenReturn(odd);
+		final var odd = saved().periodFrom("01.09.2026");
+		when(lifecareIntegratorIntegrationMock.readDecision(MUNICIPALITY_ID, ERRAND_ID, 98)).thenReturn(odd);
 
 		assertThatThrownBy(() -> service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, withoutDecision(), DECIDED_BY))
 			.isInstanceOf(ThrowableProblem.class)

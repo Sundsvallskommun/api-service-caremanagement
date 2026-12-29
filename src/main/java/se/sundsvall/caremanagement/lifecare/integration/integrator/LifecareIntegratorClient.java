@@ -4,6 +4,9 @@ import generated.se.sundsvall.lifecareintegrator.ActualisationProposal;
 import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
 import generated.se.sundsvall.lifecareintegrator.CreateCalculationRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
+import generated.se.sundsvall.lifecareintegrator.DecisionReasonsResponse;
+import generated.se.sundsvall.lifecareintegrator.DecisionRequest;
+import generated.se.sundsvall.lifecareintegrator.DecisionTypesResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionsResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedActualisationResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedCalculationResponse;
@@ -13,6 +16,7 @@ import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
 import generated.se.sundsvall.lifecareintegrator.Person;
 import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPaymentsResponse;
+import generated.se.sundsvall.lifecareintegrator.SavedDecision;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import java.time.LocalDate;
 import org.springframework.cloud.openfeign.FeignClient;
@@ -133,6 +137,27 @@ public interface LifecareIntegratorClient {
 	CreateResponse registerPayment(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
 		@PathVariable final int serviceId, @RequestBody final RegisterPaymentRequest body);
 
+	@GetMapping(path = "/{municipalityId}/family-care/services/{serviceId}/decision-types", produces = APPLICATION_JSON_VALUE)
+	DecisionTypesResponse getDecisionTypes(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final int serviceId);
+
+	@GetMapping(path = "/{municipalityId}/family-care/decision-types/{code}/reasons", produces = APPLICATION_JSON_VALUE)
+	DecisionReasonsResponse getDecisionTypeReasons(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME,
+		required = false) final String sentBy,
+		@PathVariable final int code);
+
+	@GetMapping(path = "/{municipalityId}/family-care/decisions/{decisionId}", produces = APPLICATION_JSON_VALUE)
+	SavedDecision getSavedDecision(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final int decisionId);
+
+	@PostMapping(path = "/{municipalityId}/family-care/services/{serviceId}/decisions", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
+	CreateResponse registerDecision(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final int serviceId, @RequestParam(required = false) final Integer calculationId, @RequestBody final DecisionRequest body);
+
+	@PutMapping(path = "/{municipalityId}/family-care/decisions/{decisionId}", consumes = APPLICATION_JSON_VALUE)
+	void changeDecision(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final int decisionId, @RequestBody final DecisionRequest body);
+
 	// ---- ProfessionalWeb pass-through ------------------------------------------------------------------------------
 	//
 	// Lifecare's internal api2 surface, which the integrator passes through under /professional-web/. Bodies are
@@ -173,27 +198,6 @@ public interface LifecareIntegratorClient {
 	@PostMapping(path = "/{municipalityId}/professional-web/job-stimulus", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
 	JsonNode saveJobStimulus(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
 		@RequestBody final JsonNode body);
-
-	@GetMapping(path = "/{municipalityId}/professional-web/services/{serviceId}/decisions/proposal", produces = APPLICATION_JSON_VALUE)
-	JsonNode readDecisionProposal(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int serviceId, @RequestParam final String amountType,
-		@RequestParam final int calculationId);
-
-	@GetMapping(path = "/{municipalityId}/professional-web/decision-codes/{decisionCode}/reasons", produces = APPLICATION_JSON_VALUE)
-	JsonNode readDecisionReasons(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int decisionCode);
-
-	@GetMapping(path = "/{municipalityId}/professional-web/decisions/{decisionId}", produces = APPLICATION_JSON_VALUE)
-	JsonNode readDecision(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int decisionId);
-
-	@PostMapping(path = "/{municipalityId}/professional-web/services/{serviceId}/decisions", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	JsonNode createDecision(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int serviceId, @RequestBody final JsonNode body);
-
-	@PutMapping(path = "/{municipalityId}/professional-web/decisions/{decisionId}", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	JsonNode updateDecision(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int decisionId, @RequestBody final JsonNode body);
 
 	@GetMapping(path = "/{municipalityId}/professional-web/services/{serviceId}/calculations/proposal", produces = APPLICATION_JSON_VALUE)
 	JsonNode readCalculationProposal(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,

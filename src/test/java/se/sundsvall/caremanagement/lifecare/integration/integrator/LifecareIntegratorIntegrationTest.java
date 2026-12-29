@@ -17,6 +17,11 @@ import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
 import generated.se.sundsvall.lifecareintegrator.CreateCalculationRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
 import generated.se.sundsvall.lifecareintegrator.Decision;
+import generated.se.sundsvall.lifecareintegrator.DecisionReason;
+import generated.se.sundsvall.lifecareintegrator.DecisionReasonsResponse;
+import generated.se.sundsvall.lifecareintegrator.DecisionRequest;
+import generated.se.sundsvall.lifecareintegrator.DecisionType;
+import generated.se.sundsvall.lifecareintegrator.DecisionTypesResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionsResponse;
 import generated.se.sundsvall.lifecareintegrator.DocumentMetadata;
 import generated.se.sundsvall.lifecareintegrator.Organization;
@@ -31,6 +36,7 @@ import generated.se.sundsvall.lifecareintegrator.Person;
 import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPaymentsResponse;
+import generated.se.sundsvall.lifecareintegrator.SavedDecision;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.math.BigDecimal;
@@ -578,45 +584,75 @@ class LifecareIntegratorIntegrationTest {
 	// Decisions
 
 	@Test
-	void readDecisionProposalAsksWithTheAmountTypeAndTheCalculation() {
-		final var answer = json("{\"decision\":{}}");
-		when(lifecareIntegratorClientMock.readDecisionProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 22, "TotalSum", 25)).thenReturn(answer);
+	void readDecisionTypesReadsTheInsatsTypes() {
+		final var types = List.of(new DecisionType().code(153).category(0));
+		when(lifecareIntegratorClientMock.getDecisionTypes(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 22)).thenReturn(new DecisionTypesResponse().decisionTypes(types));
 
-		assertThat(lifecareIntegratorIntegration.readDecisionProposal(ERRAND_ID, 22, "TotalSum", 25)).isEqualTo(answer);
+		assertThat(lifecareIntegratorIntegration.readDecisionTypes(OTHER_MUNICIPALITY_ID, ERRAND_ID, 22)).isEqualTo(types);
 	}
 
 	@Test
-	void readDecisionReasonsReadsTheDecisionCodesReasons() {
-		final var answer = json("[{\"id\":1}]");
-		when(lifecareIntegratorClientMock.readDecisionReasons(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 153)).thenReturn(answer);
+	void readDecisionTypesIsEmptyWithoutAnAnswer() {
+		when(lifecareIntegratorClientMock.getDecisionTypes(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 22)).thenReturn(null);
 
-		assertThat(lifecareIntegratorIntegration.readDecisionReasons(ERRAND_ID, 153)).isEqualTo(answer);
+		assertThat(lifecareIntegratorIntegration.readDecisionTypes(OTHER_MUNICIPALITY_ID, ERRAND_ID, 22)).isEmpty();
 	}
 
 	@Test
-	void readDecisionReadsTheDecision() {
-		final var answer = json("{\"decisionId\":98}");
-		when(lifecareIntegratorClientMock.readDecision(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 98)).thenReturn(answer);
+	void readDecisionReasonsReadsTheTypesReasonsWithoutAnErrand() {
+		final var reasons = List.of(new DecisionReason().code(19));
+		when(lifecareIntegratorClientMock.getDecisionTypeReasons(OTHER_MUNICIPALITY_ID, null, SYSTEM_SENDER, 153)).thenReturn(new DecisionReasonsResponse().reasons(reasons));
 
-		assertThat(lifecareIntegratorIntegration.readDecision(ERRAND_ID, 98)).isEqualTo(answer);
+		assertThat(lifecareIntegratorIntegration.readDecisionReasons(OTHER_MUNICIPALITY_ID, 153)).isEqualTo(reasons);
 	}
 
 	@Test
-	void createDecisionPostsTheBodyOnTheInsats() {
-		final var body = json("{\"decisionCode\":153}");
-		final var answer = json("{\"decisionId\":98}");
-		when(lifecareIntegratorClientMock.createDecision(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 2, body)).thenReturn(answer);
+	void readDecisionReasonsIsEmptyWithoutAnAnswer() {
+		when(lifecareIntegratorClientMock.getDecisionTypeReasons(OTHER_MUNICIPALITY_ID, null, SYSTEM_SENDER, 153)).thenReturn(null);
 
-		assertThat(lifecareIntegratorIntegration.createDecision(ERRAND_ID, 2, body)).isEqualTo(answer);
+		assertThat(lifecareIntegratorIntegration.readDecisionReasons(OTHER_MUNICIPALITY_ID, 153)).isEmpty();
 	}
 
 	@Test
-	void updateDecisionPutsTheBodyOnTheDecision() {
-		final var body = json("{\"decisionId\":98}");
-		final var answer = json("{\"decisionId\":98,\"saved\":true}");
-		when(lifecareIntegratorClientMock.updateDecision(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 98, body)).thenReturn(answer);
+	void readDecisionReadsTheSavedDecision() {
+		final var answer = new SavedDecision().id(98);
+		when(lifecareIntegratorClientMock.getSavedDecision(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 98)).thenReturn(answer);
 
-		assertThat(lifecareIntegratorIntegration.updateDecision(ERRAND_ID, 98, body)).isEqualTo(answer);
+		assertThat(lifecareIntegratorIntegration.readDecision(OTHER_MUNICIPALITY_ID, ERRAND_ID, 98)).isSameAs(answer);
+	}
+
+	@Test
+	void readDecisionIsEmptyWithoutAnAnswer() {
+		when(lifecareIntegratorClientMock.getSavedDecision(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 98)).thenReturn(null);
+
+		assertThat(lifecareIntegratorIntegration.readDecision(OTHER_MUNICIPALITY_ID, ERRAND_ID, 98)).isEqualTo(new SavedDecision());
+	}
+
+	@Test
+	void registerDecisionPostsTheRequestWithTheNormberakning() {
+		final var body = new DecisionRequest().decisionTypeCode(153);
+		final var answer = new CreateResponse().id(98);
+		when(lifecareIntegratorClientMock.registerDecision(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 22, 25, body)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.registerDecision(OTHER_MUNICIPALITY_ID, ERRAND_ID, 22, 25, body)).isSameAs(answer);
+	}
+
+	@Test
+	void registerDecisionLeavesItsFailureToTheCaller() {
+		final var body = new DecisionRequest().decisionTypeCode(153);
+		final var failure = new IllegalStateException("Read timed out");
+		when(lifecareIntegratorClientMock.registerDecision(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 22, null, body)).thenThrow(failure);
+
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.registerDecision(OTHER_MUNICIPALITY_ID, ERRAND_ID, 22, null, body)).isSameAs(failure);
+	}
+
+	@Test
+	void changeDecisionPutsTheRequestOnTheDecision() {
+		final var body = new DecisionRequest().decisionTypeCode(153);
+
+		lifecareIntegratorIntegration.changeDecision(OTHER_MUNICIPALITY_ID, ERRAND_ID, 98, body);
+
+		verify(lifecareIntegratorClientMock).changeDecision(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 98, body);
 	}
 
 	// Payments

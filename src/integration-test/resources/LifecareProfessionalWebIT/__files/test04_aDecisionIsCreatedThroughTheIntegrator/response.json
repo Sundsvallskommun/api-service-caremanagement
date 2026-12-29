@@ -7,6 +7,5 @@
 	"reasonCode": 16,
 	"reason": "Avslag enligt riktlinjer",
 	"message": "<p>Avslag</p>",
-	"locked": false,
-	"decisionMaker": "Joe Doe"
+	"locked": false
 }

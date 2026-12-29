@@ -42,7 +42,7 @@ class FinancialAssistanceLifecareDecisionResourceTest {
 	private static final String DECISION_PATH = BASE + "/{errandId}/lifecare/decision";
 	private static final Map<String, String> PATH_VARIABLES = Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID);
 	private static final LifecareDecisionView VIEW = new LifecareDecisionView(98, 153, "BIFALL", "2026-09-23", "2026-09-01", "2026-09-30",
-		new BigDecimal("3000"), 19, "Arbetar deltid ofrivilligt, otillräcklig inkomst", "<p>Beslut</p>", false, "Test Handläggare", null, null);
+		new BigDecimal("3000"), 19, "Arbetar deltid ofrivilligt, otillräcklig inkomst", "<p>Beslut</p>", false, null, null);
 
 	@Autowired
 	private WebTestClient webTestClient;
@@ -102,7 +102,7 @@ class FinancialAssistanceLifecareDecisionResourceTest {
 
 	@Test
 	void readDecisionTypes() {
-		final var types = List.of(new LifecareDecisionType(153, "bifall", "BIFALL", true, true), new LifecareDecisionType(161, "EK Återkrav", null, false, false));
+		final var types = List.of(new LifecareDecisionType(153, "bifall", "BIFALL"), new LifecareDecisionType(161, "EK Återkrav", null));
 		when(serviceMock.types(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(types);
 
 		final var response = webTestClient.get()
@@ -119,7 +119,7 @@ class FinancialAssistanceLifecareDecisionResourceTest {
 	@Test
 	void readDecisionReasons() {
 		final var reasons = List.of(new LifecareDecisionReason(19, "Arbetar deltid ofrivilligt, otillräcklig inkomst", "Arbetar deltid, ofrivilligt"));
-		when(serviceMock.reasons(153)).thenReturn(reasons);
+		when(serviceMock.reasons(MUNICIPALITY_ID, 153)).thenReturn(reasons);
 
 		final var response = webTestClient.get()
 			.uri(builder -> builder.path(BASE + "/lifecare/decision-types/{decisionCode}/reasons")

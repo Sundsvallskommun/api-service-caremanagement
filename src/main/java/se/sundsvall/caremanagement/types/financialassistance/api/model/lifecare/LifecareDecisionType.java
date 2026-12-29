@@ -7,11 +7,9 @@ import static io.swagger.v3.oas.annotations.media.Schema.AccessMode.READ_ONLY;
 /**
  * A beslutstyp the errand's insats offers in Lifecare.
  *
- * @param code             Lifecare's beslutstyp code
- * @param name             the beslutstyp's name
- * @param outcome          careM's outcome for it, null for a type careM does not register
- * @param requiresFromDate whether a beslut of the type needs a from date
- * @param requiresToDate   whether a beslut of the type needs a to date
+ * @param code    Lifecare's beslutstyp code
+ * @param name    the beslutstyp's name
+ * @param outcome careM's outcome for it, null for a type careM does not register
  */
 @Schema(description = "A beslutstyp the errand's insats offers in Lifecare, as the Beslut tab lists it.", accessMode = READ_ONLY)
 public record LifecareDecisionType(
@@ -21,7 +19,5 @@ public record LifecareDecisionType(
 		examples = "BIFALL",
 		allowableValues = {
 			"BIFALL", "AVSLAG"
-		}) String outcome,
-	@Schema(description = "Whether a beslut of the type requires a from date", examples = "true") boolean requiresFromDate,
-	@Schema(description = "Whether a beslut of the type requires a to date", examples = "true") boolean requiresToDate) {
+		}) String outcome) {
 }

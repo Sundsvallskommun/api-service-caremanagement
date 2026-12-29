@@ -85,18 +85,16 @@ class FinancialAssistanceLifecareDecisionResource {
 	@PutMapping(path = "/{errandId}/lifecare/decision", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Save the errand's beslut in Lifecare - created the first time, changed after that",
 		description = """
-			Writes the beslut to Lifecare: Decision/Create the first time, after which the errand is linked to it \
-			(lifecareDecisionId) in the same call, and Decision/Update of that same beslut every time after. With a \
-			normberäkning linked (lifecareCalculationId) the underlag is read with it, and an amount or period left out comes \
-			from it when it is saved as final. The \
+			Writes the beslut to Lifecare through lifecare-integrator: registered the first time, after which the errand is \
+			linked to it (lifecareDecisionId) in the same call, and that same beslut changed every time after. With a \
+			normberäkning linked (lifecareCalculationId) a first save is read with it. An amount left out is 0. The \
 			beslutsfattare is the caller (X-Sent-By), who must be one of Lifecare's beslutsfattare for the insats. Refused \
-			with 422, worded for the caseworker, when the beslutstyp is not active on the insats or cannot be registered from \
-			careM, the household has a medsökande and the beslut an orsak but no orsak for the medsökande \
-			(coApplicantReasonCode), the caller is not a beslutsfattare, a period the beslutstyp requires is \
-			missing, the beslut is locked in Lifecare, or an existing beslut would change beslutstyp; Lifecare's own refusals \
-			are 422 with Lifecare's message. 502 when Lifecare did not answer the create (check Lifecare before saving again) \
-			or when the beslut was created but could not be linked to the errand (do not save again). Answers with the beslut \
-			as it stands in Lifecare after the save.""",
+			with 422 when the beslutstyp cannot be registered from careM. The integrator refuses with 422, in its words, a \
+			beslutstyp not active on the insats, a missing orsak for a medsökande (coApplicantReasonCode), a caller who is not \
+			a beslutsfattare, a missing period the beslutstyp requires, a locked beslut, a changed beslutstyp and Lifecare's \
+			own refusals. 502 when Lifecare did not answer the create (check Lifecare before saving again) or when the beslut \
+			was created but could not be linked to the errand (do not save again). Answers with the beslut as it stands in \
+			Lifecare after the save.""",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
@@ -123,7 +121,7 @@ class FinancialAssistanceLifecareDecisionResource {
 	@GetMapping(path = "/{errandId}/lifecare/decision/types", produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "List the beslutstyper the errand's insats offers in Lifecare",
 		description = """
-			The active beslutstyper of the errand's insats, read from Lifecare's underlag for a new beslut, each with careM's \
+			The active beslutstyper of the errand's insats, in Lifecare's order, each with careM's \
 			outcome (BIFALL or AVSLAG; absent for a beslutstyp that cannot be registered from careM).""",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
@@ -155,7 +153,7 @@ class FinancialAssistanceLifecareDecisionResource {
 		@Parameter(name = "namespace", example = "FINANCIAL_ASSISTANCE") @Pattern(regexp = NAMESPACE_REGEXP, message = NAMESPACE_VALIDATION_MESSAGE) @PathVariable final String namespace,
 		@Parameter(name = "decisionCode", description = "Lifecare's beslutstyp code", example = "153") @Positive @PathVariable final Integer decisionCode) {
 
-		return ok(service.reasons(decisionCode));
+		return ok(service.reasons(municipalityId, decisionCode));
 	}
 
 	@GetMapping(path = "/{errandId}/lifecare/decision/pdf", produces = APPLICATION_PDF_VALUE)

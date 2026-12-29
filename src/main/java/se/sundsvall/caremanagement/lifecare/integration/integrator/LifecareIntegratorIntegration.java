@@ -10,11 +10,17 @@ import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationProposalD
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedPersonDTO;
 import generated.se.sundsvall.lifecarefamilycare.PostCalculationBodyRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
+import generated.se.sundsvall.lifecareintegrator.DecisionReason;
+import generated.se.sundsvall.lifecareintegrator.DecisionReasonsResponse;
+import generated.se.sundsvall.lifecareintegrator.DecisionRequest;
+import generated.se.sundsvall.lifecareintegrator.DecisionType;
+import generated.se.sundsvall.lifecareintegrator.DecisionTypesResponse;
 import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
 import generated.se.sundsvall.lifecareintegrator.Person;
 import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPaymentsResponse;
+import generated.se.sundsvall.lifecareintegrator.SavedDecision;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -220,29 +226,34 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.saveJobStimulus(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), body)));
 	}
 
+	/** The beslutstyper active on the insats, in Lifecare's order. */
+	public List<DecisionType> readDecisionTypes(final String municipalityId, final String errandId, final int serviceId) {
+		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.getDecisionTypes(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId)))
+			.map(DecisionTypesResponse::getDecisionTypes)
+			.orElse(List.of());
+	}
+
+	public List<DecisionReason> readDecisionReasons(final String municipalityId, final int decisionCode) {
+		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.getDecisionTypeReasons(municipalityId, null, resolveSenderWhenNoCaller(), decisionCode)))
+			.map(DecisionReasonsResponse::getReasons)
+			.orElse(List.of());
+	}
+
+	public SavedDecision readDecision(final String municipalityId, final String errandId, final int decisionId) {
+		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.getSavedDecision(municipalityId, errandId, resolveSenderWhenNoCaller(), decisionId)))
+			.orElseGet(SavedDecision::new);
+	}
+
 	/**
-	 * The underlag for a new beslut on an insats; an empty amountType and calculation 0 for one made without a beräkning.
+	 * Registers a beslut on an insats, read with the normberäkning when there is one. Not idempotent: a failure reaches
+	 * the caller as it came, since only the caller can tell the caseworker whether the beslut may have been saved.
 	 */
-	public JsonNode readDecisionProposal(final String errandId, final int serviceId, final String amountType, final int calculationId) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.readDecisionProposal(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId, amountType, calculationId)));
+	public CreateResponse registerDecision(final String municipalityId, final String errandId, final int serviceId, final Integer calculationId, final DecisionRequest body) {
+		return lifecareIntegratorClient.registerDecision(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId, calculationId, body);
 	}
 
-	public JsonNode readDecisionReasons(final String errandId, final int decisionCode) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.readDecisionReasons(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), decisionCode)));
-	}
-
-	/** A beslut, whole: the object an update takes back. */
-	public JsonNode readDecision(final String errandId, final int decisionId) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.readDecision(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), decisionId)));
-	}
-
-	/** Registers a beslut on an insats. Not idempotent. */
-	public JsonNode createDecision(final String errandId, final int serviceId, final JsonNode body) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.createDecision(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId, body)));
-	}
-
-	public JsonNode updateDecision(final String errandId, final int decisionId, final JsonNode body) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.updateDecision(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), decisionId, body)));
+	public void changeDecision(final String municipalityId, final String errandId, final int decisionId, final DecisionRequest body) {
+		runPassingOn(() -> lifecareIntegratorClient.changeDecision(municipalityId, errandId, resolveSenderWhenNoCaller(), decisionId, body));
 	}
 
 	public PaymentOptions readPaymentOptions(final String municipalityId, final String errandId, final int serviceId) {

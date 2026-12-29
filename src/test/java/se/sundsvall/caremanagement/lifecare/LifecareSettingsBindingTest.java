@@ -11,7 +11,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import se.sundsvall.caremanagement.Application;
 import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebProperties;
 import se.sundsvall.caremanagement.lifecare.service.LifecareCaseService;
 
 import static java.time.Month.APRIL;
@@ -45,9 +44,6 @@ class LifecareSettingsBindingTest {
 		@Autowired
 		private LifecareCaseService lifecareCaseService;
 
-		@Autowired
-		private ProfessionalWebProperties professionalWebProperties;
-
 		@Test
 		void lookbackIsThirteenMonths() {
 			lifecareCaseService.summarize(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, REFERENCE_DATE);
@@ -69,11 +65,6 @@ class LifecareSettingsBindingTest {
 			assertThat(lifecareCaseService.summarize(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, REFERENCE_DATE).hasOpenCase()).isFalse();
 		}
 
-		@Test
-		void professionalWebKeepsItsDefaults() {
-			assertThat(professionalWebProperties.testDecisionMaker()).isNullOrEmpty();
-		}
-
 		private void whenActualisationStatusIs(final String status) {
 			when(familyCare.getActualisations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(PARTY_ID), any(), any()))
 				.thenReturn(new ApiPaginationCompositePersonBasedAktualiseringDTO().addResultItem(new PersonBasedAktualiseringDTO().status(status)));
@@ -83,8 +74,7 @@ class LifecareSettingsBindingTest {
 	@Nested
 	@SpringBootTest(classes = Application.class, properties = {
 		"integration.lifecare-familycare.lookback-months=2",
-		"integration.lifecare-familycare.open-actualisation-statuses=Pågående,Vilande",
-		"integration.lifecare-professionalweb.test-decision-maker=Test Beslutsfattare"
+		"integration.lifecare-familycare.open-actualisation-statuses=Pågående,Vilande"
 	})
 	@ActiveProfiles("junit")
 	class WithEverythingSet {
@@ -94,9 +84,6 @@ class LifecareSettingsBindingTest {
 
 		@Autowired
 		private LifecareCaseService lifecareCaseService;
-
-		@Autowired
-		private ProfessionalWebProperties professionalWebProperties;
 
 		@Test
 		void theSetLookbackIsUsed() {
@@ -119,11 +106,6 @@ class LifecareSettingsBindingTest {
 				.thenReturn(new ApiPaginationCompositePersonBasedAktualiseringDTO().addResultItem(new PersonBasedAktualiseringDTO().status("Aktuell")));
 
 			assertThat(lifecareCaseService.summarize(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, REFERENCE_DATE).hasOpenCase()).isFalse();
-		}
-
-		@Test
-		void professionalWebUsesTheSetValues() {
-			assertThat(professionalWebProperties.testDecisionMaker()).isEqualTo("Test Beslutsfattare");
 		}
 	}
 }

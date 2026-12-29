@@ -31,13 +31,18 @@ FamilyCare, all under `/{municipalityId}`:
 | `POST /calculations`                                                            | The create, answering the created id |
 | `POST /actualisations/{actualisationId}/attachments`                            | The attachment upload                |
 
-Family care, typed, under `/{municipalityId}/family-care/services/{serviceId}`:
+Family care, typed, under `/{municipalityId}/family-care`:
 
-|          Call           |                                             What it does                                              |
-|-------------------------|-------------------------------------------------------------------------------------------------------|
-| `GET /payments/options` | What a payment can be registered with: betalsätt, payees, konteringsrader, saldon, months, a proposal |
-| `GET /payments`         | The payments registered on the insats                                                                 |
-| `POST /payments`        | Registers a payment, answering its id                                                                 |
+|                     Call                     |                                             What it does                                              |
+|----------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| `GET /services/{serviceId}/payments/options` | What a payment can be registered with: betalsätt, payees, konteringsrader, saldon, months, a proposal |
+| `GET /services/{serviceId}/payments`         | The payments registered on the insats                                                                 |
+| `POST /services/{serviceId}/payments`        | Registers a payment, answering its id                                                                 |
+| `GET /services/{serviceId}/decision-types`   | The beslutstyper active on the insats, each with Lifecare's category                                  |
+| `GET /decision-types/{code}/reasons`         | The orsaker a beslut of the beslutstyp can give                                                       |
+| `GET /decisions/{decisionId}`                | A saved beslut, without personnummer                                                                  |
+| `POST /services/{serviceId}/decisions`       | Registers a beslut, read with the normberäkning given as `calculationId`, answering its id            |
+| `PUT /decisions/{decisionId}`                | Changes a saved beslut                                                                                |
 
 ProfessionalWeb: one resource per operation under `/2281/professional-web/`, listed in
 [lifecare-professionalweb.md](lifecare-professionalweb.md#calls). The integrator answers with Lifecare's JSON untouched, or
@@ -66,8 +71,8 @@ one of careM's Lifecare accesses, and careM does not read it, see
 - `X-Reference`: the errand id, which the integrator stores on each log row so the rows can be found per errand.
   careM sends it on every call made for an errand, as a parameter on each method of the client. Calls with no
   errand send no header. On FamilyCare those are the eligibility check, the renewal prefill, the actualisation
-  listing, an actualisation archived without an errand id, and the payment status check without one. On
-  ProfessionalWeb it is only the decision reasons catalogue, which belongs to a decision type and not to an errand.
+  listing, an actualisation archived without an errand id, the payment status check without one, and the decision
+  reasons catalogue, which belongs to a decision type and not to an errand.
 
 ## Code and configuration
 
@@ -114,5 +119,11 @@ one of careM's Lifecare accesses, and careM does not read it, see
   the errand's row lock over the call, so a double click waits and is then refused by that check. Its 502 means the
   payment may have been registered, and careM tells the caseworker to check Lifecare. Its 503, and careM's own open
   breaker, mean nothing was sent, and careM says so. The create is never retried.
+- **The decision is checked by the integrator.** It refuses with 422 what Lifecare does not offer on the insats: the
+  beslutstyp, a period the beslutstyp requires, the caller as beslutsfattare, a missing orsak for a medsökande, write
+  protection without a message, a locked beslut and a changed beslutstyp. Its texts are English. careM refuses on its
+  own only a beslutstyp whose category it does not register, after reading the insats's beslutstyper. A test
+  environment's beslutsfattare is set in the integrator. The create is never retried; its 502 means the beslut may
+  have been saved, and careM tells the caseworker to check Lifecare.
 - **Nothing is logged.** Feign logging is pinned to `NONE`.
 

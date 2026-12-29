@@ -83,7 +83,7 @@ public class LifecareFinalizeService {
 	private FinalizeDecision decisionFromLifecare(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var decisionId = errand.decision().orElseThrow(() -> Problem.valueOf(BAD_REQUEST, ERROR_NOT_SAVED));
-		final var saved = lifecareIntegratorIntegration.readDecision(errand.errandId(), decisionId);
+		final var saved = lifecareIntegratorIntegration.readDecision(municipalityId, errand.errandId(), decisionId);
 
 		final var view = toView(saved);
 		final var outcome = Optional.ofNullable(view.outcome()).orElseThrow(() -> Problem.valueOf(BAD_REQUEST, ERROR_NOT_FINALIZABLE));

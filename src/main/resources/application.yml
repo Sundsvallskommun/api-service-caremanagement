@@ -122,9 +122,6 @@ integration:
     connect-timeout: 5
     # Equal to the integrator's own read timeout to FamilyCare; an attachment upload can take over 40 s.
     read-timeout: 90
-  lifecare-professionalweb:
-    # Test environments only: the decision maker put on every decision. Unset means the caller (X-Sent-By).
-    test-decision-maker: ${INTEGRATION_LIFECARE_PROFESSIONALWEB_TEST_DECISION_MAKER:}
   financial-aid:
     url: ${INTEGRATION_FINANCIAL_AID_URL}
     connect-timeout: 5

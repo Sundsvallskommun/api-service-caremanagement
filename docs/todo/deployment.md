@@ -30,9 +30,8 @@ used to call Lifecare directly set the direct route's variables instead, and the
 - `INTEGRATION_LIFECARE_PROFESSIONALWEB_` followed by `URL`, `DOMAIN`, `FEDERATION_PROFILE`, `USERNAME`, `PASSWORD`,
   `SESSION_TTL`, `PROVIDER`, `CONNECT_TIMEOUT` or `READ_TIMEOUT`.
 
-The other variables under those two prefixes still bind, such as the lookback months, the open actualisation statuses
-and the test decision maker. Which
-environments are affected is not visible from this repo.
+The other variables under the FamilyCare prefix still bind, such as the lookback months and the open actualisation
+statuses. Which environments are affected is not visible from this repo.
 
 Done when every environment sets the four variables before this version is deployed there, and the unused ones are
 removed from its configuration.
@@ -57,6 +56,18 @@ object, so drakel's payment form must change with it.
 
 Done when every environment runs an integrator with the family-care payments before this version is deployed there,
 and drakel's new payment form is deployed together with it.
+
+## lifecare-integrator's family-care decisions and the test decision maker
+
+careM reads, registers and changes beslut through the integrator's `/{municipalityId}/family-care/` decision resources,
+and an integrator without them answers 404. careM no longer reads
+`INTEGRATION_LIFECARE_PROFESSIONALWEB_TEST_DECISION_MAKER`: a test environment sets the integrator's
+`integration.lifecare-professionalweb.test-decision-maker` instead. `LifecareDecisionView` no longer carries
+`decisionMaker`, and `LifecareDecisionType` no longer carries `requiresFromDate` or `requiresToDate`.
+
+Done when every environment runs an integrator with the family-care decisions before this version is deployed there,
+every test environment sets its decision maker in the integrator, and the unused variable is removed from careM's
+configuration.
 
 ## Deploy careM before lifecare-integrator's access log
 

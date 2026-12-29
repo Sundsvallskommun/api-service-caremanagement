@@ -2,7 +2,7 @@
 
 The internal api2 endpoints Lifecare's own web client calls, in the module `WESE.FC.ProfessionalWeb`, reached through
 lifecare-integrator's resources. The service uses them for what the public FamilyCare API lacks: editing a
-normberäkning, decisions, reminders, journal notes and documents, job stimulus periods, and
+normberäkning, reminders, journal notes and documents, job stimulus periods, and
 Lifecare's PDF prints. The API is undocumented and unversioned on Lifecare's side, so all of it stays behind
 `LifecareIntegratorIntegration`.
 
@@ -15,8 +15,7 @@ The financial assistance resources under `/{municipalityId}/{namespace}/errands/
 |----------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `calculation/ErrandLifecareCalculationService`, `calculation/ErrandNormberakningService`, `calculation/LifecareCalculationEditService` | `FinancialAssistanceLifecareCalculationResource` (`/calculation`, `/normberakning`). `LifecareCalculationClient` builds the bodies of the norm counts |
 | `calculation/SurplusCalculationRemover`                                                                                                | The removal of a beräkning careM created twice                                                                                                        |
-| `LifecareDecisionService`                                                                                                              | `FinancialAssistanceLifecareDecisionResource`. `LifecareDecisionClient` reads the underlag for a new beslut                                           |
-| `LifecareFinalizeService`                                                                                                              | The finalize flow                                                                                                                                     |
+| `LifecareDecisionService`                                                                                                              | The beslut PDF of `FinancialAssistanceLifecareDecisionResource`                                                                                       |
 | `ErrandLifecareJobStimulusService`                                                                                                     | `FinancialAssistanceLifecareJobStimulusResource`                                                                                                      |
 | `LifecareRecordService`                                                                                                                | `FinancialAssistanceLifecareRecordResource` (journal notes and documents)                                                                             |
 | `LifecareReminderService`                                                                                                              | `FinancialAssistanceLifecareReminderResource`                                                                                                         |
@@ -32,7 +31,6 @@ returns Lifecare's JSON untouched. `LifecareIntegratorIntegration` has one metho
 |-----------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Calculation                 | `GET services/{serviceId}/calculations/proposal`, `/calculations/latest`; `GET calculations/{calculationId}`, `/edit`; `POST calculations/place-persons`, `/amount`, `/shared-cost`, `/job-stimuli`; `POST services/{serviceId}/calculations`; `PUT`, `DELETE calculations/{calculationId}` |
 | Job stimulus                | `GET services/{serviceId}/job-stimulus`, `GET job-stimulus/end-date?fromDate=`, `POST job-stimulus`                                                                                                                                                                                         |
-| Decision                    | `GET services/{serviceId}/decisions/proposal?amountType=&calculationId=`, `GET decision-codes/{decisionCode}/reasons`, `GET decisions/{decisionId}`, `POST services/{serviceId}/decisions`, `PUT decisions/{decisionId}`                                                                    |
 | Journal notes and documents | `GET persons/{partyId}/documents`; `GET journal-notes/{id}`, `/edit`; `GET documents/{id}`, `/edit`; `GET services/{serviceId}/journal-notes/proposal`, `/documents/proposal`; `POST journal-notes`, `POST documents`; `PUT journal-notes/{id}`, `PUT documents/{id}`                       |
 | Reminders                   | `GET services/{serviceId}/reminders`, `/reminders/proposal`; `POST reminders`; `GET`, `PUT`, `DELETE reminders/{reminderId}`                                                                                                                                                                |
 | Prints                      | `GET calculations/{calculationId}/pdf`, `GET decisions/{decisionId}/pdf`, `GET documents/{id}/pdf`, with `Accept: application/pdf`                                                                                                                                                          |
@@ -49,11 +47,9 @@ the session, and does the session escalation. careM authenticates only to the in
 ## Code and configuration
 
 - Code: the calls are in `src/main/java/se/sundsvall/caremanagement/lifecare/integration/integrator/`, see
-  [lifecare-integrator.md](lifecare-integrator.md#code-and-configuration). `src/main/java/se/sundsvall/caremanagement/lifecare/professionalweb/`
-  holds only its properties.
+  [lifecare-integrator.md](lifecare-integrator.md#code-and-configuration).
 - Callers: `src/main/java/se/sundsvall/caremanagement/types/financialassistance/service/lifecare/`.
-- Configuration: `integration.lifecare-professionalweb` in `application.yml` holds the test decision maker. How Lifecare
-  is reached is configured under `integration.lifecare-integrator`. The print templates are configured in the
+- Configuration: how Lifecare is reached is configured under `integration.lifecare-integrator`. The print templates are configured in the
   integrator, not here.
 
 ## Behaviour worth knowing
@@ -64,7 +60,7 @@ the session, and does the session escalation. careM authenticates only to the in
   <status>`. A timeout, an integrator that cannot be reached or an open circuit is a 502. A 401 whose
   `WWW-Authenticate` says `invalid_token` is retryable, so dept44's OAuth2 retryer drops the token and tries once more
   with a new one.
-- **On Create, only no answer is uncertain.** On Create of a decision or calculation, the integrator's 400,
+- **On Create, only no answer is uncertain.** On Create of a calculation, the integrator's 400,
   403, 404, 409 and 422 pass on with its status and detail. Any other failure (502, a timeout, an open circuit, an
   integrator that cannot be reached) answers that it is not known whether Lifecare saved it, so the caseworker checks
   before saving again.
