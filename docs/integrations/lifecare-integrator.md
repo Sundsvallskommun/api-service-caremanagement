@@ -153,8 +153,8 @@ one of careM's Lifecare accesses, and careM does not read it, see
   2026-09-23, and the integrator's own read timeout to FamilyCare was raised to 90 s to match. The two are equal, so a
   FamilyCare call that runs the full 90 s may be cut in careM first. The timeout skips the error decoder, so that
   failure arrives without Lifecare's explanation. Raise careM's timeout above the integrator's if it happens.
-- **Every call names the errand's municipality.** careM holds no Lifecare session and registers no health indicator for
-  Lifecare or the integrator.
+- **Every call names the request's municipality; none is fixed in code.** careM holds no Lifecare session and
+  registers no health indicator for Lifecare or the integrator.
 - **A print that is not a PDF is a 502.** The integrator answers the parameter questions some templates ask, such as
   "Beslut" for a decision with a medsökande, so careM only checks that the answer starts with `%PDF`.
 - **The payment register is checked by the integrator.** It refuses with 422 what Lifecare does not offer on the

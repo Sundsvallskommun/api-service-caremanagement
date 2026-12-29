@@ -177,14 +177,14 @@ archive:
     lifecare-document-sender-type: ${ARCHIVE_MESSAGE_LIFECARE_SENDER_TYPE:1}
     document-label: Meddelanden och bilagor från Draken
     lifecare-sender-name: Sundsvalls kommun
-# The Lifecare actualisation type whose accepted service types identify the person's open EB insats, matched on name,
-# case- and space-insensitively.
 lifecare:
   case:
     # Months back from the reference date that the eligibility check reads actualisations, decisions and calculations.
     lookback-months: 13
     # FamilyCare actualisation statuses that count as an open case, matched case-insensitively.
     open-actualisation-statuses: Aktuell
+  # The Lifecare actualisation type whose accepted service types identify the person's open EB insats, matched on name,
+  # case- and space-insensitively.
   actualisation:
     type: ${LIFECARE_ACTUALISATION_TYPE:Ek Återansökan Digital Ekonomiskt bistånd}
 financial-assistance:

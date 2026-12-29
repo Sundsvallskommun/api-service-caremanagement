@@ -22,6 +22,7 @@ Every change to the service, newest date first. One short line per change.
 - Move the Lifecare lookback months and open actualisation statuses from `integration.lifecare-familycare` to `lifecare.case`.
 - Make the errand type registry, the stakeholder role registry and the financial aid access log plain classes instead of interfaces with one implementation.
 - Remove the recently-closed guard, with the eligibility reason `RECENTLY_CLOSED` and its `reopenableErrandId` and `closedAt` fields.
+- Fix comments and documentation left behind by the Lifecare configuration and municipality changes.
 
 ## 2026-12-28
 

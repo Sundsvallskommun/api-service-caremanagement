@@ -32,8 +32,10 @@ public class SurplusCalculationRemover {
 	/**
 	 * Removes the beräkning from Lifecare.
 	 *
-	 * @param  calculationId a beräkning careM created and lost the link race for
-	 * @return               true when Lifecare removed it, false when it is left in Lifecare unlinked
+	 * @param  municipalityId the errand's municipality
+	 * @param  errandId       the errand the beräkning was created for
+	 * @param  calculationId  a beräkning careM created and lost the link race for
+	 * @return                true when Lifecare removed it, false when it is left in Lifecare unlinked
 	 */
 	public boolean remove(final String municipalityId, final String errandId, final int calculationId) {
 		try {
