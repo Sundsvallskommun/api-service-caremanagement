@@ -36,11 +36,11 @@ statuses. Which environments are affected is not visible from this repo.
 Done when every environment sets the four variables before this version is deployed there, and the unused ones are
 removed from its configuration.
 
-## lifecare-integrator's ProfessionalWeb resources must be deployed first
+## lifecare-integrator's pass-through resources must be deployed first
 
-careM calls lifecare-integrator's ProfessionalWeb resources under `/{municipalityId}/professional-web/` and no longer
+careM calls lifecare-integrator's pass-through resources under `/{municipalityId}/professional-web/` and no longer
 its `POST /{municipalityId}/professional-web/exchange`. An integrator without those resources answers 404 on every
-ProfessionalWeb call. The print templates of the decision, calculation and document PDFs are now set in the
+pass-through call. The print templates of the decision, calculation and document PDFs are now set in the
 integrator: careM no longer reads `INTEGRATION_LIFECARE_PROFESSIONALWEB_DECISION_PRINT_TEMPLATE_ID`,
 `_CALCULATION_PRINT_TEMPLATE_ID` or `_DOCUMENT_PRINT_TEMPLATE_ID`.
 
@@ -98,6 +98,27 @@ in Swedish.
 
 Done when every environment runs an integrator with the family-care bevakningar before this version is deployed
 there.
+
+## lifecare-integrator's family-care journal notes and documents
+
+careM reads, creates and changes journal notes and documents, and reads the section status's normberäkningar, through
+the integrator's `/{municipalityId}/family-care/` record and norm-calculation resources, and an integrator without them
+answers 404. A note or document type Lifecare does not offer now answers 422 in the integrator's English words, where
+careM answered 400. A create answers only the new record's id and category, and no `Location` when Lifecare gives no
+id.
+
+Done when every environment runs an integrator with the family-care journal notes and documents before this version
+is deployed there.
+
+## careM must send partyId before lifecare-integrator checks ownership
+
+lifecare-integrator's ownership checks make `GET /{municipalityId}/documents/{documentId}/content` require
+`?partyId=` and `POST /{municipalityId}/actualisations/{actualisationId}/attachments` require a `partyId` part. careM
+sends neither yet: `LifecareCaseHistoryService.documentContent` and `ActualisationService.uploadAttachment` call
+them without one.
+
+Done when careM sends the applicant's partyId on both and runs in every environment before the integrator's
+ownership checks are deployed there.
 
 ## careM calls Operaton's engine-rest before api-operaton drops its facade
 

@@ -13,6 +13,7 @@ Every change to the service, newest date first. One short line per change.
 - Read and add jobbstimulans periods through lifecare-integrator's typed family-care endpoints, and remove the period delete and the request's role.
 - Evaluate the rule tables through Operaton's engine-rest, with typed variables and an optional tenant.
 - Read, create, change and remove Lifecare bevakningar through lifecare-integrator's typed family-care endpoints, which now check them.
+- Read, create and change Lifecare journal notes and documents, and read the section status, through lifecare-integrator's typed family-care endpoints, and drop the last ProfessionalWeb names.
 
 ## 2026-12-28
 

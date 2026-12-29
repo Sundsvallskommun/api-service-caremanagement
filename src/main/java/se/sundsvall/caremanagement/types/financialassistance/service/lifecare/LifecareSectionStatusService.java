@@ -7,9 +7,6 @@ import org.springframework.stereotype.Service;
 import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareSectionStatus;
 
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareJson.elements;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareJson.integer;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareJson.isTrue;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
 /**
@@ -50,10 +47,8 @@ public class LifecareSectionStatusService {
 			return false;
 		}
 		try {
-			final var listed = lifecareIntegratorIntegration.listLatestCalculations(errand.errandId(), errand.serviceId());
-			return elements(listed).stream()
-				.anyMatch(calculation -> Objects.equals(integer(calculation.path("calculationId")).orElse(null), errand.calculationId())
-					&& isTrue(calculation.path("isFinalized")));
+			return lifecareIntegratorIntegration.readLatestNormCalculations(errand.municipalityId(), errand.errandId(), errand.serviceId()).stream()
+				.anyMatch(calculation -> Objects.equals(calculation.getCalculationId(), errand.calculationId()) && Boolean.TRUE.equals(calculation.getFinalized()));
 		} catch (final RuntimeException e) {
 			LOG.warn("Could not read whether the beräkning of errand {} is slutlig in Lifecare ({})", sanitizeForLogging(errand.errandId()), e.getClass().getSimpleName());
 			return false;

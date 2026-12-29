@@ -237,7 +237,7 @@ financial-assistance:
     # Months back from the application month that recovery claims (återkrav) are looked for in Lifecare.
     recovery-claim-lookback-months: ${FINANCIAL_ASSISTANCE_RECOVERY_CLAIM_LOOKBACK_MONTHS:36}
 
-# ProfessionalWeb bodies carry personnummer, so they are never logged.
+# Bodies on lifecare-integrator's /professional-web/ pass-through carry personnummer, so they are never logged.
 logbook:
   excluded:
     paths: /**/professional-web/**

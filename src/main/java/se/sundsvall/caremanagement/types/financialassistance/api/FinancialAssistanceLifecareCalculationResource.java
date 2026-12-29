@@ -45,7 +45,8 @@ import static se.sundsvall.caremanagement.Constants.NAMESPACE_REGEXP;
 import static se.sundsvall.caremanagement.Constants.NAMESPACE_VALIDATION_MESSAGE;
 
 /**
- * The errand's normberäkning towards Lifecare ProfessionalWeb: the beräkning saved in Lifecare (read, save, PDF), the
+ * The errand's normberäkning in Lifecare, through lifecare-integrator: the beräkning saved in Lifecare (read, save,
+ * PDF), the
  * previous beräkning, and the Normberäkning tab's rows, which are careM's draft until the beräkning is first saved in
  * Lifecare and Lifecare's beräkning after that.
  */

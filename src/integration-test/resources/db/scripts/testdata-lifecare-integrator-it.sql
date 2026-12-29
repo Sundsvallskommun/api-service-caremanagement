@@ -1,5 +1,5 @@
 -- =========================================================================
--- Lifecare ProfessionalWeb seed: one återansökan with its insats known (lifecare_service_id) and no beslut saved in
+-- Lifecare integrator seed: one återansökan with its insats known (lifecare_service_id) and no beslut saved in
 -- Lifecare yet, so saving the beslut creates it.
 -- No real personal data: the party id is synthetic.
 -- =========================================================================

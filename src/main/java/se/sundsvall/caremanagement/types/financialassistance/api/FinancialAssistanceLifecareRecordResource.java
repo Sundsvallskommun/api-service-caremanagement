@@ -39,11 +39,13 @@ import se.sundsvall.dept44.problem.violations.ConstraintViolationProblem;
 
 import static org.springframework.http.HttpHeaders.CONTENT_TYPE;
 import static org.springframework.http.HttpHeaders.LOCATION;
+import static org.springframework.http.HttpStatus.CREATED;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import static org.springframework.http.MediaType.APPLICATION_PDF_VALUE;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 import static org.springframework.http.ResponseEntity.created;
 import static org.springframework.http.ResponseEntity.ok;
+import static org.springframework.http.ResponseEntity.status;
 import static org.springframework.web.util.UriComponentsBuilder.fromPath;
 import static se.sundsvall.caremanagement.Constants.NAMESPACE_REGEXP;
 import static se.sundsvall.caremanagement.Constants.NAMESPACE_VALIDATION_MESSAGE;
@@ -87,7 +89,7 @@ class FinancialAssistanceLifecareRecordResource {
 
 	@GetMapping(path = "/journal-note-bodies", produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "The bodies of the applicant's journalanteckningar",
-		description = "Each journalanteckning's body, read in view mode, so the list can show its text without opening it. A body Lifecare will not hand over is returned without content rather than failing the rest.",
+		description = "Each journalanteckning's body, read by lifecare-integrator in view mode, so the list can show its text without opening it. A body Lifecare will not hand over is returned without content rather than failing the rest.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "409", description = "Conflict - the errand has no applicant", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
@@ -147,7 +149,7 @@ class FinancialAssistanceLifecareRecordResource {
 
 	@PostMapping(path = "/documents/journal-notes", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Write a new journalanteckning on the errand's insats",
-		description = "Writes a journalanteckning on the errand's Lifecare insats, filling in Lifecare's own proposal. The rubrik defaults to the note type's name, skrivskydd to the note type's default. 400 when the note type is not an active one in Lifecare.",
+		description = "Writes a journalanteckning on the errand's Lifecare insats through lifecare-integrator. The rubrik defaults to the note type's name, skrivskydd to the note type's default. Answers the new record's id and category only, and no Location when Lifecare gives no id. 422 when the note type is not an active one in Lifecare.",
 		responses = {
 			@ApiResponse(responseCode = "201", headers = @Header(name = LOCATION, schema = @Schema(type = "string")), description = "Created", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "409", description = "Conflict - the errand has no Lifecare insats yet", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
@@ -160,13 +162,12 @@ class FinancialAssistanceLifecareRecordResource {
 		@Valid @NotNull @RequestBody final CreateLifecareJournalNoteRequest request) {
 
 		final var created = service.createJournalNote(municipalityId, namespace, errandId, request);
-		return created(fromPath(RECORD_LOCATION.formatted("journal-notes")).buildAndExpand(municipalityId, namespace, errandId, created.getId()).toUri())
-			.body(created);
+		return toCreated(RECORD_LOCATION.formatted("journal-notes"), municipalityId, namespace, errandId, created);
 	}
 
 	@PostMapping(path = "/documents/documents", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Write a new document on the errand's insats",
-		description = "Writes a document on the errand's Lifecare insats, filling in Lifecare's own proposal. The rubrik defaults to the document type's name, skrivskydd to the type's default; the date is only taken when the type allows it. 400 when the document type is not a writable one in Lifecare.",
+		description = "Writes a document on the errand's Lifecare insats through lifecare-integrator. The rubrik defaults to the document type's name, skrivskydd to the type's default; the date is only taken when the type allows it. Answers the new record's id and category only, and no Location when Lifecare gives no id. 422 when the document type is not a writable one in Lifecare.",
 		responses = {
 			@ApiResponse(responseCode = "201", headers = @Header(name = LOCATION, schema = @Schema(type = "string")), description = "Created", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "409", description = "Conflict - the errand has no Lifecare insats yet", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
@@ -179,8 +180,7 @@ class FinancialAssistanceLifecareRecordResource {
 		@Valid @NotNull @RequestBody final CreateLifecareDocumentRequest request) {
 
 		final var created = service.createDocument(municipalityId, namespace, errandId, request);
-		return created(fromPath(RECORD_LOCATION.formatted("documents")).buildAndExpand(municipalityId, namespace, errandId, created.getId()).toUri())
-			.body(created);
+		return toCreated(RECORD_LOCATION.formatted("documents"), municipalityId, namespace, errandId, created);
 	}
 
 	@GetMapping(path = "/documents/journal-notes/{id}", produces = APPLICATION_JSON_VALUE)
@@ -260,5 +260,13 @@ class FinancialAssistanceLifecareRecordResource {
 		@Valid @NotNull @RequestBody final UpdateLifecareRecordRequest request) {
 
 		return ok(service.updateDocument(municipalityId, namespace, errandId, id, request));
+	}
+
+	// Lifecare may save a record without giving its id, and then there is nothing to point at.
+	private static ResponseEntity<LifecareRecord> toCreated(final String location, final String municipalityId, final String namespace, final String errandId, final LifecareRecord created) {
+		if (created.getId() == null) {
+			return status(CREATED).body(created);
+		}
+		return created(fromPath(location).buildAndExpand(municipalityId, namespace, errandId, created.getId()).toUri()).body(created);
 	}
 }

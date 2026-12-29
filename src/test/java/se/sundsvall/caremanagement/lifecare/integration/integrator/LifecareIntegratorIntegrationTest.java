@@ -15,8 +15,11 @@ import generated.se.sundsvall.lifecareintegrator.CalculationExpense;
 import generated.se.sundsvall.lifecareintegrator.CalculationIncome;
 import generated.se.sundsvall.lifecareintegrator.CalculationPerson;
 import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
+import generated.se.sundsvall.lifecareintegrator.ChangeRecordRequest;
 import generated.se.sundsvall.lifecareintegrator.ChangeReminderRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateCalculationRequest;
+import generated.se.sundsvall.lifecareintegrator.CreateDocumentRequest;
+import generated.se.sundsvall.lifecareintegrator.CreateJournalNoteRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateNormCalculationRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateReminderRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
@@ -28,8 +31,14 @@ import generated.se.sundsvall.lifecareintegrator.DecisionType;
 import generated.se.sundsvall.lifecareintegrator.DecisionTypesResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionsResponse;
 import generated.se.sundsvall.lifecareintegrator.DocumentMetadata;
+import generated.se.sundsvall.lifecareintegrator.DocumentType;
+import generated.se.sundsvall.lifecareintegrator.DocumentTypesResponse;
 import generated.se.sundsvall.lifecareintegrator.JobStimulusPeriod;
 import generated.se.sundsvall.lifecareintegrator.JobStimulusPeriodsResponse;
+import generated.se.sundsvall.lifecareintegrator.JournalNoteType;
+import generated.se.sundsvall.lifecareintegrator.JournalNoteTypesResponse;
+import generated.se.sundsvall.lifecareintegrator.LatestNormCalculation;
+import generated.se.sundsvall.lifecareintegrator.LatestNormCalculationsResponse;
 import generated.se.sundsvall.lifecareintegrator.NormCalculation;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationCatalogue;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationCatalogueEntry;
@@ -43,6 +52,10 @@ import generated.se.sundsvall.lifecareintegrator.PagingMetaData;
 import generated.se.sundsvall.lifecareintegrator.Payment;
 import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
 import generated.se.sundsvall.lifecareintegrator.Person;
+import generated.se.sundsvall.lifecareintegrator.RecordBody;
+import generated.se.sundsvall.lifecareintegrator.RecordContent;
+import generated.se.sundsvall.lifecareintegrator.RecordContentsResponse;
+import generated.se.sundsvall.lifecareintegrator.RecordsResponse;
 import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPaymentsResponse;
@@ -68,9 +81,6 @@ import se.sundsvall.caremanagement.lifecare.service.AttachmentUpload;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 import se.sundsvall.dept44.support.Identifier;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.MissingNode;
 
 import static generated.se.sundsvall.lifecareintegrator.Decision.SourceEnum.FAMILY_CARE;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -110,12 +120,6 @@ class LifecareIntegratorIntegrationTest {
 
 	@InjectMocks
 	private LifecareIntegratorIntegration lifecareIntegratorIntegration;
-
-	private static final JsonMapper JSON = JsonMapper.builder().build();
-
-	private static JsonNode json(final String text) {
-		return JSON.readTree(text);
-	}
 
 	@Test
 	void leavesTheSenderToDept44WhenThereIsACaller() {
@@ -789,11 +793,12 @@ class LifecareIntegratorIntegrationTest {
 	}
 
 	@Test
-	void listLatestCalculationsReadsTheInsatsCalculations() {
-		final var answer = json("[{\"calculationId\":31}]");
-		when(lifecareIntegratorClientMock.listLatestCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
+	void readLatestNormCalculationsReadsTheInsatsCalculations() {
+		final var calculation = new LatestNormCalculation().calculationId(31).finalized(true);
+		when(lifecareIntegratorClientMock.getLatestNormCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24))
+			.thenReturn(new LatestNormCalculationsResponse().calculations(List.of(calculation)));
 
-		assertThat(lifecareIntegratorIntegration.listLatestCalculations(ERRAND_ID, 24)).isEqualTo(answer);
+		assertThat(lifecareIntegratorIntegration.readLatestNormCalculations(MUNICIPALITY_ID, ERRAND_ID, 24)).containsExactly(calculation);
 	}
 
 	@Test
@@ -806,53 +811,62 @@ class LifecareIntegratorIntegrationTest {
 	// Journal notes and documents
 
 	@Test
-	void listDocumentsReadsThePersonsRecordByPartyId() {
-		final var answer = json("{\"documentModels\":[]}");
-		when(lifecareIntegratorClientMock.listDocuments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, "party-1")).thenReturn(answer);
+	void readRecordsReadsThePersonsRecordUnderTheAreas() {
+		final var records = new RecordsResponse();
+		when(lifecareIntegratorClientMock.getRecords(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, "party-1", List.of("EK"))).thenReturn(records);
 
-		assertThat(lifecareIntegratorIntegration.listDocuments(ERRAND_ID, "party-1")).isEqualTo(answer);
+		assertThat(lifecareIntegratorIntegration.readRecords(MUNICIPALITY_ID, ERRAND_ID, "party-1", List.of("EK"))).isSameAs(records);
 	}
 
 	@Test
-	void theRecordsAreReadInViewModeOrForEdit() {
-		when(lifecareIntegratorClientMock.readJournalNote(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 1)).thenReturn(json("{\"view\":\"note\"}"));
-		when(lifecareIntegratorClientMock.readJournalNoteForEdit(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 1)).thenReturn(json("{\"edit\":\"note\"}"));
-		when(lifecareIntegratorClientMock.readDocument(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 3)).thenReturn(json("{\"view\":\"document\"}"));
-		when(lifecareIntegratorClientMock.readDocumentForEdit(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 3)).thenReturn(json("{\"edit\":\"document\"}"));
+	void theRecordBodiesAreReadUnderTheAreas() {
+		final var note = new RecordBody().id(1).content("note");
+		final var document = new RecordBody().id(3).content("document");
+		when(lifecareIntegratorClientMock.getJournalNoteContents(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, "party-1", List.of("EK")))
+			.thenReturn(new RecordContentsResponse().contents(List.of(note)));
+		when(lifecareIntegratorClientMock.getDocumentContents(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, "party-1", List.of("EK")))
+			.thenReturn(new RecordContentsResponse().contents(List.of(document)));
 
-		assertThat(lifecareIntegratorIntegration.readJournalNote(ERRAND_ID, 1)).isEqualTo(json("{\"view\":\"note\"}"));
-		assertThat(lifecareIntegratorIntegration.readJournalNoteForEdit(ERRAND_ID, 1)).isEqualTo(json("{\"edit\":\"note\"}"));
-		assertThat(lifecareIntegratorIntegration.readDocument(ERRAND_ID, 3)).isEqualTo(json("{\"view\":\"document\"}"));
-		assertThat(lifecareIntegratorIntegration.readDocumentForEdit(ERRAND_ID, 3)).isEqualTo(json("{\"edit\":\"document\"}"));
+		assertThat(lifecareIntegratorIntegration.readJournalNoteContents(MUNICIPALITY_ID, ERRAND_ID, "party-1", List.of("EK"))).containsExactly(note);
+		assertThat(lifecareIntegratorIntegration.readDocumentContents(MUNICIPALITY_ID, ERRAND_ID, "party-1", List.of("EK"))).containsExactly(document);
 	}
 
 	@Test
-	void theProposalsAreReadOnTheInsats() {
-		when(lifecareIntegratorClientMock.readJournalNoteProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 2)).thenReturn(json("{\"documentJournalNote\":{}}"));
-		when(lifecareIntegratorClientMock.readDocumentProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 2)).thenReturn(json("{\"document\":{}}"));
+	void theRecordsAreReadAndChangedOnTheirIds() {
+		final var change = new ChangeRecordRequest().content("text");
+		final var note = new RecordContent().id(1);
+		final var document = new RecordContent().id(3);
+		when(lifecareIntegratorClientMock.getJournalNote(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, "party-1", 1, List.of("EK"))).thenReturn(note);
+		when(lifecareIntegratorClientMock.getDocument(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, "party-1", 3, List.of("EK"))).thenReturn(document);
+		when(lifecareIntegratorClientMock.changeJournalNote(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, "party-1", 1, List.of("EK"), change)).thenReturn(note);
+		when(lifecareIntegratorClientMock.changeDocument(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, "party-1", 3, List.of("EK"), change)).thenReturn(document);
 
-		assertThat(lifecareIntegratorIntegration.readJournalNoteProposal(ERRAND_ID, 2)).isEqualTo(json("{\"documentJournalNote\":{}}"));
-		assertThat(lifecareIntegratorIntegration.readDocumentProposal(ERRAND_ID, 2)).isEqualTo(json("{\"document\":{}}"));
+		assertThat(lifecareIntegratorIntegration.readJournalNote(MUNICIPALITY_ID, ERRAND_ID, "party-1", 1, List.of("EK"))).isSameAs(note);
+		assertThat(lifecareIntegratorIntegration.readDocument(MUNICIPALITY_ID, ERRAND_ID, "party-1", 3, List.of("EK"))).isSameAs(document);
+		assertThat(lifecareIntegratorIntegration.changeJournalNote(MUNICIPALITY_ID, ERRAND_ID, "party-1", 1, List.of("EK"), change)).isSameAs(note);
+		assertThat(lifecareIntegratorIntegration.changeDocument(MUNICIPALITY_ID, ERRAND_ID, "party-1", 3, List.of("EK"), change)).isSameAs(document);
 	}
 
 	@Test
-	void theRecordsAreCreatedWithTheirBodiesAsTheyAre() {
-		final var body = json("{\"title\":\"Anteckning\"}");
-		when(lifecareIntegratorClientMock.createJournalNote(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(json("{\"id\":138}"));
-		when(lifecareIntegratorClientMock.createDocument(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(json("{\"id\":139}"));
+	void theRecordTypesAreReadOnTheInsats() {
+		final var noteType = new JournalNoteType().code(1);
+		final var documentType = new DocumentType().code(2);
+		when(lifecareIntegratorClientMock.getJournalNoteTypes(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 2)).thenReturn(new JournalNoteTypesResponse().noteTypes(List.of(noteType)));
+		when(lifecareIntegratorClientMock.getDocumentTypes(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 2)).thenReturn(new DocumentTypesResponse().documentTypes(List.of(documentType)));
 
-		assertThat(lifecareIntegratorIntegration.createJournalNote(ERRAND_ID, body)).isEqualTo(json("{\"id\":138}"));
-		assertThat(lifecareIntegratorIntegration.createDocument(ERRAND_ID, body)).isEqualTo(json("{\"id\":139}"));
+		assertThat(lifecareIntegratorIntegration.readJournalNoteTypes(MUNICIPALITY_ID, ERRAND_ID, 2)).containsExactly(noteType);
+		assertThat(lifecareIntegratorIntegration.readDocumentTypes(MUNICIPALITY_ID, ERRAND_ID, 2)).containsExactly(documentType);
 	}
 
 	@Test
-	void theRecordsAreUpdatedOnTheirIds() {
-		final var body = json("{\"documentId\":1}");
-		when(lifecareIntegratorClientMock.updateJournalNote(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 1, body)).thenReturn(json("{\"saved\":\"note\"}"));
-		when(lifecareIntegratorClientMock.updateDocument(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 3, body)).thenReturn(json("{\"saved\":\"document\"}"));
+	void theRecordsAreCreatedOnTheInsatsAnsweringTheirIds() {
+		final var note = new CreateJournalNoteRequest().noteTypeCode(1).content("text");
+		final var document = new CreateDocumentRequest().documentTypeCode(2).content("text");
+		when(lifecareIntegratorClientMock.createJournalNote(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 2, note)).thenReturn(new CreateResponse().id(138));
+		when(lifecareIntegratorClientMock.createDocument(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 2, document)).thenReturn(null);
 
-		assertThat(lifecareIntegratorIntegration.updateJournalNote(ERRAND_ID, 1, body)).isEqualTo(json("{\"saved\":\"note\"}"));
-		assertThat(lifecareIntegratorIntegration.updateDocument(ERRAND_ID, 3, body)).isEqualTo(json("{\"saved\":\"document\"}"));
+		assertThat(lifecareIntegratorIntegration.createJournalNote(MUNICIPALITY_ID, ERRAND_ID, 2, note)).contains(138);
+		assertThat(lifecareIntegratorIntegration.createDocument(MUNICIPALITY_ID, ERRAND_ID, 2, document)).isEmpty();
 	}
 
 	// Prints
@@ -933,9 +947,9 @@ class LifecareIntegratorIntegrationTest {
 
 	@Test
 	void anIntegratorThatCannotBeReachedIsABadGateway() {
-		when(lifecareIntegratorClientMock.listLatestCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenThrow(new IllegalStateException("connection reset"));
+		when(lifecareIntegratorClientMock.getLatestNormCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenThrow(new IllegalStateException("connection reset"));
 
-		assertThatThrownBy(() -> lifecareIntegratorIntegration.listLatestCalculations(ERRAND_ID, 53))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.readLatestNormCalculations(MUNICIPALITY_ID, ERRAND_ID, 53))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY));
 	}
 
@@ -943,9 +957,9 @@ class LifecareIntegratorIntegrationTest {
 	void aTimeoutIsABadGateway() {
 		final var timeout = new RetryableException(-1, "Read timed out", Request.HttpMethod.GET, (Long) null,
 			Request.create(Request.HttpMethod.GET, "http://integrator", Map.of(), null, StandardCharsets.UTF_8, null));
-		when(lifecareIntegratorClientMock.listLatestCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenThrow(timeout);
+		when(lifecareIntegratorClientMock.getLatestNormCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenThrow(timeout);
 
-		assertThatThrownBy(() -> lifecareIntegratorIntegration.listLatestCalculations(ERRAND_ID, 53))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.readLatestNormCalculations(MUNICIPALITY_ID, ERRAND_ID, 53))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> {
 				assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY);
 				assertThat(problem.getDetail()).isEqualTo("The call to lifecare-integrator failed (RetryableException)");
@@ -954,17 +968,17 @@ class LifecareIntegratorIntegrationTest {
 
 	@Test
 	void anOpenCircuitIsABadGateway() {
-		when(lifecareIntegratorClientMock.listLatestCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53))
+		when(lifecareIntegratorClientMock.getLatestNormCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53))
 			.thenThrow(CallNotPermittedException.createCallNotPermittedException(CircuitBreaker.ofDefaults("x")));
 
-		assertThatThrownBy(() -> lifecareIntegratorIntegration.listLatestCalculations(ERRAND_ID, 53))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.readLatestNormCalculations(MUNICIPALITY_ID, ERRAND_ID, 53))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getDetail()).isEqualTo("The call to lifecare-integrator failed (CallNotPermittedException)"));
 	}
 
 	@Test
-	void anAnswerWithoutABodyIsAMissingNode() {
-		when(lifecareIntegratorClientMock.listLatestCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenReturn(null);
+	void anAnswerWithoutABodyIsAnEmptyList() {
+		when(lifecareIntegratorClientMock.getLatestNormCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenReturn(null);
 
-		assertThat(lifecareIntegratorIntegration.listLatestCalculations(ERRAND_ID, 53)).isSameAs(MissingNode.getInstance());
+		assertThat(lifecareIntegratorIntegration.readLatestNormCalculations(MUNICIPALITY_ID, ERRAND_ID, 53)).isEmpty();
 	}
 }

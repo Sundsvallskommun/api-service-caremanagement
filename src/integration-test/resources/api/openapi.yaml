@@ -89,11 +89,11 @@ tags:
     \ the acting user"
 - name: Financial Assistance · Lifecare
   description: "The applicant's case in Lifecare. The errand-scoped routes under /{errandId}/lifecare\
-    \ read and write Lifecare ProfessionalWeb on the caseworker's behalf: normberä\
-    kning, beslut, utbetalningar, betalningsmottagare, bevakningar, journal, dokument\
-    \ and jobbstimulans. careM derives every Lifecare key from the errand and links\
-    \ what it creates back onto it; lifecare-integrator logs each access with the\
-    \ caller and the errand."
+    \ read and write Lifecare through lifecare-integrator on the caseworker's behalf:\
+    \ normberäkning, beslut, utbetalningar, betalningsmottagare, bevakningar, journal,\
+    \ dokument and jobbstimulans. careM derives every Lifecare key from the errand\
+    \ and links what it creates back onto it; lifecare-integrator logs each access\
+    \ with the caller and the errand."
 - name: Errand decisions
   description: "Decision audit trail on an errand. Stores both system-generated decisions\
     \ (e.g. DMN-evaluated recommendations from a BPMN process) and human decisions\
@@ -3594,10 +3594,11 @@ paths:
       tags:
       - Financial Assistance · Lifecare
       summary: Write a new journalanteckning on the errand's insats
-      description: "Writes a journalanteckning on the errand's Lifecare insats, filling\
-        \ in Lifecare's own proposal. The rubrik defaults to the note type's name,\
-        \ skrivskydd to the note type's default. 400 when the note type is not an\
-        \ active one in Lifecare."
+      description: "Writes a journalanteckning on the errand's Lifecare insats through\
+        \ lifecare-integrator. The rubrik defaults to the note type's name, skrivskydd\
+        \ to the note type's default. Answers the new record's id and category only,\
+        \ and no Location when Lifecare gives no id. 422 when the note type is not\
+        \ an active one in Lifecare."
       operationId: createJournalNote
       parameters:
       - name: municipalityId
@@ -3677,10 +3678,11 @@ paths:
       tags:
       - Financial Assistance · Lifecare
       summary: Write a new document on the errand's insats
-      description: "Writes a document on the errand's Lifecare insats, filling in\
-        \ Lifecare's own proposal. The rubrik defaults to the document type's name,\
-        \ skrivskydd to the type's default; the date is only taken when the type allows\
-        \ it. 400 when the document type is not a writable one in Lifecare."
+      description: "Writes a document on the errand's Lifecare insats through lifecare-integrator.\
+        \ The rubrik defaults to the document type's name, skrivskydd to the type's\
+        \ default; the date is only taken when the type allows it. Answers the new\
+        \ record's id and category only, and no Location when Lifecare gives no id.\
+        \ 422 when the document type is not a writable one in Lifecare."
       operationId: createDocument
       parameters:
       - name: municipalityId
@@ -8209,9 +8211,9 @@ paths:
       tags:
       - Financial Assistance · Lifecare
       summary: The bodies of the applicant's journalanteckningar
-      description: "Each journalanteckning's body, read in view mode, so the list\
-        \ can show its text without opening it. A body Lifecare will not hand over\
-        \ is returned without content rather than failing the rest."
+      description: "Each journalanteckning's body, read by lifecare-integrator in\
+        \ view mode, so the list can show its text without opening it. A body Lifecare\
+        \ will not hand over is returned without content rather than failing the rest."
       operationId: listJournalNoteBodies
       parameters:
       - name: municipalityId

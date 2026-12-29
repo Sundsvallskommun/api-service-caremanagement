@@ -67,7 +67,7 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
  * <p>
  * The decision and its outbox row are written in one transaction, so a saved decision never leaves its process
  * without the event. The Lifecare writes — decision, utbetalningar, bevakningar, journal, documents — are careM's,
- * made through ProfessionalWeb by the errand's /lifecare routes on the caseworker's action in Draken, never by this
+ * made through lifecare-integrator by the errand's /lifecare routes on the caseworker's action in Draken, never by this
  * call. Sending the decision to the applicant (step 6 of the verksamhet's flow) is Draken's job; this service only
  * records and echoes the chosen channels.
  */

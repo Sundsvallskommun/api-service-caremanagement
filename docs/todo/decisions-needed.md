@@ -8,9 +8,9 @@ variables to start. See [messaging](../integrations/messaging.md) and [templatin
 
 Done when they are either used by a flow or removed together with their configuration.
 
-## Municipality id fixed in code for the integrator's ProfessionalWeb route
+## Municipality id fixed in code for the integrator's pass-through route
 
-`lifecare/integration/integrator/LifecareIntegratorIntegration.java` always calls the integrator's ProfessionalWeb route with
+`lifecare/integration/integrator/LifecareIntegratorIntegration.java` always calls the integrator's pass-through route with
 municipality `2281`. That holds while there is one Lifecare, but it is the only municipality id in the integration
 code that is not configuration.
 

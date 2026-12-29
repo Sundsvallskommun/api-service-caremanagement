@@ -1,5 +1,6 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
+import generated.se.sundsvall.lifecareintegrator.LatestNormCalculation;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -10,8 +11,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareSectionStatus;
 import se.sundsvall.dept44.problem.Problem;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -30,9 +29,7 @@ class LifecareSectionStatusServiceTest {
 	private static final String NAMESPACE = "FINANCIAL_ASSISTANCE";
 	private static final String ERRAND_ID = "errand-1";
 
-	private static final String CALCULATIONS = """
-		[{"calculationId": 31, "date": "2026-09-24", "startDate": "2026-09-01", "endDate": "2026-09-30", "isFinalized": true},
-		 {"calculationId": 29, "date": "2026-09-23", "startDate": "2026-12-01", "endDate": "2026-12-31", "isFinalized": false}]""";
+	private static final List<LatestNormCalculation> CALCULATIONS = List.of(new LatestNormCalculation().calculationId(31).finalized(true), new LatestNormCalculation().calculationId(29).finalized(false));
 
 	private static final List<RegisteredPayment> PAYMENTS = List.of(registered(1, "2026-09-25", "2026-09", false), registered(2, "2026-08-25", "2026-08", false));
 
@@ -54,7 +51,7 @@ class LifecareSectionStatusServiceTest {
 	@Test
 	void checksEachSectionByItsStateInLifecare() {
 		errand(1, 31, 98, 2026, 9);
-		when(lifecareIntegratorIntegrationMock.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(CALCULATIONS));
+		when(lifecareIntegratorIntegrationMock.readLatestNormCalculations(MUNICIPALITY_ID, ERRAND_ID, 1)).thenReturn(CALCULATIONS);
 		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, 1)).thenReturn(PAYMENTS);
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareSectionStatus(true, true, true));
@@ -63,7 +60,7 @@ class LifecareSectionStatusServiceTest {
 	@Test
 	void leavesABerakningStillBeingWorkedOnABeslutNotYetSavedAndAnotherMonthUnchecked() {
 		errand(1, 29, null, 2026, 10);
-		when(lifecareIntegratorIntegrationMock.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(CALCULATIONS));
+		when(lifecareIntegratorIntegrationMock.readLatestNormCalculations(MUNICIPALITY_ID, ERRAND_ID, 1)).thenReturn(CALCULATIONS);
 		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, 1)).thenReturn(PAYMENTS);
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareSectionStatus(false, false, false));
@@ -88,7 +85,7 @@ class LifecareSectionStatusServiceTest {
 	@Test
 	void leavesACheckOffWhenLifecareCannotBeReadWithoutFailingTheOthers() {
 		errand(1, 31, 98, 2026, 9);
-		when(lifecareIntegratorIntegrationMock.listLatestCalculations(ERRAND_ID, 1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
+		when(lifecareIntegratorIntegrationMock.readLatestNormCalculations(MUNICIPALITY_ID, ERRAND_ID, 1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
 		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, 1)).thenReturn(PAYMENTS);
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareSectionStatus(false, true, true));
@@ -108,9 +105,5 @@ class LifecareSectionStatusServiceTest {
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).paymentRegistered()).isFalse();
 		verifyNoInteractions(lifecareIntegratorIntegrationMock);
-	}
-
-	private static JsonNode tree(final String json) {
-		return JsonMapper.builder().build().readTree(json);
 	}
 }

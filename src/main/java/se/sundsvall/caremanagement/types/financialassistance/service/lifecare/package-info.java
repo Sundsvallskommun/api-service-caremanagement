@@ -1,5 +1,6 @@
 /**
- * The errand's Lifecare ProfessionalWeb surface: careM's own connection to Lifecare, through which it reads and writes
+ * The errand's Lifecare surface: careM's own connection to Lifecare via lifecare-integrator, through which it reads and
+ * writes
  * on the caseworker's action in Draken. Draken's backend has no Lifecare connection; it forwards the caseworker's
  * actions to the errand's /lifecare routes.
  *

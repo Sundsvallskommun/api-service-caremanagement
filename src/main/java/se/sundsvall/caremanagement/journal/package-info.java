@@ -4,7 +4,7 @@
  *
  * <p>
  * The journalanteckningar themselves live in Lifecare: careM reads and writes them on the errand's insats through
- * ProfessionalWeb (the financial assistance {@code /lifecare/documents} routes) and keeps no copy here.
+ * lifecare-integrator (the financial assistance {@code /lifecare/documents} routes) and keeps no copy here.
  * </p>
  *
  * <p>

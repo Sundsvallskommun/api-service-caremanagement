@@ -14,8 +14,7 @@ Getting started and configuration are in the [root README](../README.md). The AP
 | [integrations/operaton.md](integrations/operaton.md)                                                 | The engine that evaluates the DMN rule tables                                              |
 | [integrations/pw-drakel.md](integrations/pw-drakel.md)                                               | The process worker that runs the financial assistance processes                            |
 | [integrations/lifecare-familycare.md](integrations/lifecare-familycare.md)                           | Lifecare's public API: case history, actualisations, calculations, payments                |
-| [integrations/lifecare-professionalweb.md](integrations/lifecare-professionalweb.md)                 | Lifecare's internal api2: normberäkning, decisions, payments, records, reminders           |
-| [integrations/lifecare-integrator.md](integrations/lifecare-integrator.md)                           | careM's only way to Lifecare, for both FamilyCare and ProfessionalWeb                      |
+| [integrations/lifecare-integrator.md](integrations/lifecare-integrator.md)                           | careM's only way to Lifecare: FamilyCare, the typed family-care calls, prints              |
 | [integrations/citizen.md](integrations/citizen.md)                                                   | partyId ↔ personnummer, and protected identity                                             |
 | [integrations/financial-aid.md](integrations/financial-aid.md)                                       | SSBTEK payments from other agencies                                                        |
 | [integrations/messaging.md](integrations/messaging.md)                                               | Email, client without callers                                                              |

@@ -9,7 +9,8 @@ import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareInteg
  * Removes a normberäkning careM created in Lifecare and then lost the errand's link to. The prepare step and the
  * caseworker's first save can both create the errand's beräkning, and only the first to link it keeps it
  * ({@code FinancialAssistanceRepository.linkLifecareCalculationIfAbsent}); the other one would otherwise stay in
- * Lifecare unlinked. FamilyCare has no delete, so the removal goes through ProfessionalWeb, the way Ta bort does in
+ * Lifecare unlinked. FamilyCare has no delete, so the removal goes through lifecare-integrator's pass-through, the way
+ * Ta bort does in
  * Lifecare's own list.
  *
  * <p>

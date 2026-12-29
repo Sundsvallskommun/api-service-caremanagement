@@ -71,8 +71,9 @@ Tables and migrations: [data-model.md](data-model.md).
   every PATCH, from a caseworker or from pw-drakel, and careM's own status changes. Keeping the status is no change,
   and a type without transitions accepts any status. Financial assistance registers its lifecycle in
   `types/financialassistance/configuration/FinancialAssistanceModuleConfig.java`.
-- **ProfessionalWeb traffic is never logged.** Its paths are excluded from logbook in `application.yml`, since the
-  bodies carry personnummer and free text.
+- **lifecare-integrator traffic is never logged.** Feign logging of its client is pinned to `NONE`, and its
+  `/professional-web/` paths are also excluded from logbook in `application.yml`, since the bodies carry personnummer
+  and free text.
 
 ## Flows
 
@@ -226,13 +227,13 @@ module's own tables.
 | `…/fa/{errandId}/household-identifiers`                                                      | `HouseholdIdentifiersResource.java`                                                       | Citizen                                                                                                |
 | `…/fa/{errandId}/warnings/**`                                                                | `FinancialAssistanceWarningResource.java`                                                 | Database                                                                                               |
 | `…/fa/{errandId}/finalize`                                                                   | `FinancialAssistanceFinalizeResource.java`                                                | [lifecare-integrator](integrations/lifecare-integrator.md) decision, then pw-drakel through the outbox |
-| `…/fa/{errandId}/lifecare/calculation/**`, `…/lifecare/normberakning/**`                     | `FinancialAssistanceLifecareCalculationResource.java`                                     | lifecare-integrator family-care normberäkningar; the PDF through ProfessionalWeb                       |
-| `…/fa/{errandId}/lifecare/decision/**`, `…/fa/lifecare/decision-types/**`                    | `FinancialAssistanceLifecareDecisionResource.java`                                        | lifecare-integrator family-care decisions; the PDF through ProfessionalWeb                             |
+| `…/fa/{errandId}/lifecare/calculation/**`, `…/lifecare/normberakning/**`                     | `FinancialAssistanceLifecareCalculationResource.java`                                     | lifecare-integrator family-care normberäkningar; the PDF through its pass-through                      |
+| `…/fa/{errandId}/lifecare/decision/**`, `…/fa/lifecare/decision-types/**`                    | `FinancialAssistanceLifecareDecisionResource.java`                                        | lifecare-integrator family-care decisions; the PDF through its pass-through                            |
 | `…/fa/{errandId}/lifecare/job-stimulus-periods/**`                                           | `FinancialAssistanceLifecareJobStimulusResource.java`                                     | lifecare-integrator family-care job stimulus                                                           |
 | `…/fa/{errandId}/lifecare/payment-options`, `…/payment-status`, `…/payments`                 | `FinancialAssistanceLifecarePaymentResource.java`                                         | lifecare-integrator family-care payments                                                               |
-| `…/fa/{errandId}/lifecare/documents/**`, `…/journal-note-bodies`, `…/document-bodies`        | `FinancialAssistanceLifecareRecordResource.java`                                          | ProfessionalWeb journal notes and documents                                                            |
+| `…/fa/{errandId}/lifecare/documents/**`, `…/journal-note-bodies`, `…/document-bodies`        | `FinancialAssistanceLifecareRecordResource.java`                                          | lifecare-integrator family-care journal notes and documents; the PDF through its pass-through          |
 | `…/fa/{errandId}/lifecare/reminders/**`                                                      | `FinancialAssistanceLifecareReminderResource.java`                                        | lifecare-integrator family-care reminders                                                              |
-| `…/fa/{errandId}/lifecare/section-status`                                                    | `FinancialAssistanceLifecareSectionStatusResource.java`                                   | ProfessionalWeb                                                                                        |
+| `…/fa/{errandId}/lifecare/section-status`                                                    | `FinancialAssistanceLifecareSectionStatusResource.java`                                   | lifecare-integrator family-care normberäkningar and payments                                           |
 
 The financial assistance resources are in `types/financialassistance/api/`. Every `…/fa/{errandId}/lifecare/…`
 endpoint takes its Lifecare keys from the errand through `LifecareErrandService`, never from the caller. Citizen is

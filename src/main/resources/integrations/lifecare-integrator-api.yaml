@@ -354,7 +354,8 @@ paths:
       tags:
       - ProfessionalWeb documents
       summary: Get a journal note to show
-      description: "Lifecare's api2/Document/GetJournalNoteWithContent/, without revisions"
+      description: "Deprecated: use GET /{municipalityId}/family-care/persons/{partyId}/journal-notes/contents\
+        \ instead. Lifecare's api2/Document/GetJournalNoteWithContent/, without revisions"
       operationId: getJournalNote
       parameters:
       - name: municipalityId
@@ -445,12 +446,14 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
     put:
       tags:
       - ProfessionalWeb documents
       summary: Update a journal note
-      description: "Lifecare's api2/Document/UpdateJournalNote/. The body is sent\
-        \ to Lifecare as it is, and its documentId must be the one in the path"
+      description: "Deprecated: use PUT /{municipalityId}/family-care/persons/{partyId}/journal-notes/{id}\
+        \ instead. Lifecare's api2/Document/UpdateJournalNote/. The body is sent to\
+        \ Lifecare as it is, and its documentId must be the one in the path"
       operationId: updateJournalNote
       parameters:
       - name: municipalityId
@@ -554,12 +557,14 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/documents/{id}:
     get:
       tags:
       - ProfessionalWeb documents
       summary: Get a document to show
-      description: "Lifecare's api2/Document/GetDocumentWithContent/, without revisions"
+      description: "Deprecated: use GET /{municipalityId}/family-care/persons/{partyId}/documents/contents\
+        \ instead. Lifecare's api2/Document/GetDocumentWithContent/, without revisions"
       operationId: getDocument
       parameters:
       - name: municipalityId
@@ -650,12 +655,14 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
     put:
       tags:
       - ProfessionalWeb documents
       summary: Update a document
-      description: "Lifecare's api2/Document/UpdateDocument/. The body is sent to\
-        \ Lifecare as it is, and its documentId must be the one in the path"
+      description: "Deprecated: use PUT /{municipalityId}/family-care/persons/{partyId}/documents/{id}\
+        \ instead. Lifecare's api2/Document/UpdateDocument/. The body is sent to Lifecare\
+        \ as it is, and its documentId must be the one in the path"
       operationId: updateDocument
       parameters:
       - name: municipalityId
@@ -759,6 +766,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/decisions/{decisionId}:
     get:
       tags:
@@ -1438,6 +1446,476 @@ paths:
         "502":
           description: "Lifecare could not be reached, would not give a session or\
             \ answered with an error"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Lifecare is refused at once while its circuit breaker is open
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /{municipalityId}/family-care/persons/{partyId}/journal-notes/{id}:
+    get:
+      tags:
+      - Family care
+      summary: Get one of a person's journal notes
+      description: "The journal note with its content, as Lifecare opens it to edit.\
+        \ It must be one of the person's journal notes written under one of the areas"
+      operationId: getJournalNote_1
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: partyId
+        in: path
+        description: Party id of the person
+        required: true
+        schema:
+          type: string
+        example: 81471222-5798-11e9-ae24-57fa13b361e1
+      - name: id
+        in: path
+        description: The Lifecare id of the journal note
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 27
+      - name: areas
+        in: query
+        description: "The areas whose records are kept: the first word of the name\
+          \ of what a record is written under, such as EK for ekonomiskt bistånd"
+        required: true
+        schema:
+          type: array
+          items:
+            type: string
+        example: EK
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      responses:
+        "200":
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordContent"
+        "404":
+          description: "Party has no person with the partyId, or the journal note\
+            \ is not one of the person's in the areas"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session, answered\
+            \ with an error or answered without the record"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "Lifecare or Party is refused at once while its circuit breaker\
+            \ is open, or the access could not be logged"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    put:
+      tags:
+      - Family care
+      summary: Change one of a person's journal notes
+      description: "Changes the journal note's content, and its date, time or write\
+        \ protection when given, keeping everything else as Lifecare has it. It must\
+        \ be one of the person's journal notes written under one of the areas, and\
+        \ not write-protected or locked"
+      operationId: changeJournalNote
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: partyId
+        in: path
+        description: Party id of the person
+        required: true
+        schema:
+          type: string
+        example: 81471222-5798-11e9-ae24-57fa13b361e1
+      - name: id
+        in: path
+        description: The Lifecare id of the journal note
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 27
+      - name: areas
+        in: query
+        description: "The areas whose records are kept: the first word of the name\
+          \ of what a record is written under, such as EK for ekonomiskt bistånd"
+        required: true
+        schema:
+          type: array
+          items:
+            type: string
+        example: EK
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeRecordRequest"
+        required: true
+      responses:
+        "200":
+          description: "Changed, with the journal note as it was saved"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordContent"
+        "404":
+          description: "Party has no person with the partyId, or the journal note\
+            \ is not one of the person's in the areas"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: The journal note is write-protected or locked in Lifecare.
+            Nothing is changed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Lifecare refused the change
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session, answered\
+            \ with an error or answered without the record"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Lifecare is refused at once while its circuit breaker is open
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /{municipalityId}/family-care/persons/{partyId}/documents/{id}:
+    get:
+      tags:
+      - Family care
+      summary: Get one of a person's documents
+      description: "The document with its content, as Lifecare opens it to edit. It\
+        \ must be one of the person's documents written under one of the areas"
+      operationId: getDocument_1
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: partyId
+        in: path
+        description: Party id of the person
+        required: true
+        schema:
+          type: string
+        example: 81471222-5798-11e9-ae24-57fa13b361e1
+      - name: id
+        in: path
+        description: The Lifecare id of the document
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 27
+      - name: areas
+        in: query
+        description: "The areas whose records are kept: the first word of the name\
+          \ of what a record is written under, such as EK for ekonomiskt bistånd"
+        required: true
+        schema:
+          type: array
+          items:
+            type: string
+        example: EK
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      responses:
+        "200":
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordContent"
+        "404":
+          description: "Party has no person with the partyId, or the document is not\
+            \ one of the person's in the areas"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session, answered\
+            \ with an error or answered without the record"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "Lifecare or Party is refused at once while its circuit breaker\
+            \ is open, or the access could not be logged"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    put:
+      tags:
+      - Family care
+      summary: Change one of a person's documents
+      description: "Changes the document's content, and its date, time or write protection\
+        \ when given, keeping everything else as Lifecare has it. It must be one of\
+        \ the person's documents written under one of the areas, and not write-protected\
+        \ or locked"
+      operationId: changeDocument
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: partyId
+        in: path
+        description: Party id of the person
+        required: true
+        schema:
+          type: string
+        example: 81471222-5798-11e9-ae24-57fa13b361e1
+      - name: id
+        in: path
+        description: The Lifecare id of the document
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 27
+      - name: areas
+        in: query
+        description: "The areas whose records are kept: the first word of the name\
+          \ of what a record is written under, such as EK for ekonomiskt bistånd"
+        required: true
+        schema:
+          type: array
+          items:
+            type: string
+        example: EK
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeRecordRequest"
+        required: true
+      responses:
+        "200":
+          description: "Changed, with the document as it was saved"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordContent"
+        "404":
+          description: "Party has no person with the partyId, or the document is not\
+            \ one of the person's in the areas"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: The document is write-protected or locked in Lifecare. Nothing
+            is changed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Lifecare refused the change
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session, answered\
+            \ with an error or answered without the record"
           content:
             application/problem+json:
               schema:
@@ -2202,8 +2680,9 @@ paths:
       tags:
       - ProfessionalWeb documents
       summary: Create a journal note
-      description: Lifecare's api2/Document/CreateJournalNote/. The body is sent to
-        Lifecare as it is
+      description: "Deprecated: use POST /{municipalityId}/family-care/services/{serviceId}/journal-notes\
+        \ instead. Lifecare's api2/Document/CreateJournalNote/. The body is sent to\
+        \ Lifecare as it is"
       operationId: createJournalNote
       parameters:
       - name: municipalityId
@@ -2298,6 +2777,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/job-stimulus:
     post:
       tags:
@@ -2405,8 +2885,9 @@ paths:
       tags:
       - ProfessionalWeb documents
       summary: Create a document
-      description: Lifecare's api2/Document/CreateDocument/. The body is sent to Lifecare
-        as it is
+      description: "Deprecated: use POST /{municipalityId}/family-care/services/{serviceId}/documents\
+        \ instead. Lifecare's api2/Document/CreateDocument/. The body is sent to Lifecare\
+        \ as it is"
       operationId: createDocument
       parameters:
       - name: municipalityId
@@ -2501,6 +2982,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/calculations/shared-cost:
     post:
       tags:
@@ -3300,6 +3782,101 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
   /{municipalityId}/family-care/services/{serviceId}/norm-calculations:
+    get:
+      tags:
+      - Family care
+      summary: Get the latest normberäkningar on a service
+      description: "The calculations Lifecare lists as the latest on the service,\
+        \ each with whether it is saved as final"
+      operationId: getLatestNormCalculations
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: serviceId
+        in: path
+        description: The Lifecare service (insats) id
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 24
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      responses:
+        "200":
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LatestNormCalculationsResponse"
+        "422":
+          description: Lifecare refused the request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: Lifecare or Party has no such object
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session or\
+            \ answered with an error"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "An integration is refused at once while its circuit breaker\
+            \ is open, or the access could not be logged"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
     post:
       tags:
       - Family care
@@ -3396,6 +3973,109 @@ paths:
         "503":
           description: "An integration is refused at once while its circuit breaker\
             \ is open, or the access could not be logged"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /{municipalityId}/family-care/services/{serviceId}/journal-notes:
+    post:
+      tags:
+      - Family care
+      summary: Create a journal note on a service
+      description: Creates a journal note on the service from Lifecare's proposal.
+        A second call creates a second journal note
+      operationId: createJournalNote_1
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: serviceId
+        in: path
+        description: The Lifecare service (insats) id
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 24
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateJournalNoteRequest"
+        required: true
+      responses:
+        "201":
+          description: "Created, with the journal note's id when Lifecare answers\
+            \ it"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateResponse"
+        "404":
+          description: Lifecare has no such service
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "Lifecare refused the journal note, or the note type is not\
+            \ an active one on the service. Nothing is created"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session, answered\
+            \ with an error or answered no proposal"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Lifecare is refused at once while its circuit breaker is open
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
           content:
             application/problem+json:
               schema:
@@ -3599,6 +4279,108 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "404":
           description: Lifecare has no such service
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /{municipalityId}/family-care/services/{serviceId}/documents:
+    post:
+      tags:
+      - Family care
+      summary: Create a document on a service
+      description: Creates a document on the service from Lifecare's proposal. A second
+        call creates a second document
+      operationId: createDocument_1
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: serviceId
+        in: path
+        description: The Lifecare service (insats) id
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 24
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDocumentRequest"
+        required: true
+      responses:
+        "201":
+          description: "Created, with the document's id when Lifecare answers it"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateResponse"
+        "404":
+          description: Lifecare has no such service
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "Lifecare refused the document, or the document type is not\
+            \ an active one or is a form on the service. Nothing is created"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session, answered\
+            \ with an error or answered no proposal"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Lifecare is refused at once while its circuit breaker is open
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
           content:
             application/problem+json:
               schema:
@@ -5290,7 +6072,8 @@ paths:
       tags:
       - ProfessionalWeb documents
       summary: Get Lifecare's proposal for a new journal note on a service
-      description: Lifecare's api2/Document/GetNoteProposalForService
+      description: "Deprecated: use GET /{municipalityId}/family-care/services/{serviceId}/journal-note-types\
+        \ instead. Lifecare's api2/Document/GetNoteProposalForService"
       operationId: getJournalNoteProposal
       parameters:
       - name: municipalityId
@@ -5381,6 +6164,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/services/{serviceId}/job-stimulus:
     get:
       tags:
@@ -5590,7 +6374,8 @@ paths:
       tags:
       - ProfessionalWeb documents
       summary: Get Lifecare's proposal for a new document on a service
-      description: Lifecare's api2/Document/GetDocumentProposalForService
+      description: "Deprecated: use GET /{municipalityId}/family-care/services/{serviceId}/document-types\
+        \ instead. Lifecare's api2/Document/GetDocumentProposalForService"
       operationId: getDocumentProposal
       parameters:
       - name: municipalityId
@@ -5681,6 +6466,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/services/{serviceId}/decisions/proposal:
     get:
       tags:
@@ -5905,7 +6691,8 @@ paths:
       tags:
       - ProfessionalWeb calculations
       summary: Get the latest calculation on a service
-      description: "Lifecare's api2/Calculation/ListCalculations, only the latest"
+      description: "Deprecated: use GET /{municipalityId}/family-care/services/{serviceId}/norm-calculations\
+        \ instead. Lifecare's api2/Calculation/ListCalculations, only the latest"
       operationId: getLatestCalculation
       parameters:
       - name: municipalityId
@@ -5995,12 +6782,14 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/persons/{partyId}/documents:
     get:
       tags:
       - ProfessionalWeb documents
       summary: List a person's journal notes and documents
-      description: Lifecare's api2/Document/GetDocumentsListForClient/
+      description: "Deprecated: use GET /{municipalityId}/family-care/persons/{partyId}/records\
+        \ instead. Lifecare's api2/Document/GetDocumentsListForClient/"
       operationId: getDocuments
       parameters:
       - name: municipalityId
@@ -6089,12 +6878,14 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/journal-notes/{id}/edit:
     get:
       tags:
       - ProfessionalWeb documents
       summary: Get a journal note to edit
-      description: "Lifecare's api2/Document/GetJournalNoteWithContent/, with revisions,\
+      description: "Deprecated: use GET /{municipalityId}/family-care/persons/{partyId}/journal-notes/{id}\
+        \ instead. Lifecare's api2/Document/GetJournalNoteWithContent/, with revisions,\
         \ as the object an update takes back"
       operationId: getJournalNoteForEdit
       parameters:
@@ -6186,6 +6977,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/job-stimulus/end-date:
     get:
       tags:
@@ -6385,7 +7177,8 @@ paths:
       tags:
       - ProfessionalWeb documents
       summary: Get a document to edit
-      description: "Lifecare's api2/Document/GetDocumentWithContent/, with revisions,\
+      description: "Deprecated: use GET /{municipalityId}/family-care/persons/{partyId}/documents/{id}\
+        \ instead. Lifecare's api2/Document/GetDocumentWithContent/, with revisions,\
         \ as the object an update takes back"
       operationId: getDocumentForEdit
       parameters:
@@ -6477,6 +7270,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/professional-web/decisions/{decisionId}/pdf:
     get:
       tags:
@@ -7508,6 +8302,198 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /{municipalityId}/family-care/services/{serviceId}/journal-note-types:
+    get:
+      tags:
+      - Family care
+      summary: Get the types a new journal note on a service can have
+      description: "The active note types of Lifecare's proposal for a new journal\
+        \ note on the service, in Lifecare's order"
+      operationId: getJournalNoteTypes
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: serviceId
+        in: path
+        description: The Lifecare service (insats) id
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 24
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      responses:
+        "200":
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalNoteTypesResponse"
+        "404":
+          description: Lifecare has no such service
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Lifecare refused the request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session, answered\
+            \ with an error or answered no proposal"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "Lifecare is refused at once while its circuit breaker is open,\
+            \ or the access could not be logged"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /{municipalityId}/family-care/services/{serviceId}/document-types:
+    get:
+      tags:
+      - Family care
+      summary: Get the types a new document on a service can have
+      description: "The active document types of Lifecare's proposal for a new document\
+        \ on the service, forms left out, in Lifecare's order"
+      operationId: getDocumentTypes
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: serviceId
+        in: path
+        description: The Lifecare service (insats) id
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 24
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      responses:
+        "200":
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentTypesResponse"
+        "404":
+          description: Lifecare has no such service
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Lifecare refused the request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session, answered\
+            \ with an error or answered no proposal"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "Lifecare is refused at once while its circuit breaker is open,\
+            \ or the access could not be logged"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /{municipalityId}/family-care/services/{serviceId}/decision-types:
     get:
       tags:
@@ -7591,6 +8577,302 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /{municipalityId}/family-care/persons/{partyId}/records:
+    get:
+      tags:
+      - Family care
+      summary: Get a person's journal notes and documents
+      description: "The person's journal notes and documents written under one of\
+        \ the areas, as the person's list in Lifecare shows them, without the content"
+      operationId: getRecords
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: partyId
+        in: path
+        description: Party id of the person
+        required: true
+        schema:
+          type: string
+        example: 81471222-5798-11e9-ae24-57fa13b361e1
+      - name: areas
+        in: query
+        description: "The areas whose records are kept: the first word of the name\
+          \ of what a record is written under, such as EK for ekonomiskt bistånd"
+        required: true
+        schema:
+          type: array
+          items:
+            type: string
+        example: EK
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      responses:
+        "200":
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordsResponse"
+        "404":
+          description: Party has no person with the partyId
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session or\
+            \ answered with an error"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Lifecare or Party is refused at once while its circuit breaker
+            is open
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /{municipalityId}/family-care/persons/{partyId}/journal-notes/contents:
+    get:
+      tags:
+      - Family care
+      summary: Get the contents of a person's journal notes
+      description: "The content of each of the person's journal notes written under\
+        \ one of the areas, each read on its own to show, not to edit. A content Lifecare\
+        \ will not give is left out of its entry"
+      operationId: getJournalNoteContents
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: partyId
+        in: path
+        description: Party id of the person
+        required: true
+        schema:
+          type: string
+        example: 81471222-5798-11e9-ae24-57fa13b361e1
+      - name: areas
+        in: query
+        description: "The areas whose records are kept: the first word of the name\
+          \ of what a record is written under, such as EK for ekonomiskt bistånd"
+        required: true
+        schema:
+          type: array
+          items:
+            type: string
+        example: EK
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      responses:
+        "200":
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordContentsResponse"
+        "404":
+          description: Party has no person with the partyId
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session or\
+            \ answered the list with an error"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "Lifecare or Party is refused at once while its circuit breaker\
+            \ is open, or the access could not be logged"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: A JWT naming the calling system in 'sub' is required in the
+            X-JWT-Assertion header
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /{municipalityId}/family-care/persons/{partyId}/documents/contents:
+    get:
+      tags:
+      - Family care
+      summary: Get the contents of a person's documents
+      description: "The content of each of the person's documents written under one\
+        \ of the areas, forms and PDF files left out, each read on its own to show,\
+        \ not to edit. A content Lifecare will not give is left out of its entry"
+      operationId: getDocumentContents
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: partyId
+        in: path
+        description: Party id of the person
+        required: true
+        schema:
+          type: string
+        example: 81471222-5798-11e9-ae24-57fa13b361e1
+      - name: areas
+        in: query
+        description: "The areas whose records are kept: the first word of the name\
+          \ of what a record is written under, such as EK for ekonomiskt bistånd"
+        required: true
+        schema:
+          type: array
+          items:
+            type: string
+        example: EK
+      - name: X-Sent-By
+        in: header
+        description: "The user in the client system, at most 255 characters with a\
+          \ type of at most 64"
+        required: true
+        schema:
+          type: string
+        example: joe01doe; type=adAccount
+      - name: X-Reference
+        in: header
+        description: "The client's own reference for the call, such as an errand id,\
+          \ stored with every access it logs"
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+        example: ERRAND-42
+      responses:
+        "200":
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordContentsResponse"
+        "404":
+          description: Party has no person with the partyId
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session or\
+            \ answered the list with an error"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "Lifecare or Party is refused at once while its circuit breaker\
+            \ is open, or the access could not be logged"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
         "403":
           description: Lifecare does not let the integration account do this
           content:
@@ -8955,9 +10237,9 @@ components:
         type:
           type: string
           format: uri
-        detail:
-          type: string
         title:
+          type: string
+        detail:
           type: string
         status:
           type: integer
@@ -9025,6 +10307,76 @@ components:
       - reminderDate
       - status
       - text
+    ChangeRecordRequest:
+      type: object
+      description: A change to a journal note or document in Lifecare. Everything
+        else on the record is kept as Lifecare has it
+      properties:
+        content:
+          type: string
+          description: The record's content as HTML
+          examples:
+          - <p>Hej</p>
+          maxLength: 1048576
+          minLength: 0
+        occurenceDate:
+          type: string
+          format: date
+          description: The date the record documents. Kept as it is when left out
+          examples:
+          - 2026-09-23
+        time:
+          type: string
+          description: "The time the record documents, HH:mm. Kept as it is when left\
+            \ out"
+          examples:
+          - 09:02
+          pattern: "^\\d{2}:\\d{2}$"
+        protected:
+          type: boolean
+          description: "Write-protects the record with this change, after which Lifecare\
+            \ allows no further change. Write protection is never taken off"
+          examples:
+          - false
+      required:
+      - content
+    RecordContent:
+      type: object
+      description: "A journal note or document with its content, as Lifecare opens\
+        \ it to edit"
+      properties:
+        id:
+          type: integer
+          format: int32
+          description: The record's id in Lifecare
+          examples:
+          - 27
+        title:
+          type: string
+          description: "The record's title, empty when Lifecare gives none"
+          examples:
+          - Journalanteckning
+        content:
+          type: string
+          description: "The record's content as HTML, empty when Lifecare gives none"
+          examples:
+          - <p>Hej</p>
+        occurenceDate:
+          type: string
+          description: "The date the record documents, empty when Lifecare gives none"
+          examples:
+          - 2026-09-23
+        time:
+          type: string
+          description: "The time the record documents, empty when Lifecare gives none"
+          examples:
+          - 09:02
+        editable:
+          type: boolean
+          description: "Whether the record can still be changed: it is neither write-protected\
+            \ nor locked"
+          examples:
+          - true
     DecisionRequest:
       type: object
       description: A decision to save in Lifecare
@@ -9812,6 +11164,53 @@ components:
           description: "The result: negative is a deficit"
           examples:
           - -8213
+    CreateJournalNoteRequest:
+      type: object
+      description: A journal note to create on a service in Lifecare
+      properties:
+        noteTypeCode:
+          type: integer
+          format: int32
+          description: "The code of an active note type, from the journal note types"
+          examples:
+          - 1
+        content:
+          type: string
+          description: The note's content as HTML
+          examples:
+          - <p>Hej</p>
+          maxLength: 1048576
+          minLength: 0
+        title:
+          type: string
+          description: The note's title. The note type's name when left out
+          examples:
+          - Telefonsamtal
+          maxLength: 255
+          minLength: 0
+        occurenceDate:
+          type: string
+          format: date
+          description: The date the note documents. Lifecare proposes today when left
+            out
+          examples:
+          - 2026-09-23
+        occurenceTime:
+          type: string
+          description: "The time the note documents, HH:mm. Lifecare takes the time\
+            \ of saving when left out"
+          examples:
+          - 11:50
+          pattern: "^\\d{2}:\\d{2}$"
+        protected:
+          type: boolean
+          description: "Whether the note is saved write-protected, after which it\
+            \ can no longer be changed. The note type's default when left out"
+          examples:
+          - false
+      required:
+      - content
+      - noteTypeCode
     AddJobStimulusPeriodRequest:
       type: object
       description: A job stimulus (jobbstimulans) period to add for the service's
@@ -9874,6 +11273,47 @@ components:
             $ref: "#/components/schemas/JobStimulusPeriod"
             description: "The applicant's periods, then the co-applicant's, in Lifecare's\
               \ order"
+    CreateDocumentRequest:
+      type: object
+      description: A document to create on a service in Lifecare
+      properties:
+        documentTypeCode:
+          type: integer
+          format: int32
+          description: "The code of an active document type that is not a form, from\
+            \ the document types"
+          examples:
+          - 13
+        content:
+          type: string
+          description: The document's content as HTML
+          examples:
+          - <p>Hej</p>
+          maxLength: 1048576
+          minLength: 0
+        title:
+          type: string
+          description: The document's title. The document type's name when left out
+          examples:
+          - Beslut om bistånd
+          maxLength: 255
+          minLength: 0
+        occurenceDate:
+          type: string
+          format: date
+          description: "The date the document documents, used only when its type can\
+            \ be given a date of its own. Lifecare proposes today otherwise"
+          examples:
+          - 2026-09-23
+        protected:
+          type: boolean
+          description: "Whether the document is saved write-protected, after which\
+            \ it can no longer be changed. The document type's default when left out"
+          examples:
+          - false
+      required:
+      - content
+      - documentTypeCode
     CalculationExpenseRequest:
       type: object
       description: An expense or special expense included in a calculation
@@ -11298,6 +12738,97 @@ components:
             that stands was paid to
           examples:
           - 2
+    LatestNormCalculation:
+      type: object
+      description: One of the latest normberäkningar on a service in Lifecare
+      properties:
+        calculationId:
+          type: integer
+          format: int32
+          description: The calculation's id in Lifecare
+          examples:
+          - 30
+        finalized:
+          type: boolean
+          description: "Whether the calculation is saved as final, after which Lifecare\
+            \ allows no change"
+          examples:
+          - true
+    LatestNormCalculationsResponse:
+      type: object
+      description: The latest normberäkningar on a service in Lifecare
+      properties:
+        calculations:
+          type: array
+          items:
+            $ref: "#/components/schemas/LatestNormCalculation"
+            description: "The calculations, in the order Lifecare gives them"
+    JournalNoteType:
+      type: object
+      description: A type a new journal note on a service can have in Lifecare
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: "The note type's code, given as noteTypeCode"
+          examples:
+          - 1
+        name:
+          type: string
+          description: The note type's name
+          examples:
+          - Journalanteckning
+        protectedByDefault:
+          type: boolean
+          description: Whether a note of the type is saved write-protected unless
+            the request says otherwise
+          examples:
+          - false
+    JournalNoteTypesResponse:
+      type: object
+      description: The types a new journal note on a service can have in Lifecare
+      properties:
+        noteTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/JournalNoteType"
+            description: "The active note types, in Lifecare's order"
+    DocumentType:
+      type: object
+      description: A type a new document on a service can have in Lifecare
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: "The document type's code, given as documentTypeCode"
+          examples:
+          - 13
+        name:
+          type: string
+          description: The document type's name
+          examples:
+          - BE Brev
+        canChangeOccurenceDate:
+          type: boolean
+          description: Whether a document of the type can be given a date of its own
+          examples:
+          - true
+        protectedByDefault:
+          type: boolean
+          description: Whether a document of the type is saved write-protected unless
+            the request says otherwise
+          examples:
+          - false
+    DocumentTypesResponse:
+      type: object
+      description: The types a new document on a service can have in Lifecare
+      properties:
+        documentTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentType"
+            description: "The active document types that are not forms, in Lifecare's\
+              \ order"
     DecisionType:
       type: object
       description: A decision type a decision on the service can be saved with
@@ -11329,6 +12860,108 @@ components:
           items:
             $ref: "#/components/schemas/DecisionType"
             description: "The decision types, in Lifecare's order"
+    RecordSummary:
+      type: object
+      description: "A journal note or document on a person in Lifecare, as the person's\
+        \ list shows it"
+      properties:
+        id:
+          type: integer
+          format: int32
+          description: The record's id in Lifecare
+          examples:
+          - 27
+        title:
+          type: string
+          description: The record's title
+          examples:
+          - Journalanteckning
+        dateTime:
+          type: string
+          description: "The record's date, followed by T and its time when Lifecare\
+            \ gives one"
+          examples:
+          - 2026-08-05T11:06
+        type:
+          type: string
+          description: The name of the record's note or document type
+          examples:
+          - Journalanteckning
+        ownerType:
+          type: string
+          description: "The type of what the record is written under, its name starting\
+            \ with its area"
+          examples:
+          - EK Ekonomiskt bistånd
+        responsibleCaseworker:
+          type: string
+          description: The record's responsible caseworker
+          examples:
+          - RPA_031DEV
+        modifiedBy:
+          type: string
+          description: "Who last changed the record, followed by the date, or only\
+            \ the date when Lifecare names no one"
+          examples:
+          - RPA_031DEV 2026-08-05
+        locked:
+          type: boolean
+          description: Whether Lifecare has locked the record
+          examples:
+          - false
+        writeProtected:
+          type: boolean
+          description: Whether the record is write-protected (skrivskyddad)
+          examples:
+          - false
+        documentKind:
+          type: string
+          description: "Lifecare's kind of record: JournalNote, Regular, Form or Pdf"
+          examples:
+          - JournalNote
+    RecordsResponse:
+      type: object
+      description: "A person's journal notes and documents in Lifecare, written under\
+        \ the areas asked for"
+      properties:
+        journalNotes:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecordSummary"
+            description: "The journal notes, in Lifecare's order"
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecordSummary"
+            description: "The documents, in Lifecare's order"
+    RecordBody:
+      type: object
+      description: The content of one of a person's journal notes or documents in
+        Lifecare
+      properties:
+        id:
+          type: integer
+          format: int32
+          description: The record's id in Lifecare
+          examples:
+          - 27
+        content:
+          type: string
+          description: The record's content as HTML. Left out when Lifecare would
+            not give it
+          examples:
+          - <p>Hej</p>
+    RecordContentsResponse:
+      type: object
+      description: "The contents of a person's journal notes or documents in Lifecare,\
+        \ written under the areas asked for"
+      properties:
+        contents:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecordBody"
+            description: "The contents, in Lifecare's order, of the records with written\
+              \ content: forms and PDF files are left out"
     Calculation:
       type: object
       description: "A calculation from Lifecare Family Care, re-modelled to a common\

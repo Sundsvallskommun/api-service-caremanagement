@@ -1,22 +1,28 @@
 # Lifecare Integrator
 
 api-service-lifecare-integrator. It runs inside the municipal network and is careM's only way to Lifecare. careM
-calls it through one Feign client, `LifecareIntegratorClient`, for both the FamilyCare reads and writes and the
-ProfessionalWeb resources, with `integration.lifecare-integrator.url`, the `lifecare-integrator` OAuth2 registration
-and the `lifecare-integrator` circuit breaker. Everything goes through `LifecareIntegratorIntegration`, the one class
-the type modules call.
+calls it through one Feign client, `LifecareIntegratorClient`, for the FamilyCare reads and writes, the typed
+family-care operations and the few pass-through calls left, with `integration.lifecare-integrator.url`, the
+`lifecare-integrator` OAuth2 registration and the `lifecare-integrator` circuit breaker. Everything goes through
+`LifecareIntegratorIntegration`, the one class the type modules call.
 
 ## Used by
 
 - FamilyCare: everything that uses [Lifecare FamilyCare](lifecare-familycare.md). `LifecareIntegratorIntegration`
   implements its `LifecareFamilyCare` contract.
-- Payments: `ErrandLifecarePaymentService` (`FinancialAssistanceLifecarePaymentResource`), the payment registration in
-  `LifecarePaymentRegistrationService` and the payment check in `LifecareSectionStatusService`, all in
-  `types/financialassistance/service/lifecare/`.
-- ProfessionalWeb: every ProfessionalWeb call, see
-  [Lifecare ProfessionalWeb](lifecare-professionalweb.md).
+- The financial assistance resources under `/{municipalityId}/{namespace}/errands/financial-assistance`, mostly below
+  `/{errandId}/lifecare`, and the finalize flow. See [architecture.md](../architecture.md) for the endpoints.
 
-See [architecture.md](../architecture.md) for the endpoints behind them.
+|                 Caller in `types/financialassistance/service/lifecare/`                  |                       What it uses                        |
+|------------------------------------------------------------------------------------------|-----------------------------------------------------------|
+| `ErrandLifecarePaymentService`, `LifecarePaymentRegistrationService`                     | Family-care payments                                      |
+| `LifecareDecisionService`, `LifecareFinalizeService`                                     | Family-care decisions; the beslut PDF                     |
+| `calculation/ErrandLifecareCalculationService`, `calculation/ErrandNormberakningService` | Family-care normberäkningar; the beräkning PDF            |
+| `calculation/SurplusCalculationRemover`                                                  | The removal of a beräkning careM created twice            |
+| `ErrandLifecareJobStimulusService`                                                       | Family-care jobbstimulans                                 |
+| `LifecareReminderService`                                                                | Family-care bevakningar                                   |
+| `LifecareRecordService`                                                                  | Family-care journal notes and documents; the document PDF |
+| `LifecareSectionStatusService`                                                           | Family-care normberäkningar and payments                  |
 
 ## Calls
 
@@ -43,29 +49,44 @@ Family care, typed, under `/{municipalityId}/family-care`:
 | `GET /decisions/{decisionId}`                                | A saved beslut, without personnummer                                                                  |
 | `POST /services/{serviceId}/decisions`                       | Registers a beslut, read with the normberäkning given as `calculationId`, answering its id            |
 | `PUT /decisions/{decisionId}`                                | Changes a saved beslut                                                                                |
+| `GET /services/{serviceId}/norm-calculations`                | The insats's latest normberäkningar, each with whether it is slutlig                                  |
 | `GET /services/{serviceId}/norm-calculations/catalogue`      | The norms and types a new normberäkning on the insats can name                                        |
 | `POST /services/{serviceId}/norm-calculations`               | Creates a normberäkning from careM's draft, answering it as Lifecare counted it                       |
 | `GET /norm-calculations/{calculationId}`                     | A saved normberäkning with its rows, summering and catalogue                                          |
 | `PATCH /norm-calculations/{calculationId}`                   | Makes one change to a normberäkning, or saves it again or as slutlig, answering it recounted          |
 | `GET /persons/{partyId}/calculations/previous?before=`       | The person's normberäkning with the latest period before the month                                    |
 | `GET /services/{serviceId}/job-stimulus-periods`             | The sökandes and then the medsökandes jobbstimulans periods                                           |
+| `POST /services/{serviceId}/job-stimulus-periods`            | Adds a jobbstimulans period for the sökande, answering every period after the save                    |
 | `GET /services/{serviceId}/reminders`                        | The bevakningar on the insats and on what is under it, soonest first, without personnummer            |
 | `GET /services/{serviceId}/reminders/options`                | The active priorities and statuses, and the ones Lifecare proposes                                    |
 | `POST /services/{serviceId}/reminders`                       | Creates a manual bevakning for the applicant's partyId, bevakad av the insats's caseworker            |
 | `PUT`, `DELETE /services/{serviceId}/reminders/{reminderId}` | Changes or removes a bevakning on the insats                                                          |
-| `POST /services/{serviceId}/job-stimulus-periods`            | Adds a jobbstimulans period for the sökande, answering every period after the save                    |
+| `GET /persons/{partyId}/records?areas=`                      | The person's journal notes and documents written under one of the areas                               |
+| `GET /persons/{partyId}/journal-notes/contents?areas=`       | The bodies of those journal notes                                                                     |
+| `GET /persons/{partyId}/documents/contents?areas=`           | The bodies of those documents that have one                                                           |
+| `GET`, `PUT /persons/{partyId}/journal-notes/{id}?areas=`    | Reads or changes one of those journal notes                                                           |
+| `GET`, `PUT /persons/{partyId}/documents/{id}?areas=`        | Reads or changes one of those documents                                                               |
+| `GET /services/{serviceId}/journal-note-types`               | The note types a new journal note on the insats can have                                              |
+| `GET /services/{serviceId}/document-types`                   | The document types a new document on the insats can have, blanketter left out                         |
+| `POST /services/{serviceId}/journal-notes`, `/documents`     | Writes a journal note or a document on the insats, answering its id when Lifecare gives one           |
 
-ProfessionalWeb: one resource per operation under `/2281/professional-web/`, listed in
-[lifecare-professionalweb.md](lifecare-professionalweb.md#calls). The integrator answers with Lifecare's JSON untouched, or
-with a problem whose detail carries Lifecare's sentence.
+Pass-through, under `/2281/professional-web/`, for what the integrator has no typed operation for:
 
-The FamilyCare model is generated from `src/main/resources/integrations/lifecare-integrator-api.yaml` into
-`generated.se.sundsvall.lifecareintegrator`. The family-care payment calls use the generated types too. The ProfessionalWeb calls take and return JSON trees.
+|    Area     |                                                    Resources                                                     |
+|-------------|------------------------------------------------------------------------------------------------------------------|
+| Calculation | `DELETE calculations/{calculationId}`                                                                            |
+| Prints      | `GET calculations/{calculationId}/pdf`, `decisions/{decisionId}/pdf`, `documents/{id}/pdf`, as `application/pdf` |
+
+The integrator makes the matching api2 or print call in Lifecare. The model of every call that has a body is generated
+from `src/main/resources/integrations/lifecare-integrator-api.yaml` into `generated.se.sundsvall.lifecareintegrator`.
 
 ## Authentication
 
 OAuth2 client credentials, registration `lifecare-integrator`. See `LifecareIntegratorConfiguration`. The url, client id, client secret and token uri have no defaults. The application does not start without
 `INTEGRATION_LIFECARE_INTEGRATOR_URL`, `_CLIENT_ID`, `_CLIENT_SECRET` and `_TOKEN_URI`.
+
+Lifecare itself wants a signed-in session of an integration account, not an API key. The integrator holds the account
+and the session, and does the session escalation. careM authenticates only to the integrator.
 
 ## Headers
 
@@ -89,41 +110,44 @@ one of careM's Lifecare accesses, and careM does not read it, see
 
 - `src/main/java/se/sundsvall/caremanagement/lifecare/integration/integrator/`: the client, its error decoder and
   circuit breaker predicate, and `LifecareIntegratorIntegration`, which the other modules call.
+- Callers: `src/main/java/se/sundsvall/caremanagement/types/financialassistance/service/lifecare/`.
 - Configuration: `integration.lifecare-integrator` in `application.yml`, plus the `lifecare-integrator` registration
-  under `spring.security.oauth2.client`.
+  under `spring.security.oauth2.client`. The areas whose journal notes and documents are shown are
+  `financial-assistance.lifecare.record-areas`. The print templates are configured in the integrator, not here.
 
 ## Behaviour worth knowing
 
-- **The integrator takes partyIds.** Arguments pass straight through, and FamilyCare responses carry partyIds. careM
-  never passes it a personnummer as an argument. ProfessionalWeb bodies and answers are Lifecare's own objects and
-  carry Lifecare's personnummer.
+- **The integrator takes partyIds.** Arguments pass straight through, and its answers carry partyIds. careM never
+  passes it a personnummer. A print is Lifecare's own PDF and carries Lifecare's personnummer.
 - **Responses are mapped back to FamilyCare's types.** The `Integrator*Mapper` classes turn the integrator's model
   into the generated FamilyCare DTOs. Amounts lose `BigDecimal` precision on the way, and an id that is not a number
   becomes `null` rather than failing the page. See `IntegratorValues`.
 - **The create is checked before it is sent.** A calculation without `normId` or its dates answers 400 naming the
   missing fields instead of reaching the integrator.
-- **FamilyCare failures become 502** with the action and the upstream status. ProfessionalWeb failures keep 400,
-  403, 404, 409 and 422, see [lifecare-professionalweb.md](lifecare-professionalweb.md#behaviour-worth-knowing).
-- **Two ways of failing.** The `LifecareFamilyCare` reads and writes turn any failure into a 502 naming the action.
-  The other calls pass the integrator's 400, 403, 404, 409 and 422 on, so a caseworker sees Lifecare's reason, and
-  make anything else a 502. A JSON call answered without a body returns a missing node, and payment options without a
-  body are empty.
-- **One error decoder.** `LifecareIntegratorErrorDecoder` keeps the integrator's status for 400, 403, 404, 409 and
-  422 and its `detail`. It keeps 503 as well, which the integrator answers when it refused without trying. Anything
-  else is a 502. `LifecareIntegratorCircuitBreakerFailures` does not count those
-  answers against the `lifecare-integrator` breaker. See
-  [lifecare-professionalweb.md](lifecare-professionalweb.md#behaviour-worth-knowing).
-- **One breaker for every call.** Failing ProfessionalWeb calls, such as Lifecare's session being down, can open the
-  breaker for the FamilyCare reads too: the protected identity check of a new errand and the nightly message archive
-  then fail fast with the rest.
+- **Two ways of failing.** The `LifecareFamilyCare` reads and writes turn any failure into a 502 naming the action
+  and the upstream status. The other calls pass the integrator's 400, 403, 404, 409 and 422 on, so a caseworker sees
+  Lifecare's reason, and make anything else a 502. A typed call answered without a body is empty.
+- **One error decoder.** `LifecareIntegratorErrorDecoder` (with `LifecareIntegratorErrors`) keeps the integrator's
+  status for 400, 403, 404, 409 and 422 and its `detail`, which carries Lifecare's sentence when there is one. A
+  problem without a detail gets `lifecare-integrator answered <status>`. It keeps 503 as well, which the integrator
+  answers when it refused without trying. Anything else, a timeout, an integrator that cannot be reached or an open
+  circuit is a 502. A 401 whose `WWW-Authenticate` says `invalid_token` is retryable, so dept44's OAuth2 retryer drops
+  the token and tries once more with a new one.
+- **One breaker for every call.** `LifecareIntegratorCircuitBreakerFailures` does not count 400, 403, 404, 409, 422 or
+  503 against the `lifecare-integrator` breaker, so refused writes do not open it. Other failures, such as Lifecare's
+  session being down, open it for every call: the protected identity check of a new errand and the nightly message
+  archive then fail fast with the rest.
 - **An unknown person is `null` only for the right 404.** `getPerson` answers `null` when the integrator says
   `No person found for partyId`. Its other 404, when Party cannot resolve the partyId, stays a failure.
 - **The read timeout is 90 s.** An attachment upload onto an actualisation took 41.5 s against the live API on
   2026-09-23, and the integrator's own read timeout to FamilyCare was raised to 90 s to match. The two are equal, so a
   FamilyCare call that runs the full 90 s may be cut in careM first. The timeout skips the error decoder, so that
   failure arrives without Lifecare's explanation. Raise careM's timeout above the integrator's if it happens.
-- **The ProfessionalWeb calls always name municipality 2281.** The typed payment calls pass the errand's. It is hard-coded in `LifecareIntegratorIntegration`. careM
-  holds no Lifecare session and registers no health indicator for Lifecare or the integrator.
+- **The pass-through calls always name municipality 2281.** The typed family-care calls pass the errand's. It is
+  hard-coded in `LifecareIntegratorIntegration`. careM holds no Lifecare session and registers no health indicator for
+  Lifecare or the integrator.
+- **A print that is not a PDF is a 502.** The integrator answers the parameter questions some templates ask, such as
+  "Beslut" for a decision with a medsökande, so careM only checks that the answer starts with `%PDF`.
 - **The payment register is checked by the integrator.** It refuses with 422 what Lifecare does not offer on the
   insats or a person without hushåll on the payment date, and with 409 a payment Lifecare already holds. careM holds
   the errand's row lock over the call, so a double click waits and is then refused by that check. Its 502 means the
@@ -147,5 +171,14 @@ one of careM's Lifecare accesses, and careM does not read it, see
 - **The bevakning is checked by the integrator.** It finds the insats's manual bevakning type and caseworker, and
   refuses with 422, in English, a date in the past (on a change only when the date changes), a priority or status
   that is not active, and an insats without a caseworker. A bevakning that is not on the insats answers 404.
-- **Nothing is logged.** Feign logging is pinned to `NONE`.
+- **Journal notes and documents are filtered by the integrator.** careM sends the applicant's partyId and the
+  configured areas. The integrator keeps the records whose owner starts with one of them, and answers 404 for a
+  record read or changed by id outside them, so an errand reaches neither another person's record nor another
+  unit's. It refuses with 422 a note or document type Lifecare does not offer, and with 409 a change to a
+  write-protected or locked record. A create answers only the new id, or nothing; careM then answers without a `Location`.
+- **A stored document's PDF comes from FamilyCare.** A written document or a blankett is printed through the
+  pass-through. Any other document is read from FamilyCare's documents, picked by the row's title and date: none
+  answers 404, several 409.
+- **Nothing is logged.** Feign logging is pinned to `NONE`, and the pass-through paths `/**/professional-web/**` are
+  also excluded from logbook in `application.yml`.
 

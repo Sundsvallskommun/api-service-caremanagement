@@ -4,8 +4,11 @@ import generated.se.sundsvall.lifecareintegrator.ActualisationProposal;
 import generated.se.sundsvall.lifecareintegrator.AddJobStimulusPeriodRequest;
 import generated.se.sundsvall.lifecareintegrator.Calculation;
 import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
+import generated.se.sundsvall.lifecareintegrator.ChangeRecordRequest;
 import generated.se.sundsvall.lifecareintegrator.ChangeReminderRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateCalculationRequest;
+import generated.se.sundsvall.lifecareintegrator.CreateDocumentRequest;
+import generated.se.sundsvall.lifecareintegrator.CreateJournalNoteRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateNormCalculationRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateReminderRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
@@ -13,7 +16,10 @@ import generated.se.sundsvall.lifecareintegrator.DecisionReasonsResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionRequest;
 import generated.se.sundsvall.lifecareintegrator.DecisionTypesResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionsResponse;
+import generated.se.sundsvall.lifecareintegrator.DocumentTypesResponse;
 import generated.se.sundsvall.lifecareintegrator.JobStimulusPeriodsResponse;
+import generated.se.sundsvall.lifecareintegrator.JournalNoteTypesResponse;
+import generated.se.sundsvall.lifecareintegrator.LatestNormCalculationsResponse;
 import generated.se.sundsvall.lifecareintegrator.NormCalculation;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationCatalogue;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationChange;
@@ -23,6 +29,9 @@ import generated.se.sundsvall.lifecareintegrator.PagedDocumentResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedPaymentResponse;
 import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
 import generated.se.sundsvall.lifecareintegrator.Person;
+import generated.se.sundsvall.lifecareintegrator.RecordContent;
+import generated.se.sundsvall.lifecareintegrator.RecordContentsResponse;
+import generated.se.sundsvall.lifecareintegrator.RecordsResponse;
 import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPaymentsResponse;
 import generated.se.sundsvall.lifecareintegrator.ReminderOptions;
@@ -30,6 +39,7 @@ import generated.se.sundsvall.lifecareintegrator.RemindersResponse;
 import generated.se.sundsvall.lifecareintegrator.SavedDecision;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import java.time.LocalDate;
+import java.util.List;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -44,7 +54,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.multipart.MultipartFile;
 import se.sundsvall.dept44.support.Identifier;
-import tools.jackson.databind.JsonNode;
 
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import static org.springframework.http.MediaType.APPLICATION_PDF_VALUE;
@@ -170,6 +179,57 @@ public interface LifecareIntegratorClient {
 	void changeDecision(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
 		@PathVariable final int decisionId, @RequestBody final DecisionRequest body);
 
+	@GetMapping(path = "/{municipalityId}/family-care/persons/{partyId}/records", produces = APPLICATION_JSON_VALUE)
+	RecordsResponse getRecords(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final String partyId, @RequestParam final List<String> areas);
+
+	@GetMapping(path = "/{municipalityId}/family-care/persons/{partyId}/journal-notes/contents", produces = APPLICATION_JSON_VALUE)
+	RecordContentsResponse getJournalNoteContents(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME,
+		required = false) final String sentBy,
+		@PathVariable final String partyId, @RequestParam final List<String> areas);
+
+	@GetMapping(path = "/{municipalityId}/family-care/persons/{partyId}/documents/contents", produces = APPLICATION_JSON_VALUE)
+	RecordContentsResponse getDocumentContents(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final String partyId, @RequestParam final List<String> areas);
+
+	@GetMapping(path = "/{municipalityId}/family-care/persons/{partyId}/journal-notes/{id}", produces = APPLICATION_JSON_VALUE)
+	RecordContent getJournalNote(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final String partyId, @PathVariable final int id, @RequestParam final List<String> areas);
+
+	@GetMapping(path = "/{municipalityId}/family-care/persons/{partyId}/documents/{id}", produces = APPLICATION_JSON_VALUE)
+	RecordContent getDocument(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final String partyId, @PathVariable final int id, @RequestParam final List<String> areas);
+
+	@PutMapping(path = "/{municipalityId}/family-care/persons/{partyId}/journal-notes/{id}", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
+	RecordContent changeJournalNote(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final String partyId, @PathVariable final int id, @RequestParam final List<String> areas, @RequestBody final ChangeRecordRequest body);
+
+	@PutMapping(path = "/{municipalityId}/family-care/persons/{partyId}/documents/{id}", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
+	RecordContent changeDocument(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final String partyId, @PathVariable final int id, @RequestParam final List<String> areas, @RequestBody final ChangeRecordRequest body);
+
+	@GetMapping(path = "/{municipalityId}/family-care/services/{serviceId}/journal-note-types", produces = APPLICATION_JSON_VALUE)
+	JournalNoteTypesResponse getJournalNoteTypes(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME,
+		required = false) final String sentBy,
+		@PathVariable final int serviceId);
+
+	@GetMapping(path = "/{municipalityId}/family-care/services/{serviceId}/document-types", produces = APPLICATION_JSON_VALUE)
+	DocumentTypesResponse getDocumentTypes(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final int serviceId);
+
+	@PostMapping(path = "/{municipalityId}/family-care/services/{serviceId}/journal-notes", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
+	CreateResponse createJournalNote(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final int serviceId, @RequestBody final CreateJournalNoteRequest body);
+
+	@PostMapping(path = "/{municipalityId}/family-care/services/{serviceId}/documents", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
+	CreateResponse createDocument(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
+		@PathVariable final int serviceId, @RequestBody final CreateDocumentRequest body);
+
+	@GetMapping(path = "/{municipalityId}/family-care/services/{serviceId}/norm-calculations", produces = APPLICATION_JSON_VALUE)
+	LatestNormCalculationsResponse getLatestNormCalculations(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME,
+		required = false) final String sentBy,
+		@PathVariable final int serviceId);
+
 	@GetMapping(path = "/{municipalityId}/family-care/services/{serviceId}/reminders", produces = APPLICATION_JSON_VALUE)
 	RemindersResponse getReminders(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
 		@PathVariable final int serviceId);
@@ -221,62 +281,14 @@ public interface LifecareIntegratorClient {
 	Calculation getPreviousCalculation(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
 		@PathVariable final String partyId, @RequestParam final String before);
 
-	// ---- ProfessionalWeb pass-through ------------------------------------------------------------------------------
+	// ---- Pass-through ----------------------------------------------------------------------------------------------
 	//
-	// Lifecare's internal api2 surface, which the integrator passes through under /professional-web/. Bodies are
-	// Lifecare's own JSON objects.
-
-	@GetMapping(path = "/{municipalityId}/professional-web/services/{serviceId}/calculations/latest", produces = APPLICATION_JSON_VALUE)
-	JsonNode listLatestCalculations(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int serviceId);
+	// Lifecare's internal api2 surface, which the integrator passes through under /professional-web/: the removal of a
+	// beräkning and the prints.
 
 	@DeleteMapping(path = "/{municipalityId}/professional-web/calculations/{calculationId}")
 	void deleteCalculation(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
 		@PathVariable final int calculationId);
-
-	@GetMapping(path = "/{municipalityId}/professional-web/persons/{partyId}/documents", produces = APPLICATION_JSON_VALUE)
-	JsonNode listDocuments(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final String partyId);
-
-	@GetMapping(path = "/{municipalityId}/professional-web/journal-notes/{id}", produces = APPLICATION_JSON_VALUE)
-	JsonNode readJournalNote(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int id);
-
-	@GetMapping(path = "/{municipalityId}/professional-web/journal-notes/{id}/edit", produces = APPLICATION_JSON_VALUE)
-	JsonNode readJournalNoteForEdit(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int id);
-
-	@GetMapping(path = "/{municipalityId}/professional-web/documents/{id}", produces = APPLICATION_JSON_VALUE)
-	JsonNode readDocument(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int id);
-
-	@GetMapping(path = "/{municipalityId}/professional-web/documents/{id}/edit", produces = APPLICATION_JSON_VALUE)
-	JsonNode readDocumentForEdit(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int id);
-
-	@GetMapping(path = "/{municipalityId}/professional-web/services/{serviceId}/journal-notes/proposal", produces = APPLICATION_JSON_VALUE)
-	JsonNode readJournalNoteProposal(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int serviceId);
-
-	@GetMapping(path = "/{municipalityId}/professional-web/services/{serviceId}/documents/proposal", produces = APPLICATION_JSON_VALUE)
-	JsonNode readDocumentProposal(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int serviceId);
-
-	@PostMapping(path = "/{municipalityId}/professional-web/journal-notes", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	JsonNode createJournalNote(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@RequestBody final JsonNode body);
-
-	@PostMapping(path = "/{municipalityId}/professional-web/documents", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	JsonNode createDocument(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@RequestBody final JsonNode body);
-
-	@PutMapping(path = "/{municipalityId}/professional-web/journal-notes/{id}", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	JsonNode updateJournalNote(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int id, @RequestBody final JsonNode body);
-
-	@PutMapping(path = "/{municipalityId}/professional-web/documents/{id}", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	JsonNode updateDocument(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int id, @RequestBody final JsonNode body);
 
 	@GetMapping(path = "/{municipalityId}/professional-web/decisions/{decisionId}/pdf", produces = APPLICATION_PDF_VALUE)
 	byte[] printDecision(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,

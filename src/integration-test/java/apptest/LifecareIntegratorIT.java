@@ -1,6 +1,7 @@
 package apptest;
 
 import java.io.IOException;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.jdbc.Sql;
@@ -17,6 +18,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.HttpHeaders.LOCATION;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.PATCH;
 import static org.springframework.http.HttpMethod.POST;
@@ -25,14 +27,14 @@ import static org.springframework.http.HttpStatus.CREATED;
 import static org.springframework.http.HttpStatus.NO_CONTENT;
 import static org.springframework.http.HttpStatus.OK;
 
-@WireMockAppTestSuite(files = "classpath:/LifecareProfessionalWebIT/", classes = Application.class)
+@WireMockAppTestSuite(files = "classpath:/LifecareIntegratorIT/", classes = Application.class)
 @Sql({
 	"/db/scripts/truncate.sql",
 	"/db/scripts/testdata-it.sql",
 	"/db/scripts/testdata-lifecare-calculation-it.sql",
-	"/db/scripts/testdata-lifecare-professionalweb-it.sql"
+	"/db/scripts/testdata-lifecare-integrator-it.sql"
 })
-class LifecareProfessionalWebIT extends AbstractAppTest {
+class LifecareIntegratorIT extends AbstractAppTest {
 
 	private static final String ERRAND_ID = "77777777-7777-7777-7777-777777777777";
 	private static final String ERRAND_WITHOUT_DECISION_ID = "88888888-8888-8888-8888-888888888888";
@@ -40,7 +42,7 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 	private static final String PATH = "/2281/MY_NAMESPACE/errands/financial-assistance";
 	private static final String SENT_BY = "X-Sent-By";
 	private static final String CASEWORKER = "joe01doe; type=adAccount";
-	private static final String APPLICANT_DOCUMENTS = "/api-lifecare-integrator/2281/professional-web/persons/aaaaaaaa-0000-4000-8000-000000000001/documents";
+	private static final String APPLICANT_RECORDS = "/api-lifecare-integrator/2281/family-care/persons/aaaaaaaa-0000-4000-8000-000000000001/records";
 	private static final String REQUEST_FILE = "request.json";
 	private static final String RESPONSE_FILE = "response.json";
 
@@ -117,7 +119,7 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 			.withExpectedResponse(RESPONSE_FILE)
 			.sendRequest();
 
-		wiremock.verify(1, getRequestedFor(urlPathEqualTo(APPLICANT_DOCUMENTS)));
+		wiremock.verify(1, getRequestedFor(urlPathEqualTo(APPLICANT_RECORDS)));
 		wiremock.verify(0, anyRequestedFor(urlPathMatching("/api-citizen/.*")));
 	}
 
@@ -199,6 +201,22 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 			.sendRequest();
 
 		wiremock.verify(1, postRequestedFor(urlPathEqualTo("/api-lifecare-integrator/2281/family-care/services/7700/reminders")));
+		verifyStubs();
+	}
+
+	@Test
+	void test12_aJournalNoteIsCreatedThroughTheIntegrator() {
+		setupCall()
+			.withServicePath(PATH + "/" + ERRAND_ID + "/lifecare/documents/journal-notes")
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY, CASEWORKER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(CREATED)
+			.withExpectedResponseHeader(LOCATION, List.of("^/2281/MY_NAMESPACE/errands/financial-assistance/" + ERRAND_ID + "/lifecare/documents/journal-notes/138$"))
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequest();
+
+		wiremock.verify(1, postRequestedFor(urlPathEqualTo("/api-lifecare-integrator/2281/family-care/services/7700/journal-notes")));
 		verifyStubs();
 	}
 }

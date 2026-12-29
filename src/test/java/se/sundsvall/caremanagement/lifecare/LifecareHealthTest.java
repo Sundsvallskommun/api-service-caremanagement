@@ -11,8 +11,8 @@ import se.sundsvall.caremanagement.Application;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * careM reports nothing about Lifecare on its health endpoint: there is no ProfessionalWeb session of its own to
- * report on, and no indicator against lifecare-integrator took its place.
+ * careM reports nothing about Lifecare on its health endpoint: it holds no Lifecare session of its own to report on,
+ * and has no indicator against lifecare-integrator.
  */
 @SpringBootTest(classes = Application.class)
 @ActiveProfiles("junit")
@@ -26,7 +26,6 @@ class LifecareHealthTest {
 		assertThat(context.getBeansOfType(HealthContributor.class).keySet())
 			.isNotEmpty()
 			.noneMatch(name -> name.toLowerCase().contains("lifecare"))
-			.noneMatch(name -> name.toLowerCase().contains("professionalweb"))
 			.noneMatch(name -> name.toLowerCase().contains("integrator"));
 	}
 }

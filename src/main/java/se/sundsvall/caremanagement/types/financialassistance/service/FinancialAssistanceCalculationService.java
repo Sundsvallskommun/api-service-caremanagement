@@ -151,7 +151,7 @@ public class FinancialAssistanceCalculationService {
 	 * <strong>SSBTEK keeps reaching the saved normberäkning</strong> ({@link #syncWithLifecare}): each run after the link
 	 * records this run's SSBTEK amounts and compares them with the calculation in Lifecare, raising a
 	 * {@code SSBTEK_CALCULATION_DIFF} warning per disagreement. The changes are written into the calculation through
-	 * ProfessionalWeb on the caseworker's action in Draken — FamilyCare cannot change one — see
+	 * lifecare-integrator on the caseworker's action in Draken — FamilyCare cannot change one — see
 	 * {@link CalculationSyncService}.
 	 *
 	 * <p>
@@ -517,7 +517,8 @@ public class FinancialAssistanceCalculationService {
 	 * The link is conditional ({@link FinancialAssistanceRepository#linkLifecareCalculationIfAbsent}): the caseworker's
 	 * first save through the errand's /lifecare calculation route creates a calculation when the errand has none, so the
 	 * two can race. Whichever links first wins. When this run loses, its calculation is removed from Lifecare again
-	 * ({@link SurplusCalculationRemover}, through ProfessionalWeb since FamilyCare has no delete); should the removal
+	 * ({@link SurplusCalculationRemover}, through lifecare-integrator's pass-through since FamilyCare has no delete);
+	 * should the removal
 	 * fail, it stays in Lifecare unlinked and the warning below is the trace of it.
 	 */
 	private void proposeInLifecare(final String municipalityId, final PrepareInput input) {

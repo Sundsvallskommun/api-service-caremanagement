@@ -3,8 +3,8 @@
  * {@code /documents/metadata}. The Draken template admin tags each document template with one of these codes.
  *
  * <p>
- * The documents themselves live in Lifecare: careM reads and writes them on the errand's insats through ProfessionalWeb
- * (the financial assistance {@code /lifecare/documents} routes) and keeps no copy here.
+ * The documents themselves live in Lifecare: careM reads and writes them on the errand's insats through
+ * lifecare-integrator (the financial assistance {@code /lifecare/documents} routes) and keeps no copy here.
  * </p>
  *
  * <p>
