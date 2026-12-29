@@ -1,8 +1,7 @@
 package se.sundsvall.caremanagement.lifecare.service.mapper;
 
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationExpenseTypeDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationProposalDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationSpecialExpenseTypeDTO;
+import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
+import generated.se.sundsvall.lifecareintegrator.Lookup;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceTypes;
@@ -28,8 +27,8 @@ class ExpenseTypeMapperTest {
 			.containsEntry(MapperUtil.normalize(name), costType));
 	}
 
-	private static PersonBasedCalculationProposalDTO proposalWith(final PersonBasedCalculationExpenseTypeDTO... types) {
-		return new PersonBasedCalculationProposalDTO().calculationExpenseTypes(List.of(types));
+	private static CalculationProposal proposalWith(final Lookup... types) {
+		return new CalculationProposal().expenseTypes(List.of(types));
 	}
 
 	@Test
@@ -48,8 +47,8 @@ class ExpenseTypeMapperTest {
 	@Test
 	void resolvesKnownCostTypeToMatchingExpenseTypeId() {
 		final var proposal = proposalWith(
-			new PersonBasedCalculationExpenseTypeDTO().id(42).name("Boendekostnad"),
-			new PersonBasedCalculationExpenseTypeDTO().id(7).name("El 1"));
+			new Lookup().id(42).name("Boendekostnad"),
+			new Lookup().id(7).name("El 1"));
 
 		final var result = ExpenseTypeMapper.resolveExpenseTypeId("RENT", proposal, null);
 
@@ -58,7 +57,7 @@ class ExpenseTypeMapperTest {
 
 	@Test
 	void resolvesCaseInsensitively() {
-		final var proposal = proposalWith(new PersonBasedCalculationExpenseTypeDTO().id(7).name("  el 1  "));
+		final var proposal = proposalWith(new Lookup().id(7).name("  el 1  "));
 
 		final var result = ExpenseTypeMapper.resolveExpenseTypeId("ELECTRICITY", proposal, null);
 
@@ -67,7 +66,7 @@ class ExpenseTypeMapperTest {
 
 	@Test
 	void returnsEmptyForUnmappedCostType() {
-		final var proposal = proposalWith(new PersonBasedCalculationExpenseTypeDTO().id(42).name("Boendekostnad"));
+		final var proposal = proposalWith(new Lookup().id(42).name("Boendekostnad"));
 
 		final var result = ExpenseTypeMapper.resolveExpenseTypeId("NONSENSE", proposal, null);
 
@@ -76,7 +75,7 @@ class ExpenseTypeMapperTest {
 
 	@Test
 	void returnsEmptyWhenMappedNameAbsentFromCatalogue() {
-		final var proposal = proposalWith(new PersonBasedCalculationExpenseTypeDTO().id(7).name("El 1"));
+		final var proposal = proposalWith(new Lookup().id(7).name("El 1"));
 
 		final var result = ExpenseTypeMapper.resolveExpenseTypeId("RENT", proposal, null);
 
@@ -85,9 +84,9 @@ class ExpenseTypeMapperTest {
 
 	@Test
 	void specialExpenseBucketResolvesAgainstSpecialCatalogue() {
-		final var proposal = new PersonBasedCalculationProposalDTO()
-			.calculationExpenseTypes(List.of(new PersonBasedCalculationExpenseTypeDTO().id(7).name("El 1"))) // wrong catalogue
-			.calculationSpecialExpenseTypes(List.of(new PersonBasedCalculationSpecialExpenseTypeDTO().id(88).name("Läkarvård")));
+		final var proposal = new CalculationProposal()
+			.expenseTypes(List.of(new Lookup().id(7).name("El 1"))) // wrong catalogue
+			.specialExpenseTypes(List.of(new Lookup().id(88).name("Läkarvård")));
 
 		assertThat(ExpenseTypeMapper.resolveExpenseTypeId("MEDICAL_CARE", proposal, BUCKET_SPECIAL_EXPENSE)).contains(88);
 		// regular bucket would miss it (not in the regular catalogue)

@@ -1,9 +1,9 @@
 package se.sundsvall.caremanagement.lifecare.service.mapper;
 
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringProposalDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringsInfoDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringsServiceDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringsServiceTypeDTO;
+import generated.se.sundsvall.lifecareintegrator.ActualisationProposal;
+import generated.se.sundsvall.lifecareintegrator.ActualisationType;
+import generated.se.sundsvall.lifecareintegrator.Lookup;
+import generated.se.sundsvall.lifecareintegrator.ProposalCase;
 import org.junit.jupiter.api.Test;
 import se.sundsvall.caremanagement.lifecare.service.ActualisationProperties;
 
@@ -16,24 +16,24 @@ class ActualisationAssemblerTest {
 
 	@Test
 	void linkedServiceIdIsTheServiceTheConfiguredTypeAccepts() {
-		final var proposal = new PersonBasedAktualiseringProposalDTO()
-			.addActualisationTypesItem(new PersonBasedAktualiseringsInfoDTO()
+		final var proposal = new ActualisationProposal()
+			.addActualisationTypesItem(new ActualisationType()
 				.id(1)
 				.name("Ek Återansökan Digital Ekonomiskt bistånd")
-				.addServiceTypesItem(new PersonBasedAktualiseringsServiceTypeDTO().id(27)))
-			.addServicesItem(new PersonBasedAktualiseringsServiceDTO().id(5).type(3))
-			.addServicesItem(new PersonBasedAktualiseringsServiceDTO().id(2).type(27));
+				.addServiceTypesItem(new Lookup().id(27)))
+			.addServicesItem(new ProposalCase().id(5).type(3))
+			.addServicesItem(new ProposalCase().id(2).type(27));
 
 		assertThat(ActualisationAssembler.linkedServiceId(proposal, NAMES)).contains(2);
 	}
 
 	@Test
 	void linkedServiceIdIsEmptyWhenNoOpenServiceHasAnAcceptedType() {
-		final var proposal = new PersonBasedAktualiseringProposalDTO()
-			.addActualisationTypesItem(new PersonBasedAktualiseringsInfoDTO()
+		final var proposal = new ActualisationProposal()
+			.addActualisationTypesItem(new ActualisationType()
 				.id(1)
-				.addServiceTypesItem(new PersonBasedAktualiseringsServiceTypeDTO().id(27)))
-			.addServicesItem(new PersonBasedAktualiseringsServiceDTO().id(5).type(3));
+				.addServiceTypesItem(new Lookup().id(27)))
+			.addServicesItem(new ProposalCase().id(5).type(3));
 
 		assertThat(ActualisationAssembler.linkedServiceId(proposal, NAMES)).isEmpty();
 	}

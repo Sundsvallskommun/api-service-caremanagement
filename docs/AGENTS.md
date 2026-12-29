@@ -15,7 +15,7 @@ docs/
 ```
 
 - An integration file is named after the integration's key under `integration:` in
-  `src/main/resources/application.yml` (`operaton.md`, `lifecare-familycare.md`), and follows the sections of the
+  `src/main/resources/application.yml` (`operaton.md`, `lifecare-integrator.md`), and follows the sections of the
   existing files.
 - A new subdirectory starts once it has at least two files; until then the file sits directly in `docs/`.
 - File names are kebab-case. Decision records are named `adr/NNNN-short-title.md`, numbered from `0001`.

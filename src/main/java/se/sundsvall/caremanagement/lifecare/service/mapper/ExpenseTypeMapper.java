@@ -1,8 +1,7 @@
 package se.sundsvall.caremanagement.lifecare.service.mapper;
 
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationExpenseTypeDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationProposalDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationSpecialExpenseTypeDTO;
+import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
+import generated.se.sundsvall.lifecareintegrator.Lookup;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,8 +14,8 @@ import static java.util.stream.Collectors.toMap;
 /**
  * Resolves a financial assistance cost type to the numeric FamilyCare expense-type id offered by the calculation
  * proposal — the expense counterpart of {@link ClassifiedIncomeToFamilyCareMapper}'s income-type resolution. The
- * bucket selects the proposal catalogue: {@code EXPENSE} → {@code calculationExpenseTypes} (UTGIFTER), {@code
- * SPECIAL_EXPENSE} → {@code calculationSpecialExpenseTypes} (LEVNADSKOSTNADER I ÖVRIGT). A cost type that does not
+ * bucket selects the proposal catalogue: {@code EXPENSE} → {@code expenseTypes} (UTGIFTER), {@code
+ * SPECIAL_EXPENSE} → {@code specialExpenseTypes} (LEVNADSKOSTNADER I ÖVRIGT). A cost type that does not
  * resolve is skipped at commit rather than guessed.
  *
  * <p>
@@ -101,7 +100,7 @@ public final class ExpenseTypeMapper {
 	 * @param  bucket   {@code SPECIAL_EXPENSE} to resolve against the special-expense catalogue, else the regular one
 	 * @return          the FamilyCare type id, or empty
 	 */
-	public static Optional<Integer> resolveExpenseTypeId(final String costType, final PersonBasedCalculationProposalDTO proposal, final String bucket) {
+	public static Optional<Integer> resolveExpenseTypeId(final String costType, final CalculationProposal proposal, final String bucket) {
 		final var familyCareName = FAMILYCARE_NAME_BY_COST_TYPE.get(costType);
 		if (familyCareName == null) {
 			return Optional.empty();
@@ -115,19 +114,19 @@ public final class ExpenseTypeMapper {
 		return ofNullable(catalogue.get(MapperUtil.normalize(familyCareName)));
 	}
 
-	private static Map<String, Integer> idByName(final PersonBasedCalculationProposalDTO proposal) {
+	private static Map<String, Integer> idByName(final CalculationProposal proposal) {
 		return ofNullable(proposal)
-			.map(PersonBasedCalculationProposalDTO::getCalculationExpenseTypes)
+			.map(CalculationProposal::getExpenseTypes)
 			.orElseGet(List::of).stream()
 			.filter(type -> (type.getName() != null) && (type.getId() != null))
-			.collect(toMap(type -> MapperUtil.normalize(type.getName()), PersonBasedCalculationExpenseTypeDTO::getId, (first, second) -> first));
+			.collect(toMap(type -> MapperUtil.normalize(type.getName()), Lookup::getId, (first, second) -> first));
 	}
 
-	private static Map<String, Integer> specialIdByName(final PersonBasedCalculationProposalDTO proposal) {
+	private static Map<String, Integer> specialIdByName(final CalculationProposal proposal) {
 		return ofNullable(proposal)
-			.map(PersonBasedCalculationProposalDTO::getCalculationSpecialExpenseTypes)
+			.map(CalculationProposal::getSpecialExpenseTypes)
 			.orElseGet(List::of).stream()
 			.filter(type -> (type.getName() != null) && (type.getId() != null))
-			.collect(toMap(type -> MapperUtil.normalize(type.getName()), PersonBasedCalculationSpecialExpenseTypeDTO::getId, (first, second) -> first));
+			.collect(toMap(type -> MapperUtil.normalize(type.getName()), Lookup::getId, (first, second) -> first));
 	}
 }

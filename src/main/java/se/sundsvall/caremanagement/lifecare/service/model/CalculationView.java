@@ -5,8 +5,7 @@ import java.util.List;
 
 /**
  * A Lifecare normberäkning (calculation) as read for the handläggare-facing case history — the header sums plus the
- * full income, expense, special-expense and household-member breakdown. A display projection of the generated
- * {@code PersonBasedCalculationDTO}; dates are passed through as the raw Lifecare strings.
+ * full income, expense, special-expense and household-member breakdown. Dates are ISO {@code yyyy-MM-dd} strings.
  */
 public record CalculationView(
 	Integer id,

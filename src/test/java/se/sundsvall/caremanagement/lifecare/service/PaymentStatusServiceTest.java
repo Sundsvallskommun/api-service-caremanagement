@@ -1,7 +1,6 @@
 package se.sundsvall.caremanagement.lifecare.service;
 
-import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedPaymentDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedPaymentDTO;
+import generated.se.sundsvall.lifecareintegrator.Payment;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
@@ -15,7 +14,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import se.sundsvall.caremanagement.lifecare.integration.LifecareFamilyCare;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 
@@ -36,16 +35,16 @@ class PaymentStatusServiceTest {
 	private static final String ERRAND_ID = "b82bd8ac-1507-4d9a-958d-369261eecc15";
 
 	@Mock
-	private LifecareFamilyCare lifecareFamilyCareIntegrationMock;
+	private LifecareIntegratorIntegration lifecareIntegratorIntegrationMock;
 
 	@InjectMocks
 	private PaymentStatusService service;
 
 	@Test
 	void effectuatedWhenMatchingPaymentExists() {
-		final var payment = new PersonBasedPaymentDTO().payDate("2026-05-27").concernedMonth("2026-06");
-		when(lifecareFamilyCareIntegrationMock.getPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq("199001011234"), any(), any()))
-			.thenReturn(new ApiPaginationCompositePersonBasedPaymentDTO().result(List.of(payment)));
+		final var payment = new Payment().payDate(LocalDate.parse("2026-05-27")).concernedMonth("2026-06");
+		when(lifecareIntegratorIntegrationMock.getPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq("199001011234"), any(), any()))
+			.thenReturn(List.of(payment));
 
 		final var status = service.read(MUNICIPALITY_ID, ERRAND_ID, "199001011234", YearMonth.of(2026, JUNE));
 
@@ -55,9 +54,9 @@ class PaymentStatusServiceTest {
 
 	@Test
 	void notEffectuatedWhenPaymentConcernsAnotherMonth() {
-		final var payment = new PersonBasedPaymentDTO().payDate("2026-04-27").concernedMonth("2026-05");
-		when(lifecareFamilyCareIntegrationMock.getPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any()))
-			.thenReturn(new ApiPaginationCompositePersonBasedPaymentDTO().result(List.of(payment)));
+		final var payment = new Payment().payDate(LocalDate.parse("2026-04-27")).concernedMonth("2026-05");
+		when(lifecareIntegratorIntegrationMock.getPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any()))
+			.thenReturn(List.of(payment));
 
 		final var status = service.read(MUNICIPALITY_ID, ERRAND_ID, "199001011234", YearMonth.of(2026, JUNE));
 
@@ -67,43 +66,33 @@ class PaymentStatusServiceTest {
 
 	@Test
 	void notEffectuatedWhenPaymentHasNoPayDate() {
-		final var payment = new PersonBasedPaymentDTO().concernedMonth("2026-06");
-		when(lifecareFamilyCareIntegrationMock.getPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any()))
-			.thenReturn(new ApiPaginationCompositePersonBasedPaymentDTO().result(List.of(payment)));
+		final var payment = new Payment().concernedMonth("2026-06");
+		when(lifecareIntegratorIntegrationMock.getPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any()))
+			.thenReturn(List.of(payment));
 
 		final var status = service.read(MUNICIPALITY_ID, ERRAND_ID, "199001011234", YearMonth.of(2026, JUNE));
 
 		assertThat(status.effectuated()).isFalse();
-	}
-
-	@Test
-	void notEffectuatedWhenResponseIsNull() {
-		when(lifecareFamilyCareIntegrationMock.getPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any())).thenReturn(null);
-
-		final var status = service.read(MUNICIPALITY_ID, ERRAND_ID, "199001011234", YearMonth.of(2026, JUNE));
-
-		assertThat(status.effectuated()).isFalse();
-		assertThat(status.paymentDate()).isNull();
 	}
 
 	@Test
 	void queriesThePriorMonthThroughApplicationMonthWindow() {
-		when(lifecareFamilyCareIntegrationMock.getPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any()))
-			.thenReturn(new ApiPaginationCompositePersonBasedPaymentDTO().result(List.of()));
+		when(lifecareIntegratorIntegrationMock.getPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any()))
+			.thenReturn(List.of());
 
 		service.read(MUNICIPALITY_ID, ERRAND_ID, "199001011234", YearMonth.of(2026, JUNE));
 
-		verify(lifecareFamilyCareIntegrationMock).getPayments(MUNICIPALITY_ID, ERRAND_ID, "199001011234", LocalDate.parse("2026-05-01"), LocalDate.parse("2026-06-30"));
+		verify(lifecareIntegratorIntegrationMock).getPayments(MUNICIPALITY_ID, ERRAND_ID, "199001011234", LocalDate.parse("2026-05-01"), LocalDate.parse("2026-06-30"));
 	}
 
 	@Test
 	void paidPaymentDatesKeysPaidPaymentsOnTheirLifecareId() {
-		when(lifecareFamilyCareIntegrationMock.getPayments(MUNICIPALITY_ID, ERRAND_ID, "199001011234", LocalDate.parse("2026-04-20"), LocalDate.parse("2026-07-03")))
-			.thenReturn(new ApiPaginationCompositePersonBasedPaymentDTO().result(List.of(
-				new PersonBasedPaymentDTO().id(101).payDate("2026-05-27"),
-				new PersonBasedPaymentDTO().id(101).payDate("2026-05-28"),
-				new PersonBasedPaymentDTO().id(102),
-				new PersonBasedPaymentDTO().payDate("2026-05-27"))));
+		when(lifecareIntegratorIntegrationMock.getPayments(MUNICIPALITY_ID, ERRAND_ID, "199001011234", LocalDate.parse("2026-04-20"), LocalDate.parse("2026-07-03")))
+			.thenReturn(List.of(
+				new Payment().id(101).payDate(LocalDate.parse("2026-05-27")),
+				new Payment().id(101).payDate(LocalDate.parse("2026-05-28")),
+				new Payment().id(102),
+				new Payment().payDate(LocalDate.parse("2026-05-27"))));
 
 		final var paid = service.paidPaymentDates(MUNICIPALITY_ID, ERRAND_ID, "199001011234", LocalDate.parse("2026-04-20"), LocalDate.parse("2026-07-03"));
 
@@ -112,11 +101,11 @@ class PaymentStatusServiceTest {
 
 	@Test
 	void registeredPaymentsCarryTheInsatsMonthAndPayDateOfEveryPaymentWithAnId() {
-		when(lifecareFamilyCareIntegrationMock.getPayments(MUNICIPALITY_ID, ERRAND_ID, "199001011234", LocalDate.parse("2026-05-01"), LocalDate.parse("2026-06-30")))
-			.thenReturn(new ApiPaginationCompositePersonBasedPaymentDTO().result(List.of(
-				new PersonBasedPaymentDTO().id(101).serviceId(7700).concernedMonth("2026-06").payDate("2026-05-27"),
-				new PersonBasedPaymentDTO().id(102).serviceId(7700).concernedMonth("2026-06"),
-				new PersonBasedPaymentDTO().serviceId(7700).payDate("2026-05-27"))));
+		when(lifecareIntegratorIntegrationMock.getPayments(MUNICIPALITY_ID, ERRAND_ID, "199001011234", LocalDate.parse("2026-05-01"), LocalDate.parse("2026-06-30")))
+			.thenReturn(List.of(
+				new Payment().id(101).serviceId(7700).concernedMonth("2026-06").payDate(LocalDate.parse("2026-05-27")),
+				new Payment().id(102).serviceId(7700).concernedMonth("2026-06"),
+				new Payment().serviceId(7700).payDate(LocalDate.parse("2026-05-27"))));
 
 		final var payments = service.registeredPayments(MUNICIPALITY_ID, ERRAND_ID, "199001011234", LocalDate.parse("2026-05-01"), LocalDate.parse("2026-06-30"));
 
@@ -141,7 +130,7 @@ class PaymentStatusServiceTest {
 	@ParameterizedTest(name = "{0}")
 	@MethodSource("everyRead")
 	void aLifecareIntegratorFailureIsPropagatedNotReadAsNoPayments(final String name, final Consumer<PaymentStatusService> read) {
-		when(lifecareFamilyCareIntegrationMock.getPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any()))
+		when(lifecareIntegratorIntegrationMock.getPayments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any()))
 			.thenThrow(Problem.valueOf(BAD_GATEWAY, "Error fetching payments in Lifecare FamilyCare"));
 
 		assertThatThrownBy(() -> read.accept(service))

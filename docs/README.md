@@ -13,7 +13,6 @@ Getting started and configuration are in the [root README](../README.md). The AP
 | [adr/0003-pw-drakel-records-the-actualisation.md](adr/0003-pw-drakel-records-the-actualisation.md)   | Why pw-drakel records the actualisation in one call, with the conflict check in careM      |
 | [integrations/operaton.md](integrations/operaton.md)                                                 | The engine that evaluates the DMN rule tables                                              |
 | [integrations/pw-drakel.md](integrations/pw-drakel.md)                                               | The process worker that runs the financial assistance processes                            |
-| [integrations/lifecare-familycare.md](integrations/lifecare-familycare.md)                           | Lifecare's public API: case history, actualisations, calculations, payments                |
 | [integrations/lifecare-integrator.md](integrations/lifecare-integrator.md)                           | careM's only way to Lifecare: FamilyCare, the typed family-care calls, prints              |
 | [integrations/citizen.md](integrations/citizen.md)                                                   | partyId ↔ personnummer, and protected identity                                             |
 | [integrations/financial-aid.md](integrations/financial-aid.md)                                       | SSBTEK payments from other agencies                                                        |

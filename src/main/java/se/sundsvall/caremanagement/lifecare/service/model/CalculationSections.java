@@ -1,9 +1,8 @@
 package se.sundsvall.caremanagement.lifecare.service.model;
 
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationExpensePostDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationIncomePostDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationPersonPostDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationSpecialExpensePostDTO;
+import generated.se.sundsvall.lifecareintegrator.CalculationExpenseRequest;
+import generated.se.sundsvall.lifecareintegrator.CalculationIncomeRequest;
+import generated.se.sundsvall.lifecareintegrator.CalculationPersonRequest;
 import java.util.List;
 
 /**
@@ -19,9 +18,9 @@ import java.util.List;
  * @param header          the draft header (norm/date/household overrides); may be {@code null}
  */
 public record CalculationSections(
-	List<PersonBasedCalculationIncomePostDTO> incomes,
-	List<PersonBasedCalculationExpensePostDTO> expenses,
-	List<PersonBasedCalculationSpecialExpensePostDTO> specialExpenses,
-	List<PersonBasedCalculationPersonPostDTO> persons,
+	List<CalculationIncomeRequest> incomes,
+	List<CalculationExpenseRequest> expenses,
+	List<CalculationExpenseRequest> specialExpenses,
+	List<CalculationPersonRequest> persons,
 	CalculationHeader header) {
 }

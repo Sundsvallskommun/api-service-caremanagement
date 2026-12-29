@@ -86,7 +86,7 @@ Tables and migrations: [data-model.md](data-model.md).
    default caseworker.
 3. The errand is frozen as `NEEDS_MANUAL_REVIEW` when the applicant, co-applicant or a child has protected identity,
    or the flag could not be read (`ProtectedIdentityGate`, reading [Citizen](integrations/citizen.md) and
-   [Lifecare FamilyCare](integrations/lifecare-familycare.md)). The recently-closed guard can freeze it too, and is
+   [Lifecare FamilyCare](integrations/lifecare-integrator.md)). The recently-closed guard can freeze it too, and is
    switched off by default.
 4. Otherwise a process start is written to the process event outbox, one process per application type, see the
    next flow. `FinancialAssistanceProcessStartRetryScheduler` writes it later if the intake failed before it did.
@@ -217,8 +217,8 @@ module's own tables.
 | `/statistics`                                                                                | `statistics/api/StatisticsResource.java`                                                  | Database                                                                                               |
 | `/user-settings/{adAccount}`                                                                 | `usersettings/api/UserSettingsResource.java`                                              | Database                                                                                               |
 | `POST /errands/{typeSlug}`, `…/fa/{errandId}`, `…/form-snapshot`, `…/data`                   | `FinancialAssistanceErrandResource.java`                                                  | Database. Creating starts the flow above                                                               |
-| `…/fa/eligibility`, `…/fa/prefill`                                                           | `FinancialAssistanceIntakeResource.java`                                                  | [Citizen](integrations/citizen.md) and [FamilyCare](integrations/lifecare-familycare.md)               |
-| `…/fa/actualisations/**`                                                                     | `FinancialAssistanceIntakeResource.java`                                                  | [FamilyCare](integrations/lifecare-familycare.md) actualisations: list, upload an attachment           |
+| `…/fa/eligibility`, `…/fa/prefill`                                                           | `FinancialAssistanceIntakeResource.java`                                                  | [Citizen](integrations/citizen.md) and [FamilyCare](integrations/lifecare-integrator.md)               |
+| `…/fa/actualisations/**`                                                                     | `FinancialAssistanceIntakeResource.java`                                                  | [FamilyCare](integrations/lifecare-integrator.md) actualisations: list, upload an attachment           |
 | `PUT …/fa/{errandId}/actualisation`                                                          | `FinancialAssistanceIntakeResource.java`                                                  | Database. pw-drakel records the actualisation it created                                               |
 | `…/fa/metadata`                                                                              | `FinancialAssistanceIntakeResource.java`                                                  | Constants in `FinancialAssistanceTypes.java`                                                           |
 | `…/fa/calculation/prepare`, `…/fa/{errandId}/calculation/draft/**`                           | `FinancialAssistanceCalculationResource.java`, `FinancialAssistanceDraftRowResource.java` | Database draft, seeded from FamilyCare and Citizen                                                     |

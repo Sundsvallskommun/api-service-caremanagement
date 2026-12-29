@@ -5,8 +5,7 @@ import java.util.Set;
 
 /**
  * Domain summary of a person's financial-assistance footprint in Lifecare FamilyCare, distilled from actualisations,
- * decision and calculations over the lookback window. Encapsulates FamilyCare's generated DTOs and date formats so
- * callers reason in domain terms.
+ * decision and calculations over the lookback window, so callers reason in domain terms.
  *
  * @param hasFootprint         the person is known to FamilyCare's financial assistance process — at least one
  *                             actualisation,

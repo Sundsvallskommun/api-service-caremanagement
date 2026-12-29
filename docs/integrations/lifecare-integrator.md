@@ -8,8 +8,16 @@ family-care operations and the few pass-through calls left, with `integration.li
 
 ## Used by
 
-- FamilyCare: everything that uses [Lifecare FamilyCare](lifecare-familycare.md). `LifecareIntegratorIntegration`
-  implements its `LifecareFamilyCare` contract.
+- The person-based FamilyCare reads and writes, from the services in `lifecare/service/`. They back the financial
+  assistance flows in `types/financialassistance` and work on the integrator's own types:
+  |           Service            |                                         Calls                                          |                                 Used for                                 |
+  |------------------------------|----------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
+  | `LifecareCaseService`        | `getPerson`, `getActualisations`, `getDecisions`, `getCalculations`                    | Eligibility, the protected-identity gate, renewal prefill, the household |
+  | `LifecareCaseHistoryService` | `getCalculations`, `getDecisions`, `getPayments`, `getDocuments`, `getDocumentContent` | Decision proposal, proposal basis, Lifecare records, calculation sync    |
+  | `ActualisationService`       | `getActualisationProposal`, `getActualisations`, `postActualisationAttachment`         | The EB insats lookup, the actualisations list and the archive uploads    |
+  | `CalculationService`         | `getCalculationProposal`, `createCalculation`                                          | Writing the calculation (normberäkning) back                             |
+  | `PaymentStatusService`       | `getPayments`                                                                          | Payment status of an errand                                              |
+
 - The financial assistance resources under `/{municipalityId}/{namespace}/errands/financial-assistance`, mostly below
   `/{errandId}/lifecare`, and the finalize flow. See [architecture.md](../architecture.md) for the endpoints.
 
@@ -114,6 +122,8 @@ one of careM's Lifecare accesses, and careM does not read it, see
 - Configuration: `integration.lifecare-integrator` in `application.yml`, plus the `lifecare-integrator` registration
   under `spring.security.oauth2.client`. The areas whose journal notes and documents are shown are
   `financial-assistance.lifecare.record-areas`. The print templates are configured in the integrator, not here.
+  `integration.lifecare-familycare` holds only `LifecareCaseService`'s lookback window and open actualisation
+  statuses.
 
 ## Behaviour worth knowing
 
@@ -121,12 +131,11 @@ one of careM's Lifecare accesses, and careM does not read it, see
   passes it a personnummer. A document's content and an attachment upload name the applicant's partyId too, and the
   integrator refuses with 404 a document or actualisation that is not that person's. The nightly message archive skips
   an errand without an applicant. A print is Lifecare's own PDF and carries Lifecare's personnummer.
-- **Responses are mapped back to FamilyCare's types.** The `Integrator*Mapper` classes turn the integrator's model
-  into the generated FamilyCare DTOs. Amounts lose `BigDecimal` precision on the way, and an id that is not a number
-  becomes `null` rather than failing the page. See `IntegratorValues`.
+- **A person the integrator cannot resolve has a `null` partyId.** `LifecareCaseService` keeps that person and
+  marks the previous household and family as incomplete.
 - **The create is checked before it is sent.** A calculation without `normId` or its dates answers 400 naming the
   missing fields instead of reaching the integrator.
-- **Two ways of failing.** The `LifecareFamilyCare` reads and writes turn any failure into a 502 naming the action
+- **Two ways of failing.** The person-based FamilyCare reads and writes turn any failure into a 502 naming the action
   and the upstream status. The other calls pass the integrator's 400, 403, 404, 409 and 422 on, so a caseworker sees
   Lifecare's reason, and make anything else a 502. A typed call answered without a body is empty.
 - **One error decoder.** `LifecareIntegratorErrorDecoder` (with `LifecareIntegratorErrors`) keeps the integrator's
@@ -139,7 +148,7 @@ one of careM's Lifecare accesses, and careM does not read it, see
   503 against the `lifecare-integrator` breaker, so refused writes do not open it. Other failures, such as Lifecare's
   session being down, open it for every call: the protected identity check of a new errand and the nightly message
   archive then fail fast with the rest.
-- **An unknown person is `null` only for the right 404.** `getPerson` answers `null` when the integrator says
+- **An unknown person is empty only for the right 404.** `getPerson` answers empty when the integrator says
   `No person found for partyId`. Its other 404, when Party cannot resolve the partyId, stays a failure.
 - **The read timeout is 90 s.** An attachment upload onto an actualisation took 41.5 s against the live API on
   2026-09-23, and the integrator's own read timeout to FamilyCare was raised to 90 s to match. The two are equal, so a

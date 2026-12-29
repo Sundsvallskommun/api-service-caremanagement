@@ -1,21 +1,19 @@
 package se.sundsvall.caremanagement.lifecare.service;
 
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationExpensePostDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationIncomePostDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationPersonPostDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationProposalDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationSpecialExpensePostDTO;
+import generated.se.sundsvall.lifecareintegrator.CalculationExpenseRequest;
+import generated.se.sundsvall.lifecareintegrator.CalculationIncomeRequest;
+import generated.se.sundsvall.lifecareintegrator.CalculationPersonRequest;
+import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import se.sundsvall.caremanagement.lifecare.integration.LifecareFamilyCare;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.lifecare.service.mapper.ApplicationIncomeToFamilyCareMapper;
 import se.sundsvall.caremanagement.lifecare.service.mapper.CalculationAssembler;
 import se.sundsvall.caremanagement.lifecare.service.mapper.ClassifiedIncomeToFamilyCareMapper;
@@ -40,7 +38,6 @@ import static java.time.temporal.ChronoUnit.DAYS;
 import static java.util.Optional.ofNullable;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static se.sundsvall.caremanagement.lifecare.service.mapper.ExpenseTypeMapper.BUCKET_SPECIAL_EXPENSE;
-import static se.sundsvall.caremanagement.lifecare.service.mapper.MapperUtil.toWireAmount;
 
 /**
  * Builds the calculation rows for careM's draft from incomes already classified by the operaton rules, and posts the
@@ -59,13 +56,13 @@ public class CalculationService {
 	static final int FULL_MONTH_DAYS = 30;
 	private static final String UNKNOWN_INCOME_TYPE = "Income row '%s' has no Lifecare income type id and its name matches none of Lifecare's income types";
 
-	private final LifecareFamilyCare lifecareFamilyCareIntegration;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 	private final LifecareCaseService lifecareCaseService;
 	private final ObjectMapper objectMapper;
 
-	public CalculationService(final LifecareFamilyCare lifecareFamilyCareIntegration, final LifecareCaseService lifecareCaseService,
+	public CalculationService(final LifecareIntegratorIntegration lifecareIntegratorIntegration, final LifecareCaseService lifecareCaseService,
 		final ObjectMapper objectMapper) {
-		this.lifecareFamilyCareIntegration = lifecareFamilyCareIntegration;
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 		this.lifecareCaseService = lifecareCaseService;
 		this.objectMapper = objectMapper;
 	}
@@ -91,7 +88,7 @@ public class CalculationService {
 	 */
 	public List<FamilyCareIncomeLine> incomeLines(final String municipalityId, final String errandId, final String applicantPartyId, final YearMonth applicationMonth, final String classifiedIncomesJson,
 		final Map<String, String> childNames) {
-		final var proposal = lifecareFamilyCareIntegration.getCalculationProposal(municipalityId, errandId, applicantPartyId);
+		final var proposal = lifecareIntegratorIntegration.getCalculationProposal(municipalityId, errandId, applicantPartyId);
 		final var transferable = ClassifiedIncomeToFamilyCareMapper.withoutAlreadyTransferred(
 			parse(classifiedIncomesJson), previousIncomeTypes(municipalityId, errandId, applicantPartyId, applicationMonth));
 		return ClassifiedIncomeToFamilyCareMapper.toIncomeLines(transferable, proposal, childNames);
@@ -103,7 +100,7 @@ public class CalculationService {
 	 * income type in it could take. Writes nothing to Lifecare.
 	 */
 	public ApplicationIncomeLines applicationIncomeLines(final String municipalityId, final String errandId, final String applicantPartyId, final List<ApplicationIncome> incomes) {
-		final var proposal = lifecareFamilyCareIntegration.getCalculationProposal(municipalityId, errandId, applicantPartyId);
+		final var proposal = lifecareIntegratorIntegration.getCalculationProposal(municipalityId, errandId, applicantPartyId);
 		return ApplicationIncomeToFamilyCareMapper.toIncomeLines(incomes, proposal);
 	}
 
@@ -118,7 +115,7 @@ public class CalculationService {
 	 */
 	public List<IncomeTypeTotal> incomeTypeTotals(final String municipalityId, final String errandId, final String applicantPartyId, final YearMonth applicationMonth,
 		final String classifiedIncomesJson) {
-		final var proposal = lifecareFamilyCareIntegration.getCalculationProposal(municipalityId, errandId, applicantPartyId);
+		final var proposal = lifecareIntegratorIntegration.getCalculationProposal(municipalityId, errandId, applicantPartyId);
 		final var transferable = ClassifiedIncomeToFamilyCareMapper.withoutAlreadyTransferred(
 			parse(classifiedIncomesJson), previousIncomeTypes(municipalityId, errandId, applicantPartyId, applicationMonth));
 		return ClassifiedIncomeToFamilyCareMapper.toIncomeTypeTotals(transferable, proposal);
@@ -135,7 +132,7 @@ public class CalculationService {
 	 */
 	public List<ClassifiedIncome> untransferableIncomes(final String municipalityId, final String errandId, final String applicantPartyId, final YearMonth applicationMonth,
 		final String classifiedIncomesJson) {
-		final var proposal = lifecareFamilyCareIntegration.getCalculationProposal(municipalityId, errandId, applicantPartyId);
+		final var proposal = lifecareIntegratorIntegration.getCalculationProposal(municipalityId, errandId, applicantPartyId);
 		final var transferable = ClassifiedIncomeToFamilyCareMapper.withoutAlreadyTransferred(
 			parse(classifiedIncomesJson), previousIncomeTypes(municipalityId, errandId, applicantPartyId, applicationMonth));
 		return ClassifiedIncomeToFamilyCareMapper.untransferable(transferable, proposal);
@@ -184,7 +181,7 @@ public class CalculationService {
 	 * reading the previous month is treated as complete so the financial assistance process is not wedged.
 	 */
 	public Completeness completeness(final String municipalityId, final String errandId, final String applicantPartyId, final YearMonth applicationMonth, final String classifiedIncomesJson) {
-		final var proposal = lifecareFamilyCareIntegration.getCalculationProposal(municipalityId, errandId, applicantPartyId);
+		final var proposal = lifecareIntegratorIntegration.getCalculationProposal(municipalityId, errandId, applicantPartyId);
 		final var missing = missingPreviousIncomeTypes(municipalityId, errandId, applicantPartyId, applicationMonth, parse(classifiedIncomesJson), proposal);
 		return new Completeness(missing.isEmpty(), missing);
 	}
@@ -204,7 +201,7 @@ public class CalculationService {
 	 */
 	public NormChoice selectNormId(final String municipalityId, final String errandId, final String applicantPartyId, final YearMonth applicationMonth,
 		final List<String> preferredNames, final List<String> fallbackNames) {
-		final var proposal = lifecareFamilyCareIntegration.getCalculationProposal(municipalityId, errandId, applicantPartyId);
+		final var proposal = lifecareIntegratorIntegration.getCalculationProposal(municipalityId, errandId, applicantPartyId);
 		return CalculationAssembler.matchingNormId(proposal, applicationMonth, preferredNames)
 			.map(normId -> new NormChoice(normId, true))
 			.orElseGet(() -> new NormChoice(CalculationAssembler.selectNormId(proposal, applicationMonth, fallbackNames).orElse(null), false));
@@ -222,7 +219,7 @@ public class CalculationService {
 	public Integer commitEffective(final String municipalityId, final String errandId, final String applicantPartyId, final YearMonth applicationMonth, final CalculationHeader header,
 		final List<EffectiveIncome> incomes, final List<EffectiveExpense> expenses, final List<EffectivePerson> persons) {
 
-		final var proposal = lifecareFamilyCareIntegration.getCalculationProposal(municipalityId, errandId, applicantPartyId);
+		final var proposal = lifecareIntegratorIntegration.getCalculationProposal(municipalityId, errandId, applicantPartyId);
 		final var incomeTypeIds = MapperUtil.indexIncomeTypeIds(proposal);
 		final var incomeDtos = ofNullable(incomes).orElseGet(List::of).stream().map(income -> toIncomeDto(income, incomeTypeIds)).toList();
 
@@ -232,7 +229,7 @@ public class CalculationService {
 			.map(expense -> toExpenseDto(expense, proposal)).filter(Objects::nonNull).toList();
 		final var specialExpenseDtos = allExpenses.stream()
 			.filter(expense -> BUCKET_SPECIAL_EXPENSE.equals(expense.bucket()))
-			.map(expense -> toSpecialExpenseDto(expense, proposal)).filter(Objects::nonNull).toList();
+			.map(expense -> toExpenseDto(expense, proposal)).filter(Objects::nonNull).toList();
 
 		final var periodDays = familyCarePeriodDays(header, applicationMonth);
 		final var personDtos = ofNullable(persons).orElseGet(List::of).stream().map(person -> toPersonDto(person, periodDays)).toList();
@@ -241,16 +238,16 @@ public class CalculationService {
 		// No norm types here: the draft header carries the norm already chosen by selectNormId and overrides whatever
 		// the assembler would pick, so this argument only feeds a fallback that the header makes unreachable.
 		final var body = CalculationAssembler.assemble(applicantPartyId, proposal, sections, applicationMonth, List.of());
-		return lifecareFamilyCareIntegration.createCalculation(municipalityId, errandId, body);
+		return lifecareIntegratorIntegration.createCalculation(municipalityId, errandId, body);
 	}
 
-	private static PersonBasedCalculationIncomePostDTO toIncomeDto(final EffectiveIncome income, final Map<String, Integer> incomeTypeIds) {
-		return new PersonBasedCalculationIncomePostDTO()
-			.id(incomeTypeId(income, incomeTypeIds))
-			.applicantAmount(toWireAmount(income.applicantAmount()))
-			.applicantAmountDate(income.applicantAmountDate())
-			.coApplicantAmount(toWireAmount(income.coApplicantAmount()))
-			.coApplicantAmountDate(income.coApplicantAmountDate())
+	private static CalculationIncomeRequest toIncomeDto(final EffectiveIncome income, final Map<String, Integer> incomeTypeIds) {
+		return new CalculationIncomeRequest()
+			.typeId(incomeTypeId(income, incomeTypeIds))
+			.applicantAmount(income.applicantAmount())
+			.applicantAmountDate(toDate(income.applicantAmountDate()))
+			.coApplicantAmount(income.coApplicantAmount())
+			.coApplicantAmountDate(toDate(income.coApplicantAmountDate()))
 			.note(MapperUtil.toLifecareNote(income.note()));
 	}
 
@@ -265,28 +262,18 @@ public class CalculationService {
 			.orElseThrow(() -> Problem.valueOf(BAD_REQUEST, UNKNOWN_INCOME_TYPE.formatted(income.typeName())));
 	}
 
-	private static PersonBasedCalculationExpensePostDTO toExpenseDto(final EffectiveExpense expense, final PersonBasedCalculationProposalDTO proposal) {
+	private static CalculationExpenseRequest toExpenseDto(final EffectiveExpense expense, final CalculationProposal proposal) {
 		return ExpenseTypeMapper.resolveExpenseTypeId(expense.costType(), proposal, expense.bucket())
-			.map(id -> new PersonBasedCalculationExpensePostDTO().id(id).amount(toWireAmount(expense.appliedAmount())).approvedAmount(toWireAmount(expense.approvedAmount())).note(MapperUtil.toLifecareNote(expense.note())))
+			.map(id -> new CalculationExpenseRequest().typeId(id).amount(expense.appliedAmount()).approvedAmount(expense.approvedAmount()).note(MapperUtil.toLifecareNote(expense.note())))
 			.orElse(null);
 	}
 
-	private static PersonBasedCalculationSpecialExpensePostDTO toSpecialExpenseDto(final EffectiveExpense expense, final PersonBasedCalculationProposalDTO proposal) {
-		return ExpenseTypeMapper.resolveExpenseTypeId(expense.costType(), proposal, expense.bucket())
-			.map(id -> new PersonBasedCalculationSpecialExpensePostDTO().id(id).amount(toWireAmount(expense.appliedAmount())).approvedAmount(toWireAmount(expense.approvedAmount())).note(MapperUtil.toLifecareNote(expense.note())))
-			.orElse(null);
-	}
-
-	/**
-	 * A household row for the FamilyCare body. The {@code personId} is deliberately careM's {@code partyId} and not a
-	 * personal identity number: it is the identity careM holds, and lifecare-integrator takes it unchanged.
-	 */
-	private static PersonBasedCalculationPersonPostDTO toPersonDto(final EffectivePerson person, final long periodDays) {
-		return new PersonBasedCalculationPersonPostDTO()
-			.personId(person.partyId())
+	private static CalculationPersonRequest toPersonDto(final EffectivePerson person, final long periodDays) {
+		return new CalculationPersonRequest()
+			.partyId(person.partyId())
 			.numberOfDays(cappedDays(person.numberOfDays(), periodDays))
-			.deviationFromDate(toOffsetDateTime(person.deviationFromDate()))
-			.deviationToDate(toOffsetDateTime(person.deviationToDate()));
+			.deviationFromDate(person.deviationFromDate())
+			.deviationToDate(person.deviationToDate());
 	}
 
 	/**
@@ -320,12 +307,12 @@ public class CalculationService {
 		return (int) Math.min(days.longValue(), periodDays);
 	}
 
-	private static OffsetDateTime toOffsetDateTime(final LocalDate date) {
-		return ofNullable(date).map(value -> value.atStartOfDay().atOffset(ZoneOffset.UTC)).orElse(null);
+	private static LocalDate toDate(final OffsetDateTime timestamp) {
+		return ofNullable(timestamp).map(OffsetDateTime::toLocalDate).orElse(null);
 	}
 
 	private List<String> missingPreviousIncomeTypes(final String municipalityId, final String errandId, final String applicantPartyId, final YearMonth applicationMonth,
-		final List<ClassifiedIncome> classified, final PersonBasedCalculationProposalDTO proposal) {
+		final List<ClassifiedIncome> classified, final CalculationProposal proposal) {
 		try {
 			final var previousTypes = lifecareCaseService.previousCalculationIncomeTypes(municipalityId, errandId, applicantPartyId, applicationMonth);
 			return ClassifiedIncomeToFamilyCareMapper.missingPreviousIncomeTypes(previousTypes, classified, proposal);

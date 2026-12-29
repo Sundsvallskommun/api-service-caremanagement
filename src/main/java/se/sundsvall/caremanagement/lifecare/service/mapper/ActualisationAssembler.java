@@ -1,9 +1,9 @@
 package se.sundsvall.caremanagement.lifecare.service.mapper;
 
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringProposalDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringsInfoDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringsServiceDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringsServiceTypeDTO;
+import generated.se.sundsvall.lifecareintegrator.ActualisationProposal;
+import generated.se.sundsvall.lifecareintegrator.ActualisationType;
+import generated.se.sundsvall.lifecareintegrator.Lookup;
+import generated.se.sundsvall.lifecareintegrator.ProposalCase;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -15,7 +15,7 @@ import static java.util.stream.Collectors.toSet;
 import static se.sundsvall.caremanagement.lifecare.service.mapper.MapperUtil.normalize;
 
 /**
- * Finds the person's EB insats in the FamilyCare actualisation proposal. The proposal's top-level {@code Services} are
+ * Finds the person's EB insats in the FamilyCare actualisation proposal. The proposal's top-level {@code services} are
  * everything the person has open anywhere in socialtjänsten — a vuxenutredning, a BoU-avgift — and only the
  * configured actualisation type's accepted service types tell the EB one apart.
  */
@@ -31,14 +31,14 @@ public final class ActualisationAssembler {
 	 * @param  names       the configured catalogue names, of which only the actualisation type is used
 	 * @return             the service id, or empty when the person has no open service of an accepted type
 	 */
-	public static Optional<Integer> linkedServiceId(final PersonBasedAktualiseringProposalDTO proposalDTO, final ActualisationProperties names) {
+	public static Optional<Integer> linkedServiceId(final ActualisationProposal proposalDTO, final ActualisationProperties names) {
 		return ofNullable(proposalDTO).flatMap(proposal -> actualisationType(proposal, names)
-			.flatMap(type -> linkedId(proposal.getServices(), PersonBasedAktualiseringsServiceDTO::getType, PersonBasedAktualiseringsServiceDTO::getId,
-				type.getServiceTypes(), PersonBasedAktualiseringsServiceTypeDTO::getId)));
+			.flatMap(type -> linkedId(proposal.getServices(), ProposalCase::getType, ProposalCase::getId,
+				type.getServiceTypes(), Lookup::getId)));
 	}
 
 	/** The configured actualisation type, or the first offered one. */
-	private static Optional<PersonBasedAktualiseringsInfoDTO> actualisationType(final PersonBasedAktualiseringProposalDTO proposal, final ActualisationProperties names) {
+	private static Optional<ActualisationType> actualisationType(final ActualisationProposal proposal, final ActualisationProperties names) {
 		final var candidates = ofNullable(proposal.getActualisationTypes()).orElseGet(List::of).stream()
 			.filter(Objects::nonNull)
 			.filter(type -> type.getId() != null)

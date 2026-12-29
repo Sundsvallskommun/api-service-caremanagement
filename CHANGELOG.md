@@ -16,6 +16,7 @@ Every change to the service, newest date first. One short line per change.
 - Read, create and change Lifecare journal notes and documents, and read the section status, through lifecare-integrator's typed family-care endpoints, and drop the last ProfessionalWeb names.
 - Remove tests of wiring, small helpers, the client, plain records and enums, and test cases that repeat another case.
 - Send the applicant's partyId with a Lifecare document's content and with an actualisation attachment, for lifecare-integrator's ownership checks.
+- Read and write Lifecare FamilyCare in lifecare-integrator's own types, without mapping its answers back into FamilyCare's DTOs, so amounts stay exact.
 
 ## 2026-12-28
 

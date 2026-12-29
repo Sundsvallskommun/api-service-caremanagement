@@ -1,30 +1,29 @@
 package se.sundsvall.caremanagement.lifecare.service;
 
-import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedPaymentDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedPaymentDTO;
+import generated.se.sundsvall.lifecareintegrator.Payment;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
-import se.sundsvall.caremanagement.lifecare.integration.LifecareFamilyCare;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 
-import static java.util.Optional.ofNullable;
 import static java.util.stream.Collectors.toMap;
 import static org.springframework.util.StringUtils.hasText;
+import static se.sundsvall.caremanagement.lifecare.service.mapper.MapperUtil.toText;
 
 /**
  * Reads whether a Lifecare payment concerning an application month has been effectuated for an applicant. The payment
  * itself is a manual caseworker step in Lifecare (FamilyCare exposes no payment write) — this service only reads the
- * registered payments via {@link LifecareFamilyCare}. Mirrors {@link ActualisationService}.
+ * registered payments through {@link LifecareIntegratorIntegration}. Mirrors {@link ActualisationService}.
  */
 @Service
 public class PaymentStatusService {
 
-	private final LifecareFamilyCare lifecareFamilyCareIntegration;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 
-	public PaymentStatusService(final LifecareFamilyCare lifecareFamilyCareIntegration) {
-		this.lifecareFamilyCareIntegration = lifecareFamilyCareIntegration;
+	public PaymentStatusService(final LifecareIntegratorIntegration lifecareIntegratorIntegration) {
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 	}
 
 	/**
@@ -45,10 +44,10 @@ public class PaymentStatusService {
 	public PaymentStatus read(final String municipalityId, final String errandId, final String applicantPartyId, final YearMonth applicationMonth) {
 		final var monthKey = applicationMonth.toString();
 		return payments(municipalityId, errandId, applicantPartyId, applicationMonth.minusMonths(1).atDay(1), applicationMonth.atEndOfMonth()).stream()
-			.filter(payment -> hasText(payment.getPayDate()))
+			.filter(payment -> payment.getPayDate() != null)
 			.filter(payment -> hasText(payment.getConcernedMonth()) && payment.getConcernedMonth().contains(monthKey))
 			.findFirst()
-			.map(payment -> new PaymentStatus(true, payment.getPayDate()))
+			.map(payment -> new PaymentStatus(true, toText(payment.getPayDate())))
 			.orElseGet(() -> new PaymentStatus(false, null));
 	}
 
@@ -60,8 +59,8 @@ public class PaymentStatusService {
 	 */
 	public Map<String, String> paidPaymentDates(final String municipalityId, final String errandId, final String applicantPartyId, final LocalDate from, final LocalDate to) {
 		return payments(municipalityId, errandId, applicantPartyId, from, to).stream()
-			.filter(payment -> payment.getId() != null && hasText(payment.getPayDate()))
-			.collect(toMap(payment -> String.valueOf(payment.getId()), PersonBasedPaymentDTO::getPayDate, (first, second) -> first));
+			.filter(payment -> payment.getId() != null && payment.getPayDate() != null)
+			.collect(toMap(payment -> String.valueOf(payment.getId()), payment -> toText(payment.getPayDate()), (first, second) -> first));
 	}
 
 	/**
@@ -72,13 +71,11 @@ public class PaymentStatusService {
 	public List<LifecarePayment> registeredPayments(final String municipalityId, final String errandId, final String applicantPartyId, final LocalDate from, final LocalDate to) {
 		return payments(municipalityId, errandId, applicantPartyId, from, to).stream()
 			.filter(payment -> payment.getId() != null)
-			.map(payment -> new LifecarePayment(String.valueOf(payment.getId()), payment.getServiceId(), payment.getConcernedMonth(), payment.getPayDate()))
+			.map(payment -> new LifecarePayment(String.valueOf(payment.getId()), payment.getServiceId(), payment.getConcernedMonth(), toText(payment.getPayDate())))
 			.toList();
 	}
 
-	private List<PersonBasedPaymentDTO> payments(final String municipalityId, final String errandId, final String applicantPartyId, final LocalDate from, final LocalDate to) {
-		return ofNullable(lifecareFamilyCareIntegration.getPayments(municipalityId, errandId, applicantPartyId, from, to))
-			.map(ApiPaginationCompositePersonBasedPaymentDTO::getResult)
-			.orElseGet(List::of);
+	private List<Payment> payments(final String municipalityId, final String errandId, final String applicantPartyId, final LocalDate from, final LocalDate to) {
+		return lifecareIntegratorIntegration.getPayments(municipalityId, errandId, applicantPartyId, from, to);
 	}
 }

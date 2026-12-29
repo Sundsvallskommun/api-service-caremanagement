@@ -49,7 +49,7 @@ What the move has to keep:
   `types/financialassistance/service/lifecare/LifecareErrandService.java`. A caller that could name an insats or a
   person could reach any client in Lifecare. The write-back calls are the exception and accept only pw-drakel.
 - Every call today uses careM's account at the integrator, see
-  [lifecare-familycare.md](../integrations/lifecare-familycare.md).
+  [lifecare-integrator.md](../integrations/lifecare-integrator.md).
 - lifecare-integrator logs each Lifecare access. It logs pw-drakel's own calls under pw-drakel's `X-Sent-By`, and
   pw-drakel should send the errand id as `X-Reference` so the rows can be found per errand, see
   [lifecare-integrator.md](../integrations/lifecare-integrator.md#headers).

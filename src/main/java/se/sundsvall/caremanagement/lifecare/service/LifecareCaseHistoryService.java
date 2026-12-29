@@ -1,22 +1,18 @@
 package se.sundsvall.caremanagement.lifecare.service;
 
-import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedCalculationDTO;
-import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedDecisionDTO;
-import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedDocumentDTO;
-import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedPaymentDTO;
-import generated.se.sundsvall.lifecarefamilycare.CommonCalculationExpenseDTO;
-import generated.se.sundsvall.lifecarefamilycare.CommonCalculationIncomeDTO;
-import generated.se.sundsvall.lifecarefamilycare.CommonCalculationSpecialExpenseDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationPersonDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedDecisionDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedDecisionPersonDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedDocumentDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedPaymentDTO;
+import generated.se.sundsvall.lifecareintegrator.Calculation;
+import generated.se.sundsvall.lifecareintegrator.CalculationExpense;
+import generated.se.sundsvall.lifecareintegrator.CalculationIncome;
+import generated.se.sundsvall.lifecareintegrator.CalculationPerson;
+import generated.se.sundsvall.lifecareintegrator.Decision;
+import generated.se.sundsvall.lifecareintegrator.DocumentMetadata;
+import generated.se.sundsvall.lifecareintegrator.FamilyCareDecisionDetails;
+import generated.se.sundsvall.lifecareintegrator.Payment;
+import generated.se.sundsvall.lifecareintegrator.RelatedPerson;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.stereotype.Service;
-import se.sundsvall.caremanagement.lifecare.integration.LifecareFamilyCare;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.lifecare.service.model.CalculationExpenseView;
 import se.sundsvall.caremanagement.lifecare.service.model.CalculationIncomeView;
 import se.sundsvall.caremanagement.lifecare.service.model.CalculationPersonView;
@@ -27,13 +23,12 @@ import se.sundsvall.caremanagement.lifecare.service.model.DocumentView;
 import se.sundsvall.caremanagement.lifecare.service.model.PaymentView;
 
 import static java.util.Optional.ofNullable;
-import static se.sundsvall.caremanagement.lifecare.service.mapper.MapperUtil.toAmount;
+import static se.sundsvall.caremanagement.lifecare.service.mapper.MapperUtil.toText;
 
 /**
  * Reads a person's Lifecare FamilyCare case history — calculations, decisions, documents and payments — for the
- * caseworker-facing case view, and fetches a single document's content. Wraps {@link LifecareFamilyCare},
- * reducing the generated FamilyCare DTOs to the display projections in {@code lifecare.service.model} so the generated
- * types never leave the integration boundary.
+ * caseworker-facing case view, and fetches a single document's content. Reduces the integrator's types to the display
+ * projections in {@code lifecare.service.model}, so those types never leave this module.
  *
  * <p>
  * The list reads bound the FamilyCare query with ISO local dates; an empty/absent FamilyCare page maps to an empty
@@ -44,10 +39,10 @@ import static se.sundsvall.caremanagement.lifecare.service.mapper.MapperUtil.toA
 @Service
 public class LifecareCaseHistoryService {
 
-	private final LifecareFamilyCare lifecareFamilyCareIntegration;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 
-	public LifecareCaseHistoryService(final LifecareFamilyCare lifecareFamilyCareIntegration) {
-		this.lifecareFamilyCareIntegration = lifecareFamilyCareIntegration;
+	public LifecareCaseHistoryService(final LifecareIntegratorIntegration lifecareIntegratorIntegration) {
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 	}
 
 	/**
@@ -59,10 +54,7 @@ public class LifecareCaseHistoryService {
 	 * @return          the person's calculations in the period (empty when none)
 	 */
 	public List<CalculationView> listCalculations(final String municipalityId, final String errandId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
-		return ofNullable(lifecareFamilyCareIntegration.getCalculations(municipalityId, errandId, partyId, fromDate, toDate))
-			.map(ApiPaginationCompositePersonBasedCalculationDTO::getResult)
-			.orElseGet(List::of)
-			.stream()
+		return lifecareIntegratorIntegration.getCalculations(municipalityId, errandId, partyId, fromDate, toDate).stream()
 			.map(LifecareCaseHistoryService::toCalculation)
 			.toList();
 	}
@@ -76,10 +68,7 @@ public class LifecareCaseHistoryService {
 	 * @return          the person's decisions in the period (empty when none)
 	 */
 	public List<DecisionView> listDecisions(final String municipalityId, final String errandId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
-		return ofNullable(lifecareFamilyCareIntegration.getDecisions(municipalityId, errandId, partyId, fromDate, toDate))
-			.map(ApiPaginationCompositePersonBasedDecisionDTO::getResult)
-			.orElseGet(List::of)
-			.stream()
+		return lifecareIntegratorIntegration.getDecisions(municipalityId, errandId, partyId, fromDate, toDate).stream()
 			.map(LifecareCaseHistoryService::toDecision)
 			.toList();
 	}
@@ -94,10 +83,7 @@ public class LifecareCaseHistoryService {
 	 * @return          the person's documents in the period (empty when none)
 	 */
 	public List<DocumentView> listDocuments(final String municipalityId, final String errandId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
-		return ofNullable(lifecareFamilyCareIntegration.getDocuments(municipalityId, errandId, partyId, fromDate, toDate))
-			.map(ApiPaginationCompositePersonBasedDocumentDTO::getResult)
-			.orElseGet(List::of)
-			.stream()
+		return lifecareIntegratorIntegration.getDocuments(municipalityId, errandId, partyId, fromDate, toDate).stream()
 			.map(LifecareCaseHistoryService::toDocument)
 			.toList();
 	}
@@ -112,10 +98,7 @@ public class LifecareCaseHistoryService {
 	 * @return          the person's payments in the period (empty when none)
 	 */
 	public List<PaymentView> listPayments(final String municipalityId, final String errandId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
-		return ofNullable(lifecareFamilyCareIntegration.getPayments(municipalityId, errandId, partyId, fromDate, toDate))
-			.map(ApiPaginationCompositePersonBasedPaymentDTO::getResult)
-			.orElseGet(List::of)
-			.stream()
+		return lifecareIntegratorIntegration.getPayments(municipalityId, errandId, partyId, fromDate, toDate).stream()
 			.map(LifecareCaseHistoryService::toPayment)
 			.toList();
 	}
@@ -129,77 +112,84 @@ public class LifecareCaseHistoryService {
 	 * @return         the raw document bytes (PDF)
 	 */
 	public byte[] documentContent(final String municipalityId, final String errandId, final String partyId, final String id) {
-		return lifecareFamilyCareIntegration.getDocumentContent(municipalityId, errandId, partyId, id);
+		return lifecareIntegratorIntegration.getDocumentContent(municipalityId, errandId, partyId, id);
 	}
 
-	private static CalculationView toCalculation(final PersonBasedCalculationDTO dto) {
+	private static CalculationView toCalculation(final Calculation dto) {
 		return new CalculationView(
 			dto.getId(),
 			dto.getNorm(),
-			dto.getFromDate(),
-			dto.getToDate(),
-			toAmount(dto.getIncomeSum()),
-			toAmount(dto.getExpenseSum()),
-			toAmount(dto.getSpecialExpenseSum()),
-			toAmount(dto.getNormSum()),
-			toAmount(dto.getCommonHouseholdCost()),
-			toAmount(dto.getFamilyCost()),
-			toAmount(dto.getBalance()),
-			toAmount(dto.getTotalSum()),
-			dto.getFinal(),
-			ofNullable(dto.getCalculationPersonDTOs()).orElseGet(List::of).stream().map(LifecareCaseHistoryService::toCalculationPerson).toList(),
-			ofNullable(dto.getCalculationIncomesDTOs()).orElseGet(List::of).stream().map(LifecareCaseHistoryService::toCalculationIncome).toList(),
-			ofNullable(dto.getCalculationExpensesDTOs()).orElseGet(List::of).stream().map(LifecareCaseHistoryService::toCalculationExpense).toList(),
-			ofNullable(dto.getCalculationSpecialExpensesDTOs()).orElseGet(List::of).stream().map(LifecareCaseHistoryService::toSpecialExpense).toList());
+			toText(dto.getFromDate()),
+			toText(dto.getToDate()),
+			dto.getIncomeSum(),
+			dto.getExpenseSum(),
+			dto.getSpecialExpenseSum(),
+			dto.getNormSum(),
+			dto.getCommonHouseholdCost(),
+			dto.getFamilyCost(),
+			dto.getBalance(),
+			dto.getTotalSum(),
+			dto.getFinalCalculation(),
+			ofNullable(dto.getPersons()).orElseGet(List::of).stream().map(LifecareCaseHistoryService::toCalculationPerson).toList(),
+			ofNullable(dto.getIncomes()).orElseGet(List::of).stream().map(LifecareCaseHistoryService::toCalculationIncome).toList(),
+			ofNullable(dto.getExpenses()).orElseGet(List::of).stream().map(LifecareCaseHistoryService::toCalculationExpense).toList(),
+			ofNullable(dto.getSpecialExpenses()).orElseGet(List::of).stream().map(LifecareCaseHistoryService::toCalculationExpense).toList());
 	}
 
-	private static CalculationIncomeView toCalculationIncome(final CommonCalculationIncomeDTO dto) {
-		return new CalculationIncomeView(dto.getType(), toAmount(dto.getAmountApplicant()), dto.getApplicantSearchDate(), toAmount(dto.getAmountCoApplicant()), dto.getCoApplicantSearchDate());
+	private static CalculationIncomeView toCalculationIncome(final CalculationIncome dto) {
+		return new CalculationIncomeView(dto.getType(), dto.getAmountApplicant(), toText(dto.getApplicantSearchDate()), dto.getAmountCoApplicant(), toText(dto.getCoApplicantSearchDate()));
 	}
 
-	private static CalculationExpenseView toCalculationExpense(final CommonCalculationExpenseDTO dto) {
-		return new CalculationExpenseView(dto.getType(), toAmount(dto.getAppliedAmount()), toAmount(dto.getApprovedAmount()));
+	private static CalculationExpenseView toCalculationExpense(final CalculationExpense dto) {
+		return new CalculationExpenseView(dto.getType(), dto.getAppliedAmount(), dto.getApprovedAmount());
 	}
 
-	private static CalculationExpenseView toSpecialExpense(final CommonCalculationSpecialExpenseDTO dto) {
-		return new CalculationExpenseView(dto.getType(), toAmount(dto.getAppliedAmount()), toAmount(dto.getApprovedAmount()));
+	private static CalculationPersonView toCalculationPerson(final CalculationPerson dto) {
+		return new CalculationPersonView(dto.getName(), dto.getAmount(), toText(dto.getDeviationFromDate()), toText(dto.getDeviationToDate()));
 	}
 
-	private static CalculationPersonView toCalculationPerson(final PersonBasedCalculationPersonDTO dto) {
-		return new CalculationPersonView(dto.getName(), toAmount(dto.getAmount()), dto.getDeviationFromDate(), dto.getDeviationToDate());
-	}
-
-	private static DecisionView toDecision(final PersonBasedDecisionDTO dto) {
+	private static DecisionView toDecision(final Decision dto) {
+		final var details = ofNullable(dto.getFamilyCareDetails()).orElseGet(FamilyCareDecisionDetails::new);
 		return new DecisionView(
-			dto.getId(),
-			dto.getDate(),
+			toDecisionId(dto.getDecisionId()),
+			toText(dto.getDecided()),
 			dto.getType(),
-			dto.getFromDate(),
-			dto.getToDate(),
+			toText(dto.getValidFrom()),
+			toText(dto.getValidTo()),
 			dto.getReason(),
 			dto.getDecisionMaker(),
-			dto.getOrganization(),
-			dto.getServiceId(),
-			toAmount(dto.getAmount()),
-			dto.getCoApplicant(),
-			dto.getReasonCoApplicant(),
-			ofNullable(dto.getDecisionPersonDTOs()).orElseGet(List::of).stream().map(LifecareCaseHistoryService::toDecisionPerson).toList());
+			details.getOrganization(),
+			details.getServiceId(),
+			dto.getAmount(),
+			details.getCoApplicant(),
+			details.getReasonCoApplicant(),
+			ofNullable(details.getPersons()).orElseGet(List::of).stream().map(LifecareCaseHistoryService::toDecisionPerson).toList());
 	}
 
-	private static DecisionPersonView toDecisionPerson(final PersonBasedDecisionPersonDTO dto) {
-		return new DecisionPersonView(dto.getName(), dto.getIsCoApplicant());
+	/** The integrator carries a decision id as text; one that is not a number becomes {@code null}. */
+	private static Integer toDecisionId(final String value) {
+		try {
+			return ofNullable(value).map(Integer::valueOf).orElse(null);
+		} catch (final NumberFormatException e) {
+			return null;
+		}
 	}
 
-	private static DocumentView toDocument(final PersonBasedDocumentDTO dto) {
-		return new DocumentView(dto.getId(), dto.getTitle(), dto.getDate(), dto.getDocumentType(), dto.getOwnerId(), dto.getOwnerType());
+	private static DecisionPersonView toDecisionPerson(final RelatedPerson dto) {
+		return new DecisionPersonView(dto.getName(), dto.getCoApplicant());
 	}
 
-	private static PaymentView toPayment(final PersonBasedPaymentDTO dto) {
+	/** The integrator never carries the owner id: for some owner types it is a personal identity number. */
+	private static DocumentView toDocument(final DocumentMetadata dto) {
+		return new DocumentView(dto.getId(), dto.getTitle(), toText(dto.getDate()), dto.getDocumentType(), null, dto.getOwnerType());
+	}
+
+	private static PaymentView toPayment(final Payment dto) {
 		return new PaymentView(
 			dto.getId(),
-			toAmount(dto.getAmount()),
+			dto.getAmount(),
 			dto.getPaymentMethod(),
-			dto.getPayDate(),
+			toText(dto.getPayDate()),
 			dto.getClearing(),
 			dto.getAccountNumber(),
 			dto.getName(),

@@ -1,7 +1,7 @@
 package se.sundsvall.caremanagement.lifecare.service.mapper;
 
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationCalculationIncomeTypeDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationProposalDTO;
+import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
+import generated.se.sundsvall.lifecareintegrator.Lookup;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.Month;
@@ -17,11 +17,11 @@ import static org.assertj.core.api.Assertions.tuple;
 
 class ApplicationIncomeToFamilyCareMapperTest {
 
-	private static PersonBasedCalculationProposalDTO proposal() {
-		return new PersonBasedCalculationProposalDTO()
-			.addCalculationIncomeTypesItem(new PersonBasedCalculationCalculationIncomeTypeDTO().id(30).name("Swish/Insättningar/Överföringar"))
-			.addCalculationIncomeTypesItem(new PersonBasedCalculationCalculationIncomeTypeDTO().id(10).name("Lön efter skatt"))
-			.addCalculationIncomeTypesItem(new PersonBasedCalculationCalculationIncomeTypeDTO().id(40).name("Övriga inkomster"));
+	private static CalculationProposal proposal() {
+		return new CalculationProposal()
+			.addIncomeTypesItem(new Lookup().id(30).name("Swish/Insättningar/Överföringar"))
+			.addIncomeTypesItem(new Lookup().id(10).name("Lön efter skatt"))
+			.addIncomeTypesItem(new Lookup().id(40).name("Övriga inkomster"));
 	}
 
 	@Test

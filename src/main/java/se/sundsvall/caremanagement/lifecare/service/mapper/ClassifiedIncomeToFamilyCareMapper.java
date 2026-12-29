@@ -1,7 +1,7 @@
 package se.sundsvall.caremanagement.lifecare.service.mapper;
 
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationCalculationIncomeTypeDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationProposalDTO;
+import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
+import generated.se.sundsvall.lifecareintegrator.Lookup;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -110,12 +110,12 @@ public final class ClassifiedIncomeToFamilyCareMapper {
 	 * @param  proposal   the FamilyCare proposal whose {@code calculationIncomeTypes} supply the type ids and names
 	 * @return            one income line per (type id, recipient), amounts summed within the pair
 	 */
-	public static List<FamilyCareIncomeLine> toIncomeLines(final List<ClassifiedIncome> classified, final PersonBasedCalculationProposalDTO proposal) {
+	public static List<FamilyCareIncomeLine> toIncomeLines(final List<ClassifiedIncome> classified, final CalculationProposal proposal) {
 		return toIncomeLines(classified, proposal, Map.of());
 	}
 
 	/**
-	 * As {@link #toIncomeLines(List, PersonBasedCalculationProposalDTO)}, with a household child's income folded into the
+	 * As {@link #toIncomeLines(List, CalculationProposal)}, with a household child's income folded into the
 	 * applicant's column — the Lifecare normberäkning has no income column per child — and the child named in the
 	 * line's note, so the handläggare can still see whose income it is.
 	 *
@@ -124,7 +124,7 @@ public final class ClassifiedIncomeToFamilyCareMapper {
 	 * @param  childNames the household children's first names by partyId, for the note
 	 * @return            one income line per (type id, recipient), amounts summed within the pair
 	 */
-	public static List<FamilyCareIncomeLine> toIncomeLines(final List<ClassifiedIncome> classified, final PersonBasedCalculationProposalDTO proposal,
+	public static List<FamilyCareIncomeLine> toIncomeLines(final List<ClassifiedIncome> classified, final CalculationProposal proposal,
 		final Map<String, String> childNames) {
 		final var typeIdByName = MapperUtil.indexIncomeTypeIds(proposal);
 		final var nameById = indexIncomeTypeNamesById(proposal);
@@ -161,7 +161,7 @@ public final class ClassifiedIncomeToFamilyCareMapper {
 	 * @return            one total per income type, in the order the types were first met, with the SSBTEK benefits that
 	 *                    fed it
 	 */
-	public static List<IncomeTypeTotal> toIncomeTypeTotals(final List<ClassifiedIncome> classified, final PersonBasedCalculationProposalDTO proposal) {
+	public static List<IncomeTypeTotal> toIncomeTypeTotals(final List<ClassifiedIncome> classified, final CalculationProposal proposal) {
 		final var typeIdByName = MapperUtil.indexIncomeTypeIds(proposal);
 		final var nameById = indexIncomeTypeNamesById(proposal);
 
@@ -203,12 +203,12 @@ public final class ClassifiedIncomeToFamilyCareMapper {
 		return income.role();
 	}
 
-	private static Map<Integer, String> indexIncomeTypeNamesById(final PersonBasedCalculationProposalDTO proposal) {
+	private static Map<Integer, String> indexIncomeTypeNamesById(final CalculationProposal proposal) {
 		return ofNullable(proposal)
-			.map(PersonBasedCalculationProposalDTO::getCalculationIncomeTypes)
+			.map(CalculationProposal::getIncomeTypes)
 			.orElseGet(List::of).stream()
 			.filter(type -> (type.getName() != null) && (type.getId() != null))
-			.collect(toMap(PersonBasedCalculationCalculationIncomeTypeDTO::getId, PersonBasedCalculationCalculationIncomeTypeDTO::getName, (first, second) -> first, LinkedHashMap::new));
+			.collect(toMap(Lookup::getId, Lookup::getName, (first, second) -> first, LinkedHashMap::new));
 	}
 
 	/**
@@ -224,7 +224,7 @@ public final class ClassifiedIncomeToFamilyCareMapper {
 	 * @return                   the previous type names with no transferable income this month
 	 */
 	public static List<String> missingPreviousIncomeTypes(final List<String> previousTypeNames,
-		final List<ClassifiedIncome> classified, final PersonBasedCalculationProposalDTO proposal) {
+		final List<ClassifiedIncome> classified, final CalculationProposal proposal) {
 
 		final var covered = coveredTypeNames(classified, proposal);
 		return ofNullable(previousTypeNames).orElseGet(List::of).stream()
@@ -236,7 +236,7 @@ public final class ClassifiedIncomeToFamilyCareMapper {
 	}
 
 	/** The normalised FamilyCare income-type names this month's transferable classified incomes resolve to. */
-	private static Set<String> coveredTypeNames(final List<ClassifiedIncome> classified, final PersonBasedCalculationProposalDTO proposal) {
+	private static Set<String> coveredTypeNames(final List<ClassifiedIncome> classified, final CalculationProposal proposal) {
 		final var typeIdByName = MapperUtil.indexIncomeTypeIds(proposal);
 		return ofNullable(classified).orElseGet(List::of).stream()
 			.filter(Objects::nonNull)
@@ -255,7 +255,7 @@ public final class ClassifiedIncomeToFamilyCareMapper {
 	 * @param  proposal   the FamilyCare proposal whose {@code calculationIncomeTypes} supply the type names
 	 * @return            the transferable incomes with no matching income type, in engine order
 	 */
-	public static List<ClassifiedIncome> untransferable(final List<ClassifiedIncome> classified, final PersonBasedCalculationProposalDTO proposal) {
+	public static List<ClassifiedIncome> untransferable(final List<ClassifiedIncome> classified, final CalculationProposal proposal) {
 		final var typeIdByName = MapperUtil.indexIncomeTypeIds(proposal);
 		return ofNullable(classified).orElseGet(List::of).stream()
 			.filter(Objects::nonNull)

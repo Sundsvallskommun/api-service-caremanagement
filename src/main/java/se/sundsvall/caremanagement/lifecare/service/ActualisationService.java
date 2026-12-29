@@ -1,17 +1,16 @@
 package se.sundsvall.caremanagement.lifecare.service;
 
-import generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedAktualiseringDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringDTO;
+import generated.se.sundsvall.lifecareintegrator.Actualisation;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
-import se.sundsvall.caremanagement.lifecare.integration.LifecareFamilyCare;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.lifecare.service.mapper.ActualisationAssembler;
 import se.sundsvall.caremanagement.lifecare.service.model.ActualisationSummary;
 
-import static java.util.Optional.ofNullable;
+import static se.sundsvall.caremanagement.lifecare.service.mapper.MapperUtil.toText;
 
 /**
  * A person's actualisations (case intakes) in Lifecare FamilyCare: the open financial-assistance service they are
@@ -21,11 +20,11 @@ import static java.util.Optional.ofNullable;
 @EnableConfigurationProperties(ActualisationProperties.class)
 public class ActualisationService {
 
-	private final LifecareFamilyCare lifecareFamilyCareIntegration;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 	private final ActualisationProperties actualisationProperties;
 
-	public ActualisationService(final LifecareFamilyCare lifecareFamilyCareIntegration, final ActualisationProperties actualisationProperties) {
-		this.lifecareFamilyCareIntegration = lifecareFamilyCareIntegration;
+	public ActualisationService(final LifecareIntegratorIntegration lifecareIntegratorIntegration, final ActualisationProperties actualisationProperties) {
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 		this.actualisationProperties = actualisationProperties;
 	}
 
@@ -38,7 +37,7 @@ public class ActualisationService {
 	 * @return         the service id, or empty when the person has no open EB insats
 	 */
 	public Optional<Integer> findFinancialAssistanceServiceId(final String municipalityId, final String errandId, final String partyId) {
-		final var proposal = lifecareFamilyCareIntegration.getActualisationProposal(municipalityId, errandId, partyId);
+		final var proposal = lifecareIntegratorIntegration.getActualisationProposal(municipalityId, errandId, partyId);
 		return ActualisationAssembler.linkedServiceId(proposal, actualisationProperties);
 	}
 
@@ -46,7 +45,7 @@ public class ActualisationService {
 	 * List the actualisations (case intakes) registered on a person in the given period, mapped to the privacy-safe
 	 * {@link ActualisationSummary} projection (the personal identity number is dropped). The dates bound the Lifecare query
 	 * and are
-	 * formatted as ISO local dates. An empty/absent FamilyCare page maps to an empty list.
+	 * formatted as ISO local dates.
 	 *
 	 * @param  partyId  the person's partyId (the actualisation owner)
 	 * @param  fromDate the inclusive start of the listing period
@@ -54,20 +53,13 @@ public class ActualisationService {
 	 * @return          the person's actualisations in the period (newest-first as Lifecare returns them)
 	 */
 	public List<ActualisationSummary> listActualisations(final String municipalityId, final String errandId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
-		return ofNullable(lifecareFamilyCareIntegration.getActualisations(municipalityId, errandId, partyId, fromDate, toDate))
-			.map(ApiPaginationCompositePersonBasedAktualiseringDTO::getResult)
-			.orElseGet(List::of)
-			.stream()
+		return lifecareIntegratorIntegration.getActualisations(municipalityId, errandId, partyId, fromDate, toDate).stream()
 			.map(ActualisationService::toSummary)
 			.toList();
 	}
 
-	/**
-	 * Project the generated FamilyCare DTO onto the privacy-safe summary — deliberately omitting the personId (personal
-	 * identity number).
-	 */
-	private static ActualisationSummary toSummary(final PersonBasedAktualiseringDTO dto) {
-		return new ActualisationSummary(dto.getId(), dto.getType(), dto.getName(), dto.getDate(), dto.getReason(), dto.getRegards(),
+	private static ActualisationSummary toSummary(final Actualisation dto) {
+		return new ActualisationSummary(dto.getId(), dto.getType(), dto.getName(), toText(dto.getDate()), dto.getReason(), dto.getRegards(),
 			dto.getFromWho(), dto.getCaseworker(), dto.getOrganization(), dto.getStatus(), dto.getInvestigationId(), dto.getServiceId(), dto.getDecisionId());
 	}
 
@@ -80,6 +72,6 @@ public class ActualisationService {
 	 * @param attachment      the document's type codes, title, sender and PDF content
 	 */
 	public void uploadAttachment(final String municipalityId, final String errandId, final String partyId, final Integer actualisationId, final AttachmentUpload attachment) {
-		lifecareFamilyCareIntegration.postActualisationAttachment(municipalityId, errandId, partyId, actualisationId, attachment);
+		lifecareIntegratorIntegration.postActualisationAttachment(municipalityId, errandId, partyId, actualisationId, attachment);
 	}
 }

@@ -1,8 +1,7 @@
 package se.sundsvall.caremanagement.lifecare.service.mapper;
 
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationCalculationIncomeTypeDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationProposalDTO;
-import java.math.BigDecimal;
+import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
+import generated.se.sundsvall.lifecareintegrator.Lookup;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -48,28 +47,20 @@ public final class MapperUtil {
 		return ofNullable(date).map(value -> value.atStartOfDay().atOffset(ZoneOffset.UTC)).orElse(null);
 	}
 
-	/**
-	 * A generated FamilyCare amount ({@code Double}, the vendor's wire type) as the {@link BigDecimal} money is carried in
-	 * everywhere on our side. Kept to this one boundary so no amount is passed around as a binary floating-point value.
-	 */
-	public static BigDecimal toAmount(final Double value) {
-		return ofNullable(value).map(BigDecimal::valueOf).orElse(null);
-	}
-
-	/** The reverse of {@link #toAmount(Double)} — only for filling a generated FamilyCare DTO on the way out. */
-	public static Double toWireAmount(final BigDecimal value) {
-		return ofNullable(value).map(BigDecimal::doubleValue).orElse(null);
+	/** A date as the ISO {@code yyyy-MM-dd} text careM's Lifecare views carry, or {@code null} when absent. */
+	public static String toText(final LocalDate date) {
+		return ofNullable(date).map(LocalDate::toString).orElse(null);
 	}
 
 	/**
 	 * Index a proposal's calculation income types by normalized name → FamilyCare type id, keeping insertion order and
 	 * the first id when two types normalize to the same name. Types with a null name or id are skipped.
 	 */
-	public static Map<String, Integer> indexIncomeTypeIds(final PersonBasedCalculationProposalDTO proposal) {
+	public static Map<String, Integer> indexIncomeTypeIds(final CalculationProposal proposal) {
 		return ofNullable(proposal)
-			.map(PersonBasedCalculationProposalDTO::getCalculationIncomeTypes)
+			.map(CalculationProposal::getIncomeTypes)
 			.orElseGet(List::of).stream()
 			.filter(type -> (type.getName() != null) && (type.getId() != null))
-			.collect(toMap(type -> normalize(type.getName()), PersonBasedCalculationCalculationIncomeTypeDTO::getId, (first, second) -> first, LinkedHashMap::new));
+			.collect(toMap(type -> normalize(type.getName()), Lookup::getId, (first, second) -> first, LinkedHashMap::new));
 	}
 }

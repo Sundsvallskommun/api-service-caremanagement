@@ -1,7 +1,7 @@
 package se.sundsvall.caremanagement.lifecare.service.mapper;
 
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationCalculationIncomeTypeDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationProposalDTO;
+import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
+import generated.se.sundsvall.lifecareintegrator.Lookup;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -25,10 +25,10 @@ import static se.sundsvall.caremanagement.lifecare.service.model.ApplicantRole.C
 
 class ClassifiedIncomeToFamilyCareMapperTest {
 
-	private static PersonBasedCalculationProposalDTO proposal() {
-		return new PersonBasedCalculationProposalDTO()
-			.addCalculationIncomeTypesItem(new PersonBasedCalculationCalculationIncomeTypeDTO().id(20).name("Bostadsbidrag"))
-			.addCalculationIncomeTypesItem(new PersonBasedCalculationCalculationIncomeTypeDTO().id(30).name("Dagersättning"));
+	private static CalculationProposal proposal() {
+		return new CalculationProposal()
+			.addIncomeTypesItem(new Lookup().id(20).name("Bostadsbidrag"))
+			.addIncomeTypesItem(new Lookup().id(30).name("Dagersättning"));
 	}
 
 	private static ClassifiedIncome classified(final String benefit, final String calculation, final String atgard, final String amount, final ApplicantRole role) {
@@ -137,12 +137,12 @@ class ClassifiedIncomeToFamilyCareMapperTest {
 	}
 
 	/** The proposal as Lifecare names its types — the dropdown names, not the regelverk's categories. */
-	private static PersonBasedCalculationProposalDTO lifecareNamedProposal() {
-		return new PersonBasedCalculationProposalDTO()
-			.addCalculationIncomeTypesItem(new PersonBasedCalculationCalculationIncomeTypeDTO().id(40).name("Barnbidrag/Flerbarnstillägg"))
-			.addCalculationIncomeTypesItem(new PersonBasedCalculationCalculationIncomeTypeDTO().id(41).name("Dagersättning från FK"))
-			.addCalculationIncomeTypesItem(new PersonBasedCalculationCalculationIncomeTypeDTO().id(42).name("Pension/SA/Livränta/Omvårdnadsbidrag"))
-			.addCalculationIncomeTypesItem(new PersonBasedCalculationCalculationIncomeTypeDTO().id(43).name("A-kassa/Alfaersättning"));
+	private static CalculationProposal lifecareNamedProposal() {
+		return new CalculationProposal()
+			.addIncomeTypesItem(new Lookup().id(40).name("Barnbidrag/Flerbarnstillägg"))
+			.addIncomeTypesItem(new Lookup().id(41).name("Dagersättning från FK"))
+			.addIncomeTypesItem(new Lookup().id(42).name("Pension/SA/Livränta/Omvårdnadsbidrag"))
+			.addIncomeTypesItem(new Lookup().id(43).name("A-kassa/Alfaersättning"));
 	}
 
 	@ParameterizedTest

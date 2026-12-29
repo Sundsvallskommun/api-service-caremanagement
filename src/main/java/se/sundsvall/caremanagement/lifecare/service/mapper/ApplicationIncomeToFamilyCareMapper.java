@@ -1,7 +1,7 @@
 package se.sundsvall.caremanagement.lifecare.service.mapper;
 
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationCalculationIncomeTypeDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationProposalDTO;
+import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
+import generated.se.sundsvall.lifecareintegrator.Lookup;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -36,7 +36,7 @@ public final class ApplicationIncomeToFamilyCareMapper {
 	 * @param  proposal the FamilyCare proposal whose {@code calculationIncomeTypes} supply the type ids and names
 	 * @return          the resolved lines, and the declared incomes no type in the proposal could take
 	 */
-	public static ApplicationIncomeLines toIncomeLines(final List<ApplicationIncome> incomes, final PersonBasedCalculationProposalDTO proposal) {
+	public static ApplicationIncomeLines toIncomeLines(final List<ApplicationIncome> incomes, final CalculationProposal proposal) {
 		final var typeIdByName = MapperUtil.indexIncomeTypeIds(proposal);
 		final var nameById = indexIncomeTypeNamesById(proposal);
 
@@ -88,12 +88,12 @@ public final class ApplicationIncomeToFamilyCareMapper {
 		return (amount != null) && (amount.signum() != 0);
 	}
 
-	private static Map<Integer, String> indexIncomeTypeNamesById(final PersonBasedCalculationProposalDTO proposal) {
+	private static Map<Integer, String> indexIncomeTypeNamesById(final CalculationProposal proposal) {
 		return ofNullable(proposal)
-			.map(PersonBasedCalculationProposalDTO::getCalculationIncomeTypes)
+			.map(CalculationProposal::getIncomeTypes)
 			.orElseGet(List::of).stream()
 			.filter(type -> (type.getName() != null) && (type.getId() != null))
-			.collect(toMap(PersonBasedCalculationCalculationIncomeTypeDTO::getId, PersonBasedCalculationCalculationIncomeTypeDTO::getName, (first, _) -> first, LinkedHashMap::new));
+			.collect(toMap(Lookup::getId, Lookup::getName, (first, _) -> first, LinkedHashMap::new));
 	}
 
 	private record Resolved(Integer typeId, ApplicationIncome income) {}
