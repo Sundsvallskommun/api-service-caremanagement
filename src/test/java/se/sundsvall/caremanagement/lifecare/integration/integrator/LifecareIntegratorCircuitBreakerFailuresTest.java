@@ -1,4 +1,4 @@
-package se.sundsvall.caremanagement.lifecare.professionalweb.integrator;
+package se.sundsvall.caremanagement.lifecare.integration.integrator;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.junit.jupiter.api.Test;
@@ -14,19 +14,20 @@ import se.sundsvall.dept44.problem.Problem;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
+import static se.sundsvall.caremanagement.lifecare.integration.integrator.configuration.LifecareIntegratorConfiguration.CLIENT_ID;
 
 @SpringBootTest(classes = Application.class)
 @ActiveProfiles("junit")
-class ProfessionalWebCircuitBreakerFailuresTest {
+class LifecareIntegratorCircuitBreakerFailuresTest {
 
 	@Autowired
 	private CircuitBreakerRegistry registry;
 
-	private final ProfessionalWebCircuitBreakerFailures failures = new ProfessionalWebCircuitBreakerFailures();
+	private final LifecareIntegratorCircuitBreakerFailures failures = new LifecareIntegratorCircuitBreakerFailures();
 
 	@ParameterizedTest
 	@ValueSource(ints = {
-		400, 403, 404, 422
+		400, 403, 404, 409, 422
 	})
 	void anAnswerFromLifecareIsNoFailure(final int status) {
 		assertThat(failures.test(Problem.valueOf(HttpStatus.valueOf(status), "x"))).isFalse();
@@ -39,8 +40,8 @@ class ProfessionalWebCircuitBreakerFailuresTest {
 	}
 
 	@Test
-	void theProfessionalWebBreakerUsesIt() {
-		final var config = registry.circuitBreaker(ProfessionalWebIntegratorClient.CLIENT_ID).getCircuitBreakerConfig();
+	void theLifecareIntegratorBreakerUsesIt() {
+		final var config = registry.circuitBreaker(CLIENT_ID).getCircuitBreakerConfig();
 
 		assertThat(config.getRecordExceptionPredicate().test(Problem.valueOf(UNPROCESSABLE_CONTENT, "x"))).isFalse();
 		assertThat(config.getRecordExceptionPredicate().test(Problem.valueOf(BAD_GATEWAY, "x"))).isTrue();

@@ -1,20 +1,17 @@
 # Lifecare Integrator
 
 api-service-lifecare-integrator. It runs inside the municipal network and is careM's only way to Lifecare. careM
-uses it two ways:
-
-|             Use             |              Client               |
-|-----------------------------|-----------------------------------|
-| FamilyCare reads and writes | `LifecareIntegratorClient`        |
-| ProfessionalWeb resources   | `ProfessionalWebIntegratorClient` |
-
-Both share `integration.lifecare-integrator.url` and the `lifecare-integrator` OAuth2 registration, but each client has
-its own circuit breaker (`lifecare-integrator` and `lifecare-integrator-professionalweb`).
+calls it through one Feign client, `LifecareIntegratorClient`, for both the FamilyCare reads and writes and the
+ProfessionalWeb resources, with `integration.lifecare-integrator.url`, the `lifecare-integrator` OAuth2 registration
+and the `lifecare-integrator` circuit breaker.
 
 ## Used by
 
 - FamilyCare: everything that uses [Lifecare FamilyCare](lifecare-familycare.md). `LifecareIntegratorIntegration`
   implements its `LifecareFamilyCare` contract.
+- Payments: `ErrandLifecarePaymentService` (`FinancialAssistanceLifecarePaymentResource`), the payment registration in
+  `LifecarePaymentRegistrationService` and the payment check in `LifecareSectionStatusService`, all in
+  `types/financialassistance/service/lifecare/`, through `ProfessionalWebClient`.
 - ProfessionalWeb: every ProfessionalWeb call, through `ProfessionalWebClient`, see
   [Lifecare ProfessionalWeb](lifecare-professionalweb.md).
 
@@ -33,19 +30,24 @@ FamilyCare, all under `/{municipalityId}`:
 | `POST /calculations`                                                            | The create, answering the created id |
 | `POST /actualisations/{actualisationId}/attachments`                            | The attachment upload                |
 
+Family care, typed, under `/2281/family-care/services/{serviceId}`:
+
+|          Call           |                                             What it does                                              |
+|-------------------------|-------------------------------------------------------------------------------------------------------|
+| `GET /payments/options` | What a payment can be registered with: betalsätt, payees, konteringsrader, saldon, months, a proposal |
+| `GET /payments`         | The payments registered on the insats                                                                 |
+| `POST /payments`        | Registers a payment, answering its id                                                                 |
+
 ProfessionalWeb: one resource per operation under `/2281/professional-web/`, listed in
 [lifecare-professionalweb.md](lifecare-professionalweb.md#calls). The integrator answers with Lifecare's JSON untouched, or
 with a problem whose detail carries Lifecare's sentence.
 
 The FamilyCare model is generated from `src/main/resources/integrations/lifecare-integrator-api.yaml` into
-`generated.se.sundsvall.lifecareintegrator`. The ProfessionalWeb client takes and returns JSON trees and
-uses no generated types.
+`generated.se.sundsvall.lifecareintegrator`. The family-care payment calls use the generated types too. The ProfessionalWeb calls take and return JSON trees.
 
 ## Authentication
 
-OAuth2 client credentials, registration `lifecare-integrator`. See `LifecareIntegratorConfiguration` for the FamilyCare
-client and `ProfessionalWebIntegratorConfiguration` for the ProfessionalWeb client, which differ only in their error
-decoder. The url, client id, client secret and token uri have no defaults. The application does not start without
+OAuth2 client credentials, registration `lifecare-integrator`. See `LifecareIntegratorConfiguration`. The url, client id, client secret and token uri have no defaults. The application does not start without
 `INTEGRATION_LIFECARE_INTEGRATOR_URL`, `_CLIENT_ID`, `_CLIENT_SECRET` and `_TOKEN_URI`.
 
 ## Headers
@@ -69,7 +71,8 @@ one of careM's Lifecare accesses, and careM does not read it, see
 ## Code and configuration
 
 - FamilyCare: `src/main/java/se/sundsvall/caremanagement/lifecare/integration/integrator/`.
-- ProfessionalWeb: `src/main/java/se/sundsvall/caremanagement/lifecare/professionalweb/integrator/`.
+- The client, error decoder and circuit breaker predicate: `src/main/java/se/sundsvall/caremanagement/lifecare/integration/integrator/`.
+- The facade the financial assistance module calls: `src/main/java/se/sundsvall/caremanagement/lifecare/professionalweb/`.
 - Configuration: `integration.lifecare-integrator` in `application.yml`, plus the `lifecare-integrator` registration
   under `spring.security.oauth2.client`.
 
@@ -85,9 +88,11 @@ one of careM's Lifecare accesses, and careM does not read it, see
 - **The create is checked before it is sent.** A calculation without `normId` or its dates answers 400 naming the
   missing fields instead of reaching the integrator.
 - **FamilyCare failures become 502** with the action and the upstream status. ProfessionalWeb failures keep 400,
-  403, 404 and 422, see [lifecare-professionalweb.md](lifecare-professionalweb.md#behaviour-worth-knowing).
-- **The integrator's explanation is kept.** `BufferingProblemErrorDecoder` buffers the error body before dept44's
-  decoder reads it, which it does twice. Without it the detail came back as `Unknown error`.
+  403, 404, 409 and 422, see [lifecare-professionalweb.md](lifecare-professionalweb.md#behaviour-worth-knowing).
+- **One error decoder.** `LifecareIntegratorErrorDecoder` keeps the integrator's status for 400, 403, 404, 409 and
+  422 and its `detail`, and makes anything else a 502. `LifecareIntegratorCircuitBreakerFailures` does not count those
+  answers against the `lifecare-integrator` breaker. See
+  [lifecare-professionalweb.md](lifecare-professionalweb.md#behaviour-worth-knowing).
 - **An unknown person is `null` only for the right 404.** `getPerson` answers `null` when the integrator says
   `No person found for partyId`. Its other 404, when Party cannot resolve the partyId, stays a failure.
 - **The read timeout is 90 s.** An attachment upload onto an actualisation took 41.5 s against the live API on
@@ -96,5 +101,9 @@ one of careM's Lifecare accesses, and careM does not read it, see
   failure arrives without Lifecare's explanation. Raise careM's timeout above the integrator's if it happens.
 - **The ProfessionalWeb calls always name municipality 2281.** It is hard-coded in `ProfessionalWebClient`. careM
   holds no Lifecare session and registers no health indicator for Lifecare or the integrator.
-- **Nothing is logged.** Feign logging is pinned to `NONE` for both clients.
+- **The payment register is checked by the integrator.** It refuses with 422 what Lifecare does not offer on the
+  insats or a person without hushåll on the payment date, and with 409 a payment Lifecare already holds. careM holds
+  the errand's row lock over the call, so a double click waits and is then refused by that check. Its 502 means the
+  payment may have been registered, and careM tells the caseworker to check Lifecare. The create is never retried.
+- **Nothing is logged.** Feign logging is pinned to `NONE`.
 

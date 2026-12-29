@@ -1,11 +1,16 @@
 package se.sundsvall.caremanagement.lifecare.professionalweb;
 
+import generated.se.sundsvall.lifecareintegrator.CreateResponse;
+import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
+import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
+import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
-import se.sundsvall.caremanagement.lifecare.professionalweb.integrator.ProfessionalWebIntegratorClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorClient;
 import se.sundsvall.dept44.problem.Problem;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.MissingNode;
@@ -26,9 +31,9 @@ public class ProfessionalWebClient {
 	/** The integrator's path takes a municipality; there is one Lifecare, Sundsvall's. */
 	private static final String MUNICIPALITY_ID = "2281";
 
-	private final ProfessionalWebIntegratorClient integrator;
+	private final LifecareIntegratorClient integrator;
 
-	public ProfessionalWebClient(final ProfessionalWebIntegratorClient integrator) {
+	public ProfessionalWebClient(final LifecareIntegratorClient integrator) {
 		this.integrator = integrator;
 	}
 
@@ -97,22 +102,17 @@ public class ProfessionalWebClient {
 		return callForJson(() -> integrator.updateDecision(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), decisionId, body));
 	}
 
-	public JsonNode readPaymentProposal(final String errandId, final int serviceId) {
-		return callForJson(() -> integrator.readPaymentProposal(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId));
+	public PaymentOptions readPaymentOptions(final String errandId, final int serviceId) {
+		return ProfessionalWebErrors.call(() -> integrator.getPaymentOptions(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId));
 	}
 
-	public JsonNode readLatestPayments(final String errandId, final int serviceId) {
-		return callForJson(() -> integrator.readLatestPayments(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId));
-	}
-
-	/** Whether the person of the insats has a hushåll on the date (ISO), as a JSON boolean. */
-	public JsonNode hasHousehold(final String errandId, final int serviceId, final String date) {
-		return callForJson(() -> integrator.hasHousehold(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId, date));
+	public List<RegisteredPayment> readRegisteredPayments(final String errandId, final int serviceId) {
+		return Optional.ofNullable(ProfessionalWebErrors.call(() -> integrator.getRegisteredPayments(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId))).orElse(List.of());
 	}
 
 	/** Registers an utbetalning on an insats. Not idempotent and it moves money: never retried. */
-	public JsonNode createPayment(final String errandId, final int serviceId, final JsonNode body) {
-		return callForJson(() -> integrator.createPayment(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId, body));
+	public CreateResponse registerPayment(final String errandId, final int serviceId, final RegisterPaymentRequest body) {
+		return ProfessionalWebErrors.call(() -> integrator.registerPayment(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId, body));
 	}
 
 	public JsonNode readCalculationProposal(final String errandId, final int serviceId) {
@@ -155,7 +155,7 @@ public class ProfessionalWebClient {
 
 	/** Creates a beräkning on an insats. Not idempotent. */
 	public JsonNode createCalculation(final String errandId, final int serviceId, final JsonNode body) {
-		return callForJson(() -> integrator.createCalculation(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId, body));
+		return callForJson(() -> integrator.createServiceCalculation(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId, body));
 	}
 
 	/** Saves a changed beräkning; Lifecare answers with it recounted. */

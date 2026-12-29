@@ -95,10 +95,10 @@ resilience4j:
         base-config: default
         # A rule table that is not deployed answers 404 for itself alone and must not open the breaker for every table.
         ignore-exceptions: se.sundsvall.dept44.exception.ClientProblem
-      lifecare-integrator-professionalweb:
+      lifecare-integrator:
         base-config: default
-        # Lifecare's own answers (400, 403, 404, 422) do not mean the integrator is failing.
-        record-failure-predicate: se.sundsvall.caremanagement.lifecare.professionalweb.integrator.ProfessionalWebCircuitBreakerFailures
+        # Lifecare's own answers (400, 403, 404, 409, 422) do not mean the integrator is failing.
+        record-failure-predicate: se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorCircuitBreakerFailures
       pw-drakel:
         base-config: default
         # Any answer, a 5xx included, concerns one event; only a timeout, a failed connection or a missing token count.

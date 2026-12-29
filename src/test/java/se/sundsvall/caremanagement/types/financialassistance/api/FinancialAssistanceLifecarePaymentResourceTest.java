@@ -19,6 +19,7 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentOptions;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentPosting;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentProposal;
+import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentRecipient;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentStatus;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareRegisteredPayment;
@@ -115,8 +116,8 @@ class FinancialAssistanceLifecarePaymentResourceTest {
 
 	@Test
 	void registerPayment() {
-		final var request = new LifecarePaymentRequest("2026-09-21", BigDecimal.ONE, "2026-09", "Bankgiro via Plusgiro", "Kontoinnehavare A", null, null, null, "Sundsvall",
-			"", "11111111", "1", null, "123", false, List.of("Hyra september"));
+		final var request = new LifecarePaymentRequest("2026-09-21", BigDecimal.ONE, "2026-09", 14, 2147483646, 1,
+			new LifecarePaymentRecipient("Kontoinnehavare A", null, "Storgatan 1", "85230", "Sundsvall"), null, "123", List.of("Hyra september"));
 		when(registrationServiceMock.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request)).thenReturn(new LifecarePaymentCreated("4", true));
 
 		final var response = webTestClient.post()

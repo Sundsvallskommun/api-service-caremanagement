@@ -1,4 +1,4 @@
-package se.sundsvall.caremanagement.lifecare.professionalweb.integrator;
+package se.sundsvall.caremanagement.lifecare.integration.integrator;
 
 import java.io.IOException;
 import java.lang.annotation.Annotation;
@@ -20,63 +20,74 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.yaml.snakeyaml.Yaml;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Every call the ProfessionalWeb client makes is one of lifecare-integrator's resources, as its OpenAPI spec in the
+ * Every call the lifecare-integrator client makes is one of lifecare-integrator's resources, as its OpenAPI spec in the
  * repo describes them: the method, the path, the parameters and whether it takes a body.
  */
-class ProfessionalWebIntegratorContractTest {
+class LifecareIntegratorClientContractTest {
 
-	private static final String PREFIX = "/{municipalityId}/professional-web/";
+	private static final String PREFIX = "/{municipalityId}/";
 
 	/** Each client method and the resource it calls. */
 	private static final Map<String, String> EXPECTED = Map.ofEntries(
-		Map.entry("listReminders", "GET services/{serviceId}/reminders"),
-		Map.entry("readReminderProposal", "GET services/{serviceId}/reminders/proposal"),
-		Map.entry("readReminder", "GET reminders/{reminderId}"),
-		Map.entry("createReminder", "POST reminders"),
-		Map.entry("updateReminder", "PUT reminders/{reminderId}"),
-		Map.entry("removeReminder", "DELETE reminders/{reminderId}"),
-		Map.entry("readJobStimulus", "GET services/{serviceId}/job-stimulus"),
-		Map.entry("readJobStimulusEndDate", "GET job-stimulus/end-date"),
-		Map.entry("saveJobStimulus", "POST job-stimulus"),
-		Map.entry("readDecisionProposal", "GET services/{serviceId}/decisions/proposal"),
-		Map.entry("readDecisionReasons", "GET decision-codes/{decisionCode}/reasons"),
-		Map.entry("readDecision", "GET decisions/{decisionId}"),
-		Map.entry("createDecision", "POST services/{serviceId}/decisions"),
-		Map.entry("updateDecision", "PUT decisions/{decisionId}"),
-		Map.entry("readPaymentProposal", "GET services/{serviceId}/payments/proposal"),
-		Map.entry("readLatestPayments", "GET services/{serviceId}/payments/latest"),
-		Map.entry("hasHousehold", "GET services/{serviceId}/household"),
-		Map.entry("createPayment", "POST services/{serviceId}/payments"),
-		Map.entry("readCalculationProposal", "GET services/{serviceId}/calculations/proposal"),
-		Map.entry("listLatestCalculations", "GET services/{serviceId}/calculations/latest"),
-		Map.entry("readCalculation", "GET calculations/{calculationId}"),
-		Map.entry("readCalculationForEdit", "GET calculations/{calculationId}/edit"),
-		Map.entry("placePersons", "POST calculations/place-persons"),
-		Map.entry("readAmount", "POST calculations/amount"),
-		Map.entry("readSharedCost", "POST calculations/shared-cost"),
-		Map.entry("readJobStimuliForCalculation", "POST calculations/job-stimuli"),
-		Map.entry("createCalculation", "POST services/{serviceId}/calculations"),
-		Map.entry("updateCalculation", "PUT calculations/{calculationId}"),
-		Map.entry("deleteCalculation", "DELETE calculations/{calculationId}"),
-		Map.entry("listDocuments", "GET persons/{partyId}/documents"),
-		Map.entry("readJournalNote", "GET journal-notes/{id}"),
-		Map.entry("readJournalNoteForEdit", "GET journal-notes/{id}/edit"),
-		Map.entry("readDocument", "GET documents/{id}"),
-		Map.entry("readDocumentForEdit", "GET documents/{id}/edit"),
-		Map.entry("readJournalNoteProposal", "GET services/{serviceId}/journal-notes/proposal"),
-		Map.entry("readDocumentProposal", "GET services/{serviceId}/documents/proposal"),
-		Map.entry("createJournalNote", "POST journal-notes"),
-		Map.entry("createDocument", "POST documents"),
-		Map.entry("updateJournalNote", "PUT journal-notes/{id}"),
-		Map.entry("updateDocument", "PUT documents/{id}"),
-		Map.entry("printDecision", "GET decisions/{decisionId}/pdf"),
-		Map.entry("printDocument", "GET documents/{id}/pdf"),
-		Map.entry("printCalculation", "GET calculations/{calculationId}/pdf"));
+		Map.entry("getPerson", "GET person"),
+		Map.entry("getCalculations", "GET calculations"),
+		Map.entry("getCalculationProposal", "GET calculations/proposal"),
+		Map.entry("getDecisions", "GET decisions"),
+		Map.entry("getPayments", "GET payments"),
+		Map.entry("getActualisations", "GET actualisations"),
+		Map.entry("getDocuments", "GET documents"),
+		Map.entry("getDocumentContent", "GET documents/{documentId}/content"),
+		Map.entry("getActualisationProposal", "GET actualisations/proposal"),
+		Map.entry("createCalculation", "POST calculations"),
+		Map.entry("addActualisationAttachment", "POST actualisations/{actualisationId}/attachments"),
+		Map.entry("getPaymentOptions", "GET family-care/services/{serviceId}/payments/options"),
+		Map.entry("getRegisteredPayments", "GET family-care/services/{serviceId}/payments"),
+		Map.entry("registerPayment", "POST family-care/services/{serviceId}/payments"),
+		Map.entry("listReminders", "GET professional-web/services/{serviceId}/reminders"),
+		Map.entry("readReminderProposal", "GET professional-web/services/{serviceId}/reminders/proposal"),
+		Map.entry("readReminder", "GET professional-web/reminders/{reminderId}"),
+		Map.entry("createReminder", "POST professional-web/reminders"),
+		Map.entry("updateReminder", "PUT professional-web/reminders/{reminderId}"),
+		Map.entry("removeReminder", "DELETE professional-web/reminders/{reminderId}"),
+		Map.entry("readJobStimulus", "GET professional-web/services/{serviceId}/job-stimulus"),
+		Map.entry("readJobStimulusEndDate", "GET professional-web/job-stimulus/end-date"),
+		Map.entry("saveJobStimulus", "POST professional-web/job-stimulus"),
+		Map.entry("readDecisionProposal", "GET professional-web/services/{serviceId}/decisions/proposal"),
+		Map.entry("readDecisionReasons", "GET professional-web/decision-codes/{decisionCode}/reasons"),
+		Map.entry("readDecision", "GET professional-web/decisions/{decisionId}"),
+		Map.entry("createDecision", "POST professional-web/services/{serviceId}/decisions"),
+		Map.entry("updateDecision", "PUT professional-web/decisions/{decisionId}"),
+		Map.entry("readCalculationProposal", "GET professional-web/services/{serviceId}/calculations/proposal"),
+		Map.entry("listLatestCalculations", "GET professional-web/services/{serviceId}/calculations/latest"),
+		Map.entry("readCalculation", "GET professional-web/calculations/{calculationId}"),
+		Map.entry("readCalculationForEdit", "GET professional-web/calculations/{calculationId}/edit"),
+		Map.entry("placePersons", "POST professional-web/calculations/place-persons"),
+		Map.entry("readAmount", "POST professional-web/calculations/amount"),
+		Map.entry("readSharedCost", "POST professional-web/calculations/shared-cost"),
+		Map.entry("readJobStimuliForCalculation", "POST professional-web/calculations/job-stimuli"),
+		Map.entry("createServiceCalculation", "POST professional-web/services/{serviceId}/calculations"),
+		Map.entry("updateCalculation", "PUT professional-web/calculations/{calculationId}"),
+		Map.entry("deleteCalculation", "DELETE professional-web/calculations/{calculationId}"),
+		Map.entry("listDocuments", "GET professional-web/persons/{partyId}/documents"),
+		Map.entry("readJournalNote", "GET professional-web/journal-notes/{id}"),
+		Map.entry("readJournalNoteForEdit", "GET professional-web/journal-notes/{id}/edit"),
+		Map.entry("readDocument", "GET professional-web/documents/{id}"),
+		Map.entry("readDocumentForEdit", "GET professional-web/documents/{id}/edit"),
+		Map.entry("readJournalNoteProposal", "GET professional-web/services/{serviceId}/journal-notes/proposal"),
+		Map.entry("readDocumentProposal", "GET professional-web/services/{serviceId}/documents/proposal"),
+		Map.entry("createJournalNote", "POST professional-web/journal-notes"),
+		Map.entry("createDocument", "POST professional-web/documents"),
+		Map.entry("updateJournalNote", "PUT professional-web/journal-notes/{id}"),
+		Map.entry("updateDocument", "PUT professional-web/documents/{id}"),
+		Map.entry("printDecision", "GET professional-web/decisions/{decisionId}/pdf"),
+		Map.entry("printDocument", "GET professional-web/documents/{id}/pdf"),
+		Map.entry("printCalculation", "GET professional-web/calculations/{calculationId}/pdf"));
 
 	private static Map<String, Object> paths;
 
@@ -136,13 +147,13 @@ class ProfessionalWebIntegratorContractTest {
 	@Test
 	void aMethodSendsABodyExactlyWhereTheSpecTakesOne() {
 		resourceMethods().forEach(method -> {
-			final var sendsBody = Arrays.stream(method.getParameters()).anyMatch(parameter -> parameter.isAnnotationPresent(RequestBody.class));
+			final var sendsBody = Arrays.stream(method.getParameters()).anyMatch(parameter -> parameter.isAnnotationPresent(RequestBody.class) || parameter.isAnnotationPresent(RequestPart.class));
 			assertThat(sendsBody).as(method.getName()).isEqualTo(operation(method).containsKey("requestBody"));
 		});
 	}
 
 	private static List<Method> resourceMethods() {
-		return Arrays.stream(ProfessionalWebIntegratorClient.class.getDeclaredMethods()).toList();
+		return Arrays.stream(LifecareIntegratorClient.class.getDeclaredMethods()).toList();
 	}
 
 	@SuppressWarnings("unchecked")

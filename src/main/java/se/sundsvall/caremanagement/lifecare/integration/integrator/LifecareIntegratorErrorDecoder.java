@@ -1,4 +1,4 @@
-package se.sundsvall.caremanagement.lifecare.professionalweb.integrator;
+package se.sundsvall.caremanagement.lifecare.integration.integrator;
 
 import feign.Response;
 import feign.RetryableException;
@@ -10,11 +10,11 @@ import se.sundsvall.dept44.configuration.feign.decoder.WSO2RetryResponseVerifier
 import static se.sundsvall.dept44.configuration.feign.decoder.AbstractErrorDecoder.MAX_ERROR_BODY_SIZE;
 
 /**
- * Turns an error answer from lifecare-integrator's ProfessionalWeb resources into careM's problem, keeping the
+ * Turns an error answer from lifecare-integrator into careM's problem, keeping the
  * integrator's status where careM passes it on and its detail, which carries Lifecare's own text. A rejected token is
  * retryable, so that the OAuth2 retryer evicts it and fetches a new one.
  */
-class ProfessionalWebIntegratorErrorDecoder implements ErrorDecoder {
+public class LifecareIntegratorErrorDecoder implements ErrorDecoder {
 
 	private final WSO2RetryResponseVerifier retryResponseVerifier = new WSO2RetryResponseVerifier();
 

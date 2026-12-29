@@ -68,14 +68,11 @@ public class LifecareSectionStatusService {
 		if (errand.periodYear() == null || errand.periodMonth() == null || errand.serviceId() == null) {
 			return false;
 		}
-		final var month = "%04d%02d".formatted(errand.periodYear(), errand.periodMonth());
+		final var month = "%04d-%02d".formatted(errand.periodYear(), errand.periodMonth());
 		try {
-			final var registered = client.readLatestPayments(errand.errandId(), errand.serviceId());
-			return elements(registered).stream()
-				.filter(payment -> month.equals(LifecarePaymentNodes.text(payment, "concernedMonth")))
-				// The same rule every other payment read uses: standing until Lifecare gives it a cancellationDate, so an
-				// empty, null or missing one all mean not makulerad.
-				.anyMatch(payment -> !LifecarePaymentNodes.cancelled(payment));
+			return client.readRegisteredPayments(errand.errandId(), errand.serviceId()).stream()
+				.filter(payment -> month.equals(payment.getConcernedMonth()))
+				.anyMatch(payment -> !LifecarePaymentMapper.isCancelled(payment));
 		} catch (final RuntimeException e) {
 			LOG.warn("Could not read the utbetalningar of errand {} in Lifecare ({})", sanitizeForLogging(errand.errandId()), e.getClass().getSimpleName());
 			return false;

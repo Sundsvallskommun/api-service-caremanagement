@@ -3188,12 +3188,11 @@ paths:
       tags:
       - Financial Assistance · Lifecare
       summary: Register an utbetalning on the errand's insats in Lifecare
-      description: "Registers the utbetalning with Lifecare's Payment/Create and links\
-        \ it to the errand. Refused with the reason (422) when it cannot be made safely:\
-        \ no amount, a betalsätt or month Lifecare does not offer, no ändamål among\
-        \ several konteringsrader, other than one saldo, a saldo that does not cover\
-        \ the amount, a blocking maximum amount, a payee Lifecare does not have, or\
-        \ no hushåll on the payment date. 409 when an identical standing utbetalning\
+      description: "Registers the utbetalning in Lifecare through lifecare-integrator\
+        \ and links it to the errand. Refused with the reason (422) when it cannot\
+        \ be made: a betalsätt, month, ändamål or payee Lifecare does not offer on\
+        \ the insats, a saldo that does not cover the amount, a blocking maximum amount,\
+        \ or no hushåll on the payment date. 409 when an identical standing utbetalning\
         \ (amount, month, date and account) is already registered. 502 when Lifecare\
         \ did not answer: whether it paid is then unknown, so the caseworker checks\
         \ Lifecare before trying again. Never retried."
@@ -12007,96 +12006,51 @@ components:
           description: The amount; must be above 0
           examples:
           - 3000
+          exclusiveMinimum: 0
         applicationMonth:
           type: string
           description: "The month the utbetalning concerns, yyyy-MM"
           examples:
           - 2026-09
           pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
-        paymentMethod:
-          type: string
-          description: "The betalsätt's name, matched against Lifecare's betalsätt\
-            \ on the insats"
+        paymentMethodCode:
+          type: integer
+          format: int32
+          description: The code of a betalsätt among the options
           examples:
-          - Bankgiro via Plusgiro
-          maxLength: 255
-          minLength: 0
-        payeeName:
-          type: string
-          description: The payee's name
+          - 14
+        payeeId:
+          type: integer
+          format: int32
+          description: "The id of a payee among the options, with the same betalsä\
+            tt; 2147483646 pays to the recipient's address"
           examples:
-          - Kontoinnehavare A
-          maxLength: 255
-          minLength: 0
-        payeeAddress:
-          type: string
-          description: The payee's street address
+          - 2
+        purpose:
+          type: integer
+          format: int32
+          description: "Kontering: the ändamål (Lifecare purpose) of a konteringsrad\
+            \ among the options; needed when the insats has more than one"
           examples:
-          - Storgatan 1
-          maxLength: 255
-          minLength: 0
-        payeeCareOf:
-          type: string
-          description: The payee's c/o address
-          examples:
-          - ""
-          maxLength: 255
-          minLength: 0
-        payeeZipCode:
-          type: string
-          description: The payee's postal code
-          examples:
-          - "85230"
-          maxLength: 16
-          minLength: 0
-        payeeCity:
-          type: string
-          description: The payee's postal town
-          examples:
-          - Sundsvall
-          maxLength: 255
-          minLength: 0
-        clearingNumber:
-          type: string
-          description: Clearing number
-          examples:
-          - "6000"
-          maxLength: 16
-          minLength: 0
-        accountNumber:
-          type: string
-          description: Account number; left out for the registered-address payee
-          examples:
-          - "11111111"
-          maxLength: 64
-          minLength: 0
-        accountingCode:
-          type: string
-          description: "Kontering: the ändamål (Lifecare purpose) among the insats's\
-            \ konteringsrader"
-          examples:
-          - "1"
-          maxLength: 64
-          minLength: 0
+          - 1
+        recipient:
+          $ref: "#/components/schemas/LifecarePaymentRecipient"
+          description: "Who the utbetalning is paid to, each field given in place\
+            \ of the payee's own; its name is needed with payee 2147483646"
         localPaymentNumber:
           type: string
           description: Lokalbetalningsnummer
           examples:
-          - ""
+          - "4711"
           maxLength: 64
           minLength: 0
         invoiceNumber:
           type: string
-          description: Invoice number (Lifecare billingNumber)
+          description: Invoice number
           examples:
           - "123"
           maxLength: 64
           minLength: 0
-        usesOcr:
-          type: boolean
-          description: Whether the invoice number is an OCR number
-          examples:
-          - false
         messageLines:
           type: array
           description: "Message rows, at most seven"
@@ -12106,6 +12060,51 @@ components:
             minLength: 0
           maxItems: 7
           minItems: 0
+      required:
+      - amount
+      - applicationMonth
+      - payeeId
+      - paymentMethodCode
+    LifecarePaymentRecipient:
+      type: object
+      description: "Who an utbetalning is paid to, each field given in place of the\
+        \ payee's own"
+      properties:
+        name:
+          type: string
+          description: The name
+          examples:
+          - Kontoinnehavare A
+          maxLength: 255
+          minLength: 0
+        careOf:
+          type: string
+          description: The c/o address
+          examples:
+          - ""
+          maxLength: 255
+          minLength: 0
+        address:
+          type: string
+          description: The street address
+          examples:
+          - Storgatan 1
+          maxLength: 255
+          minLength: 0
+        zipCode:
+          type: string
+          description: The postal code
+          examples:
+          - "85230"
+          maxLength: 16
+          minLength: 0
+        city:
+          type: string
+          description: The postal town
+          examples:
+          - Sundsvall
+          maxLength: 255
+          minLength: 0
     LifecarePaymentCreated:
       type: object
       description: An utbetalning registered in Lifecare (not the same as paid out)

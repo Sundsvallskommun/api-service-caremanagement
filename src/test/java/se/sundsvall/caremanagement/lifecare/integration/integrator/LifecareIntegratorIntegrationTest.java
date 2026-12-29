@@ -58,7 +58,6 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.MediaType.APPLICATION_PDF_VALUE;
 import static se.sundsvall.caremanagement.lifecare.integration.DecodedProblems.decode;
 import static se.sundsvall.caremanagement.lifecare.integration.integrator.IntegratorSender.SYSTEM_SENDER;
-import static se.sundsvall.caremanagement.lifecare.integration.integrator.configuration.LifecareIntegratorConfiguration.CLIENT_ID;
 
 @ExtendWith(MockitoExtension.class)
 class LifecareIntegratorIntegrationTest {
@@ -299,7 +298,7 @@ class LifecareIntegratorIntegrationTest {
 	}
 
 	private static ThrowableProblem integratorAnswered(final int status, final String body) {
-		return decode(new BufferingProblemErrorDecoder(CLIENT_ID), status, body);
+		return decode(new LifecareIntegratorErrorDecoder(), status, body);
 	}
 
 	@Test

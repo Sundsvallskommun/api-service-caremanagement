@@ -66,7 +66,7 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 
 	@Test
 	void test03_paymentIsRegisteredThroughTheIntegrator() {
-		// The stubs match the household check on the payment date and the create on the body built from the underlag.
+		// The stub matches the request the form's values become.
 		setupCall()
 			.withServicePath(PATH + "/" + ERRAND_ID + "/lifecare/payments")
 			.withHttpMethod(POST)
@@ -76,7 +76,7 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 			.withExpectedResponse(RESPONSE_FILE)
 			.sendRequest();
 
-		wiremock.verify(1, postRequestedFor(urlPathEqualTo("/api-lifecare-integrator/2281/professional-web/services/7700/payments")));
+		wiremock.verify(1, postRequestedFor(urlPathEqualTo("/api-lifecare-integrator/2281/family-care/services/7700/payments")));
 		verifyStubs();
 
 		assertThat(financialAssistanceRepository.findWithLifecarePaymentIdsByErrandId(ERRAND_ID))

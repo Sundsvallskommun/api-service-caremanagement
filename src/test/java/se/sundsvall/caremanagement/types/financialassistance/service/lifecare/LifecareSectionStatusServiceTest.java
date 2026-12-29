@@ -1,5 +1,7 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
+import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -14,6 +16,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareDecisionMapperTest.tree;
+import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentFixtures.registered;
 
 /**
  * Ported from the Draken BFF's errand-lifecare-section-status.service.test.ts, with the payment reading of
@@ -30,9 +33,7 @@ class LifecareSectionStatusServiceTest {
 		[{"calculationId": 31, "date": "2026-09-24", "startDate": "2026-09-01", "endDate": "2026-09-30", "isFinalized": true},
 		 {"calculationId": 29, "date": "2026-09-23", "startDate": "2026-12-01", "endDate": "2026-12-31", "isFinalized": false}]""";
 
-	private static final String PAYMENTS = """
-		[{"paymentId": 1, "amount": 3000, "payDate": "2026-09-25", "concernedMonth": "202609", "accountNumber": "1234", "cancellationDate": ""},
-		 {"paymentId": 2, "amount": 3000, "payDate": "2026-08-25", "concernedMonth": "202608", "accountNumber": "1234", "cancellationDate": ""}]""";
+	private static final List<RegisteredPayment> PAYMENTS = List.of(registered(1, "2026-09-25", "2026-09", false), registered(2, "2026-08-25", "2026-08", false));
 
 	@Mock
 	private LifecareErrandService errandServiceMock;
@@ -53,7 +54,7 @@ class LifecareSectionStatusServiceTest {
 	void checksEachSectionByItsStateInLifecare() {
 		errand(1, 31, 98, 2026, 9);
 		when(clientMock.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(CALCULATIONS));
-		when(clientMock.readLatestPayments(ERRAND_ID, 1)).thenReturn(tree(PAYMENTS));
+		when(clientMock.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(PAYMENTS);
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareSectionStatus(true, true, true));
 	}
@@ -62,7 +63,7 @@ class LifecareSectionStatusServiceTest {
 	void leavesABerakningStillBeingWorkedOnABeslutNotYetSavedAndAnotherMonthUnchecked() {
 		errand(1, 29, null, 2026, 10);
 		when(clientMock.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(CALCULATIONS));
-		when(clientMock.readLatestPayments(ERRAND_ID, 1)).thenReturn(tree(PAYMENTS));
+		when(clientMock.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(PAYMENTS);
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareSectionStatus(false, false, false));
 	}
@@ -70,23 +71,15 @@ class LifecareSectionStatusServiceTest {
 	@Test
 	void doesNotCountAMakuleradUtbetalningOrOneForAnotherMonth() {
 		errand(1, null, null, 2026, 9);
-		when(clientMock.readLatestPayments(ERRAND_ID, 1)).thenReturn(tree("""
-			[{"paymentId": 1, "payDate": "2026-09-25", "concernedMonth": "202609", "cancellationDate": "2026-09-26"},
-			 {"paymentId": 3, "payDate": "2026-09-25", "concernedMonth": null, "cancellationDate": ""}]"""));
+		when(clientMock.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(List.of(registered(1, "2026-09-25", "2026-09", true), new RegisteredPayment().id(3).payDate("2026-09-25")));
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).paymentRegistered()).isFalse();
 	}
 
 	@Test
-	void countsAnUtbetalningWithANullOrMissingCancellationDateAsStanding() {
+	void countsAnUtbetalningWithoutACancelledFlagAsStanding() {
 		errand(1, null, null, 2026, 9);
-		when(clientMock.readLatestPayments(ERRAND_ID, 1)).thenReturn(tree("""
-			[{"paymentId": 2, "payDate": "2026-09-25", "concernedMonth": "202609", "cancellationDate": null}]"""));
-
-		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).paymentRegistered()).isTrue();
-
-		when(clientMock.readLatestPayments(ERRAND_ID, 1)).thenReturn(tree("""
-			[{"paymentId": 4, "payDate": "2026-09-25", "concernedMonth": "202609"}]"""));
+		when(clientMock.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(List.of(new RegisteredPayment().id(4).payDate("2026-09-25").concernedMonth("2026-09")));
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).paymentRegistered()).isTrue();
 	}
@@ -95,7 +88,7 @@ class LifecareSectionStatusServiceTest {
 	void leavesACheckOffWhenLifecareCannotBeReadWithoutFailingTheOthers() {
 		errand(1, 31, 98, 2026, 9);
 		when(clientMock.listLatestCalculations(ERRAND_ID, 1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
-		when(clientMock.readLatestPayments(ERRAND_ID, 1)).thenReturn(tree(PAYMENTS));
+		when(clientMock.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(PAYMENTS);
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareSectionStatus(false, true, true));
 	}

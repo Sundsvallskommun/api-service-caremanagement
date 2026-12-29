@@ -12,13 +12,13 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 
 /**
- * Maps errors from lifecare-integrator's ProfessionalWeb resources onto careM's problems. Lifecare's sentence in the
- * integrator's detail is passed on, because a caseworker whose write was refused has to see why in Lifecare's words.
+ * Maps errors from lifecare-integrator onto careM's problems. Lifecare's sentence in the integrator's detail is passed
+ * on, because a caseworker whose write was refused has to see why in Lifecare's words.
  */
 public final class ProfessionalWebErrors {
 
 	/** The integrator's statuses careM passes on; any other is a 502. */
-	private static final List<Integer> PASSED_ON_STATUSES = List.of(400, 403, 404, 422);
+	private static final List<Integer> PASSED_ON_STATUSES = List.of(400, 403, 404, 409, 422);
 
 	private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -44,7 +44,7 @@ public final class ProfessionalWebErrors {
 	}
 
 	/**
-	 * Whether a failure is an answer from Lifecare that careM passes on (400, 403, 404, 422), as opposed to the
+	 * Whether a failure is an answer from Lifecare that careM passes on (400, 403, 404, 409, 422), as opposed to the
 	 * integrator or Lifecare not answering. After a Create, only the latter leaves it uncertain whether it was written.
 	 */
 	public static boolean isPassedOn(final Throwable failure) {

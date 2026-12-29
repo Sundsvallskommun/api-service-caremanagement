@@ -2,6 +2,10 @@
 
 Every change to the service, newest date first. One short line per change.
 
+## 2026-12-29
+
+- Register and read Lifecare payments through lifecare-integrator's typed family-care endpoints, with betalsätt and payee given by code and id, over one lifecare-integrator client.
+
 ## 2026-12-28
 
 - Remove the Lifecare payee create and the decision proposal read, which no client calls.

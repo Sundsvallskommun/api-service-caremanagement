@@ -38,9 +38,7 @@ public class ErrandLifecarePaymentService {
 	public LifecarePaymentOptions paymentOptions(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var serviceId = errand.requireServiceId();
-		final var underlag = client.readPaymentProposal(errand.errandId(), serviceId);
-		final var registered = client.readLatestPayments(errand.errandId(), serviceId);
-		return toPaymentOptions(underlag, registered, errand.applicationMonth().orElse(null));
+		return toPaymentOptions(client.readPaymentOptions(errand.errandId(), serviceId), errand.applicationMonth().orElse(null));
 	}
 
 	/**
@@ -62,7 +60,7 @@ public class ErrandLifecarePaymentService {
 		}
 		final var applicationMonth = month.get();
 		try {
-			final var registered = client.readLatestPayments(errand.errandId(), errand.requireServiceId());
+			final var registered = client.readRegisteredPayments(errand.errandId(), errand.requireServiceId());
 			return toPaymentStatus(registered, applicationMonth, errand.paymentIds());
 		} catch (final RuntimeException _) {
 			return new LifecarePaymentStatus(applicationMonth, false, null, null, null, true);
@@ -79,7 +77,7 @@ public class ErrandLifecarePaymentService {
 	 */
 	public List<LifecareRegisteredPayment> registeredPayments(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		final var registered = client.readLatestPayments(errand.errandId(), errand.requireServiceId());
+		final var registered = client.readRegisteredPayments(errand.errandId(), errand.requireServiceId());
 		return toRegisteredPayments(registered);
 	}
 }

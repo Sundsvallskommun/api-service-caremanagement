@@ -1,13 +1,19 @@
 package se.sundsvall.caremanagement.lifecare.professionalweb;
 
+import generated.se.sundsvall.lifecareintegrator.CreateResponse;
+import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
+import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
+import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import se.sundsvall.caremanagement.lifecare.professionalweb.integrator.ProfessionalWebIntegratorClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorClient;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 import tools.jackson.databind.JsonNode;
@@ -36,7 +42,7 @@ class ProfessionalWebClientTest {
 	private static final String MUNICIPALITY_ID = "2281";
 
 	@Mock
-	private ProfessionalWebIntegratorClient integrator;
+	private LifecareIntegratorClient integrator;
 
 	private ProfessionalWebClient client;
 
@@ -179,35 +185,35 @@ class ProfessionalWebClientTest {
 	// Payments
 
 	@Test
-	void readPaymentProposalReadsTheInsatsUnderlag() {
-		final var answer = json("{\"payment\":{}}");
-		when(integrator.readPaymentProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
+	void readPaymentOptionsReadsTheInsatsOptions() {
+		final var answer = new PaymentOptions();
+		when(integrator.getPaymentOptions(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
 
-		assertThat(client.readPaymentProposal(ERRAND_ID, 24)).isEqualTo(answer);
+		assertThat(client.readPaymentOptions(ERRAND_ID, 24)).isSameAs(answer);
 	}
 
 	@Test
-	void readLatestPaymentsReadsTheInsatsPayments() {
-		final var answer = json("[{\"paymentId\":4}]");
-		when(integrator.readLatestPayments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
+	void readRegisteredPaymentsReadsTheInsatsPayments() {
+		final var answer = List.of(new RegisteredPayment().id(4));
+		when(integrator.getRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
 
-		assertThat(client.readLatestPayments(ERRAND_ID, 24)).isEqualTo(answer);
+		assertThat(client.readRegisteredPayments(ERRAND_ID, 24)).isEqualTo(answer);
 	}
 
 	@Test
-	void hasHouseholdAsksForTheInsatsOnTheDate() {
-		when(integrator.hasHousehold(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24, "2026-09-21")).thenReturn(json("true"));
+	void readRegisteredPaymentsIsEmptyWithoutAnAnswer() {
+		when(integrator.getRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(null);
 
-		assertThat(client.hasHousehold(ERRAND_ID, 24, "2026-09-21")).isEqualTo(json("true"));
+		assertThat(client.readRegisteredPayments(ERRAND_ID, 24)).isEmpty();
 	}
 
 	@Test
-	void createPaymentPostsTheBodyOnTheInsats() {
-		final var body = json("{\"amount\":1.0}");
-		final var answer = json("{\"paymentId\":4}");
-		when(integrator.createPayment(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24, body)).thenReturn(answer);
+	void registerPaymentPostsTheRequestOnTheInsats() {
+		final var body = new RegisterPaymentRequest().amount(BigDecimal.ONE);
+		final var answer = new CreateResponse().id(4);
+		when(integrator.registerPayment(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24, body)).thenReturn(answer);
 
-		assertThat(client.createPayment(ERRAND_ID, 24, body)).isEqualTo(answer);
+		assertThat(client.registerPayment(ERRAND_ID, 24, body)).isSameAs(answer);
 	}
 
 	// Calculations
@@ -262,7 +268,7 @@ class ProfessionalWebClientTest {
 	void createCalculationPostsTheBodyOnTheInsats() {
 		final var body = json("{\"calculation\":{}}");
 		final var answer = json("{\"calculationId\":31}");
-		when(integrator.createCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24, body)).thenReturn(answer);
+		when(integrator.createServiceCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24, body)).thenReturn(answer);
 
 		assertThat(client.createCalculation(ERRAND_ID, 24, body)).isEqualTo(answer);
 	}

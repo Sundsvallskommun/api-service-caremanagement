@@ -113,12 +113,11 @@ class FinancialAssistanceLifecarePaymentResource {
 	@PostMapping(path = "/payments", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Register an utbetalning on the errand's insats in Lifecare",
 		description = """
-			Registers the utbetalning with Lifecare's Payment/Create and links it to the errand. Refused with the reason (422) \
-			when it cannot be made safely: no amount, a betalsätt or month Lifecare does not offer, no ändamål among several \
-			konteringsrader, other than one saldo, a saldo that does not cover the amount, a blocking maximum amount, a payee \
-			Lifecare does not have, or no hushåll on the payment date. 409 when an identical standing utbetalning (amount, \
-			month, date and account) is already registered. 502 when Lifecare did not answer: whether it paid is then \
-			unknown, so the caseworker checks Lifecare before trying again. Never retried.""",
+			Registers the utbetalning in Lifecare through lifecare-integrator and links it to the errand. Refused with the \
+			reason (422) when it cannot be made: a betalsätt, month, ändamål or payee Lifecare does not offer on the insats, \
+			a saldo that does not cover the amount, a blocking maximum amount, or no hushåll on the payment date. 409 when an \
+			identical standing utbetalning (amount, month, date and account) is already registered. 502 when Lifecare did not \
+			answer: whether it paid is then unknown, so the caseworker checks Lifecare before trying again. Never retried.""",
 		responses = {
 			@ApiResponse(responseCode = "201", description = "Created", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "409", description = "Conflict", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),

@@ -17,7 +17,6 @@ import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import se.sundsvall.caremanagement.lifecare.integration.ByteArrayMultipartFile;
 import se.sundsvall.caremanagement.lifecare.integration.LifecareFamilyCare;
-import se.sundsvall.caremanagement.lifecare.integration.UpstreamNotFound;
 import se.sundsvall.caremanagement.lifecare.service.AttachmentUpload;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
@@ -25,6 +24,7 @@ import se.sundsvall.dept44.problem.ThrowableProblem;
 import static java.util.Optional.ofNullable;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.http.MediaType.APPLICATION_PDF_VALUE;
 import static se.sundsvall.caremanagement.lifecare.integration.integrator.IntegratorSender.resolveSenderWhenNoCaller;
 
@@ -99,11 +99,15 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 		try {
 			return client.getPerson(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId);
 		} catch (final ThrowableProblem e) {
-			if (UpstreamNotFound.matches(e, PERSON_NOT_FOUND)) {
+			if (isPersonNotFound(e)) {
 				return null;
 			}
 			throw e;
 		}
+	}
+
+	private static boolean isPersonNotFound(final ThrowableProblem problem) {
+		return problem.getStatus() == NOT_FOUND && ofNullable(problem.getDetail()).filter(detail -> detail.contains(PERSON_NOT_FOUND)).isPresent();
 	}
 
 	@Override

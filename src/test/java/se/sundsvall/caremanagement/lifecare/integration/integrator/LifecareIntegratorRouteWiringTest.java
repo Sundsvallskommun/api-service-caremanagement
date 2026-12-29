@@ -1,4 +1,4 @@
-package se.sundsvall.caremanagement.lifecare.professionalweb.integrator;
+package se.sundsvall.caremanagement.lifecare.integration.integrator;
 
 import java.util.Arrays;
 import java.util.Objects;
@@ -16,12 +16,12 @@ import se.sundsvall.caremanagement.Application;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * ProfessionalWeb is reached only through lifecare-integrator's resources: no Feign client in the application calls the
+ * Lifecare is reached only through lifecare-integrator's resources: no Feign client in the application calls the
  * integrator's generic exchange.
  */
 @SpringBootTest(classes = Application.class)
 @ActiveProfiles("junit")
-class ProfessionalWebRouteWiringTest {
+class LifecareIntegratorRouteWiringTest {
 
 	@Autowired
 	private ApplicationContext context;
@@ -41,7 +41,7 @@ class ProfessionalWebRouteWiringTest {
 			.flatMap(mapping -> Arrays.stream(mapping.path()))
 			.toList();
 
-		assertThat(feignClients).contains(ProfessionalWebIntegratorClient.class);
+		assertThat(feignClients).contains(LifecareIntegratorClient.class);
 		assertThat(paths).noneMatch(path -> path.contains("/professional-web/exchange"));
 	}
 }

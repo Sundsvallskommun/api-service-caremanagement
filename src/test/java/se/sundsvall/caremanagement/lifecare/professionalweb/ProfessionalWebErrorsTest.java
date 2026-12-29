@@ -61,7 +61,7 @@ class ProfessionalWebErrorsTest {
 
 	@ParameterizedTest
 	@ValueSource(ints = {
-		400, 403, 404, 422
+		400, 403, 404, 409, 422
 	})
 	void anAnswerFromLifecareIsPassedOn(final int status) {
 		assertThat(ProfessionalWebErrors.isPassedOn(Problem.valueOf(HttpStatus.valueOf(status), "x"))).isTrue();
@@ -69,7 +69,7 @@ class ProfessionalWebErrorsTest {
 
 	@ParameterizedTest
 	@ValueSource(ints = {
-		401, 409, 500, 502
+		401, 500, 502
 	})
 	void anyOtherStatusIsNotPassedOn(final int status) {
 		assertThat(ProfessionalWebErrors.isPassedOn(Problem.valueOf(HttpStatus.valueOf(status), "x"))).isFalse();

@@ -1,6 +1,16 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
-import java.math.BigDecimal;
+import generated.se.sundsvall.lifecareintegrator.Payee;
+import generated.se.sundsvall.lifecareintegrator.PaymentBalance;
+import generated.se.sundsvall.lifecareintegrator.PaymentConcernMonth;
+import generated.se.sundsvall.lifecareintegrator.PaymentMethod;
+import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
+import generated.se.sundsvall.lifecareintegrator.PaymentPosting;
+import generated.se.sundsvall.lifecareintegrator.PaymentProposal;
+import generated.se.sundsvall.lifecareintegrator.PaymentRecipient;
+import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
+import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -12,196 +22,175 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentOptions;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentPosting;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentProposal;
+import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentRecipient;
+import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentStatus;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareRegisteredPayment;
-import tools.jackson.databind.JsonNode;
-
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.ADDRESS_PAYEE_ID;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.array;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.cancelled;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.decimal;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.digitsOnly;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.elements;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.field;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.flag;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.integer;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.text;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.textOrEmpty;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.toMonth;
 
 /**
- * Maps Lifecare's utbetalning answers onto careM's API models. The personnummer on Lifecare's rows is left behind.
+ * Maps lifecare-integrator's utbetalning answers onto careM's API models, and the form's values onto its request.
  */
 final class LifecarePaymentMapper {
 
-	private static final String FIELD_PAY_DATE = "payDate";
-	private static final String FIELD_PAYMENT = "payment";
-	private static final String FIELD_ACCOUNT_NUMBER = "accountNumber";
+	/** Lifecare's sentinel payee Adress (Int32.MaxValue - 1): pays to the client's registered address. */
+	static final int ADDRESS_PAYEE_ID = 2147483646;
 
-	private static final Comparator<JsonNode> NEWEST_PAY_DATE_FIRST = Comparator.comparing((final JsonNode payment) -> textOrEmpty(payment, FIELD_PAY_DATE)).reversed();
+	private static final Comparator<RegisteredPayment> NEWEST_PAY_DATE_FIRST = Comparator.comparing((final RegisteredPayment payment) -> Objects.toString(payment.getPayDate(), "")).reversed();
 
 	private LifecarePaymentMapper() {}
 
 	/**
-	 * Everything the utbetalning form needs, out of Lifecare's underlag for a new utbetalning.
+	 * Everything the utbetalning form needs, out of what lifecare-integrator offers on the insats.
 	 *
-	 * @param  underlag   Lifecare's GetPaymentForCreate answer
-	 * @param  registered Lifecare's GetLatestPayments answer
-	 * @return            the options
+	 * @param  options          the integrator's payment options
+	 * @param  applicationMonth the errand's month, yyyy-MM; null when the errand has none
+	 * @return                  the options
 	 */
-	static LifecarePaymentOptions toPaymentOptions(final JsonNode underlag, final JsonNode registered, final String applicationMonth) {
-		final var methods = array(underlag, "paymentMethods");
+	static LifecarePaymentOptions toPaymentOptions(final PaymentOptions options, final String applicationMonth) {
+		final var concernMonths = orEmpty(options.getConcernMonths());
 		return new LifecarePaymentOptions(
-			methods.stream().filter(method -> flag(method, "inUse")).map(LifecarePaymentMapper::toPaymentMethod).toList(),
-			array(underlag, "payees").stream().filter(payee -> flag(payee, "isActive")).map(payee -> toPayee(payee, methods)).toList(),
-			array(field(underlag, FIELD_PAYMENT), "postings").stream().map(LifecarePaymentMapper::toPosting).toList(),
-			array(underlag, "balances").stream().map(LifecarePaymentMapper::toBalance).toList(),
-			array(underlag, "paymentConcernMonths").stream()
-				.map(month -> new LifecarePaymentConcernMonth(toMonth(text(month, "concernMonth")), text(month, "displayMonth")))
-				.toList(),
-			toPaymentProposal(underlag, registered, applicationMonth));
+			orEmpty(options.getPaymentMethods()).stream().map(LifecarePaymentMapper::toPaymentMethod).toList(),
+			orEmpty(options.getPayees()).stream().map(LifecarePaymentMapper::toPayee).toList(),
+			orEmpty(options.getPostings()).stream().map(LifecarePaymentMapper::toPosting).toList(),
+			orEmpty(options.getBalances()).stream().map(LifecarePaymentMapper::toBalance).toList(),
+			concernMonths.stream().map(month -> new LifecarePaymentConcernMonth(month.getMonth(), month.getLabel())).toList(),
+			toPaymentProposal(options.getProposal(), concernMonths, applicationMonth));
 	}
 
-	/**
-	 * A Lifecare payee row as the caseworker sees it. The Adress entry has no betalsätt text of its own, so the list of
-	 * betalsätt names the code when it can.
-	 *
-	 * @param  payee   the payee row
-	 * @param  methods the betalsätt on the insats
-	 * @return         the payee
-	 */
-	static LifecarePayee toPayee(final JsonNode payee, final List<JsonNode> methods) {
-		final var paymentMethodCode = integer(payee, "paymentMethod");
-		final var paymentMethod = Optional.ofNullable(text(payee, "paymentMethodText"))
-			.or(() -> methods.stream()
-				.filter(method -> Objects.equals(integer(method, "paymentCode"), paymentMethodCode))
-				.map(method -> text(method, FIELD_PAYMENT))
-				.filter(Objects::nonNull)
-				.findFirst())
-			.orElse("");
-		final var id = integer(payee, "payeeId");
+	static LifecarePayee toPayee(final Payee payee) {
 		return new LifecarePayee(
-			id,
-			Optional.ofNullable(text(payee, "payeeName")).or(() -> Optional.ofNullable(text(payee, "name"))).orElse(""),
-			textOrEmpty(payee, "name"),
-			paymentMethodCode,
-			paymentMethod,
-			textOrEmpty(payee, "clearing"),
-			textOrEmpty(payee, FIELD_ACCOUNT_NUMBER),
-			textOrEmpty(payee, "streetAddress"),
-			textOrEmpty(payee, "careOfAddress"),
-			textOrEmpty(payee, "postalCode"),
-			textOrEmpty(payee, "postalAddress"),
-			Objects.equals(id, ADDRESS_PAYEE_ID));
+			payee.getId(),
+			orBlank(payee.getLabel()),
+			orBlank(payee.getName()),
+			payee.getPaymentMethodCode(),
+			orBlank(payee.getPaymentMethod()),
+			orBlank(payee.getClearing()),
+			orBlank(payee.getAccountNumber()),
+			orBlank(payee.getStreetAddress()),
+			orBlank(payee.getCareOfAddress()),
+			orBlank(payee.getPostalCode()),
+			orBlank(payee.getPostalAddress()),
+			Objects.equals(payee.getId(), ADDRESS_PAYEE_ID));
 	}
 
 	/**
-	 * The insats's utbetalningar, newest payment date first. The account number is left behind.
+	 * The insats's utbetalningar, newest payment date first.
 	 *
-	 * @param  registered Lifecare's GetLatestPayments answer
+	 * @param  registered the integrator's registered payments
 	 * @return            the utbetalningar
 	 */
-	static List<LifecareRegisteredPayment> toRegisteredPayments(final JsonNode registered) {
-		return elements(registered).stream()
+	static List<LifecareRegisteredPayment> toRegisteredPayments(final List<RegisteredPayment> registered) {
+		return registered.stream()
 			.sorted(NEWEST_PAY_DATE_FIRST)
 			.map(payment -> new LifecareRegisteredPayment(
-				integer(payment, "paymentId"),
-				text(payment, FIELD_PAY_DATE),
-				toMonth(text(payment, "concernedMonth")),
-				decimal(payment, "amount"),
-				textOrEmpty(payment, "paymentMethodText"),
-				textOrEmpty(payment, "name"),
-				textOrEmpty(payment, "statusText"),
-				cancelled(payment)))
+				payment.getId(),
+				payment.getPayDate(),
+				orBlank(payment.getConcernedMonth()),
+				payment.getAmount(),
+				orBlank(payment.getPaymentMethod()),
+				orBlank(payment.getRecipient()),
+				orBlank(payment.getStatus()),
+				isCancelled(payment)))
 			.toList();
 	}
 
 	/**
 	 * The status for the application month: effectuated when a standing utbetalning linked to the errand exists, or
-	 * otherwise when a standing utbetalning on the insats concerns the month. A linked
-	 * utbetalning is the errand's own statement of which payment is its, so it counts whatever month Lifecare files it
-	 * under - the same rule the process's effectuation check applies.
+	 * otherwise when a standing utbetalning on the insats concerns the month. A linked utbetalning is the errand's own
+	 * statement of which payment is its, so it counts whatever month Lifecare files it under - the same rule the
+	 * process's effectuation check applies.
 	 *
-	 * @param  registered       Lifecare's GetLatestPayments answer
+	 * @param  registered       the integrator's registered payments
 	 * @param  applicationMonth the month, yyyy-MM
 	 * @param  linkedPaymentIds the Lifecare payment ids linked to the errand, never null
 	 * @return                  the status
 	 */
-	static LifecarePaymentStatus toPaymentStatus(final JsonNode registered, final String applicationMonth, final List<String> linkedPaymentIds) {
-		final var month = applicationMonth.replaceFirst("-", "");
-		final var linked = elements(registered).stream()
-			.filter(payment -> linkedPaymentIds.contains(Objects.toString(integer(payment, "paymentId"), "")))
+	static LifecarePaymentStatus toPaymentStatus(final List<RegisteredPayment> registered, final String applicationMonth, final List<String> linkedPaymentIds) {
+		final var linked = registered.stream()
+			.filter(payment -> linkedPaymentIds.contains(Objects.toString(payment.getId(), "")))
 			.toList();
-		final var ofMonth = elements(registered).stream()
-			.filter(payment -> month.equals(text(payment, "concernedMonth")))
+		final var ofMonth = registered.stream()
+			.filter(payment -> applicationMonth.equals(payment.getConcernedMonth()))
 			.toList();
 		return latestStanding(linked).or(() -> latestStanding(ofMonth))
-			.map(payment -> new LifecarePaymentStatus(applicationMonth, true, text(payment, FIELD_PAY_DATE), decimal(payment, "amount"), text(payment, "statusText"), false))
+			.map(payment -> new LifecarePaymentStatus(applicationMonth, true, payment.getPayDate(), payment.getAmount(), payment.getStatus(), false))
 			.orElseGet(() -> new LifecarePaymentStatus(applicationMonth, false, null, null, null, false));
 	}
 
 	/**
-	 * The form's starting point: Lifecare's proposed date, the errand's application month when Lifecare offers it (else
-	 * Lifecare's first open month), what is left on the saldon, and the payee the insats was last paid to.
-	 *
-	 * @param applicationMonth the errand's month, yyyy-MM; null when the errand has none
+	 * The form's starting point: the integrator's proposal, with the errand's application month when Lifecare offers it
+	 * (else Lifecare's first open month).
 	 */
-	static LifecarePaymentProposal toPaymentProposal(final JsonNode underlag, final JsonNode registered, final String applicationMonth) {
-		final var remaining = array(underlag, "balances").stream()
-			.map(balance -> decimal(balance, "balanceAmount"))
-			.filter(Objects::nonNull)
-			.reduce(BigDecimal.ZERO, BigDecimal::add);
-		final var latestAccount = latestStanding(elements(registered))
-			.map(payment -> digitsOnly(text(payment, FIELD_ACCOUNT_NUMBER)))
-			.orElse("");
-		Integer payeeId = null;
-		if (!latestAccount.isEmpty()) {
-			payeeId = array(underlag, "payees").stream()
-				.filter(payee -> flag(payee, "isActive") && digitsOnly(text(payee, FIELD_ACCOUNT_NUMBER)).equals(latestAccount))
-				.map(payee -> integer(payee, "payeeId"))
-				.findFirst()
-				.orElse(null);
-		}
-		final var payDate = field(field(underlag, FIELD_PAYMENT), FIELD_PAY_DATE);
-		String paymentDate = null;
-		if (payDate != null && payDate.isString()) {
-			paymentDate = payDate.asString();
-		}
-		// The errand's own month when Lifecare takes payments for it. Lifecare lists its open months oldest first, so
-		// the first one is usually the month before the one applied for - a payment filed there is not found as the
-		// errand's (EB-26090047).
-		final var offered = array(underlag, "paymentConcernMonths").stream()
-			.map(month -> toMonth(text(month, "concernMonth")))
-			.toList();
+	static LifecarePaymentProposal toPaymentProposal(final PaymentProposal proposal, final List<PaymentConcernMonth> concernMonths, final String applicationMonth) {
+		// Lifecare lists its open months oldest first, so the first one is usually the month before the one applied for -
+		// a payment filed there is not found as the errand's (EB-26090047).
+		final var offered = concernMonths.stream().map(PaymentConcernMonth::getMonth).toList();
 		final var concernedMonth = offered.stream()
 			.filter(month -> month.equals(applicationMonth))
 			.findFirst()
 			.or(() -> offered.stream().findFirst())
 			.orElse(null);
-		BigDecimal amount = null;
-		if (remaining.signum() > 0) {
-			amount = remaining;
-		}
-		return new LifecarePaymentProposal(paymentDate, concernedMonth, amount, payeeId);
+		final var given = Optional.ofNullable(proposal);
+		return new LifecarePaymentProposal(
+			given.map(PaymentProposal::getPaymentDate).orElse(null),
+			concernedMonth,
+			given.map(PaymentProposal::getAmount).orElse(null),
+			given.map(PaymentProposal::getPayeeId).orElse(null));
+	}
+
+	static RegisterPaymentRequest toRegisterPaymentRequest(final LifecarePaymentRequest request) {
+		return new RegisterPaymentRequest()
+			.amount(request.amount())
+			.applicationMonth(request.applicationMonth())
+			.paymentDate(Optional.ofNullable(request.paymentDate()).map(LocalDate::parse).orElse(null))
+			.paymentMethodCode(request.paymentMethodCode())
+			.payeeId(request.payeeId())
+			.purpose(request.purpose())
+			.recipient(Optional.ofNullable(request.recipient()).map(LifecarePaymentMapper::toPaymentRecipient).orElse(null))
+			.localPaymentNumber(request.localPaymentNumber())
+			.invoiceNumber(request.invoiceNumber())
+			.messageLines(Optional.ofNullable(request.messageLines()).orElse(List.of()));
+	}
+
+	/** Makulerad: the integrator says so. */
+	static boolean isCancelled(final RegisteredPayment payment) {
+		return Boolean.TRUE.equals(payment.getCancelled());
 	}
 
 	/** The most recent utbetalning that still stands (not makulerad). */
-	private static Optional<JsonNode> latestStanding(final List<JsonNode> registered) {
+	private static Optional<RegisteredPayment> latestStanding(final List<RegisteredPayment> registered) {
 		return registered.stream()
-			.filter(payment -> !cancelled(payment))
+			.filter(payment -> !isCancelled(payment))
 			.sorted(NEWEST_PAY_DATE_FIRST)
 			.findFirst();
 	}
 
-	private static LifecarePaymentMethod toPaymentMethod(final JsonNode method) {
-		return new LifecarePaymentMethod(integer(method, "paymentCode"), text(method, FIELD_PAYMENT), flag(method, "localNumberEnabled"), flag(method, "localNumberMandatory"));
+	private static PaymentRecipient toPaymentRecipient(final LifecarePaymentRecipient recipient) {
+		return new PaymentRecipient()
+			.name(recipient.name())
+			.careOf(recipient.careOf())
+			.address(recipient.address())
+			.zipCode(recipient.zipCode())
+			.city(recipient.city());
 	}
 
-	private static LifecarePaymentPosting toPosting(final JsonNode posting) {
-		return new LifecarePaymentPosting(integer(posting, "purpose"), Optional.ofNullable(text(posting, "purposeText")).orElseGet(() -> textOrEmpty(posting, "purpose")));
+	private static LifecarePaymentMethod toPaymentMethod(final PaymentMethod method) {
+		return new LifecarePaymentMethod(method.getCode(), method.getName(), Boolean.TRUE.equals(method.getLocalNumberEnabled()), Boolean.TRUE.equals(method.getLocalNumberMandatory()));
 	}
 
-	private static LifecarePaymentBalance toBalance(final JsonNode balance) {
-		return new LifecarePaymentBalance(textOrEmpty(balance, "name").trim(), decimal(balance, "approvedAmount"), decimal(balance, "bookedAmount"), decimal(balance, "balanceAmount"));
+	private static LifecarePaymentPosting toPosting(final PaymentPosting posting) {
+		return new LifecarePaymentPosting(posting.getPurpose(), orBlank(posting.getText()));
+	}
+
+	private static LifecarePaymentBalance toBalance(final PaymentBalance balance) {
+		return new LifecarePaymentBalance(orBlank(balance.getName()).trim(), balance.getApprovedAmount(), balance.getBookedAmount(), balance.getBalanceAmount());
+	}
+
+	private static String orBlank(final String value) {
+		return Objects.toString(value, "");
+	}
+
+	private static <T> List<T> orEmpty(final List<T> values) {
+		return Optional.ofNullable(values).orElse(List.of());
 	}
 }

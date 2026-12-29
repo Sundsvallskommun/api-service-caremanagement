@@ -1,4 +1,4 @@
-package se.sundsvall.caremanagement.lifecare.professionalweb.integrator;
+package se.sundsvall.caremanagement.lifecare.integration.integrator;
 
 import feign.Request;
 import feign.Response;
@@ -18,13 +18,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-class ProfessionalWebIntegratorErrorDecoderTest {
+class LifecareIntegratorErrorDecoderTest {
 
-	private final ProfessionalWebIntegratorErrorDecoder decoder = new ProfessionalWebIntegratorErrorDecoder();
+	private final LifecareIntegratorErrorDecoder decoder = new LifecareIntegratorErrorDecoder();
 
 	@ParameterizedTest
 	@ValueSource(ints = {
-		400, 403, 404, 422
+		400, 403, 404, 409, 422
 	})
 	void keepsTheIntegratorsStatusAndDetail(final int status) {
 		final var problem = decode(status, "{\"title\":\"x\",\"status\":%d,\"detail\":\"Datum i framtiden\"}".formatted(status));
@@ -35,7 +35,7 @@ class ProfessionalWebIntegratorErrorDecoderTest {
 
 	@ParameterizedTest
 	@ValueSource(ints = {
-		401, 409, 500, 502, 503, 504
+		401, 500, 502, 503, 504
 	})
 	void anyOtherStatusIsABadGatewayWithTheIntegratorsDetail(final int status) {
 		final var problem = decode(status, "{\"title\":\"Bad Gateway\",\"status\":%d,\"detail\":\"Lifecare svarade inte\"}".formatted(status));
@@ -84,7 +84,7 @@ class ProfessionalWebIntegratorErrorDecoderTest {
 			.body("{\"detail\":\"Invalid Credentials\"}", StandardCharsets.UTF_8)
 			.build();
 
-		final var exception = decoder.decode("ProfessionalWebIntegratorClient#x()", response);
+		final var exception = decoder.decode("LifecareIntegratorClient#x()", response);
 
 		assertThat(exception).isInstanceOfSatisfying(RetryableException.class, retryable -> assertThat(retryable.status()).isEqualTo(401));
 		assertThat(exception.getCause()).isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus().value()).isEqualTo(502));
@@ -116,7 +116,7 @@ class ProfessionalWebIntegratorErrorDecoderTest {
 	}
 
 	private ThrowableProblem decode(final Response response) {
-		final var exception = decoder.decode("ProfessionalWebIntegratorClient#x()", response);
+		final var exception = decoder.decode("LifecareIntegratorClient#x()", response);
 		assertThat(exception).isInstanceOf(ThrowableProblem.class);
 		return (ThrowableProblem) exception;
 	}

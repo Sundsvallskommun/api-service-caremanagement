@@ -1,38 +1,32 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
+import generated.se.sundsvall.lifecareintegrator.CreateResponse;
+import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.util.StringUtils;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebErrors;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentCreated;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentRequest;
 import se.sundsvall.dept44.problem.Problem;
-import tools.jackson.databind.JsonNode;
 
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
-import static org.springframework.http.HttpStatus.CONFLICT;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentBodies.buildPaymentCreate;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentBodies.findRegisteredPayment;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.field;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.integer;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.refuse;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentNodes.text;
+import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentMapper.toRegisterPaymentRequest;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
 /**
- * Registers the caseworker's utbetalning straight in Lifecare with Payment/Create, the register of record.
+ * Registers the caseworker's utbetalning in Lifecare, the register of record, through lifecare-integrator.
  *
  * <p>
- * Payment/Create is not idempotent and moves money, so every step leans towards not paying: one the builder cannot
- * vouch for is refused with the reason and nothing is sent; one Lifecare already holds is refused (409) rather than
- * made again, which is also what makes a retry after an unanswered call safe; a refusal Lifecare itself gave is passed
- * on in Lifecare's words; and a call Lifecare did not answer is reported as such, since whether it paid is then
- * unknown. It is never retried. Once made, the utbetalning is linked to the errand in the same request.
+ * The create is not idempotent and moves money, so every step leans towards not paying. The integrator refuses what
+ * Lifecare does not offer on the insats (422) and a payment Lifecare already holds (409), which is also what makes a
+ * retry after an unanswered call safe; both are passed on in its words. A call that got no answer is reported as such,
+ * since whether it paid is then unknown. It is never retried. Once made, the utbetalning is linked to the errand in the
+ * same request.
  * </p>
  */
 @Service
@@ -65,37 +59,23 @@ public class LifecarePaymentRegistrationService {
 	public LifecarePaymentCreated register(final String municipalityId, final String namespace, final String errandId, final LifecarePaymentRequest request) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var serviceId = errand.requireServiceId();
-		// A fresh underlag every time: the saldo it carries changes with each utbetalning registered.
-		final var underlag = client.readPaymentProposal(errand.errandId(), serviceId);
+		final var body = toRegisterPaymentRequest(request);
 
-		final var body = buildPaymentCreate(underlag, request);
-		// Lifecare's web app checks the person has a hushåll on the payment date before it saves; so does this.
-		final var personId = text(field(underlag, "payment"), "susPersonId");
-		final var payDate = text(body, "payDate");
-		if (!StringUtils.hasText(personId) || !StringUtils.hasText(payDate) || !client.hasHousehold(errand.errandId(), serviceId, payDate).asBoolean(false)) {
-			throw refuse("Personen har inget hushåll i Lifecare på utbetalningsdagen.");
-		}
-
-		// The duplicate check and the create hold the errand's row lock together: a double click or a proxy retry waits
-		// here until the first one has registered, and its duplicate check then finds that payment. Linking stays
-		// outside, so a link that fails cannot roll back the answer for a payment already made.
+		// The create holds the errand's row lock: a double click or a proxy retry waits here until the first one has
+		// registered, and the integrator's duplicate check then finds that payment. Linking stays outside, so a link that
+		// fails cannot roll back the answer for a payment already made.
 		final var lifecareId = transactionTemplate.execute(_ -> {
 			errandService.lock(errand);
-			final var duplicate = findRegisteredPayment(client.readLatestPayments(errand.errandId(), serviceId), body);
-			if (duplicate.isPresent()) {
-				throw Problem.valueOf(CONFLICT, "En likadan utbetalning finns redan i Lifecare (id %s): samma belopp, månad, konto och datum."
-					.formatted(integer(duplicate.get(), "paymentId")));
-			}
 			return create(errand.errandId(), serviceId, body);
 		});
 		final var linked = link(errand, lifecareId);
 		return new LifecarePaymentCreated(lifecareId, linked);
 	}
 
-	private String create(final String errandId, final int serviceId, final JsonNode body) {
-		final JsonNode created;
+	private String create(final String errandId, final int serviceId, final RegisterPaymentRequest body) {
+		final CreateResponse created;
 		try {
-			created = client.createPayment(errandId, serviceId, body);
+			created = client.registerPayment(errandId, serviceId, body);
 		} catch (final RuntimeException e) {
 			if (ProfessionalWebErrors.isPassedOn(e)) {
 				throw e;
@@ -103,7 +83,8 @@ public class LifecarePaymentRegistrationService {
 			throw Problem.valueOf(BAD_GATEWAY, NO_ANSWER);
 		}
 		// Lifecare answered, so something may have been paid: without an id the caseworker has to look in Lifecare.
-		return Optional.ofNullable(integer(created, "paymentId"))
+		return Optional.ofNullable(created)
+			.map(CreateResponse::getId)
 			.map(String::valueOf)
 			.orElseThrow(() -> Problem.valueOf(BAD_GATEWAY, NO_ANSWER));
 	}
