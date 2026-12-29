@@ -24,55 +24,14 @@ import static se.sundsvall.caremanagement.types.financialassistance.configuratio
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.STATUS_RECEIVED;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
-/**
- * Asks again for the process of a financial assistance errand whose start at creation was never written. The intake
- * ({@link FinancialAssistanceErrandCreatedListener}) runs after the errand's commit; if it fails before it writes the
- * start to the process event outbox, nothing else would ever start the errand's process, and it would stay
- * {@code RECEIVED} for good.
- *
- * <p>
- * An errand is a candidate when it is a financial assistance errand in status exactly {@code RECEIVED}, has no process
- * instance reported, and was created between {@code maxAge} and {@code minAge} ago. The lower bound keeps the job clear
- * of the start that follows the creation; the upper one makes the retrying finite. An errand frozen as
- * {@code NEEDS_MANUAL_REVIEW} is never selected; a caseworker releases it ({@link FinancialAssistanceReleaseListener}).
- *
- * <p>
- * For each candidate:
- * <ol>
- * <li>Skip it when a start was already written to the outbox: the outbox delivers it, and pw-drakel reports the
- * instance once it runs.</li>
- * <li>Run the classification the creation runs ({@link FinancialAssistanceErrandCreatedProcessor#assignAndClassify}) —
- * default caseworker and protected identity. The protected-identity check is the hard stop before
- * automatic preparation reads SSBTEK and writes to Lifecare: a retry must not be a way around it.</li>
- * <li>Ask for the process through {@link FinancialAssistanceErrandCreatedProcessor#startProcess}, the same path as the
- * normal start.</li>
- * </ol>
- *
- * <p>
- * Every errand is handled on its own: a failure is logged as a warning (errand id only) and the rest of the batch still
- * runs. An errand still unstarted when it passes {@code maxAge} is logged once, as an error, and left alone. "Once"
- * holds for as long as this node runs; the report only looks {@value #AGED_OUT_REPORT_WINDOW_HOURS} hours past
- * {@code maxAge}.
- */
 @Component
 @EnableConfigurationProperties(FinancialAssistanceProcessStartRetryProperties.class)
 class FinancialAssistanceProcessStartRetryWorker {
 
-	/** How far past {@code maxAge} an unstarted errand is still reported as aged out. */
 	static final long AGED_OUT_REPORT_WINDOW_HOURS = 24;
 
 	private static final Logger LOG = LoggerFactory.getLogger(FinancialAssistanceProcessStartRetryWorker.class);
 
-	/**
-	 * What a run found and did.
-	 *
-	 * @param candidates       errands still received without a process and young enough to retry
-	 * @param started          of those, the ones whose start is now written
-	 * @param alreadyRequested of those, the ones whose start was already written — left as they are
-	 * @param held             of those, the ones a guard froze for manual review instead of starting
-	 * @param failed           of those, the ones whose start could not be written
-	 * @param agedOut          errands unstarted for longer than {@code maxAge}, reported and not retried
-	 */
 	record Result(int candidates, int started, int alreadyRequested, int held, int failed, int agedOut) {}
 
 	private enum Attempt {
@@ -84,7 +43,7 @@ class FinancialAssistanceProcessStartRetryWorker {
 	private final FinancialAssistanceErrandCreatedProcessor processor;
 	private final FinancialAssistanceProcessStartRetryProperties properties;
 
-	/** Errands already reported as aged out by this node, so each is reported once per run of the node. */
+	// Per node: an aged-out errand is reported once for as long as this node runs.
 	private final Set<String> reportedAgedOut = ConcurrentHashMap.newKeySet();
 
 	FinancialAssistanceProcessStartRetryWorker(final ErrandQueryService errandQueryService, final ProcessEventPublisher processEventPublisher,
@@ -120,19 +79,19 @@ class FinancialAssistanceProcessStartRetryWorker {
 			count(tally, Attempt.FAILED), agedOut.size());
 	}
 
-	/** One errand, its failures kept to it so the rest of the batch still runs. */
 	private Attempt retryOne(final Errand errand) {
 		final var errandId = errand.getId();
 		try {
 			if (processEventPublisher.hasStartEvent(errandId)) {
 				return Attempt.ALREADY_REQUESTED;
 			}
-			// The batch was read some time ago; a caseworker or the process itself may have moved the errand on since.
+			// The batch was read a while ago; a caseworker or the process may have moved the errand on since.
 			if (current(errand).filter(this::isUnstarted).isEmpty()) {
 				return Attempt.SKIPPED;
 			}
 			final var event = new ErrandCreated(errandId, errand.getTypeSlug(), errand.getMunicipalityId(), errand.getNamespace(),
 				errand.getReporterUserId(), errand.getAssignedUserId(), errand.getCreated());
+			// Classified again: a retry must not be a way around the protected-identity check.
 			return switch (processor.assignAndClassify(event)) {
 				case NOT_FINANCIAL_ASSISTANCE -> {
 					LOG.info("Errand {} carries no financial assistance data; nothing to start", sanitizeForLogging(errandId));
@@ -158,9 +117,7 @@ class FinancialAssistanceProcessStartRetryWorker {
 		return Attempt.STARTED;
 	}
 
-	/** One error per errand that has run out of retries — it is what tells someone the errand needs a hand. */
 	private void reportAgedOut(final List<Errand> agedOut) {
-		// Only ever remember what is still in the window, so the memory follows the window instead of growing.
 		reportedAgedOut.retainAll(agedOut.stream().map(Errand::getId).collect(Collectors.toSet()));
 		agedOut.stream()
 			.filter(errand -> reportedAgedOut.add(errand.getId()))

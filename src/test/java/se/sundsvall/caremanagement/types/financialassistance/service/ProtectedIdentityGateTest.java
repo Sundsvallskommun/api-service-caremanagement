@@ -141,7 +141,6 @@ class ProtectedIdentityGateTest {
 
 		assertThat(check(APPLICANT, CO_APPLICANT)).isTrue();
 
-		// The outcome is settled by the applicant; nobody else's identity is read for it.
 		final InOrder order = inOrder(citizenServiceMock, lifecareCaseServiceMock);
 		order.verify(citizenServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT);
 		order.verify(lifecareCaseServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT);
@@ -162,8 +161,8 @@ class ProtectedIdentityGateTest {
 
 	@Test
 	void aFailedLookupIsLoggedOnceWithTheErrandOnly() {
-		// The exception message carries the partyId, as the real integrations' problems do — it must never reach the log.
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT))
+			// The message carries the partyId, as the real integrations' messages do.
 			.thenThrow(new IllegalStateException("No citizen found for partyId " + APPLICANT));
 
 		final var events = capturingLogs(() -> check(APPLICANT));
@@ -205,7 +204,6 @@ class ProtectedIdentityGateTest {
 		assertThat(events).isEmpty();
 	}
 
-	/** Runs the action with an appender on the gate's logger (level pinned to DEBUG) and returns everything it logged. */
 	private static List<ILoggingEvent> capturingLogs(final Supplier<Boolean> action) {
 		final var logger = (Logger) LoggerFactory.getLogger(ProtectedIdentityGate.class);
 		final var originalLevel = logger.getLevel();
@@ -234,7 +232,6 @@ class ProtectedIdentityGateTest {
 
 	@Test
 	void citizenFailureThatIsNotAProblemIsTreatedAsProtected() {
-		// A transport failure or an open circuit breaker is not a Problem — the gate must fail closed on those too.
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenThrow(new IllegalStateException("circuit open"));
 
 		assertThat(check(APPLICANT)).isTrue();

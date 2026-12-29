@@ -71,8 +71,7 @@ class FinancialAssistanceErrandResourceTest {
 	void createErrandAcceptsScalarWhereModelExpectsList() {
 		when(errandServiceMock.create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(SLUG), any(CreateFinancialAssistanceRequest.class), any(), any(), any())).thenReturn(ERRAND_ID);
 
-		// Mirrors the Mina sidor client: normType is a List<String> in the model but is sent as a single scalar. The
-		// coercion is declared on the model (@JsonFormat ACCEPT_SINGLE_VALUE_AS_ARRAY), so it survives normal binding.
+		// Mina sidor sends normType as a single scalar.
 		final var requestJson = "{\"title\":\"Återansökan\",\"data\":{\"normType\":\"NATIONAL_NORM\"}}";
 		final var builder = new MultipartBodyBuilder();
 		builder.part("request", requestJson.getBytes(StandardCharsets.UTF_8), APPLICATION_JSON);
@@ -88,7 +87,7 @@ class FinancialAssistanceErrandResourceTest {
 
 		final var captor = ArgumentCaptor.forClass(CreateFinancialAssistanceRequest.class);
 		verify(errandServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(SLUG), captor.capture(), any(), any(), any());
-		assertThat(captor.getValue().getData().getNormType()).containsExactly("NATIONAL_NORM"); // scalar coerced to a single-element list
+		assertThat(captor.getValue().getData().getNormType()).containsExactly("NATIONAL_NORM");
 	}
 
 	@Test

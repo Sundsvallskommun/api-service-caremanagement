@@ -80,8 +80,8 @@ class CalculationDraftMapperTest {
 
 		final var row = CalculationDraftMapper.toIncomeRow(entity);
 
-		assertThat(row.getApplicantEffectiveAmount()).isEqualByComparingTo("1200"); // caseworker wins
-		assertThat(row.getCoapplicantEffectiveAmount()).isEqualByComparingTo("300"); // no caseworker value → process
+		assertThat(row.getApplicantEffectiveAmount()).isEqualByComparingTo("1200");
+		assertThat(row.getCoapplicantEffectiveAmount()).isEqualByComparingTo("300");
 	}
 
 	@Test
@@ -98,8 +98,6 @@ class CalculationDraftMapperTest {
 		final var normTypes = new ArrayList<>(List.of("NATIONAL_NORM"));
 		final var header = FaCalculationDraftEntity.create().withErrandId(ERRAND_ID).withNormType(normTypes);
 
-		// Handed on as it is, the entity's collection would only be read when the response is written, after the
-		// transaction that loaded it has ended.
 		assertThat(CalculationDraftMapper.toCalculationDraft(header, List.of(), List.of(), List.of()).getNormType()).isEqualTo(normTypes).isNotSameAs(normTypes);
 		assertThat(CalculationDraftMapper.toCalculationDraft(FaCalculationDraftEntity.create().withErrandId(ERRAND_ID), List.of(), List.of(), List.of()).getNormType()).isNull();
 	}
@@ -112,7 +110,7 @@ class CalculationDraftMapperTest {
 		final var draft = CalculationDraftMapper.toCalculationDraft(header, List.of(), List.of(), List.of());
 
 		assertThat(draft.getNormType()).containsExactly("NATIONAL_NORM", "UNKNOWN_NORM");
-		assertThat(draft.getNormTypeDisplayNames()).containsExactly("Riksnorm", "UNKNOWN_NORM"); // an unlabelled code keeps its own value
+		assertThat(draft.getNormTypeDisplayNames()).containsExactly("Riksnorm", "UNKNOWN_NORM");
 	}
 
 	@Test
@@ -130,10 +128,10 @@ class CalculationDraftMapperTest {
 
 		assertThat(draft.getNormId()).isEqualTo(7);
 		assertThat(draft.getIncomes()).hasSize(2);
-		assertThat(draft.getIncomes().getFirst().getTypeId()).isEqualTo(21); // sorted by position (0 before 1)
-		assertThat(draft.getExpenses()).hasSize(1); // normal bucket only
-		assertThat(draft.getSpecialExpenses()).hasSize(1); // the SPECIAL_EXPENSE bucket
-		assertThat(draft.getIncomeSum()).isEqualByComparingTo("1200"); // the deleted 500 income is excluded
+		assertThat(draft.getIncomes().getFirst().getTypeId()).isEqualTo(21);
+		assertThat(draft.getExpenses()).hasSize(1);
+		assertThat(draft.getSpecialExpenses()).hasSize(1);
+		assertThat(draft.getIncomeSum()).isEqualByComparingTo("1200");
 		assertThat(draft.getExpenseSum()).isEqualByComparingTo("8000");
 		assertThat(draft.getSpecialExpenseSum()).isEqualByComparingTo("300");
 	}

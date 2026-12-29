@@ -13,9 +13,6 @@ import se.sundsvall.dept44.problem.Problem;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
-/**
- * Maps lifecare-integrator's jobbstimulans periods onto careM's, and careM's new period onto the integrator's request.
- */
 final class LifecareJobStimulusMapper {
 
 	private LifecareJobStimulusMapper() {}

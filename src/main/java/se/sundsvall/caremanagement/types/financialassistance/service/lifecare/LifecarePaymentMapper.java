@@ -26,25 +26,15 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentStatus;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareRegisteredPayment;
 
-/**
- * Maps lifecare-integrator's utbetalning answers onto careM's API models, and the form's values onto its request.
- */
 final class LifecarePaymentMapper {
 
-	/** Lifecare's sentinel payee Adress (Int32.MaxValue - 1): pays to the client's registered address. */
+	/** Lifecare's sentinel payee "Adress" (Int32.MaxValue - 1): pays to the client's registered address. */
 	static final int ADDRESS_PAYEE_ID = 2147483646;
 
 	private static final Comparator<RegisteredPayment> NEWEST_PAY_DATE_FIRST = Comparator.comparing((final RegisteredPayment payment) -> Objects.toString(payment.getPayDate(), "")).reversed();
 
 	private LifecarePaymentMapper() {}
 
-	/**
-	 * Everything the utbetalning form needs, out of what lifecare-integrator offers on the insats.
-	 *
-	 * @param  options          the integrator's payment options
-	 * @param  applicationMonth the errand's month, yyyy-MM; null when the errand has none
-	 * @return                  the options
-	 */
 	static LifecarePaymentOptions toPaymentOptions(final PaymentOptions options, final String applicationMonth) {
 		final var concernMonths = orEmpty(options.getConcernMonths());
 		return new LifecarePaymentOptions(
@@ -72,12 +62,6 @@ final class LifecarePaymentMapper {
 			Objects.equals(payee.getId(), ADDRESS_PAYEE_ID));
 	}
 
-	/**
-	 * The insats's utbetalningar, newest payment date first.
-	 *
-	 * @param  registered the integrator's registered payments
-	 * @return            the utbetalningar
-	 */
 	static List<LifecareRegisteredPayment> toRegisteredPayments(final List<RegisteredPayment> registered) {
 		return registered.stream()
 			.sorted(NEWEST_PAY_DATE_FIRST)
@@ -93,17 +77,7 @@ final class LifecarePaymentMapper {
 			.toList();
 	}
 
-	/**
-	 * The status for the application month: effectuated when a standing utbetalning linked to the errand exists, or
-	 * otherwise when a standing utbetalning on the insats concerns the month. A linked utbetalning is the errand's own
-	 * statement of which payment is its, so it counts whatever month Lifecare files it under - the same rule the
-	 * process's effectuation check applies.
-	 *
-	 * @param  registered       the integrator's registered payments
-	 * @param  applicationMonth the month, yyyy-MM
-	 * @param  linkedPaymentIds the Lifecare payment ids linked to the errand, never null
-	 * @return                  the status
-	 */
+	/** A payment linked to the errand counts whatever month Lifecare files it under. */
 	static LifecarePaymentStatus toPaymentStatus(final List<RegisteredPayment> registered, final String applicationMonth, final List<String> linkedPaymentIds) {
 		final var linked = registered.stream()
 			.filter(payment -> linkedPaymentIds.contains(Objects.toString(payment.getId(), "")))
@@ -116,13 +90,8 @@ final class LifecarePaymentMapper {
 			.orElseGet(() -> new LifecarePaymentStatus(applicationMonth, false, null, null, null, false));
 	}
 
-	/**
-	 * The form's starting point: the integrator's proposal, with the errand's application month when Lifecare offers it
-	 * (else Lifecare's first open month).
-	 */
 	static LifecarePaymentProposal toPaymentProposal(final PaymentProposal proposal, final List<PaymentConcernMonth> concernMonths, final String applicationMonth) {
-		// Lifecare lists its open months oldest first, so the first one is usually the month before the one applied for -
-		// a payment filed there is not found as the errand's (EB-26090047).
+		// Lifecare lists its open months oldest first, so its first is usually the month before the one applied for.
 		final var offered = concernMonths.stream().map(PaymentConcernMonth::getMonth).filter(Objects::nonNull).toList();
 		final var concernedMonth = offered.stream()
 			.filter(month -> month.equals(applicationMonth))
@@ -151,12 +120,10 @@ final class LifecarePaymentMapper {
 			.messageLines(Optional.ofNullable(request.messageLines()).orElse(List.of()));
 	}
 
-	/** Makulerad: the integrator says so. */
 	static boolean isCancelled(final RegisteredPayment payment) {
 		return Boolean.TRUE.equals(payment.getCancelled());
 	}
 
-	/** The most recent utbetalning that still stands (not makulerad). */
 	private static Optional<RegisteredPayment> latestStanding(final List<RegisteredPayment> registered) {
 		return registered.stream()
 			.filter(payment -> !isCancelled(payment))

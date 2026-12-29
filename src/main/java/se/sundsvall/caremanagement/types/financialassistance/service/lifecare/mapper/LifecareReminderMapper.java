@@ -18,10 +18,6 @@ import se.sundsvall.dept44.problem.Problem;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
-/**
- * Maps lifecare-integrator's bevakningar and their options onto careM's API models, and careM's bevakning onto the
- * integrator's create and change requests.
- */
 public final class LifecareReminderMapper {
 
 	private LifecareReminderMapper() {}

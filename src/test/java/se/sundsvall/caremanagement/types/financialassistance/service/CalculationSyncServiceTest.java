@@ -55,7 +55,7 @@ class CalculationSyncServiceTest {
 	private static final Integer CALCULATION_ID = 4242;
 	private static final LocalDate FROM = LocalDate.of(2026, Month.SEPTEMBER, 1);
 	private static final LocalDate TO = LocalDate.of(2026, Month.SEPTEMBER, 30);
-	// FamilyCare lists calculations by calculation date, so the linked one is looked for two months either side.
+	// FamilyCare filters the listing on the calculation date, so the lookup reaches two months either side.
 	private static final LocalDate WINDOW_FROM = LocalDate.of(2026, Month.JULY, 1);
 	private static final LocalDate WINDOW_TO = LocalDate.of(2026, Month.NOVEMBER, 30);
 	private static final OffsetDateTime WRITTEN = OffsetDateTime.parse("2026-09-01T03:00:00+02:00");
@@ -84,10 +84,6 @@ class CalculationSyncServiceTest {
 	@InjectMocks
 	private CalculationSyncService service;
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// compare — the rule deciding what may be written without asking
-	// ------------------------------------------------------------------------------------------------------------------
-
 	@Test
 	void changedAmountTheSystemWroteIsAuto() {
 		final var rows = List.of(sync("lön", ROLE_APPLICANT, "12400", "11900"));
@@ -106,7 +102,6 @@ class CalculationSyncServiceTest {
 
 	@Test
 	void changedAmountACaseworkerEditedIsConfirm() {
-		// The system wrote 11 900, the calculation now holds 12 000: someone changed it in Lifecare.
 		final var rows = List.of(sync("lön", ROLE_APPLICANT, "12400", "11900"));
 
 		final var changes = CalculationSyncService.compare(rows, calculation(false, income("Lön", "12000", null)));
@@ -116,7 +111,6 @@ class CalculationSyncServiceTest {
 
 	@Test
 	void changedAmountTheCaseworkerOverrodeBeforeTheProposalIsConfirm() {
-		// Written with no amount: the proposal carried the caseworker's figure, not the system's.
 		final var rows = List.of(sync("lön", ROLE_APPLICANT, "12400", null));
 
 		final var changes = CalculationSyncService.compare(rows, calculation(false, income("Lön", "12000", null)));
@@ -190,7 +184,6 @@ class CalculationSyncServiceTest {
 
 	@Test
 	void incomeTheCaseworkerAddedThemselvesIsLeftAlone() {
-		// Neither SSBTEK nor the system ever had it: a caseworker's own income is none of the sync's business.
 		final var rows = List.of(sync("lön", ROLE_APPLICANT, "11900", "11900"));
 
 		final var changes = CalculationSyncService.compare(rows, calculation(false, income("Lön", "11900", null), income("Underhållsstöd", "1573", null)));
@@ -200,8 +193,6 @@ class CalculationSyncServiceTest {
 
 	@Test
 	void gonePreviouslyWrittenAwayIsNotFlaggedAgain() {
-		// The BFF took the income out on an earlier run (written, no amount); SSBTEK still lacks it and so does the
-		// calculation.
 		final var rows = List.of(sync("lön", ROLE_APPLICANT, null, null));
 
 		assertThat(CalculationSyncService.compare(rows, calculation(false))).isEmpty();
@@ -219,7 +210,6 @@ class CalculationSyncServiceTest {
 
 	@Test
 	void sidesAreComparedSeparately() {
-		// The applicant's side matches; the co-applicant's has moved.
 		final var rows = List.of(sync("lön", ROLE_APPLICANT, "11900", "11900"), sync("lön", ROLE_CO_APPLICANT, "9000", "8500"));
 
 		final var changes = CalculationSyncService.compare(rows, calculation(false, income("Lön", "11900", "8500")));
@@ -234,23 +224,15 @@ class CalculationSyncServiceTest {
 		assertThat(CalculationSyncService.compare(rows, calculation(false, income("Lön", "11900.00", "0")))).isEmpty();
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// Recording
-	// ------------------------------------------------------------------------------------------------------------------
-
 	@Test
 	void seedFromProposalRecordsWhatTheSystemWrote() {
 		final var draft = List.of(
 			FaNormIncomeEntity.create().withTypeId(20).withTypeName("Lön").withApplicantProcessAmount(new BigDecimal("11900")),
-			// The caseworker's figure went into the proposal, not the system's.
 			FaNormIncomeEntity.create().withTypeId(21).withTypeName("Bostadsbidrag").withApplicantProcessAmount(new BigDecimal("1850"))
 				.withApplicantCaseworkerAmount(new BigDecimal("1900")),
-			// Withheld on purpose.
 			FaNormIncomeEntity.create().withTypeId(22).withTypeName("Barnbidrag").withApplicantProcessAmount(new BigDecimal("1250")).withDeleted(true),
-			// Nothing on either side, and a row without a type name, are not recorded.
 			FaNormIncomeEntity.create().withTypeId(23).withTypeName("Studiemedel"),
 			FaNormIncomeEntity.create().withTypeId(24).withApplicantProcessAmount(new BigDecimal("100")),
-			// Declared in the application, not reported by SSBTEK: no SSBTEK baseline.
 			FaNormIncomeEntity.create().withOrigin("APPLICATION").withTypeId(25).withTypeName("Swish/Insättningar/Överföringar")
 				.withApplicantProcessAmount(new BigDecimal("599")));
 
@@ -265,7 +247,6 @@ class CalculationSyncServiceTest {
 			assertThat(row.getSsbtekReadAt()).isNotNull();
 		});
 		assertThat(row(saved, "lön").getSystemWrittenAmount()).isEqualByComparingTo("11900");
-		// The baseline is what SSBTEK said, whether or not the caseworker's figure went into the proposal.
 		assertThat(saved).extracting(row -> row.getSsbtekBaselineAmount().toPlainString()).containsExactlyInAnyOrder("11900.00", "1850.00", "1250.00");
 		assertThat(row(saved, "bostadsbidrag").getSystemWrittenAmount()).isNull();
 		assertThat(row(saved, "bostadsbidrag").getSsbtekAmount()).isEqualByComparingTo("1850");
@@ -296,7 +277,6 @@ class CalculationSyncServiceTest {
 		service.recordSsbtek(ERRAND_ID, List.of(
 			FaNormIncomeEntity.create().withTypeId(20).withTypeName("Lön").withApplicantProcessAmount(new BigDecimal("12400")),
 			FaNormIncomeEntity.create().withTypeId(21).withTypeName("Bostadsbidrag").withCoapplicantProcessAmount(new BigDecimal("1850")),
-			// Only process amounts count: what a caseworker typed is not what SSBTEK said.
 			FaNormIncomeEntity.create().withTypeId(25).withTypeName("Swish").withApplicantCaseworkerAmount(new BigDecimal("500"))));
 
 		final var saved = savedRows();
@@ -304,12 +284,10 @@ class CalculationSyncServiceTest {
 			.containsExactlyInAnyOrder(tuple("lön", ROLE_APPLICANT), tuple("bostadsbidrag", ROLE_CO_APPLICANT), tuple("barnbidrag", ROLE_APPLICANT));
 		assertThat(row(saved, "lön").getSsbtekAmount()).isEqualByComparingTo("12400");
 		assertThat(row(saved, "lön").getSystemWrittenAmount()).isEqualByComparingTo("11900");
-		// A reading never moves the baseline; a new income has none.
 		assertThat(row(saved, "lön").getSsbtekBaselineAmount()).isEqualByComparingTo("11900");
 		assertThat(row(saved, "bostadsbidrag").getSsbtekBaselineAmount()).isNull();
 		assertThat(row(saved, "bostadsbidrag").getIncomeTypeId()).isEqualTo(21);
 		assertThat(row(saved, "bostadsbidrag").getSystemWrittenAt()).isNull();
-		// No longer reported: the amount is cleared, and the read time says SSBTEK was asked.
 		assertThat(row(saved, "barnbidrag").getSsbtekAmount()).isNull();
 		assertThat(row(saved, "barnbidrag").getSsbtekReadAt()).isAfter(WRITTEN);
 	}
@@ -324,10 +302,6 @@ class CalculationSyncServiceTest {
 
 		assertThat(savedRows()).singleElement().satisfies(row -> assertThat(row.getSsbtekAmount()).isEqualByComparingTo("11900"));
 	}
-
-	// ------------------------------------------------------------------------------------------------------------------
-	// Warnings
-	// ------------------------------------------------------------------------------------------------------------------
 
 	@Test
 	void reconcileWarningsRaisesOneWarningPerChange() {
@@ -349,8 +323,6 @@ class CalculationSyncServiceTest {
 
 	@Test
 	void reconcileWarningsIgnoresTheCaseworkersOwnEdits() {
-		// SSBTEK still says what the system wrote; the caseworker changed one income, removed another and replaced a
-		// third they had already changed in the proposal. None of it is news from SSBTEK.
 		when(lifecareCaseHistoryServiceMock.listCalculations(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, WINDOW_FROM, WINDOW_TO))
 			.thenReturn(List.of(calculation(false, income("Lön", "11000", null), income("Bostadsbidrag", "2000", null))));
 		when(syncRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(
@@ -367,11 +339,8 @@ class CalculationSyncServiceTest {
 	void warningsFollowSsbtekNotTheCalculation() {
 		final var calculation = calculation(false, income("Lön", "11000", null), income("Barnbidrag", "1250", null));
 		final var rows = List.of(
-			// SSBTEK moved after the caseworker edited: a warning, stating only SSBTEK's amounts.
 			sync("lön", ROLE_APPLICANT, "12400", "11900"),
-			// New in SSBTEK, never written by the system.
 			sync("bostadsbidrag", ROLE_CO_APPLICANT, "1850", null).withSystemWrittenAt(null).withSsbtekBaselineAmount(null),
-			// SSBTEK stopped reporting an income the system wrote.
 			sync("barnbidrag", ROLE_APPLICANT, null, "1250"));
 
 		assertThat(CalculationSyncService.warnings(rows, calculation)).extracting(WarningService.WarningInput::message).containsExactly(
@@ -408,7 +377,6 @@ class CalculationSyncServiceTest {
 	@Test
 	void warningTexts() {
 		final var add = CalculationSyncService.toWarning(new SsbtekChange("ADD", "AUTO", null, ROLE_CO_APPLICANT, 21, "Bostadsbidrag", new BigDecimal("1850.00"), null), null);
-		// Removed by the caseworker, and SSBTEK has since moved: a change, not a new income.
 		final var removedThenChanged = CalculationSyncService.toWarning(
 			new SsbtekChange("ADD", "CONFIRM", "REMOVED", ROLE_APPLICANT, 20, "Lön", new BigDecimal("12400.00"), null), new BigDecimal("11900.00"));
 		final var gone = CalculationSyncService.toWarning(
@@ -420,10 +388,6 @@ class CalculationSyncServiceTest {
 		assertThat(gone.message()).isEqualTo("SSBTEK rapporterar inte längre Barnbidrag (sökande), tidigare 1250 kr");
 		assertThat(gone.sourceKey()).isEqualTo("ssbtek-sync:APPLICANT:barnbidrag:-");
 	}
-
-	// ------------------------------------------------------------------------------------------------------------------
-	// Draken path
-	// ------------------------------------------------------------------------------------------------------------------
 
 	@Test
 	void changesReadsTheCalculationLive() {
@@ -440,7 +404,6 @@ class CalculationSyncServiceTest {
 		assertThat(result.comparedAt()).isNotNull();
 		assertThat(result.ssbtekReadAt()).isEqualTo(lon.getSsbtekReadAt());
 		assertThat(result.changes()).extracting(SsbtekChange::kind, SsbtekChange::mode).containsExactly(tuple("CHANGE", "AUTO"));
-		// A read: nothing is written and no warning is touched.
 		verify(syncRepositoryMock, never()).saveAll(any());
 		verifyNoInteractions(warningServiceMock);
 	}
@@ -518,13 +481,10 @@ class CalculationSyncServiceTest {
 		final var saved = savedRows();
 		assertThat(row(saved, "lön").getSystemWrittenAmount()).isEqualByComparingTo("12400");
 		assertThat(row(saved, "lön").getSystemWrittenAt()).isAfter(WRITTEN);
-		// Aligned with what SSBTEK says now: the next warning needs a new SSBTEK amount.
 		assertThat(row(saved, "lön").getSsbtekBaselineAmount()).isEqualByComparingTo("12400");
 		assertThat(row(saved, "barnbidrag").getSsbtekBaselineAmount()).isNull();
-		// Taken out: written, with no amount.
 		assertThat(row(saved, "barnbidrag").getSystemWrittenAmount()).isNull();
 		assertThat(row(saved, "barnbidrag").getSystemWrittenAt()).isAfter(WRITTEN);
-		// An income careM had no row for yet gets one.
 		assertThat(row(saved, "bostadsbidrag").getIncomeTypeName()).isEqualTo("Bostadsbidrag");
 		assertThat(row(saved, "bostadsbidrag").getSystemWrittenAmount()).isEqualByComparingTo("1850");
 		verify(warningServiceMock).reconcileByTypes(eq(ERRAND_ID), eq(Set.of(WarningService.TYPE_SSBTEK_CALCULATION_DIFF)), any());
@@ -541,10 +501,6 @@ class CalculationSyncServiceTest {
 		verify(syncRepositoryMock, never()).saveAll(any());
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// Helpers
-	// ------------------------------------------------------------------------------------------------------------------
-
 	private void linked() {
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withId(ERRAND_ID));
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID))
@@ -554,10 +510,6 @@ class CalculationSyncServiceTest {
 			.thenReturn(new HouseholdPartyService.Household(Optional.of(APPLICANT_PARTY_ID), false, Optional.empty(), Optional.empty()));
 	}
 
-	/**
-	 * A sync row; {@code written} null means the system wrote the income with no amount (it chose not to, or took it out).
-	 * The SSBTEK baseline is what the system wrote — override it with {@code withSsbtekBaselineAmount} where it matters.
-	 */
 	private static FaCalculationSyncEntity sync(final String typeKey, final String role, final String ssbtek, final String written) {
 		return FaCalculationSyncEntity.create()
 			.withErrandId(ERRAND_ID)

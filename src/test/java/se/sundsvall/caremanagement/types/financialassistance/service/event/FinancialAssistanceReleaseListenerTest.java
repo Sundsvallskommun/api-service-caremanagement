@@ -55,7 +55,7 @@ class FinancialAssistanceReleaseListenerTest {
 	@Test
 	void startsProcessOnManualReviewRelease() {
 		when(errandQueryServiceMock.findErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.thenReturn(Optional.of(Errand.create().withId(ERRAND_ID))); // no process instance yet
+			.thenReturn(Optional.of(Errand.create().withId(ERRAND_ID)));
 		final var entity = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID);
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity));
 
@@ -64,11 +64,6 @@ class FinancialAssistanceReleaseListenerTest {
 		verify(processStarterMock).startFor(SLUG_RENEWAL, MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, entity);
 	}
 
-	/**
-	 * The freeze fires for any application type, so a released errand must resume in its own type's flow. A household that
-	 * applied alone before and now applies as a couple is a nyansökan (the
-	 * eligibility check routes it as one) — releasing it must not run it as a återansökan.
-	 */
 	@Test
 	void releasedNewApplicationStartsItsOwnProcessRatherThanTheRenewalOne() {
 		when(errandQueryServiceMock.findErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
@@ -83,7 +78,6 @@ class FinancialAssistanceReleaseListenerTest {
 
 	@Test
 	void ignoresNonReleaseTransition() {
-		// A normal renewal moves RECEIVED → UNDER_REVIEW (process worker) — must NOT re-trigger a start.
 		listener.startProcessOnRelease(event(STATUS_RECEIVED, STATUS_UNDER_REVIEW));
 
 		verifyNoInteractions(errandQueryServiceMock, repositoryMock, processStarterMock);

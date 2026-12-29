@@ -19,13 +19,7 @@ public interface FaWarningRepository extends JpaRepository<FaWarningEntity, Stri
 
 	Optional<FaWarningEntity> findByIdAndErrandId(String id, String errandId);
 
-	/**
-	 * Idempotently records one OPEN warning. {@code INSERT IGNORE} turns the {@code (errand_id, type, source_key)} unique
-	 * collision into a no-op instead of a {@code DataIntegrityViolationException}, so two reconciles of the same errand
-	 * running at once (two concurrent reads of a section proposal, or a read racing the daily prepare) raise the warning
-	 * once rather than twice. {@code now} is bound as a UTC {@link LocalDateTime} to match the entity's {@code NORMALIZE}
-	 * timezone storage.
-	 */
+	// The unique (errand_id, type, source_key) turns a concurrent duplicate into a no-op, so a warning is raised once.
 	@Modifying
 	@Query(value = """
 		insert ignore into errand_financial_assistance_warning (id, errand_id, type, source_key, message, status, auto_resolved, created, updated)

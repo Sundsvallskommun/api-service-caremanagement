@@ -9,10 +9,6 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME;
 
-/**
- * What a caseworker sends to add a new income row (origin CASEWORKER) or patch an existing one — only the caseworker
- * amounts (applicant/co-applicant sides) + note are honoured on a patch.
- */
 @Schema(description = "What a caseworker sends to add or patch an income row (identity + caseworker-writable fields only).")
 public class NormIncomeInput {
 

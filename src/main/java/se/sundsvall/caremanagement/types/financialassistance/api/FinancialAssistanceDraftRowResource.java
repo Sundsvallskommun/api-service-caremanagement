@@ -36,10 +36,6 @@ import static org.springframework.http.ResponseEntity.ok;
 import static se.sundsvall.caremanagement.Constants.NAMESPACE_REGEXP;
 import static se.sundsvall.caremanagement.Constants.NAMESPACE_VALIDATION_MESSAGE;
 
-/**
- * Per-row caseworker edits on the draft calculation. Each touches only the caseworker value / note / soft-delete; the
- * process columns are owned by the daily prepare. 404 when the errand or row is missing in this namespace/municipality.
- */
 @RestController
 @Validated
 @RequestMapping("/{municipalityId}/{namespace}/errands")

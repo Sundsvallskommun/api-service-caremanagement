@@ -99,7 +99,6 @@ class MessageArchiveServiceTest {
 
 		service.archiveClosedErrands();
 
-		// messages page + 1 separator + 1 attachment = 3 combine sources
 		verify(attachmentServiceMock).combineToPdf(argThatHasSize(3));
 		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, 5012, new AttachmentUpload("1", "1", EXPECTED_TITLE, "Sundsvalls kommun", EXPECTED_FILE_NAME, MERGED));
 		verify(attachmentServiceMock).createMessageHistoryAttachment(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, EXPECTED_FILE_NAME, MERGED);
@@ -188,7 +187,6 @@ class MessageArchiveServiceTest {
 
 		service.archiveClosedErrands();
 
-		// The second (healthy) errand is still archived despite the first throwing.
 		verify(attachmentServiceMock).createMessageHistoryAttachment(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, EXPECTED_FILE_NAME, MERGED);
 		verify(actualisationServiceMock).uploadAttachment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any());
 	}

@@ -94,7 +94,6 @@ class LifecareErrandServiceTest {
 		service.linkCalculation(ERRAND, 3);
 		service.linkDecision(ERRAND, 4);
 
-		// Through the dedicated write-once links, never through the client-facing data update.
 		verify(financialAssistanceErrandService).linkCalculation(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3);
 		verify(financialAssistanceErrandService).linkDecision(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 4);
 		verify(financialAssistanceErrandService, never()).updateData(any(), any(), any(), any());

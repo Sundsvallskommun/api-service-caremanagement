@@ -73,7 +73,6 @@ class DraftServiceTest {
 
 		final var changes = service.refresh(ERRAND_ID, "2026-06", 7, List.of("NATIONAL_NORM"), freshPersons, freshIncomes, freshExpenses);
 
-		// each section's Diff is assembled into DraftChanges in section order
 		assertThat(changes.addedIncomes()).containsExactly("Bostadsbidrag");
 		assertThat(changes.droppedIncomes()).isEmpty();
 		assertThat(changes.addedExpenses()).containsExactly("Rent");
@@ -81,7 +80,6 @@ class DraftServiceTest {
 		assertThat(changes.addedPersons()).isEmpty();
 		assertThat(changes.droppedPersons()).containsExactly("Gone child");
 
-		// the header is upserted with the norm before the sections are reconciled
 		final var header = ArgumentCaptor.forClass(FaCalculationDraftEntity.class);
 		verify(headerRepositoryMock).save(header.capture());
 		assertThat(header.getValue().getNormId()).isEqualTo(7);
@@ -90,8 +88,6 @@ class DraftServiceTest {
 
 	@Test
 	void firstRefreshBuildsTheDraftButReportsNoChanges() {
-		// With no previous draft every row would read as new - "Ny utgift: Boendekostnad" for a rent the previous
-		// normberäkning already carried.
 		when(headerRepositoryMock.existsById(ERRAND_ID)).thenReturn(false);
 		when(headerRepositoryMock.findById(ERRAND_ID)).thenReturn(Optional.empty());
 		final var freshExpenses = List.of(FaNormExpenseEntity.create().withOrigin(ORIGIN_SYSTEM).withCostType("RENT"));
@@ -112,7 +108,6 @@ class DraftServiceTest {
 
 	@Test
 	void refreshLeavesANormTheCaseworkerPickedAlone() {
-		// The daily run used to put its own norm back every night, over whatever the caseworker had chosen in Draken.
 		when(headerRepositoryMock.findById(ERRAND_ID)).thenReturn(Optional.of(FaCalculationDraftEntity.create().withErrandId(ERRAND_ID).withNormId(9).withNormSetByCaseworker(true)));
 		when(sectionReconcilerMock.reconcilePersons(any(), any())).thenReturn(new SectionReconciler.Diff(List.of(), List.of()));
 		when(sectionReconcilerMock.reconcileIncomes(any(), any())).thenReturn(new SectionReconciler.Diff(List.of(), List.of()));
@@ -146,7 +141,6 @@ class DraftServiceTest {
 		when(sectionReconcilerMock.reconcileIncomes(any(), any())).thenReturn(new SectionReconciler.Diff(List.of(), List.of()));
 		when(sectionReconcilerMock.reconcileExpenses(any(), any())).thenReturn(new SectionReconciler.Diff(List.of(), List.of()));
 
-		// the caller hands in the errand entity's own collection - Hibernate fails the flush if the draft keeps that instance
 		final var errandNormTypes = new ArrayList<>(List.of("NATIONAL_NORM"));
 
 		service.refresh(ERRAND_ID, "2026-06", 7, errandNormTypes, List.of(), List.of(), List.of());
@@ -187,7 +181,6 @@ class DraftServiceTest {
 
 	@Test
 	void duplicateIncomeIsSilentBetweenSsbtekAndTheApplication() {
-		// an SSBTEK income and a declared one of the same type are two incomes, summed in the calculation - not a duplicate
 		when(incomeRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(
 			FaNormIncomeEntity.create().withOrigin(ORIGIN_SYSTEM).withTypeId(4).withTypeName("Underhållsstöd"),
 			FaNormIncomeEntity.create().withOrigin(ORIGIN_APPLICATION).withTypeId(4).withTypeName("Underhållsstöd")));
@@ -197,7 +190,6 @@ class DraftServiceTest {
 
 	@Test
 	void duplicateIncomeClearsOnceTheCaseworkerDeletesOneSideOfThePair() {
-		// deleting the duplicate row is how the warning is resolved; the source key stops being produced and it auto-closes
 		when(incomeRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(
 			FaNormIncomeEntity.create().withOrigin(ORIGIN_SYSTEM).withTypeId(20).withTypeName("Bostadsbidrag"),
 			FaNormIncomeEntity.create().withOrigin(ORIGIN_CASEWORKER).withTypeId(20).withTypeName("Bostadsbidrag").withDeleted(true)));
@@ -243,10 +235,10 @@ class DraftServiceTest {
 
 		assertThat(draft.getNormId()).isEqualTo(7);
 		assertThat(draft.getIncomes()).hasSize(2);
-		assertThat(draft.getIncomes().getFirst().getApplicantEffectiveAmount()).isEqualByComparingTo("1200"); // caseworker wins
-		assertThat(draft.getExpenses().getFirst().getEffectiveAmount()).isEqualByComparingTo("8000"); // process (no override)
+		assertThat(draft.getIncomes().getFirst().getApplicantEffectiveAmount()).isEqualByComparingTo("1200");
+		assertThat(draft.getExpenses().getFirst().getEffectiveAmount()).isEqualByComparingTo("8000");
 		assertThat(draft.getPersons().getFirst().getEffectiveDays()).isEqualTo(20);
-		assertThat(draft.getIncomeSum()).isEqualByComparingTo("1200"); // deleted income (500) excluded
+		assertThat(draft.getIncomeSum()).isEqualByComparingTo("1200");
 		assertThat(draft.getExpenseSum()).isEqualByComparingTo("8000");
 	}
 
@@ -259,7 +251,7 @@ class DraftServiceTest {
 		final var row = service.addIncome(ERRAND_ID, input);
 
 		assertThat(row.getOrigin()).isEqualTo(ORIGIN_CASEWORKER);
-		assertThat(row.getPosition()).isZero(); // first row in the section
+		assertThat(row.getPosition()).isZero();
 		assertThat(row.getApplicantCaseworkerAmount()).isEqualByComparingTo("3000");
 		assertThat(row.getApplicantEffectiveAmount()).isEqualByComparingTo("3000");
 	}
@@ -291,7 +283,7 @@ class DraftServiceTest {
 
 		final var row = service.patchIncome(ERRAND_ID, ROW_ID, new NormIncomeInput().withApplicantCaseworkerAmount(new BigDecimal("1100")).withNote("ok"));
 
-		assertThat(row.getApplicantProcessAmount()).isEqualByComparingTo("1000"); // untouched
+		assertThat(row.getApplicantProcessAmount()).isEqualByComparingTo("1000");
 		assertThat(row.getApplicantCaseworkerAmount()).isEqualByComparingTo("1100");
 		assertThat(row.getNote()).isEqualTo("ok");
 	}
@@ -325,10 +317,10 @@ class DraftServiceTest {
 
 		final var added = service.addExpense(ERRAND_ID, new NormExpenseInput().withCostType("HOUSING_COST").withAppliedAmount(new BigDecimal("9000")).withCaseworkerAmount(new BigDecimal("7500")));
 		assertThat(added.getEffectiveAmount()).isEqualByComparingTo("7500");
-		assertThat(added.getAppliedAmount()).isEqualByComparingTo("9000"); // applied amount honoured on create
+		assertThat(added.getAppliedAmount()).isEqualByComparingTo("9000");
 		final var patched = service.patchExpense(ERRAND_ID, ROW_ID, new NormExpenseInput().withAppliedAmount(new BigDecimal("9999")).withCaseworkerAmount(new BigDecimal("7000")));
 		assertThat(patched.getCaseworkerAmount()).isEqualByComparingTo("7000");
-		assertThat(patched.getAppliedAmount()).isEqualByComparingTo("9999"); // applied amount honoured on patch
+		assertThat(patched.getAppliedAmount()).isEqualByComparingTo("9999");
 		assertThat(service.setExpenseDeleted(ERRAND_ID, ROW_ID, true).isDeleted()).isTrue();
 
 		assertThat(service.addPerson(ERRAND_ID, new NormPersonInput().withPartyId("p1").withRole(ROLE_CHILD).withCaseworkerDays(10)).getEffectiveDays()).isEqualTo(10);
@@ -342,8 +334,6 @@ class DraftServiceTest {
 		when(expenseRepositoryMock.findByIdAndErrandId(ROW_ID, ERRAND_ID)).thenReturn(Optional.of(
 			FaNormExpenseEntity.create().withOrigin(ORIGIN_SYSTEM).withCostType("HOUSING_COST").withAppliedAmount(new BigDecimal("9000"))));
 
-		// A partial patch (no appliedAmount) must not erase the write-once citizen figure — the daily refresh never restores
-		// it.
 		final var patched = service.patchExpense(ERRAND_ID, ROW_ID, new NormExpenseInput().withCaseworkerAmount(new BigDecimal("7000")));
 
 		assertThat(patched.getAppliedAmount()).isEqualByComparingTo("9000");
@@ -360,7 +350,7 @@ class DraftServiceTest {
 
 		assertThat(service.liveIncomes(ERRAND_ID)).hasSize(1);
 		assertThat(service.liveExpenses(ERRAND_ID)).hasSize(1);
-		assertThat(service.livePersons(ERRAND_ID)).hasSize(1); // p2 excluded (is included = false)
+		assertThat(service.livePersons(ERRAND_ID)).hasSize(1);
 	}
 
 	@Test

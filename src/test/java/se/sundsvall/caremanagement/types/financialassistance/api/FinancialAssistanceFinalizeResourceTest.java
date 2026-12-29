@@ -68,7 +68,7 @@ class FinancialAssistanceFinalizeResourceTest {
 
 		final var response = webTestClient.post()
 			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.header(Identifier.HEADER_NAME, "jane02doe; type=adAccount") // the decider comes from X-Sent-By, not the body
+			.header(Identifier.HEADER_NAME, "jane02doe; type=adAccount")
 			.contentType(APPLICATION_JSON)
 			.bodyValue(request)
 			.exchange()
@@ -83,7 +83,6 @@ class FinancialAssistanceFinalizeResourceTest {
 
 	@Test
 	void finalizeWithoutIdentityPassesNullDecider() {
-		// The service rejects a missing decider with 400 — the resource only forwards what it got.
 		final var request = validRequest();
 		when(finalizeServiceMock.finalizeErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), eq(request), isNull())).thenReturn(FinalizeResponse.create());
 
@@ -99,7 +98,6 @@ class FinancialAssistanceFinalizeResourceTest {
 
 	@Test
 	void paymentsFromAClientThatPredatesTheLifecareReferencesAreIgnored() {
-		// Draken before the change still sends its payment drafts; careM no longer reads them and creates no rows.
 		final var body = """
 			{"decision": {"outcome": "AVSLAG"},
 			 "communication": {"minaSidor": true, "digitalMailbox": false, "letter": false},

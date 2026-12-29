@@ -75,7 +75,6 @@ class FinancialAssistanceSsbtekServiceTest {
 
 	private FinancialAssistanceSsbtekService service;
 
-	/** The errand's applicant is resolved from its stakeholders, the way the beredning resolves it. */
 	@BeforeEach
 	void householdOfOneApplicant() {
 		service = new FinancialAssistanceSsbtekService(errandServiceMock, stakeholderServiceMock, financialAssistanceRepositoryMock, citizenServiceMock,
@@ -86,7 +85,6 @@ class FinancialAssistanceSsbtekServiceTest {
 
 	@Test
 	void getBasisReadsTheCoApplicantFromTheErrandsPersons() {
-		// no co-applicant stakeholder; the application's person row carries the co-applicant
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(FinancialAssistanceEntity.create()
 			.withPersons(List.of(FaPerson.create().withRole("CO_APPLICANT").withPartyId(CO_APPLICANT_PARTY_ID)))));
 		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, CO_APPLICANT_PARTY_ID)).thenReturn(Optional.of("199202021234"));

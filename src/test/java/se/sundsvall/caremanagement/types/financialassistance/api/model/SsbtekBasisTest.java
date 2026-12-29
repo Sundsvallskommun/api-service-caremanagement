@@ -24,11 +24,7 @@ class SsbtekBasisTest {
 		registerValueGenerator(() -> LocalDate.now().plusDays(new Random().nextInt(365)), LocalDate.class);
 	}
 
-	/**
-	 * {@code hasValidBeanToString()} is deliberately absent: it asserts that every property value appears in
-	 * {@code toString()}, which is the exact opposite of what this bean must do with its agency payloads. The redaction
-	 * is asserted by {@link #testToStringRedactsAgencyPayload()} instead.
-	 */
+	// No hasValidBeanToString(): toString must not print the agency payloads.
 	@Test
 	void testBean() {
 		MatcherAssert.assertThat(SsbtekBasis.class, allOf(

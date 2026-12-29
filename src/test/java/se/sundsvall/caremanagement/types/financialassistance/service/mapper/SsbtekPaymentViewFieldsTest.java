@@ -14,27 +14,18 @@ import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The payment view's allowlist against an SSBTEK-shaped answer: the payment fields of Försäkringskassan,
- * Pensionsmyndigheten and the a-kassor survive with their values, and the identity fields and every other agency are
- * gone. The persons are made up; the personnummer are not real.
- */
 class SsbtekPaymentViewFieldsTest {
 
 	private static final JsonMapper JSON = JsonMapper.builder().build();
 
+	// Made-up persons; the personal numbers are not real.
 	private static final String APPLICANT_PERSONAL_NUMBER = "199001011234";
 	private static final String RECIPIENT_PERSONAL_NUMBER = "199202021234";
 
-	/** What identifies a person in the answers below; none of it may be in the result. */
 	private static final List<String> IDENTITY = List.of(APPLICANT_PERSONAL_NUMBER, RECIPIENT_PERSONAL_NUMBER, "Testsson", "Testgatan", "85000", "Testkommun", "Testkassan", "HL000001", "162000000001");
 
-	/**
-	 * The answers per agency as api-service-financial-aid hands them over: fk as LEFI JSON (Försäkringskassan under
-	 * formansinformation, Pensionsmyndigheten at the top), the others converted from the SOAP XML. The first payment of
-	 * each kind has its codes and amounts as objects, the later ones as plain text and numbers, and a lone item stands
-	 * where a list is usual, because the readers accept all of it.
-	 */
+	// As api-service-financial-aid hands it over: fk as LEFI JSON, the others converted from SOAP XML. Codes and amounts
+	// come both as objects and as plain values, and a lone item stands where a list is usual, as the readers accept.
 	private static final String ANSWER = """
 		{
 		  "af": {
@@ -209,7 +200,6 @@ class SsbtekPaymentViewFieldsTest {
 		}
 		""";
 
-	/** The same answers as the payment view has them: the payment fields, with the shapes the agencies gave them. */
 	private static final String RETAINED = """
 		{
 		  "fk": {
@@ -403,10 +393,6 @@ class SsbtekPaymentViewFieldsTest {
 		return SsbtekPaymentViewFields.PATHS.stream();
 	}
 
-	/**
-	 * The answer that holds only this path's value, in the given steps. With noise every object also holds identity
-	 * fields next to it, and when listed every object below the agency's answer stands as the only item of a list.
-	 */
 	private static Map<String, Object> nest(final List<String> steps, final Object value, final boolean noise, final boolean listed) {
 		final var object = new LinkedHashMap<String, Object>();
 		Object child = value;
@@ -428,7 +414,6 @@ class SsbtekPaymentViewFieldsTest {
 		return JSON.readValue(json, new TypeReference<Map<String, Map<String, Object>>>() {});
 	}
 
-	/** Every path to a plain value in the answers, a list not counting as a step. */
 	private static Set<String> valuePaths(final Map<String, Map<String, Object>> agencies) {
 		final var paths = new TreeSet<String>();
 		agencies.forEach((agency, answer) -> collectValuePaths(answer, agency, paths));

@@ -82,7 +82,6 @@ class FinancialAssistanceErrandServiceTest {
 	void createBuildsEnvelopeAndSavesData() {
 		when(errandServiceMock.createTypedErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), any(Errand.class))).thenReturn(ERRAND_ID);
 
-		// Client sends a mismatched applicationType — the slug must win.
 		final var request = CreateFinancialAssistanceRequest.create()
 			.withTitle("Min application")
 			.withData(FinancialAssistanceData.create().withApplicationType("SUPPLEMENTARY"));
@@ -100,10 +99,10 @@ class FinancialAssistanceErrandServiceTest {
 		final ArgumentCaptor<FinancialAssistanceEntity> entityCaptor = ArgumentCaptor.forClass(FinancialAssistanceEntity.class);
 		verify(repositoryMock).save(entityCaptor.capture());
 		assertThat(entityCaptor.getValue().getErrandId()).isEqualTo(ERRAND_ID);
-		assertThat(entityCaptor.getValue().getApplicationType()).isEqualTo("NEW"); // derived from SLUG_NEW, not the client value
+		assertThat(entityCaptor.getValue().getApplicationType()).isEqualTo("NEW");
 
-		verify(attachmentServiceMock, never()).storeAndCombine(any(), any(), any(), any()); // no attachments supplied
-		verify(stakeholderServiceMock, never()).create(any(), any(), any(), any()); // no persons → no stakeholders
+		verify(attachmentServiceMock, never()).storeAndCombine(any(), any(), any(), any());
+		verify(stakeholderServiceMock, never()).create(any(), any(), any(), any());
 	}
 
 	@Test
@@ -115,7 +114,7 @@ class FinancialAssistanceErrandServiceTest {
 			.withData(FinancialAssistanceData.create().withPersons(List.of(
 				Person.create().withRole("APPLICANT").withPartyId(APPLICANT_PARTY_ID).withEmail("anna@example.com").withPhone("+46701234567"),
 				Person.create().withRole("CO_APPLICANT").withPartyId(CO_APPLICANT_PARTY_ID),
-				Person.create().withEmail("noone@example.com")))); // no role → skipped
+				Person.create().withEmail("noone@example.com"))));
 
 		service.create(MUNICIPALITY_ID, NAMESPACE, SLUG_RENEWAL, request, null, null, null);
 
@@ -142,7 +141,6 @@ class FinancialAssistanceErrandServiceTest {
 
 		final var request = CreateFinancialAssistanceRequest.create().withTitle("Renewal").withData(FinancialAssistanceData.create());
 
-		// Empty attachment list must be treated the same as none — no combine.
 		service.create(MUNICIPALITY_ID, NAMESPACE, SLUG_RENEWAL, request, List.of(), null, null);
 
 		final ArgumentCaptor<Errand> errandCaptor = ArgumentCaptor.forClass(Errand.class);
@@ -199,8 +197,8 @@ class FinancialAssistanceErrandServiceTest {
 
 		assertThat(result).isEqualTo(ERRAND_ID);
 		verify(attachmentServiceMock).createCaseDataAttachment(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, caseData);
-		verify(attachmentServiceMock, never()).storeAndCombine(any(), any(), any(), any()); // no supporting files supplied
-		verifyNoInteractions(formSnapshotServiceMock); // no form snapshot supplied
+		verify(attachmentServiceMock, never()).storeAndCombine(any(), any(), any(), any());
+		verifyNoInteractions(formSnapshotServiceMock);
 	}
 
 	@Test
@@ -224,7 +222,7 @@ class FinancialAssistanceErrandServiceTest {
 
 		service.create(MUNICIPALITY_ID, NAMESPACE, SLUG_NEW, request, null, null, "  ");
 
-		verifyNoInteractions(formSnapshotServiceMock); // blank payload → no capture
+		verifyNoInteractions(formSnapshotServiceMock);
 	}
 
 	@Test
@@ -237,7 +235,7 @@ class FinancialAssistanceErrandServiceTest {
 		final var result = service.readFormSnapshot(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
 		assertThat(result).isSameAs(snapshot);
-		verify(errandServiceMock).readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID); // scope check
+		verify(errandServiceMock).readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 		verify(formSnapshotServiceMock).readErrandFormSnapshot(ERRAND_ID);
 	}
 
@@ -298,7 +296,7 @@ class FinancialAssistanceErrandServiceTest {
 
 		service.updateData(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID,
 			FinancialAssistanceData.create()
-				.withApplicationType("RENEWAL") // server-owned — must be ignored
+				.withApplicationType("RENEWAL")
 				.withMaritalStatus("SINGLE"));
 
 		final ArgumentCaptor<FinancialAssistanceEntity> entityCaptor = ArgumentCaptor.forClass(FinancialAssistanceEntity.class);
@@ -330,8 +328,6 @@ class FinancialAssistanceErrandServiceTest {
 
 	@Test
 	void updateDataIgnoresClientSentLifecareReferences() {
-		// The Lifecare references are server-owned: a client sending another person's beslut or calculation id changes
-		// nothing, and no link is attempted.
 		final var entity = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID).withLifecareDecisionId(1).withLifecareCalculationId(2);
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withId(ERRAND_ID));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity));
@@ -365,7 +361,6 @@ class FinancialAssistanceErrandServiceTest {
 
 		service.linkCalculation(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 4242);
 
-		// A retry of the same link is a no-op, so retries stay safe.
 		verify(repositoryMock, never()).linkLifecareCalculationIfAbsent(any(), any());
 	}
 
@@ -381,8 +376,6 @@ class FinancialAssistanceErrandServiceTest {
 
 	@Test
 	void linkCalculationRefusesACalculationWhenAnotherIsLinkedMeanwhile() {
-		// The errand read as unlinked, but the daily prepare linked its proposal before this write: the conditional
-		// update catches it, so this calculation does not silently replace the prepare step's link.
 		givenLinks(null, null);
 		when(repositoryMock.linkLifecareCalculationIfAbsent(ERRAND_ID, 5555)).thenReturn(0);
 
@@ -412,7 +405,6 @@ class FinancialAssistanceErrandServiceTest {
 
 	@Test
 	void linkDecisionLosingARaceNamesBothBeslut() {
-		// Two first saves both created a beslut; the other one linked first. The loser is told which beslut to void.
 		final var unlinked = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID);
 		final var linkedMeanwhile = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID).withLifecareDecisionId(4711);
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withId(ERRAND_ID));

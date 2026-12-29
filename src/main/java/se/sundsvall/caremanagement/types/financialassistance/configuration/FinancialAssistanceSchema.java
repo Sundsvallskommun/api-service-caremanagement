@@ -13,19 +13,6 @@ import static se.sundsvall.caremanagement.types.financialassistance.configuratio
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.OUTCOME_DELAVSLAG;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.outcomeCarriesAmount;
 
-/**
- * The financial assistance form-field catalogue: the superset of {@code data.*} fields the three application types
- * collect, each tagged
- * with the application types that use it. {@link #contribution(String, String)} produces the per-slug
- * {@link ErrandTypeSchemaContribution} (the fields filtered to one application type), which
- * {@link FinancialAssistanceModuleConfig} registers as beans for the {@code /errand-types} endpoint.
- *
- * <p>
- * This is form guidance — the server stores the superset and does not enforce per-type requiredness. The matrix mirrors
- * {@code FinancialAssistanceData}; {@code applicationType} (server-derived from the slug) and {@code attestedAt} (a
- * server timestamp) are deliberately omitted from the collectable fields.
- * </p>
- */
 public final class FinancialAssistanceSchema {
 
 	private FinancialAssistanceSchema() {}
@@ -39,23 +26,12 @@ public final class FinancialAssistanceSchema {
 	private static final List<String> N = List.of(APPLICATION_TYPE_NEW);
 	private static final List<String> R = List.of(APPLICATION_TYPE_RENEWAL);
 
-	/**
-	 * The allowed decision alternatives for every financial assistance type (the Decision-form outcome dropdown).
-	 * {@code carriesAmount} is
-	 * false
-	 * for the outcomes that imply a 0 belopp (avslag), which the frontend uses to zero the amount.
-	 *
-	 * <p>
-	 * The {@code DELAVSLAG} code keeps its name while the label reads "Delvis bifall" — verksamheten's own wording,
-	 * asked for 2026-09-21 along with dropping {@code AVVISNING} altogether.
-	 * </p>
-	 */
 	private static final List<DecisionOption> DECISION_OPTIONS = List.of(
 		decisionOption(OUTCOME_BIFALL, "Bifall"),
+		// The business's own wording; the code stays DELAVSLAG.
 		decisionOption(OUTCOME_DELAVSLAG, "Delvis bifall"),
 		decisionOption(OUTCOME_AVSLAG, "Avslag"));
 
-	/** The superset of collectable fields, in form order. */
 	private static final List<FieldDescriptor> CATALOG = List.of(
 		enumField("maritalStatus", List.of("SINGLE", "COHABITING"), true, NRS, null, "Marital status of the applicant"),
 		scalar("periodMonth", TYPE_INTEGER, true, NRS, null, "Month (1-12) the application period concerns"),
@@ -90,22 +66,16 @@ public final class FinancialAssistanceSchema {
 		array("persons", "Person", NRS, null, "Applicant and optional co-applicant, including payment details"),
 		scalar("attestation", TYPE_BOOLEAN, true, NRS, null, "Applicant's attestation on heder och samvete (must be true)"));
 
-	/** The catalogue filtered to one application type, preserving form order. */
 	static List<FieldDescriptor> forApplicationType(final String applicationType) {
 		return CATALOG.stream()
 			.filter(field -> field.getAppliesTo().contains(applicationType))
 			.toList();
 	}
 
-	/**
-	 * A schema contribution for one slug — its fields filtered to the slug's application type, plus the financial
-	 * assistance outcomes.
-	 */
 	static ErrandTypeSchemaContribution contribution(final String typeSlug, final String applicationType) {
 		return new Contribution(typeSlug, applicationType, forApplicationType(applicationType), DECISION_OPTIONS);
 	}
 
-	/** The decision outcomes a caseworker can pick — the same catalogue the errand-type schema exposes. */
 	public static List<DecisionOption> decisionOptions() {
 		return DECISION_OPTIONS;
 	}
@@ -138,10 +108,6 @@ public final class FinancialAssistanceSchema {
 			.withOptions(options);
 	}
 
-	/**
-	 * A multi-select enum field — an {@code ARRAY} whose element values are drawn from {@code options} (no
-	 * {@code itemsRef}).
-	 */
 	private static FieldDescriptor enumArray(final String name, final List<String> options, final boolean required,
 		final List<String> appliesTo, final String condition, final String description) {
 		return scalar(name, "ARRAY", required, appliesTo, condition, description)

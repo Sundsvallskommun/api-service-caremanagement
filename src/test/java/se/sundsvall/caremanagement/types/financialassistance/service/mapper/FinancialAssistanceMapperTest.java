@@ -48,8 +48,6 @@ class FinancialAssistanceMapperTest {
 		final var data = fullData();
 		final var entity = FinancialAssistanceMapper.toEntity(data, "errand-1");
 
-		// the finalize-owned fields (household flag, notify channels), the actualisation step's marker and the Lifecare
-		// references are never set from client data
 		assertThat(entity).isNotNull().hasNoNullFieldsOrPropertiesExcept("lastDailyRunAt", "created", "modified",
 			"householdSizeChanged", "notifyMinaSidor", "notifyDigitalMailbox", "notifyLetter", "lifecareServiceId",
 			"lifecareDecisionId", "lifecareCalculationId", "lifecarePaymentIds");
@@ -78,7 +76,6 @@ class FinancialAssistanceMapperTest {
 		assertThat(entity.getStayDescription()).isEqualTo("Lives at the registered address");
 		assertThat(entity.getAttestation()).isTrue();
 		assertThat(entity.getAttestedAt()).isEqualTo(ATTESTED_AT);
-		// server-owned: a client-sent Lifecare reference is ignored
 		assertThat(entity.getLifecareDecisionId()).isNull();
 		assertThat(entity.getLifecareCalculationId()).isNull();
 		assertThat(entity.getLifecarePaymentIds()).isNull();
@@ -162,9 +159,6 @@ class FinancialAssistanceMapperTest {
 			.withCreated(CREATED)
 			.withModified(MODIFIED);
 
-		// Everything toEntity(fullData(), ...) would produce, except the server-owned fields — those come from the
-		// pre-existing entity above, not from the client data, however fullData()'s own applicationType (NEW) is
-		// deliberately ignored.
 		final var expected = FinancialAssistanceMapper.toEntity(fullData(), "errand-1")
 			.withApplicationType("RENEWAL")
 			.withLastDailyRunAt(LAST_DAILY_RUN_AT)
@@ -317,8 +311,6 @@ class FinancialAssistanceMapperTest {
 
 		final var data = FinancialAssistanceMapper.toData(entity);
 
-		// Handed on as they are, the entity's collections would only be read when the response is written, after the
-		// transaction that loaded them has ended.
 		assertThat(data.getNormType()).isEqualTo(normTypes).isNotSameAs(normTypes);
 		assertThat(data.getLifecarePaymentIds()).isEqualTo(paymentIds).isNotSameAs(paymentIds);
 	}
@@ -389,7 +381,7 @@ class FinancialAssistanceMapperTest {
 			Person.create().withRole("APPLICANT").withPartyId("pid-1").withEmail("a@b.se").withPhone("070"),
 			Person.create().withRole("CO_APPLICANT").withPartyId("pid-2"),
 			null,
-			Person.create().withPartyId("pid-3")); // no role → filtered out
+			Person.create().withPartyId("pid-3"));
 
 		final var result = FinancialAssistanceMapper.toStakeholders(persons);
 

@@ -40,24 +40,6 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static se.sundsvall.caremanagement.types.financialassistance.service.CalculationConstants.ORIGIN_APPLICATION;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
-/**
- * Keeps the normberäkning saved in Lifecare in step with SSBTEK after it has been created. The daily prepare reaches
- * Lifecare through the lifecare-integrator, and a change is made on the caseworker's action in Draken. So careM
- * works out what differs, and the change is written through the errand's /lifecare calculation route:
- *
- * <ul>
- * <li>the daily prepare {@link #recordSsbtek records} the latest SSBTEK amount per income, compares it with the
- * calculation read from Lifecare and raises one {@link WarningService#TYPE_SSBTEK_CALCULATION_DIFF} warning per
- * disagreement that SSBTEK caused — see {@link #warnings};</li>
- * <li>Draken {@link #changes reads} the disagreements, has the {@code AUTO} ones (and the {@code CONFIRM} ones the
- * caseworker accepts) written into the calculation through careM's /lifecare calculation route, and
- * {@link #applied acknowledges} what was written.</li>
- * </ul>
- *
- * An income may be written without asking only when the calculation still holds exactly what the system last wrote
- * there — the proposal the prepare step created ({@link #seedFromProposal}), or an earlier acknowledged write. Anything
- * else is a caseworker's edit, and a caseworker's edit is never overwritten without them saying so.
- */
 @Service
 public class CalculationSyncService {
 
@@ -73,17 +55,12 @@ public class CalculationSyncService {
 	static final String MODE_AUTO = "AUTO";
 	static final String MODE_CONFIRM = "CONFIRM";
 
-	/** The calculation is saved as final in Lifecare, which allows no change. */
 	static final String REASON_FINAL = "FINAL";
-	/** careM has no record of what the system wrote to this calculation — created from Draken before this existed. */
 	static final String REASON_NO_BASELINE = "NO_BASELINE";
-	/** The calculation holds something other than what the system last wrote: a caseworker has changed it. */
 	static final String REASON_EDITED = "EDITED";
-	/** The system wrote the income, or chose not to, and it is not in the calculation: the caseworker decided that. */
 	static final String REASON_REMOVED = "REMOVED";
-	/** The type has several rows in the calculation, so there is no one row to change. */
 	static final String REASON_MULTIPLE_ROWS = "MULTIPLE_ROWS";
-	/** SSBTEK not reporting an income does not prove it has stopped, so taking one out is always the caseworker's call. */
+	// SSBTEK not reporting an income does not prove it has stopped, so a removal is always the caseworker's call.
 	static final String REASON_GONE_FROM_SSBTEK = "GONE_FROM_SSBTEK";
 
 	private static final Set<String> OWNED_WARNING_TYPES = Set.of(WarningService.TYPE_SSBTEK_CALCULATION_DIFF);
@@ -109,19 +86,6 @@ public class CalculationSyncService {
 		this.errandService = errandService;
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// Prepare path
-	// ------------------------------------------------------------------------------------------------------------------
-
-	/**
-	 * Record what the prepare step posted to Lifecare as the proposal: the SSBTEK amount of every draft income, and — as
-	 * what the system wrote — the process amount of every side a caseworker left alone. A side the caseworker changed,
-	 * and a row the caseworker soft-deleted, is recorded as written with no amount: the calculation's value there is the
-	 * caseworker's, so a later SSBTEK change to it is theirs to confirm. The incomes declared in the application
-	 * ({@code origin = APPLICATION}) are left out: SSBTEK never reported them, so they are no SSBTEK baseline.
-	 *
-	 * @param draftIncomes every income row of the draft, soft-deleted ones included
-	 */
 	@Transactional
 	public void seedFromProposal(final String errandId, final List<FaNormIncomeEntity> draftIncomes) {
 		final var now = now();
@@ -145,8 +109,8 @@ public class CalculationSyncService {
 		}
 		final var typeKey = normalize(income.getTypeName());
 		final var existing = rows.get(key(typeKey, role));
+		// Two draft rows of one type: the calculation sums them, so neither amount alone is what the system wrote.
 		if (existing != null) {
-			// Two draft rows of one type: the calculation sums them, and neither amount alone is what the system wrote.
 			existing.setSsbtekAmount(sum(existing.getSsbtekAmount(), process));
 			existing.setSsbtekBaselineAmount(sum(existing.getSsbtekBaselineAmount(), process));
 			existing.setSystemWrittenAmount(null);
@@ -172,12 +136,6 @@ public class CalculationSyncService {
 			.withSystemWrittenAt(now));
 	}
 
-	/**
-	 * Record this run's SSBTEK amounts — one per income type and side — and mark every income SSBTEK no longer reports.
-	 * Only the process amounts count: a caseworker's figure is not what SSBTEK said.
-	 *
-	 * @param processIncomes the income rows the process computed on this run (not merged into any draft)
-	 */
 	@Transactional
 	public void recordSsbtek(final String errandId, final List<FaNormIncomeEntity> processIncomes) {
 		final var now = now();
@@ -222,11 +180,6 @@ public class CalculationSyncService {
 			.withSsbtekReadAt(now));
 	}
 
-	/**
-	 * Compare the recorded SSBTEK amounts with the linked calculation and reconcile the warnings. Best-effort: when the
-	 * calculation cannot be read, or is not found in the period, the warnings are left exactly as they were — an
-	 * unread calculation is not evidence that it matches.
-	 */
 	@Transactional
 	public void reconcileWarnings(final String municipalityId, final String errandId, final String applicantPartyId, final Integer calculationId,
 		final LocalDate fromDate, final LocalDate toDate) {
@@ -249,19 +202,9 @@ public class CalculationSyncService {
 			return;
 		}
 		warningService.reconcileByTypes(errandId, OWNED_WARNING_TYPES, warnings(syncRepository.findByErrandId(errandId), calculation.get()));
-		// The draft is frozen now; the caseworker deals with what its warnings named in the calculation itself.
 		warningService.closeResolvedDraftWarnings(errandId, calculation.get());
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// Draken path
-	// ------------------------------------------------------------------------------------------------------------------
-
-	/**
-	 * The disagreements between SSBTEK and the linked calculation, read live from Lifecare. Scoped: 404 when the errand
-	 * is missing, has no linked calculation or no draft period, or the calculation is not found; 502 when Lifecare
-	 * cannot be read. Has no side effects — the warnings are the daily prepare's and {@link #applied}'s business.
-	 */
 	@Transactional(readOnly = true)
 	public SsbtekChanges changes(final String municipalityId, final String namespace, final String errandId) {
 		final var context = context(municipalityId, namespace, errandId);
@@ -279,10 +222,6 @@ public class CalculationSyncService {
 		return new SsbtekChanges(context.calculationId(), Boolean.TRUE.equals(calculation.isFinal()), now(), ssbtekReadAt, compare(rows, calculation));
 	}
 
-	/**
-	 * Record what was written into the calculation at Draken's request, as what the system last wrote there, then bring
-	 * the warnings up to date (best-effort). 409 when the calculation written to is not the one linked to the errand.
-	 */
 	@Transactional
 	public void applied(final String municipalityId, final String namespace, final String errandId, final AppliedSsbtekChanges request) {
 		final var context = context(municipalityId, namespace, errandId);
@@ -296,7 +235,7 @@ public class CalculationSyncService {
 			final var typeKey = normalize(change.incomeType());
 			final var row = rows.computeIfAbsent(key(typeKey, change.role()), ignored -> FaCalculationSyncEntity.create()
 				.withErrandId(errandId).withIncomeTypeKey(typeKey).withIncomeTypeName(change.incomeType()).withRole(change.role()));
-			// The calculation now holds what was written, in view of what SSBTEK says now: that is the new baseline.
+			// What was written, in view of what SSBTEK says now, is the new baseline.
 			row.withSystemWrittenAmount(nonZero(change.amount())).withSystemWrittenAt(now).withSsbtekBaselineAmount(row.getSsbtekAmount());
 		});
 		syncRepository.saveAll(rows.values());
@@ -306,7 +245,7 @@ public class CalculationSyncService {
 	private record SyncContext(Integer calculationId, String applicantPartyId, LocalDate fromDate, LocalDate toDate) {}
 
 	private SyncContext context(final String municipalityId, final String namespace, final String errandId) {
-		errandService.readErrand(municipalityId, namespace, errandId); // scope check (404 when missing)
+		errandService.readErrand(municipalityId, namespace, errandId);
 		final var calculationId = financialAssistanceRepository.findByErrandId(errandId)
 			.map(FinancialAssistanceEntity::getLifecareCalculationId)
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, ERROR_NO_CALCULATION.formatted(errandId)));
@@ -317,12 +256,7 @@ public class CalculationSyncService {
 		return new SyncContext(calculationId, applicant, header.getCalculationFromDate(), header.getCalculationToDate());
 	}
 
-	/**
-	 * The linked calculation, looked up by id among the applicant's. FamilyCare filters that listing on the calculation
-	 * <em>date</em>, not the period — the October proposal the prepare step creates on 25 September is dated in
-	 * September — so the lookup reaches {@link ProposalBasisService#SAVED_CALCULATION_WINDOW_MONTHS} months either side of
-	 * the period, as the decision proposal's does.
-	 */
+	// FamilyCare filters the listing on the calculation date, not its period, so the lookup reaches months either side.
 	private Optional<CalculationView> findCalculation(final String municipalityId, final String errandId, final String applicantPartyId, final Integer calculationId,
 		final LocalDate fromDate, final LocalDate toDate) {
 		final var from = fromDate.minusMonths(ProposalBasisService.SAVED_CALCULATION_WINDOW_MONTHS);
@@ -332,17 +266,8 @@ public class CalculationSyncService {
 			.findFirst();
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// The comparison
-	// ------------------------------------------------------------------------------------------------------------------
-
-	/** One income type on one side of the calculation: its summed amount, and how many rows the type has. */
 	private record LifecareIncome(BigDecimal amount, int rows) {}
 
-	/**
-	 * What differs between the recorded SSBTEK amounts and the calculation. Only incomes careM has a record of are
-	 * compared; an income a caseworker added in Lifecare on their own is none of SSBTEK's business.
-	 */
 	static List<SsbtekChange> compare(final List<FaCalculationSyncEntity> rows, final CalculationView calculation) {
 		final var isFinal = Boolean.TRUE.equals(calculation.isFinal());
 		final var lifecare = lifecareIncomes(calculation);
@@ -354,6 +279,8 @@ public class CalculationSyncService {
 		return changes;
 	}
 
+	// AUTO only while the calculation holds what the system last wrote; anything else is a caseworker's edit, never
+	// overwritten without confirmation.
 	private static Optional<SsbtekChange> change(final FaCalculationSyncEntity row, final LifecareIncome lifecare, final boolean isFinal, final boolean baselineExists) {
 		final var ssbtek = nonZero(row.getSsbtekAmount());
 		final var inLifecare = ofNullable(lifecare).map(LifecareIncome::amount).orElse(null);
@@ -366,17 +293,12 @@ public class CalculationSyncService {
 		if ((ssbtek != null) && !sameAmount(ssbtek, inLifecare)) {
 			return Optional.of(toChange(row, KIND_CHANGE, finalOr(isFinal, changeReason(lifecare.rows(), written, systemAmount, inLifecare)), ssbtek, inLifecare));
 		}
-		// Only an income the system itself wrote is flagged as gone, and only once SSBTEK has been read without it.
 		if ((ssbtek == null) && (inLifecare != null) && (systemAmount != null) && (row.getSsbtekReadAt() != null)) {
 			return Optional.of(toChange(row, KIND_GONE, finalOr(isFinal, Optional.of(REASON_GONE_FROM_SSBTEK)), null, inLifecare));
 		}
 		return Optional.empty();
 	}
 
-	/**
-	 * Why an income missing from the calculation needs confirming: the system wrote it (or chose not to) and it is not
-	 * there, so a caseworker took it out; or careM has no record of this calculation at all. Empty: a new income.
-	 */
 	private static Optional<String> addReason(final boolean written, final boolean baselineExists) {
 		if (written) {
 			return Optional.of(REASON_REMOVED);
@@ -387,7 +309,6 @@ public class CalculationSyncService {
 		return Optional.empty();
 	}
 
-	/** Why a changed amount needs confirming. Empty: the calculation still holds what the system wrote. */
 	private static Optional<String> changeReason(final int rows, final boolean written, final BigDecimal systemAmount, final BigDecimal inLifecare) {
 		if (rows > 1) {
 			return Optional.of(REASON_MULTIPLE_ROWS);
@@ -401,7 +322,6 @@ public class CalculationSyncService {
 		return Optional.empty();
 	}
 
-	/** A final calculation takes no change, whatever else holds. */
 	private static Optional<String> finalOr(final boolean isFinal, final Optional<String> reason) {
 		if (isFinal) {
 			return Optional.of(REASON_FINAL);
@@ -441,16 +361,7 @@ public class CalculationSyncService {
 			(first, second) -> new LifecareIncome(first.amount().add(second.amount()), rows)));
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// Warnings
-	// ------------------------------------------------------------------------------------------------------------------
-
-	/**
-	 * The warnings: one per disagreement with the calculation that SSBTEK caused, i.e. on an income whose SSBTEK amount
-	 * has moved since the calculation was last aligned with it. While SSBTEK still says what it said then, a calculation
-	 * that differs is the caseworker's own edit — theirs to make, and no news to them. (The {@link #changes} read still
-	 * lists every disagreement, for Draken to propose.)
-	 */
+	// Only incomes SSBTEK moved on since the last alignment: any other difference is the caseworker's own edit.
 	static List<WarningService.WarningInput> warnings(final List<FaCalculationSyncEntity> rows, final CalculationView calculation) {
 		final var moved = rows.stream().filter(CalculationSyncService::ssbtekMoved).toList();
 		final var baselines = new HashMap<String, BigDecimal>();
@@ -464,14 +375,8 @@ public class CalculationSyncService {
 		return !Objects.equals(nonZero(row.getSsbtekAmount()), nonZero(row.getSsbtekBaselineAmount()));
 	}
 
-	/**
-	 * One warning per SSBTEK change. The text says only what SSBTEK said before and now — never the calculation's amount,
-	 * which the caseworker may change at any time and the warning would then misstate until the next run. The SSBTEK
-	 * amount is part of the key, so a warning the caseworker has dealt with stays dealt with until SSBTEK gives a new
-	 * amount — and closes itself once the calculation matches.
-	 *
-	 * @param baseline the SSBTEK amount the calculation was aligned with; null when SSBTEK had not reported the income
-	 */
+	// The text never names the calculation's amount, which the caseworker may change at any time. The SSBTEK amount in
+	// the key keeps a dealt-with warning closed until SSBTEK moves again.
 	static WarningService.WarningInput toWarning(final SsbtekChange change, final BigDecimal baseline) {
 		final var sourceKey = String.join(":", "ssbtek-sync", change.role(), normalize(change.incomeType()), plain(change.ssbtekAmount()));
 		final var subject = change.incomeType() + " (" + roleLabel(change.role()) + ")";
@@ -501,14 +406,6 @@ public class CalculationSyncService {
 		return ofNullable(amount).map(value -> value.stripTrailingZeros().toPlainString()).orElse("-");
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// Internals
-	// ------------------------------------------------------------------------------------------------------------------
-
-	/**
-	 * A Lifecare income type name as it is matched: trimmed and lower case, the way Lifecare's own names are compared
-	 * elsewhere in careM ({@code MapperUtil.normalize}, which the module boundary keeps out of reach).
-	 */
 	static String normalize(final String typeName) {
 		return ofNullable(typeName).map(name -> name.trim().toLowerCase(Locale.ROOT)).orElse("");
 	}
@@ -517,7 +414,6 @@ public class CalculationSyncService {
 		return typeKey + "|" + role;
 	}
 
-	/** An amount that is there: null and zero both mean the income is absent. */
 	static BigDecimal nonZero(final BigDecimal amount) {
 		if ((amount == null) || (amount.signum() == 0)) {
 			return null;

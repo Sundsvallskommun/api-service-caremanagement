@@ -26,22 +26,6 @@ import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.joining;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 
-/**
- * Renders the text pages of the message history. {@link #renderMessages} produces the conversation section — a
- * title,
- * a short summary and every message oldest-first as a bold header ({@code timestamp · role · author}), the body and,
- * when present, a {@code Bilagor:} line listing the message's attachments by their global {@code Bilaga {n}} number.
- * {@link #renderSeparator} produces the one-page divider that precedes each appended attachment, naming it and its
- * origin so the reader can tell two identically-named files apart. The archiving job stitches these PDFs together with
- * the actual attachment files.
- *
- * <p>
- * Text is word-wrapped to the page width by measuring it in the Standard-14 Helvetica font and sanitised to the glyphs
- * that font can render (Swedish letters, en-dashes and smart quotes survive; a stray emoji becomes {@code ?}), so an
- * odd
- * character never breaks the render and content flows across as many A4 pages as it takes.
- * </p>
- */
 final class MessageHistoryPdfRenderer {
 
 	private static final float MARGIN = 50f;
@@ -60,17 +44,8 @@ final class MessageHistoryPdfRenderer {
 
 	private MessageHistoryPdfRenderer() {}
 
-	/** A single laid-out line and how to render it. */
 	private record Line(String text, PDFont font, float size) {}
 
-	/**
-	 * Render the conversation (messages) section.
-	 *
-	 * @param  errandNumber the errand number, shown in the title block
-	 * @param  thread       the conversation messages, oldest first
-	 * @param  attachments  the thread's globally-numbered attachments (for the per-message {@code Bilagor:} listing)
-	 * @return              the section as PDF bytes
-	 */
 	static byte[] renderMessages(final String errandNumber, final List<ConversationMessageView> thread, final List<NumberedAttachment> attachments) {
 		final Map<Integer, List<NumberedAttachment>> byMessage = attachments.stream().collect(groupingBy(NumberedAttachment::messageIndex));
 
@@ -94,12 +69,6 @@ final class MessageHistoryPdfRenderer {
 		return renderLines(lines);
 	}
 
-	/**
-	 * Render the one-page divider shown before an appended attachment.
-	 *
-	 * @param  attachment the attachment to introduce
-	 * @return            the divider as PDF bytes
-	 */
 	static byte[] renderSeparator(final NumberedAttachment attachment) {
 		final var date = ofNullable(attachment.created()).map(created -> created.atZoneSameInstant(ZoneId.systemDefault()).format(DATE)).orElse("");
 		final var lines = new ArrayList<Line>();
@@ -139,9 +108,6 @@ final class MessageHistoryPdfRenderer {
 		}
 	}
 
-	/**
-	 * Sanitise the text, split it on its own line breaks, word-wrap each paragraph to the page width, and add the lines.
-	 */
 	private static void add(final List<Line> lines, final String text, final PDFont font, final float size) {
 		for (final var paragraph : text.split("\r\n|\r|\n", -1)) {
 			final var clean = sanitize(paragraph, font);
@@ -153,11 +119,6 @@ final class MessageHistoryPdfRenderer {
 		}
 	}
 
-	/**
-	 * The {@code Bilagor:} line for a message, if any. Applicant attachments are listed by their {@code Bilaga {n}}
-	 * number (they are appended); handläggare attachments are listed by file name and flagged as already in Lifecare (they
-	 * are not appended).
-	 */
 	private static Optional<String> attachmentLine(final ConversationMessageView message, final List<NumberedAttachment> numbered) {
 		if (ThreadAttachments.INBOUND.equals(message.direction())) {
 			if (numbered.isEmpty()) {
@@ -188,7 +149,6 @@ final class MessageHistoryPdfRenderer {
 		return new Line("", REGULAR, BODY_SIZE);
 	}
 
-	/** Greedily pack words onto lines no wider than the page; a single word wider than the page is hard-broken. */
 	private static List<String> wordWrap(final String line, final PDFont font, final float size) {
 		final var out = new ArrayList<String>();
 		final var current = new StringBuilder();
@@ -217,7 +177,6 @@ final class MessageHistoryPdfRenderer {
 		return out;
 	}
 
-	/** Break a single token so every piece fits the page width (only triggers for words longer than a full line). */
 	private static List<String> fit(final String word, final PDFont font, final float size) {
 		if (width(word, font, size) <= MAX_WIDTH) {
 			return List.of(word);
@@ -239,11 +198,6 @@ final class MessageHistoryPdfRenderer {
 		return pieces;
 	}
 
-	/**
-	 * Keep a string to the glyphs the given Standard-14 font can render: tabs become spaces, other control characters are
-	 * dropped, and any character the font's WinAnsi encoding cannot represent (emoji, exotic punctuation) becomes
-	 * {@code ?}. Swedish letters, en-dashes and smart quotes are all representable and survive untouched.
-	 */
 	private static String sanitize(final String text, final PDFont font) {
 		final var builder = new StringBuilder(text.length());
 		text.codePoints().forEach(codePoint -> {

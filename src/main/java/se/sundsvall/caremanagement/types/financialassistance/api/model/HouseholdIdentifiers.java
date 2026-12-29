@@ -3,12 +3,6 @@ package se.sundsvall.caremanagement.types.financialassistance.api.model;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
-/**
- * The errand number and the household's personal numbers, fetched per run by the Operaton process's beredning step
- * ({@code prepare-income-basis}) so the personal numbers never become process variables.
- * Every read of this resource lands in the errand's event log with the caller's
- * {@code X-Sent-By} identity, so each personal-number disclosure is traceable.
- */
 @Schema(description = "The errand number and the household's personal numbers. Fetched per process run so the personal numbers "
 	+ "never become process variables; every read is recorded in the errand's event log.")
 public record HouseholdIdentifiers(

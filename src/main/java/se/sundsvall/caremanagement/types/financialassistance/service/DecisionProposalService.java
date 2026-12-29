@@ -37,37 +37,15 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.Warn
 import static se.sundsvall.caremanagement.types.financialassistance.service.WarningService.TYPE_PREVIOUS_DECISION_ADVANCE_ON_BENEFIT;
 import static se.sundsvall.caremanagement.types.financialassistance.service.WarningService.TYPE_RECOVERY_CLAIM;
 
-/**
- * The decision proposal (beslutsförslag) — verksamheten's rule for the DECISION tab once the normberäkning is
- * komplett-markerad: propose the outcome from the calculation (BIFALL / DELAVSLAG / AVSLAG), the calculation's period,
- * the previous Lifecare decision's orsak — the applicant's and the co-applicant's alike, each from the same catalogue
- * of every other orsak to pick from — and the frastext; and raise the
- * DECISION-section warnings — the previous decision being förskott på förmån, and one per expense not approved in
- * full.
- *
- * <p>
- * Compute-on-read: the proposal is derived data and nothing but the warnings is persisted, so a read is idempotent and
- * always fresh. Lifecare reads are best-effort — a failed read leaves the previous
- * decision out rather than failing the proposal, raises a {@code LIFECARE_READ_FAILED} warning, and leaves the warnings
- * that depend on the read as they were until a read succeeds.
- * </p>
- */
 @Service
 @EnableConfigurationProperties(DecisionProposalProperties.class)
 public class DecisionProposalService {
 
 	private static final Logger LOG = LoggerFactory.getLogger(DecisionProposalService.class);
 
-	/** How far back the previous-decision lookup reaches from the application month. */
 	static final int PREVIOUS_DECISION_LOOKBACK_MONTHS = 12;
 
-	/**
-	 * The orsak catalogue — Lifecare's own "Orsak"-list (försörjningshinder) as verksamheten sees it in the beslutsbild,
-	 * transcribed 2026-09-21 from screenshots of the live dropdown, in Lifecare's order. FamilyCare exposes no reason
-	 * catalogue over the API, so this list is maintained here; the group headings in the dropdown are optgroup labels
-	 * and cannot be picked, so they are not options. The previous decision's reason is added on top when it is not
-	 * already here — a decision older than the current catalogue must still be proposable.
-	 */
+	// Lifecare's reason dropdown, in its order: FamilyCare exposes no reason catalogue over the API.
 	static final List<String> DEFAULT_REASON_OPTIONS = List.of(
 		"Arbetar deltid ofrivilligt, otillräcklig inkomst",
 		"Arbetar deltid ofrivilligt, väntar på inkomst",
@@ -112,10 +90,6 @@ public class DecisionProposalService {
 		this.properties = properties;
 	}
 
-	/**
-	 * Compute the decision proposal for an errand and reconcile its DECISION-section warnings. Scoped: throws {@code 404}
-	 * when the errand is missing in this namespace/municipality or has no calculation draft.
-	 */
 	@Transactional
 	public DecisionProposal get(final String municipalityId, final String namespace, final String errandId) {
 		final var basis = proposalBasisService.basis(municipalityId, namespace, errandId);
@@ -124,11 +98,9 @@ public class DecisionProposalService {
 			.flatMap(applicant -> basis.applicationMonth().map(month -> previousDecision(municipalityId, errandId, applicant, month, basis.lifecareServiceId())))
 			.orElseGet(() -> LifecareRead.succeeded(Optional.<DecisionView>empty()));
 		final var previousDecision = previousDecisionRead.value();
-		// Once the normberäkning is saved in Lifecare, the caseworker's approvals are there and the draft is frozen.
 		final var saved = basis.savedCalculation();
 		final var partiallyRejected = saved.map(ProposalMapper::partiallyRejectedExpenses).orElseGet(() -> ProposalMapper.partiallyRejectedExpenses(draft));
 		final var outcome = basis.estimatedAmount().map(amount -> ProposalMapper.outcome(amount, partiallyRejected));
-		// A reason from a bifall is not proposed on an avslag, or the other way round (kvarlistan v02).
 		final var reasonSource = previousDecision.filter(decision -> ProposalMapper.reasonCarriesOver(outcome, decision));
 		final var reason = reasonSource.map(DecisionView::reason).filter(text -> hasText(text));
 		final var coApplicantReason = reasonSource.map(DecisionView::reasonCoApplicant).filter(text -> hasText(text));
@@ -160,10 +132,7 @@ public class DecisionProposalService {
 			.withWarnings(warnings);
 	}
 
-	/**
-	 * The outcome of one best-effort Lifecare read: the value (empty on failure) and whether the read failed — a failed
-	 * read must not be taken for "nothing there", or the warnings depending on it would be auto-closed.
-	 */
+	// A failed read must not pass for "nothing there", or the warnings that depend on it would be auto-closed.
 	private record LifecareRead<T>(T value, boolean failed) {
 
 		static <T> LifecareRead<T> succeeded(final T value) {
@@ -175,11 +144,6 @@ public class DecisionProposalService {
 		}
 	}
 
-	/**
-	 * Reconcile the DECISION-section warnings. A failed Lifecare read raises its read-failure warning and leaves the
-	 * warnings that depend on it exactly as they were — an open återkrav stays open through an outage — while a
-	 * successful read closes its read-failure warning. Returns every DECISION-section warning, oldest first.
-	 */
 	private List<Warning> warnings(final String errandId, final LifecareRead<Optional<DecisionView>> previousDecisionRead,
 		final LifecareRead<List<DecisionView>> recoveryClaimsRead, final List<WarningService.WarningInput> inputs) {
 
@@ -206,10 +170,6 @@ public class DecisionProposalService {
 		return EXPLANATION_NO_NORM;
 	}
 
-	/**
-	 * The catalogue both dropdowns are picked from — the applicant's and the co-applicant's. A previous reason outside
-	 * the catalogue is appended so a decision older than the current catalogue stays proposable for either of them.
-	 */
 	private static List<String> reasonOptions(final Optional<String> previousReason, final Optional<String> previousCoApplicantReason) {
 		final var options = new LinkedHashSet<>(DEFAULT_REASON_OPTIONS);
 		previousReason.ifPresent(options::add);
@@ -229,7 +189,6 @@ public class DecisionProposalService {
 		return inputs;
 	}
 
-	/** The claim's period and amount as the caseworker reads it, leaving out what Lifecare did not carry. */
 	private static String recoveryPeriod(final DecisionView claim) {
 		final var period = Stream.of(datePart(claim.fromDate()), datePart(claim.toDate()))
 			.filter(text -> hasText(text))
@@ -246,15 +205,7 @@ public class DecisionProposalService {
 		return Optional.ofNullable(value).filter(text -> text.length() >= 10).map(text -> text.substring(0, 10)).orElse(value);
 	}
 
-	/**
-	 * The applicant's återkrav in Lifecare — decisions mot återbetalning within
-	 * {@code financial-assistance.decision-proposal.recovery-claim-lookback-months} months up to the application month,
-	 * newest first. The lookback reaches further than the previous-decision lookup, since money owed back stays owed
-	 * across many applications; FamilyCare's decision read has no balance, so an old claim that has since been repaid or
-	 * forgiven is shown too, and the caseworker checks the balance in Lifecare. Best-effort, like the previous-decision
-	 * read: a failed read
-	 * shows no new claim rather than failing the proposal, and is reported as failed so the claims already shown stay.
-	 */
+	// FamilyCare's decision read has no balance, so a claim since repaid or forgiven is shown too.
 	private LifecareRead<List<DecisionView>> recoveryClaims(final String municipalityId, final String errandId, final String applicant, final YearMonth applicationMonth) {
 		try {
 			return LifecareRead.succeeded(lifecareCaseHistoryService.listDecisions(municipalityId, errandId, applicant, applicationMonth.minusMonths(properties.recoveryClaimLookbackMonths()).atDay(1),
@@ -268,17 +219,12 @@ public class DecisionProposalService {
 		}
 	}
 
-	/**
-	 * The applicant's most recent ekonomiskt bistånd decision within the lookback window ending at the application month
-	 * — Lifecare lists every IFO decision on the person newest-first, so the first one in the errand's EB insats that
-	 * covers a period (see {@link LifecareDecisionFilter#isPreviousDecisionCandidate}). Best-effort: a failed read
-	 * degrades to "no previous decision" and is reported as failed.
-	 */
 	private LifecareRead<Optional<DecisionView>> previousDecision(final String municipalityId, final String errandId, final String applicant, final YearMonth applicationMonth,
 		final Optional<Integer> errandServiceId) {
 		try {
 			return LifecareRead.succeeded(lifecareCaseHistoryService.listDecisions(municipalityId, errandId, applicant, applicationMonth.minusMonths(PREVIOUS_DECISION_LOOKBACK_MONTHS).atDay(1), applicationMonth.atEndOfMonth())
 				.stream()
+				// Lifecare lists the decisions newest first.
 				.filter(decision -> lifecareDecisionFilter.isPreviousDecisionCandidate(decision, errandServiceId))
 				.findFirst());
 		} catch (final RuntimeException e) {

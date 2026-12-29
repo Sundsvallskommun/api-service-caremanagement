@@ -39,7 +39,6 @@ class FinancialAssistanceErrandCreatedListenerTest {
 			OffsetDateTime.parse("2026-06-05T12:00:00Z"));
 	}
 
-	/** A Spring DataAccessException carrying the MariaDB snapshot-isolation conflict (errorCode 1020) as a nested cause. */
 	private static JpaSystemException snapshotConflict() {
 		return new JpaSystemException(new RuntimeException(new SQLException("Record has changed since last read", "HY000", ER_CHECKREAD)));
 	}

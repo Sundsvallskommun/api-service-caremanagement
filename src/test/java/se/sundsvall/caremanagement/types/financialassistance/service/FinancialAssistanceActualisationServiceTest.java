@@ -74,7 +74,7 @@ class FinancialAssistanceActualisationServiceTest {
 	@InjectMocks
 	private FinancialAssistanceActualisationService service;
 
-	/** The errand's arrival stamp — "datum för inskickandet" — 17 June, deliberately not the 1st. */
+	// The errand's arrival stamp, deliberately not the 1st of the month.
 	private static final OffsetDateTime SUBMITTED_AT = OffsetDateTime.of(2026, 6, 17, 9, 15, 0, 0, ZoneOffset.ofHours(2));
 
 	private static FinancialAssistanceEntity submittedErrand() {
@@ -143,7 +143,6 @@ class FinancialAssistanceActualisationServiceTest {
 		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, null, APPLICANT_PARTY_ID, 5012, new AttachmentUpload("1", "1", "tillaggsansokan.pdf", "Draken", "tillaggsansokan.pdf", new byte[] {
 			1, 2, 3
 		}));
-		// No errandId → nothing recorded on an errand.
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
 	}
 

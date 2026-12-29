@@ -17,7 +17,6 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.NormExpen
 import se.sundsvall.caremanagement.types.financialassistance.api.model.NormIncomeRow;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.NormPersonRow;
 
-/** careM drafts and lifecare-integrator beräkningar the tests share. No real personal data. */
 final class CalculationFixtures {
 
 	private CalculationFixtures() {}
@@ -52,7 +51,6 @@ final class CalculationFixtures {
 		return new NormCalculationCatalogueEntry().id(id).name(name);
 	}
 
-	/** Beräkning 30: Lön efter skatt 5 000 gross, counted 3 750 with jobbstimulans. */
 	static NormCalculation savedCalculation() {
 		return new NormCalculation()
 			.calculationId(30)

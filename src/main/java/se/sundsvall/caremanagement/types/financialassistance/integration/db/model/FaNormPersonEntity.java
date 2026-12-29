@@ -18,22 +18,6 @@ import org.hibernate.annotations.UuidGenerator;
 import static org.hibernate.Length.LONG32;
 import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
 
-/**
- * One person row of the calculation draft — a household member (applicant, co-applicant or child).
- * {@code processDays}
- * is the number of days in the home the process derived from the application (written only by the daily prepare);
- * {@code caseworkerDays} is the override a caseworker decided (written only from Draken). The effective number of
- * days
- * sent to Lifecare is the caseworker value when set, otherwise the process value. A row can be soft-deleted
- * ({@code deleted}) and is then excluded from the calculation but never resurrected by the daily refresh. Drives the
- * norm base, and is compared against the previous calculation in Lifecare to warn on household drift.
- *
- * <p>
- * {@code amount} is the member's own share of the norm — the Belopp column of Lifecare's Beräkning view. Like
- * {@code processDays} it is a process value written only by the daily prepare (from the previous calculation's
- * {@code CalculationPerson.Amount}); the norm itself is computed in Lifecare, never here.
- * </p>
- */
 @Entity
 @Table(name = "errand_fa_norm_person", indexes = {
 	@Index(name = "idx_fa_norm_person_errand", columnList = "errand_id")
@@ -348,8 +332,7 @@ public class FaNormPersonEntity {
 		return this;
 	}
 
-	// 'note' (a LONG32 column) is deliberately excluded from equals/hashCode/toString — it can be large and is not part of
-	// the entity's identity.
+	// The LONG32 free-text columns stay out of equals/hashCode/toString: they can be large and are not identity.
 	@Override
 	public boolean equals(final Object o) {
 		if (o == null || getClass() != o.getClass())

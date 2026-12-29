@@ -46,38 +46,22 @@ import se.sundsvall.dept44.problem.Problem;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
-/**
- * The normberäkning's API views: careM's draft and a beräkning saved in Lifecare in the one shape the Normberäkning tab
- * reads, Lifecare's summering, the previous beräkning, and the type catalogues.
- * The views mirror Drakel's BFF responses field for field.
- */
 final class NormberakningMapper {
 
-	/** Where the caseworker picks a date: a plain date is the start of that day here, not in the container's UTC. */
 	private static final ZoneId SWEDEN = ZoneId.of("Europe/Stockholm");
 
 	static final String SOURCE_CAREM = "CAREM";
 	static final String SOURCE_LIFECARE = "LIFECARE";
 
-	/** Every row the tab edits in Lifecare is the caseworker's own. */
 	private static final String CASEWORKER_ORIGIN = "CASEWORKER";
 	static final String ROLE_APPLICANT = "APPLICANT";
 	static final String BUCKET_EXPENSE = "EXPENSE";
 	static final String BUCKET_SPECIAL_EXPENSE = "SPECIAL_EXPENSE";
-	/** lifecare-integrator's member roles as careM's draft names them; another adult has none. */
+	/** lifecare-integrator gives another adult no role. */
 	private static final Map<String, String> ROLES = Map.of("applicant", ROLE_APPLICANT, "coApplicant", "CO_APPLICANT", "visitationChild", "VISITATION_CHILD", "child", "CHILD");
 
 	private NormberakningMapper() {}
 
-	// ---- careM's draft ---------------------------------------------------------------------------------------------
-
-	/**
-	 * careM's draft in the tab's shape, each person carrying its personnummer.
-	 *
-	 * @param  draft           the draft
-	 * @param  personalNumbers personnummer by partyId, best-effort
-	 * @return                 the view
-	 */
 	static NormberakningDraft toCaremDraftView(final CalculationDraft draft, final Map<String, String> personalNumbers) {
 		return NormberakningDraft.create()
 			.withErrandId(draft.getErrandId())
@@ -161,16 +145,6 @@ final class NormberakningMapper {
 			.withNote(row.getNote());
 	}
 
-	// ---- the beräkning in Lifecare ---------------------------------------------------------------------------------
-
-	/**
-	 * The saved beräkning in the tab's draft shape, marked as Lifecare's.
-	 *
-	 * @param  calculation      the beräkning as lifecare-integrator answers it
-	 * @param  applicationMonth the errand's application month, yyyy-MM
-	 * @param  personalNumbers  personnummer by partyId, best-effort
-	 * @return                  the view
-	 */
 	static NormberakningDraft toLifecareDraftView(final NormCalculation calculation, final String applicationMonth, final Map<String, String> personalNumbers) {
 		final var members = list(calculation.getMembers(), member -> member);
 		final var incomes = list(calculation.getIncomes(), income -> income);
@@ -224,10 +198,7 @@ final class NormberakningMapper {
 			.withNormInterval(member.getNormRowName());
 	}
 
-	/**
-	 * An income as the tab shows it. When jobbstimulans is counted on a side, the amount entered is the gross and
-	 * Lifecare's counted amount is shown beside it.
-	 */
+	/** With job stimulus the entered amount is the gross, and Lifecare's counted amount is net of it. */
 	private static NormberakningIncomeRow toLifecareIncomeRow(final NormCalculationIncome income, final int index) {
 		final var view = NormberakningIncomeRow.create()
 			.withId(income.getRowId())
@@ -269,12 +240,6 @@ final class NormberakningMapper {
 		}).toList();
 	}
 
-	/**
-	 * The saved beräkning with Lifecare's summering, without the household.
-	 *
-	 * @param  calculation the beräkning as lifecare-integrator answers it
-	 * @return             the view
-	 */
 	static LifecareCalculationView toLifecareCalculationView(final NormCalculation calculation) {
 		final var summary = Optional.ofNullable(calculation.getSummary())
 			.map(lifecare -> LifecareCalculationSummary.create()
@@ -300,13 +265,6 @@ final class NormberakningMapper {
 			.withSummary(summary);
 	}
 
-	/**
-	 * The previous beräkning as the tab shows it. The sums are Lifecare's own and positive; only the balance keeps its
-	 * sign.
-	 *
-	 * @param  calculation the previous beräkning as lifecare-integrator answers it
-	 * @return             the view
-	 */
 	static NormberakningPreviousCalculation toPreviousCalculation(final Calculation calculation) {
 		return NormberakningPreviousCalculation.create()
 			.withId(calculation.getId())
@@ -344,19 +302,10 @@ final class NormberakningMapper {
 			.withApprovedAmount(expense.getApprovedAmount());
 	}
 
-	// ---- catalogues ------------------------------------------------------------------------------------------------
-
-	/** Lifecare's catalogue entries as options: the code is the Lifecare id. */
 	static List<NormberakningTypeOption> toTypeOptions(final List<NormCalculationCatalogueEntry> entries) {
 		return list(entries, entry -> NormberakningTypeOption.create().withCode(asString(entry.getId())).withDisplayName(entry.getName()));
 	}
 
-	/**
-	 * Lifecare's norms, income, utgift and levnadskostnad types as the tab offers them.
-	 *
-	 * @param  catalogue the catalogue as lifecare-integrator answers it
-	 * @return           the catalogues
-	 */
 	static NormberakningTypes toTypes(final NormCalculationCatalogue catalogue) {
 		return NormberakningTypes.create()
 			.withNorms(toTypeOptions(catalogue.getNorms()))
@@ -365,7 +314,6 @@ final class NormberakningMapper {
 			.withLivingCostTypes(toTypeOptions(catalogue.getSpecialExpenseTypes()));
 	}
 
-	/** careM's type as an option, preferring the Lifecare label over the citizen one. */
 	static NormberakningTypeOption toTypeOption(final TypeOption type) {
 		return NormberakningTypeOption.create()
 			.withCode(type.getCode())
@@ -374,9 +322,6 @@ final class NormberakningMapper {
 				.orElse(type.getCode()));
 	}
 
-	// ---- row input to careM's draft --------------------------------------------------------------------------------
-
-	/** The income fields of a row input, for careM's draft. */
 	static NormIncomeInput toIncomeInput(final NormberakningRowInput input) {
 		return NormIncomeInput.create()
 			.withTypeId(input.getTypeId())
@@ -388,7 +333,6 @@ final class NormberakningMapper {
 			.withNote(input.getNote());
 	}
 
-	/** The expense fields of a row input, for careM's draft. */
 	static NormExpenseInput toExpenseInput(final NormberakningRowInput input) {
 		return NormExpenseInput.create()
 			.withCostType(input.getCostType())
@@ -400,7 +344,6 @@ final class NormberakningMapper {
 			.withNote(input.getNote());
 	}
 
-	/** The person fields of a row input, for careM's draft. */
 	static NormPersonInput toPersonInput(final NormberakningRowInput input) {
 		return NormPersonInput.create()
 			.withPartyId(input.getPartyId())
@@ -414,10 +357,7 @@ final class NormberakningMapper {
 			.withNote(input.getNote());
 	}
 
-	/**
-	 * The attribution date as the draft stores it. The API takes an ISO date or date-time, as the Lifecare path does; a
-	 * plain date is the start of that day in Sweden, where the caseworker picked it.
-	 */
+	/** A plain date is the start of that day in Sweden, where the caseworker picked it, not in the container's UTC. */
 	private static OffsetDateTime toDateTime(final String value) {
 		if (value == null) {
 			return null;
@@ -440,8 +380,6 @@ final class NormberakningMapper {
 			throw Problem.valueOf(BAD_REQUEST, "'%s' is not an ISO date".formatted(value));
 		}
 	}
-
-	// ---- helpers ---------------------------------------------------------------------------------------------------
 
 	private static String asString(final Object value) {
 		if (value instanceof final OffsetDateTime dateTime) {

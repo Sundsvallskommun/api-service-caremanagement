@@ -58,7 +58,7 @@ class FinancialAssistanceLifecareRecordResourceTest {
 			.exchange()
 			.expectStatus().isOk()
 			.expectBody()
-			// The flag carries Lifecare's (and the BFF's) name, not the Java field name.
+			// The flag carries Lifecare's name, not the Java field name.
 			.jsonPath("$.journalNotes[0].protected").isEqualTo(true)
 			.jsonPath("$.journalNotes[0].writeProtected").doesNotExist()
 			.returnResult();

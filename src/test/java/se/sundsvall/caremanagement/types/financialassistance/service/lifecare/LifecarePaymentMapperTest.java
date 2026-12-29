@@ -34,7 +34,6 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.life
 
 class LifecarePaymentMapperTest {
 
-	/** The insats's utbetalningar: 4 stands for September, a newer 5 is makulerad, 3 stands for August. */
 	private static final List<RegisteredPayment> REGISTERED = List.of(
 		registered(4, "2026-09-21", "2026-09", false),
 		registered(5, "2026-09-22", "2026-09", true),
@@ -106,10 +105,6 @@ class LifecarePaymentMapperTest {
 			.isEqualTo(new LifecarePaymentStatus("2026-07", false, null, null, null, false));
 	}
 
-	/**
-	 * EB-26090047: the utbetalning was linked to the October errand but filed under September in Lifecare, and the
-	 * status matched on month alone, so it read as not registered.
-	 */
 	@Test
 	void readsALinkedUtbetalningAsRegisteredWhateverMonthItConcerns() {
 		assertThat(toPaymentStatus(REGISTERED, "2026-10", List.of("3")))

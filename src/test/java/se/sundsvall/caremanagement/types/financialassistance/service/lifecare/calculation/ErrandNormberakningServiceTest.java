@@ -78,7 +78,6 @@ class ErrandNormberakningServiceTest {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(errand);
 	}
 
-	/** The change the service sent lifecare-integrator for beräkning 30. */
 	private NormCalculationChange sentChange() {
 		verify(lifecareIntegratorIntegrationMock).changeNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(30), changeCaptor.capture());
 		return changeCaptor.getValue();

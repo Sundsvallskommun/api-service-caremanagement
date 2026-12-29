@@ -67,8 +67,6 @@ class FinancialAssistanceTypesTest {
 
 	@Test
 	void paymentMethodsCarryTheValueSetVerksamhetenSupplied() {
-		// The live Lifecare dropdown as verksamheten screenshotted it 2026-09-21, in their order. Still a list and not
-		// an enum, so a correction is an edit here rather than an API version.
 		assertThat(FinancialAssistanceTypes.PAYMENT_METHODS)
 			.extracting(TypeOption::getCode, TypeOption::getInternalDisplayName)
 			.containsExactly(

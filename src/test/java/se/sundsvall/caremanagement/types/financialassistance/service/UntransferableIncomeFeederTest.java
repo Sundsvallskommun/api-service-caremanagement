@@ -69,7 +69,6 @@ class UntransferableIncomeFeederTest {
 
 	@Test
 	void keepsTheSameBenefitApartPerPerson() {
-		// The draft has a column per person, so the applicant's and the co-applicant's income are two things to add by hand.
 		final var warnings = feeder.untransferableIncomeWarnings(List.of(
 			classified("Studiemedel", ApplicantRole.APPLICANT),
 			classified("Studiemedel", ApplicantRole.CO_APPLICANT)), Map.of());

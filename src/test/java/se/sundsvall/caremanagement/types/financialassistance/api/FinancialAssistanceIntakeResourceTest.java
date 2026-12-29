@@ -66,7 +66,6 @@ class FinancialAssistanceIntakeResourceTest {
 		assertThat(metadata).isNotNull();
 		assertThat(metadata.getIncomeTypes()).hasSize(33);
 		assertThat(metadata.getCostTypes()).hasSize(15);
-		// a citizen Mina-sidor type — external label + group
 		assertThat(metadata.getCostTypes()).anySatisfy(option -> {
 			assertThat(option.getCode()).isEqualTo("RENT");
 			assertThat(option.getExternalDisplayName()).isEqualTo("Hyra (inte parkering/garage)");
@@ -74,7 +73,6 @@ class FinancialAssistanceIntakeResourceTest {
 			assertThat(option.getGroup()).isEqualTo("HOUSING");
 			assertThat(option.isCitizenReportable()).isTrue();
 		});
-		// a handläggare-only Lifecare type — internal label only, no external, not citizen-reportable
 		assertThat(metadata.getCostTypes()).anySatisfy(option -> {
 			assertThat(option.getCode()).isEqualTo("GLASSES");
 			assertThat(option.getExternalDisplayName()).isNull();

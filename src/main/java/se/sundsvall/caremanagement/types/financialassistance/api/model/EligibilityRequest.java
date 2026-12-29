@@ -4,13 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 import se.sundsvall.dept44.common.validators.annotation.ValidUuid;
 
-/**
- * Request for the financial-assistance application-eligibility check. The applicant is mandatory; a co-applicant
- * present
- * here means the citizen is applying together with a partner (co-applicant), which is matched against the constellation
- * of
- * any earlier application/decision.
- */
 @Schema(description = "Request to evaluate which financial assistance application a citizen should be offered.")
 public class EligibilityRequest {
 

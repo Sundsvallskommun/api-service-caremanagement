@@ -40,7 +40,6 @@ class PeriodRuleFeederTest {
 	private static final String W1 = "Det finns ekonomiskt beslut hos Arbetsförmedlingen och 450 dagar är inte förbrukade men det saknas utbetalning i SSBTEK denna månad";
 	private static final String W2 = "Det finns ekonomiskt beslut hos Arbetsförmedlingen och 450 dagar är inte förbrukade men antal utbetalda dagar stämmer inte överens med icke-röda dagar föregående månad";
 
-	/** AF decision covering the control month, FK days left: the gate is open. */
 	private static final DayCheckBasis OPEN_GATE = DayCheckBasis.create()
 		.withEconomicDecisionPeriods(List.of(new EconomicDecisionPeriod(LocalDate.of(2026, Month.AUGUST, 1), LocalDate.of(2026, Month.DECEMBER, 31))))
 		.withConsumedDays(212)
@@ -51,10 +50,6 @@ class PeriodRuleFeederTest {
 
 	@InjectMocks
 	private PeriodRuleFeeder feeder;
-
-	// ----------------------------------------------------------------------------------------------------------------
-	// No payment in the control month -> the "saknas utbetalning" question
-	// ----------------------------------------------------------------------------------------------------------------
 
 	@Test
 	void noPaymentAsksTheTableAboutTheAbsenceAndRaisesWarningOne() {
@@ -92,8 +87,6 @@ class PeriodRuleFeederTest {
 
 	@Test
 	void foraldrapenningIsNeverJudgedAsAPayment() {
-		// Verksamheten 2026-09-21: föräldrapenning is off the rålista and its day/gap checks are retired. It is neither
-		// checked nor mistaken for the aktivitetsstöd the table asks about.
 		when(periodRulesServiceMock.dayCheck(any(), any())).thenReturn(PeriodVerdict.none());
 		final var parental = control(income("Dagersättning", "Föräldrapenning", "Föräldrapenning",
 			LocalDate.of(2026, Month.AUGUST, 1), LocalDate.of(2026, Month.AUGUST, 31), BigDecimal.valueOf(3)));
@@ -104,8 +97,6 @@ class PeriodRuleFeederTest {
 
 	@Test
 	void aSplitDayAllowanceSuppressesTheMissingPaymentQuestion() {
-		// FK splitting a payment across several utbetalningsdetalj rows leaves sub-benefit and amount type null, so it
-		// cannot be routed. It may well be the aktivitetsstöd - claiming it is missing would be a fabricated finding.
 		final var split = control(income("Dagersättning", null, null,
 			LocalDate.of(2026, Month.AUGUST, 1), LocalDate.of(2026, Month.AUGUST, 31), BigDecimal.valueOf(21)));
 
@@ -121,14 +112,9 @@ class PeriodRuleFeederTest {
 		verify(periodRulesServiceMock).dayCheck(MUNICIPALITY_ID, new DayCheck(null, null, false, null, null, null, null));
 	}
 
-	// ----------------------------------------------------------------------------------------------------------------
-	// A payment -> the day count against the non-red days of the month it covers
-	// ----------------------------------------------------------------------------------------------------------------
-
 	@Test
 	void aWholeMonthPaymentIsComparedWithTheNonRedDaysOfTheMonthItCovers() {
 		when(periodRulesServiceMock.dayCheck(any(), any())).thenReturn(new PeriodVerdict(true, W2));
-		// Paid in September (the control month), covering August: August 2026 has 21 non-red days and no eve.
 		final var payment = control(dayBenefit(LocalDate.of(2026, Month.AUGUST, 1), LocalDate.of(2026, Month.AUGUST, 31), BigDecimal.valueOf(21.5)));
 
 		final var warnings = feeder.periodWarnings(MUNICIPALITY_ID, CONTROL_MONTH, List.of(payment), OPEN_GATE);
@@ -149,7 +135,6 @@ class PeriodRuleFeederTest {
 		feeder.periodWarnings(MUNICIPALITY_ID, YearMonth.of(2026, Month.JULY), List.of(payment),
 			DayCheckBasis.create().withEconomicDecisionPeriods(List.of(period(LocalDate.of(2026, Month.JUNE, 1), null))).withAllDaysConsumed(false));
 
-		// June 2026: 22 non-red days with midsommarafton (Friday 19th) an ordinary day - decided 2026-09-23, no tolerance left.
 		verify(periodRulesServiceMock).dayCheck(MUNICIPALITY_ID, new DayCheck(true, false, true, true, BigDecimal.valueOf(22), 22, 22));
 	}
 
@@ -219,10 +204,6 @@ class PeriodRuleFeederTest {
 		assertThat(feeder.periodWarnings(MUNICIPALITY_ID, CONTROL_MONTH, List.of(payment), OPEN_GATE)).isEmpty();
 	}
 
-	// ----------------------------------------------------------------------------------------------------------------
-	// The gate, as resolved from the basis
-	// ----------------------------------------------------------------------------------------------------------------
-
 	@ParameterizedTest(name = "{0}")
 	@MethodSource("gates")
 	void theGateIsResolvedFromTheBasis(final String name, final DayCheckBasis basis, final Boolean economicDecision, final Boolean allDaysConsumed) {
@@ -255,8 +236,6 @@ class PeriodRuleFeederTest {
 			Arguments.of("FK count reaches 450 despite the flag", DayCheckBasis.create().withAllDaysConsumed(false).withConsumedDays(450), null, true),
 			Arguments.of("both answered, gate open", OPEN_GATE, true, false));
 	}
-
-	// ----------------------------------------------------------------------------------------------------------------
 
 	private static DayCheckBasis afOnly(final EconomicDecisionPeriod period) {
 		return DayCheckBasis.create().withEconomicDecisionPeriods(List.of(period));
@@ -292,7 +271,6 @@ class PeriodRuleFeederTest {
 		feeder.periodWarnings(MUNICIPALITY_ID, YearMonth.of(2027, Month.JANUARY), List.of(payment),
 			DayCheckBasis.create().withEconomicDecisionPeriods(List.of(period(LocalDate.of(2026, Month.AUGUST, 1), null))).withAllDaysConsumed(false));
 
-		// Decided in verksamhetens svar 2026-09-24 section 1: December has one exact count, with both eves as ordinary days.
 		verify(periodRulesServiceMock).dayCheck(MUNICIPALITY_ID, new DayCheck(true, false, true, true, BigDecimal.valueOf(22), 22, 22));
 	}
 }

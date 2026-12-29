@@ -44,7 +44,7 @@ class ProposalMapperTest {
 		final var draft = CalculationDraft.create().withIncomeSum(new BigDecimal("3000")).withExpenseSum(new BigDecimal("800")).withSpecialExpenseSum(new BigDecimal("250"));
 
 		assertThat(ProposalMapper.estimatedAmount(draft, new BigDecimal("6200"))).isEqualByComparingTo("4250");
-		assertThat(ProposalMapper.estimatedAmount(CalculationDraft.create(), new BigDecimal("6200"))).isEqualByComparingTo("6200"); // missing sums count as zero
+		assertThat(ProposalMapper.estimatedAmount(CalculationDraft.create(), new BigDecimal("6200"))).isEqualByComparingTo("6200");
 	}
 
 	@Test
@@ -52,7 +52,7 @@ class ProposalMapperTest {
 		final var rejected = List.of(new ProposalMapper.PartialRejection("RENT", "Boendekostnad", new BigDecimal("9000"), new BigDecimal("1000")));
 
 		assertThat(ProposalMapper.outcome(BigDecimal.ZERO, List.of())).isEqualTo("AVSLAG");
-		assertThat(ProposalMapper.outcome(new BigDecimal("-1"), rejected)).isEqualTo("AVSLAG"); // amount wins over expenses
+		assertThat(ProposalMapper.outcome(new BigDecimal("-1"), rejected)).isEqualTo("AVSLAG");
 		assertThat(ProposalMapper.outcome(BigDecimal.ONE, List.of())).isEqualTo("BIFALL");
 		assertThat(ProposalMapper.outcome(BigDecimal.ONE, rejected)).isEqualTo("DELAVSLAG");
 	}
@@ -66,7 +66,7 @@ class ProposalMapperTest {
 				expense("ELECTRICITY", "500", "100").withDeleted(true),
 				NormExpenseRow.create().withCostType("MEDICINE").withEffectiveAmount(BigDecimal.TEN)))
 			.withSpecialExpenses(List.of(
-				NormExpenseRow.create().withCostType("DENTAL_CARE").withAppliedAmount(new BigDecimal("2000")))); // no effective → 0 approved
+				NormExpenseRow.create().withCostType("DENTAL_CARE").withAppliedAmount(new BigDecimal("2000"))));
 
 		assertThat(ProposalMapper.partiallyRejectedExpenses(draft))
 			.extracting(ProposalMapper.PartialRejection::sourceKey, rejection -> rejection.rejectedAmount().toPlainString())
@@ -78,9 +78,7 @@ class ProposalMapperTest {
 	void partiallyRejectedExpensesOfTheSavedCalculation() {
 		final var calculation = new CalculationView(31, null, null, null, null, null, null, null, null, null, null, null, false, List.of(), List.of(),
 			List.of(
-				// Approved in full by the caseworker in Lifecare, whatever the draft said.
 				new CalculationExpenseView("Boendekostnad", new BigDecimal("9000"), new BigDecimal("9000")),
-				// Two rows of one type are summed; the sign FamilyCare gives the amounts does not matter.
 				new CalculationExpenseView("Hemförsäkring", new BigDecimal("-200"), new BigDecimal("-200")),
 				new CalculationExpenseView("hemförsäkring ", new BigDecimal("150"), null),
 				new CalculationExpenseView("Resor", null, BigDecimal.TEN)),
@@ -124,7 +122,6 @@ class ProposalMapperTest {
 	void isRecoveryClaimMatchesADecisionMotAterbetalning() {
 		assertThat(ProposalMapper.isRecoveryClaim(decision("EK Bistånd mot återbetalning 9 kap 1 § SoL", null))).isTrue();
 		assertThat(ProposalMapper.isRecoveryClaim(decision("EK ÅTERKRAV 9 kap 2 § SoL", null))).isTrue();
-		// an eftergift forgives the claim, it is not one
 		assertThat(ProposalMapper.isRecoveryClaim(decision("EK Bistånd som eftergift av återbetalning", null))).isFalse();
 		assertThat(ProposalMapper.isRecoveryClaim(decision("Ek Ekonomiskt bistånd 12 kap 1, 7 §§ SoL, bifall", "Återbetalning av skuld"))).isFalse();
 		assertThat(ProposalMapper.isRecoveryClaim(decision(null, null))).isFalse();

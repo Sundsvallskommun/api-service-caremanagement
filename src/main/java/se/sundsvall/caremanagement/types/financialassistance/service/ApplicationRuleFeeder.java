@@ -29,33 +29,9 @@ import static org.springframework.util.StringUtils.hasText;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceLabels.normTypeDisplayName;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceLabels.roleDisplayName;
 
-/**
- * Turns the application (and the previous Lifecare normberäkning) into the återansökan rule warnings, delegating every
- * judgement to the {@link ApplicationRulesService} DMN tables. This is the input-gathering half of the division of
- * labour the EB DMNs are built on: it iterates (per child, per declared income, per planning, per person), gates the
- * comparisons the verksamhet only wants made under a condition, and fills the placeholders the tables leave in the
- * warning text — PERSONNUMMER, NAMN, HELTID/DELTID, the sick-leave level, the SFI study path/course, XX, ANTAL and
- * NORM.
- *
- * <p>
- * The three groups are surfaced separately so the daily prepare can fold them into the existing
- * {@code reconcileCalculationWarnings} set, which dedups on (errandId, type, sourceKey) and auto-closes a warning whose
- * cause has resolved. Everything is best-effort: an unreachable engine or Lifecare read yields fewer warnings, never a
- * failed prepare.
- * </p>
- *
- * <p>
- * The question rules run for every EB errand rather than only for {@code applicationType = RENEWAL}. Most of them
- * ("finns det lön", "vilken planering har du", "finns bilagor") are meaningful on any application, and the ones that
- * are genuinely återansökan-only ("har barnens boende ändrats", "samma utbetalningssätt som föregående ansökan") are
- * unanswered on a new application and therefore skipped on their own. The two comparison groups need a previous
- * normberäkning to compare against, which restricts them to renewals in practice.
- * </p>
- */
 @Service
 public class ApplicationRuleFeeder {
 
-	/** Question keys in {@code Decision_ansokanFragor}. */
 	private static final String QUESTION_CHILD_RESIDENCE_EXTENT = "BARN_BOENDE_OMFATTNING";
 	private static final String QUESTION_CHILDREN_RESIDENCE_CHANGED = "BARN_BOENDE_ANDRAT";
 	private static final String QUESTION_HOUSING_CHANGED = "BOENDESITUATION_ANDRAD";
@@ -67,7 +43,6 @@ public class ApplicationRuleFeeder {
 	private static final String QUESTION_ATTACHMENTS = "BILAGOR";
 	private static final String QUESTION_STAY_IN_MUNICIPALITY = "VISTELSE_SUNDSVALL";
 
-	/** Comparison keys in {@code Decision_ansokanMotBerakning}. */
 	private static final String COMPARISON_CHILDREN = "BARN_PERSONNUMMER";
 	private static final String COMPARISON_HOUSEHOLD_COUNT = "ANTAL_I_BOSTADEN";
 	private static final String COMPARISON_NORM = "NORM";
@@ -75,17 +50,15 @@ public class ApplicationRuleFeeder {
 	private static final String ANSWER_YES = "JA";
 	private static final String ANSWER_NO = "NEJ";
 
-	/** The income types {@code Decision_inkomstMotForegaende} compares, in the order the regelverk lists them. */
 	private static final List<String> COMPARED_INCOME_TYPES = List.of("SALARY", "OCCUPATIONAL_PENSION_INSURANCE", "CHILD_SUPPORT", "RENT_SHARE_FROM_CHILD");
 
 	private static final String NORM_NATIONAL = "NATIONAL_NORM";
 	private static final String NORM_OTHER = "OTHER_NORM";
-	/** FamilyCare's free-text norm starts with this when the previous calculation used the national norm. */
+	// FamilyCare carries the previous norm as free text; "Riksnorm …" is the national norm.
 	private static final String NORM_NATIONAL_PREFIX = "riksnorm";
 
 	private static final String LABEL_APPLICANT = "Sökande";
 
-	/** Placeholders the tables leave in their warning texts for the caller to fill. */
 	private static final String PLACEHOLDER_PERSONAL_NUMBER = "PERSONNUMMER";
 	private static final String PLACEHOLDER_NAME = "NAMN";
 	private static final String PLACEHOLDER_WORK_EXTENT = "HELTID/DELTID";
@@ -100,7 +73,6 @@ public class ApplicationRuleFeeder {
 	private static final String LABEL_WORK_EXTENT_FULL = "heltid";
 	private static final String LABEL_WORK_EXTENT_PART = "deltid";
 
-	/** The fallback message when a table flags without a text of its own. */
 	private static final String RULE_FALLBACK = "Kontrollera uppgiften i ansökan";
 
 	private static final Logger LOG = LoggerFactory.getLogger(ApplicationRuleFeeder.class);
@@ -113,16 +85,6 @@ public class ApplicationRuleFeeder {
 		this.attachmentService = attachmentService;
 	}
 
-	/**
-	 * The warnings that follow directly from the answers in the application — one {@code Decision_ansokanFragor}
-	 * evaluation per answer, iterated per child, per declared income type, per planning and per person where the
-	 * question repeats. An unanswered question is skipped rather than sent as an empty answer.
-	 *
-	 * @param  municipalityId the municipality the errand belongs to
-	 * @param  errandId       the errand the warnings land on
-	 * @param  errand         the typed application data
-	 * @return                the warnings the answers raised (empty when none)
-	 */
 	public List<WarningService.WarningInput> applicationQuestionWarnings(final String municipalityId, final String errandId,
 		final FinancialAssistanceEntity errand) {
 
@@ -142,17 +104,6 @@ public class ApplicationRuleFeeder {
 		return List.copyOf(warnings);
 	}
 
-	/**
-	 * The income comparisons against the previous normberäkning — one {@code Decision_inkomstMotForegaende} evaluation
-	 * per compared income type ({@code SALARY}, {@code OCCUPATIONAL_PENSION_INSURANCE}, {@code CHILD_SUPPORT},
-	 * {@code RENT_SHARE_FROM_CHILD}). A type neither side carries is not evaluated at all — the table would coalesce
-	 * both sums to zero and find nothing.
-	 *
-	 * @param  municipalityId        the municipality the errand belongs to
-	 * @param  errand                the typed application data supplying the declared incomes
-	 * @param  previousIncomeAmounts the previous normberäkning's summed amount per financial assistance income type
-	 * @return                       the warnings the comparisons raised (empty when none)
-	 */
 	public List<WarningService.WarningInput> incomeComparisonWarnings(final String municipalityId, final FinancialAssistanceEntity errand,
 		final Map<String, BigDecimal> previousIncomeAmounts) {
 
@@ -164,17 +115,6 @@ public class ApplicationRuleFeeder {
 			.toList();
 	}
 
-	/**
-	 * The application-versus-previous-normberäkning comparisons — children, the number of persons in the home and the
-	 * norm, each evaluated through {@code Decision_ansokanMotBerakning} and each behind the verksamhet's own gate:
-	 * children only when the applicant states children under 21, the household count only when the housing situation is
-	 * unchanged (a changed one is already flagged by the question rules), the norm always.
-	 *
-	 * @param  municipalityId the municipality the errand belongs to
-	 * @param  errand         the typed application data
-	 * @param  previous       the previous normberäkning's household (empty when there is none)
-	 * @return                the warnings the comparisons raised (empty when none)
-	 */
 	public List<WarningService.WarningInput> previousCalculationWarnings(final String municipalityId, final FinancialAssistanceEntity errand,
 		final PreviousHousehold previous) {
 
@@ -189,22 +129,15 @@ public class ApplicationRuleFeeder {
 		return List.copyOf(warnings);
 	}
 
-	// ----------------------------------------------------------------------------------------------------------------
-	// Decision_ansokanFragor
-	// ----------------------------------------------------------------------------------------------------------------
-
-	/** How much a child lives in the home — the child's own warning, keyed on the child so each is acknowledgeable. */
 	private Optional<WarningService.WarningInput> childResidenceWarning(final String municipalityId, final FaChild child) {
 		if (!hasText(child.getResidenceExtent())) {
 			return Optional.empty();
 		}
 		final var verdict = applicationRulesService.question(municipalityId, QUESTION_CHILD_RESIDENCE_EXTENT, child.getResidenceExtent());
-		// The child's name, not its personnummer: the application carries a party id, and a personnummer has no business
-		// being written into a warning message.
+		// The PERSONNUMMER placeholder gets the child's name: a personal number does not belong in a warning text.
 		return toWarning(verdict, childSourceKey(child), replaceFirst(ruleText(verdict), PLACEHOLDER_PERSONAL_NUMBER, childLabel(child)));
 	}
 
-	/** A yes/no question — unanswered ({@code null}) is not a "no", so it is not asked at all. */
 	private Optional<WarningService.WarningInput> yesNoWarning(final String municipalityId, final String question, final Boolean answer,
 		final String sourceKey) {
 
@@ -215,13 +148,11 @@ public class ApplicationRuleFeeder {
 		return toWarning(verdict, sourceKey, ruleText(verdict));
 	}
 
-	/** One warning per declared income type (the applicant may declare several incomes of the same type). */
 	private Optional<WarningService.WarningInput> incomeTypeWarning(final String municipalityId, final String incomeType) {
 		final var verdict = applicationRulesService.question(municipalityId, QUESTION_INCOME_TYPE, incomeType);
 		return toWarning(verdict, incomeType, ruleText(verdict));
 	}
 
-	/** One warning per planning, its text filled with the person, the extent/level and the free-text description. */
 	private Optional<WarningService.WarningInput> planningWarning(final String municipalityId, final FaPlanning planning) {
 		if (!hasText(planning.getPlanningType())) {
 			return Optional.empty();
@@ -231,7 +162,6 @@ public class ApplicationRuleFeeder {
 		return toWarning(verdict, sourceKey, planningText(ruleText(verdict), planning));
 	}
 
-	/** Whether the person uses the same payment method as on the previous application. */
 	private Optional<WarningService.WarningInput> paymentMethodWarning(final String municipalityId, final FaPerson person) {
 		if (person.getPaymentSameAsPrevious() == null) {
 			return Optional.empty();
@@ -240,7 +170,6 @@ public class ApplicationRuleFeeder {
 		return toWarning(verdict, roleLabel(person.getRole()), ruleText(verdict));
 	}
 
-	/** Fill the planning text's placeholders from the planning row; a placeholder with no value is left as it is. */
 	private static String planningText(final String rule, final FaPlanning planning) {
 		var text = replaceFirst(rule, PLACEHOLDER_NAME, roleLabel(planning.getPerson()));
 		text = replaceFirst(text, PLACEHOLDER_SICK_LEAVE_LEVEL, percent(planning.getSickLeaveLevel()));
@@ -250,12 +179,7 @@ public class ApplicationRuleFeeder {
 		return replaceFirst(text, PLACEHOLDER_OTHER_DESCRIPTION, planning.getOtherDescription());
 	}
 
-	/**
-	 * Whether the application carries any of the citizen's own uploaded files. Best-effort: a failed attachment read
-	 * reports "unknown" ({@code null}), which skips the question rather than claiming there are no attachments.
-	 */
-	// java:S2447 — a deliberate tri-state Boolean (yes/no/unknown): yesNoWarning() treats null as "skip the question",
-	// the same convention as the other nullable Boolean answers on FinancialAssistanceEntity.
+	// Tri-state on purpose: null (attachments unreadable) skips the question instead of answering "no".
 	@SuppressWarnings("java:S2447")
 	private Boolean hasApplicationAttachments(final String errandId) {
 		try {
@@ -266,14 +190,11 @@ public class ApplicationRuleFeeder {
 		}
 	}
 
-	// ----------------------------------------------------------------------------------------------------------------
-	// Decision_inkomstMotForegaende
-	// ----------------------------------------------------------------------------------------------------------------
-
 	private Optional<WarningService.WarningInput> incomeComparisonWarning(final String municipalityId, final FinancialAssistanceEntity errand,
 		final String incomeType, final BigDecimal previousAmount) {
 
 		final var applicationSum = declaredIncomeSum(errand, incomeType);
+		// Not asked when neither side has the type: the table would read both sums as zero and find nothing.
 		if ((previousAmount == null) && (applicationSum == null)) {
 			return Optional.empty();
 		}
@@ -283,10 +204,6 @@ public class ApplicationRuleFeeder {
 		return toWarning(verdict, incomeType, ruleText(verdict));
 	}
 
-	/**
-	 * The application's summed amount for an income type, or {@code null} when it declares none of that type at all —
-	 * the distinction the table's {@code finnsIAnsokan} input rests on. Null amounts count as zero.
-	 */
 	private static BigDecimal declaredIncomeSum(final FinancialAssistanceEntity errand, final String incomeType) {
 		final var matching = incomes(errand).filter(income -> incomeType.equals(income.getIncomeType())).toList();
 		if (matching.isEmpty()) {
@@ -298,16 +215,6 @@ public class ApplicationRuleFeeder {
 			.reduce(BigDecimal.ZERO, BigDecimal::add);
 	}
 
-	// ----------------------------------------------------------------------------------------------------------------
-	// Decision_ansokanMotBerakning
-	// ----------------------------------------------------------------------------------------------------------------
-
-	/**
-	 * The children in the application against the children in the previous normberäkning. Only made when the applicant
-	 * states children under 21, and only when both households can be named in full: every errand member has to carry
-	 * a party id, and the previous household itself has to have come back complete. A household missing a member it
-	 * cannot name would make every renewal look like a mismatch, so the comparison is skipped instead.
-	 */
 	private Optional<WarningService.WarningInput> childrenComparisonWarning(final String municipalityId, final FinancialAssistanceEntity errand,
 		final PreviousHousehold previous) {
 
@@ -315,6 +222,7 @@ public class ApplicationRuleFeeder {
 			return Optional.empty();
 		}
 
+		// A household with a member that cannot be named would make every renewal look like a mismatch.
 		if (!previous.partyIdsComplete()) {
 			LOG.warn("The previous calculation's household came back incomplete — skipping the children comparison");
 			return Optional.empty();
@@ -337,10 +245,6 @@ public class ApplicationRuleFeeder {
 		return toWarning(verdict, "children", ruleText(verdict));
 	}
 
-	/**
-	 * The number of persons living in the home against the previous normberäkning's member count — an exact comparison,
-	 * and only when the housing situation is unchanged (a changed one is the question rules' business).
-	 */
 	private Optional<WarningService.WarningInput> householdCountWarning(final String municipalityId, final FinancialAssistanceEntity errand,
 		final PreviousHousehold previous) {
 
@@ -356,11 +260,6 @@ public class ApplicationRuleFeeder {
 		return toWarning(verdict, "household-count", text);
 	}
 
-	/**
-	 * The norm applied for against the previous normberäkning's norm. FamilyCare carries the norm as free text, so it
-	 * is read as the national norm when it starts with "Riksnorm" and as another norm when it says anything else; a
-	 * blank norm carries no information and skips the comparison.
-	 */
 	private Optional<WarningService.WarningInput> normWarning(final String municipalityId, final FinancialAssistanceEntity errand,
 		final PreviousHousehold previous) {
 
@@ -377,7 +276,6 @@ public class ApplicationRuleFeeder {
 		return toWarning(verdict, "norm", text);
 	}
 
-	/** The norm the application asks for — the national norm wins when both are ticked. */
 	private static Optional<String> applicationNorm(final FinancialAssistanceEntity errand) {
 		final var normTypes = ofNullable(errand.getNormType()).orElseGet(List::of);
 		if (normTypes.contains(NORM_NATIONAL)) {
@@ -389,7 +287,6 @@ public class ApplicationRuleFeeder {
 		return Optional.empty();
 	}
 
-	/** The previous calculation's free-text norm read as one of the application's norm types. */
 	private static Optional<String> previousNorm(final String norm) {
 		if (!hasText(norm)) {
 			return Optional.empty();
@@ -404,10 +301,6 @@ public class ApplicationRuleFeeder {
 		return ofNullable(normTypeDisplayName(normType)).orElseGet(() -> normTypeDisplayName(NORM_OTHER));
 	}
 
-	/**
-	 * The party ids as comparison keys, or empty when any member carries none — a household short of a member cannot
-	 * be compared member by member.
-	 */
 	private static Optional<Set<String>> partyIdKeys(final List<String> partyIds) {
 		if (partyIds.stream().anyMatch(partyId -> !hasText(partyId))) {
 			return Optional.empty();
@@ -417,18 +310,10 @@ public class ApplicationRuleFeeder {
 			.collect(toCollection(LinkedHashSet::new)));
 	}
 
-	/**
-	 * A party id as a comparison key, so a difference in case or surrounding whitespace is not taken for another person.
-	 */
 	private static String partyIdKey(final String partyId) {
 		return partyId.trim().toLowerCase(Locale.ROOT);
 	}
 
-	// ----------------------------------------------------------------------------------------------------------------
-	// Shared helpers
-	// ----------------------------------------------------------------------------------------------------------------
-
-	/** A flagged verdict as a warning input; an unflagged one produces nothing. */
 	private static Optional<WarningService.WarningInput> toWarning(final ApplicationRulesService.RuleVerdict verdict,
 		final String sourceKey, final String message) {
 
@@ -438,17 +323,14 @@ public class ApplicationRuleFeeder {
 		return Optional.of(new WarningService.WarningInput(warningType(verdict.code()), sourceKey, message));
 	}
 
-	/** The table's own warning code, falling back to the generic review type when it named none. */
 	private static String warningType(final String code) {
 		return ofNullable(code).filter(StringUtils::hasText).orElse(WarningService.TYPE_APPLICATION_REVIEW);
 	}
 
-	/** The table's warning text, falling back to a generic prompt when it flagged without one. */
 	private static String ruleText(final ApplicationRulesService.RuleVerdict verdict) {
 		return ofNullable(verdict.rule()).filter(StringUtils::hasText).orElse(RULE_FALLBACK);
 	}
 
-	/** Replace the first literal occurrence of a placeholder; a value with no text leaves the text untouched. */
 	private static String replaceFirst(final String text, final String placeholder, final String value) {
 		if (!hasText(value)) {
 			return text;
@@ -488,7 +370,6 @@ public class ApplicationRuleFeeder {
 		return level + "%";
 	}
 
-	/** The child's name for the warning text, falling back to its party id when the application carried no name. */
 	private static String childLabel(final FaChild child) {
 		final var name = Stream.of(child.getFirstName(), child.getLastName())
 			.filter(StringUtils::hasText)
@@ -497,12 +378,10 @@ public class ApplicationRuleFeeder {
 		return ofNullable(name).filter(StringUtils::hasText).orElseGet(child::getPartyId);
 	}
 
-	/** Stable dedup key for the child a warning concerns — its party id, falling back to its name. */
 	private static String childSourceKey(final FaChild child) {
 		return ofNullable(child.getPartyId()).filter(StringUtils::hasText).orElseGet(() -> childLabel(child));
 	}
 
-	/** The distinct income types the application declares, in encounter order. */
 	private static Set<String> declaredIncomeTypes(final FinancialAssistanceEntity errand) {
 		return incomes(errand)
 			.map(FaIncome::getIncomeType)

@@ -78,8 +78,7 @@ public class FaPlannedActivity {
 		return this;
 	}
 
-	// 'activity' (a LONG32 column) is deliberately excluded from equals/hashCode/toString — it can be large and is not part
-	// of the entity's identity.
+	// The LONG32 free-text columns stay out of equals/hashCode/toString: they can be large and are not identity.
 	@Override
 	public boolean equals(final Object o) {
 		if (o == null || getClass() != o.getClass())

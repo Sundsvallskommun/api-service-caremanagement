@@ -19,20 +19,9 @@ import se.sundsvall.caremanagement.shared.AuditableListener;
 
 import static org.hibernate.Length.LONG32;
 
-/**
- * Financial assistance application data. One row per errand, sharing the primary key with {@code errand.id}
- * ({@code errand_id} is set from the envelope id, not generated). Repeating groups — children, costs, incomes, pending
- * benefits, assets, per-person details, planning, planned activities and job applications — are owned
- * {@code @ElementCollection} value tables ({@code errand_fa_*}) that cascade with the row.
- *
- * <p>
- * {@code @DynamicUpdate}: an update writes only the columns that changed. The row has several writers that hold it
- * for seconds at a time — the daily prepare loads it, reads Lifecare and SSBTEK, then stamps {@code lastDailyRunAt}
- * — while the caseworker's saves through the errand's /lifecare routes (or a PATCH of the data) link
- * {@code lifecareCalculationId} / {@code lifecareDecisionId}. Writing every column would put the stale {@code null}
- * the prepare loaded back over the id linked in between.
- */
 @Entity
+// Only changed columns are written: concurrent writers hold the row for seconds, and a full write would put a stale
+// null over a Lifecare id linked meanwhile.
 @DynamicUpdate
 @Table(name = "errand_financial_assistance")
 @EntityListeners(AuditableListener.class)
@@ -121,43 +110,20 @@ public class FinancialAssistanceEntity implements Auditable {
 	@TimeZoneStorage(TimeZoneStorageType.NORMALIZE)
 	private OffsetDateTime lastDailyRunAt;
 
-	/**
-	 * The applicant's open financial-assistance service (insats) id in Lifecare — the key Lifecare's own case reads take.
-	 * Set at intake from the insats the actualisation was linked to, and filled in later when the errand had none then
-	 * (a nyansökan, whose insats the caseworker opens afterwards). A key, not case data: nothing about the insats itself
-	 * is kept here.
-	 */
 	@Column(name = "lifecare_service_id")
 	private Integer lifecareServiceId;
 
-	/** The Lifecare decision (beslut) id the errand concerns, set by the caseworker. A key only, like the insats id. */
 	@Column(name = "lifecare_decision_id")
 	private Integer lifecareDecisionId;
 
-	/**
-	 * The Lifecare normberäkning (calculation) id the errand concerns, set when the daily prepare or careM's /lifecare
-	 * calculation route creates the calculation in Lifecare. A key only. While set, the Lifecare calculation is the
-	 * truth and prepare no longer refreshes careM's calculation draft.
-	 */
 	@Column(name = "lifecare_calculation_id")
 	private Integer lifecareCalculationId;
 
-	/**
-	 * The Lifecare payment (utbetalning) ids a bifall pays with, set when careM registers each payment in Lifecare
-	 * through the errand's /lifecare/payments route, or when payment-status finds them paid on the errand's insats.
-	 * Keys only: whether a payment is registered or paid out is read from Lifecare, never stored.
-	 */
 	@ElementCollection
 	@CollectionTable(name = "errand_fa_lifecare_payment", joinColumns = @JoinColumn(name = "errand_id"))
 	@Column(name = "lifecare_payment_id", length = 64)
 	private List<String> lifecarePaymentIds;
 
-	// Set by "Besluta och utbetala" (finalize) — null until the caseworker has finalized the errand.
-
-	/**
-	 * Whether the caseworker changed the household size (gemensamma kostnader) — recorded at finalize and served on the
-	 * view; careM itself does not act on it.
-	 */
 	@Column(name = "household_size_changed")
 	private Boolean householdSizeChanged;
 
@@ -805,10 +771,7 @@ public class FinancialAssistanceEntity implements Auditable {
 		return this;
 	}
 
-	// The free-text description fields (otherBenefitDescription, livelihoodDescription, childrenResidenceChangeDescription,
-	// housingDescription, housingChangeDescription, stayDescription) are LONG32 columns and are deliberately excluded from
-	// equals/hashCode — they can be large, are not part of the errand's identity, and their boolean/type siblings already
-	// carry the distinguishing signal. toString omits them for the same reason.
+	// The LONG32 free-text columns stay out of equals/hashCode/toString: they can be large and are not identity.
 	@Override
 	public boolean equals(final Object o) {
 		if (o == null || getClass() != o.getClass())

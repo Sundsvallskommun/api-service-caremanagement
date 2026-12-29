@@ -26,29 +26,11 @@ import static java.time.OffsetDateTime.now;
 import static java.time.ZoneId.systemDefault;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.STATUS_CLOSED;
 
-/**
- * Archives the conversation of every closed financial assistance errand into a single PDF — the rendered message pages
- * first, then each
- * conversation attachment appended in full, introduced by a numbered {@code Bilaga {n}} divider so two
- * identically-named
- * files can be told apart. The PDF is named
- * {@code {label}_{errandNumber}_{firstMessageDate}--{lastMessageDate}.pdf}, uploaded to the errand's Lifecare
- * actualisation, and stored back on the errand as a {@code MESSAGE_HISTORY} attachment — which doubles as the
- * archived-marker, so the job is idempotent: an already-archived errand is skipped on the next run.
- *
- * <p>
- * Each errand is processed in isolation: a failure on one (e.g. a Lifecare hiccup) is logged and the batch continues.
- * Nothing about message content is logged — only errand numbers, counts and ids — since the bodies are citizen
- * correspondence. The Lifecare upload is the irreversible step and runs first; the local marker is written only after
- * it
- * succeeds, so a failed upload is retried on the next run rather than silently skipped.
- */
 @Service
 public class MessageArchiveService {
 
 	private static final Logger LOG = LoggerFactory.getLogger(MessageArchiveService.class);
 
-	/** {@code Decision} type carrying the Lifecare actualisation id, written when the actualisation is created. */
 	private static final String ACTUALISATION_DECISION_TYPE = "ACTUALISATION";
 	private static final String PDF_MIME_TYPE = "application/pdf";
 	private static final String PDF_EXTENSION = ".pdf";
@@ -74,10 +56,6 @@ public class MessageArchiveService {
 		this.properties = properties;
 	}
 
-	/**
-	 * Find every errand that has been closed long enough and archive its conversation. Safe to run repeatedly — already
-	 * archived errands are skipped.
-	 */
 	public void archiveClosedErrands() {
 		final var cutoff = now(systemDefault()).minusDays(properties.daysAfterClose());
 		final var candidates = errandService.findByStatusTouchedBefore(properties.municipalityId(), properties.namespace(), STATUS_CLOSED, cutoff);
@@ -120,11 +98,7 @@ public class MessageArchiveService {
 			final var fileName = fileName(errand.getErrandNumber(), thread);
 			final var title = fileName.substring(0, fileName.length() - PDF_EXTENSION.length());
 
-			// Record the local message-history marker FIRST — it is the idempotency guard checked at the top of this
-			// method. Ordering it before the (non-idempotent) Lifecare upload means: if the marker write fails, nothing
-			// has been pushed to Lifecare yet and the next run retries cleanly; if the Lifecare upload fails, the marker
-			// is already set so the job won't re-run and upload a duplicate Lifecare document. Nothing after the upload
-			// throws, so a "Failed to archive" log can no longer coincide with a document actually created in Lifecare.
+			// The marker is written before the upload, so a failed upload is never retried into a duplicate Lifecare document.
 			attachmentService.createMessageHistoryAttachment(errand.getMunicipalityId(), errand.getNamespace(), errand.getId(), fileName, pdf);
 
 			actualisationService.uploadAttachment(municipalityId, errand.getId(), applicantPartyId.get(), actualisationId.get(),
@@ -132,12 +106,11 @@ public class MessageArchiveService {
 
 			LOG.info("Archived message history for errand {} ({} message(s)) to Lifecare actualisation {}", errand.getErrandNumber(), thread.size(), actualisationId.get());
 		} catch (final Exception e) {
-			// The exception type only: the Lifecare upload and the PDF render may echo message content.
+			// The exception type only: its message may echo citizen correspondence.
 			LOG.error("Failed to archive message history for errand {} ({})", errand.getErrandNumber(), e.getClass().getSimpleName());
 		}
 	}
 
-	/** Render the messages section, then append each numbered attachment behind a divider, into a single PDF. */
 	private byte[] assemble(final String errandNumber, final List<ConversationMessageView> thread) {
 		final var attachments = ThreadAttachments.flatten(thread);
 
@@ -151,7 +124,6 @@ public class MessageArchiveService {
 		return attachmentService.combineToPdf(sources);
 	}
 
-	/** {@code {label}_{errandNumber}_{firstMessageDate}--{lastMessageDate}.pdf}. */
 	private String fileName(final String errandNumber, final List<ConversationMessageView> thread) {
 		final var first = date(thread.getFirst().created());
 		final var last = date(thread.getLast().created());
@@ -162,7 +134,6 @@ public class MessageArchiveService {
 		return Optional.ofNullable(timestamp).map(value -> value.atZoneSameInstant(ZoneId.systemDefault()).format(DATE)).orElse("");
 	}
 
-	/** The Lifecare actualisation id recorded on the errand, parsed from the most recent {@code ACTUALISATION} decision. */
 	private Optional<Integer> resolveActualisationId(final Errand errand) {
 		return decisionService.readAll(errand.getMunicipalityId(), errand.getNamespace(), errand.getId()).stream()
 			.filter(decision -> ACTUALISATION_DECISION_TYPE.equals(decision.getDecisionType()))

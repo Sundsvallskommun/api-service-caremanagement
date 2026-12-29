@@ -19,12 +19,6 @@ import static org.springframework.util.StringUtils.hasText;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.ROLE_APPLICANT;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.ROLE_CO_APPLICANT;
 
-/**
- * Resolves the errand's household parties for the section proposals: the applicant's partyId (for the Lifecare
- * reads), whether there is a medsökande, and the applicant's application-payload person row (for the stated payment
- * account). The partyId per role is the errand's stakeholder of the role first, the application payload's person row as
- * fallback ({@link #resolvePartyId}).
- */
 @Service
 public class HouseholdPartyService {
 
@@ -36,15 +30,9 @@ public class HouseholdPartyService {
 		this.financialAssistanceRepository = financialAssistanceRepository;
 	}
 
-	/**
-	 * The resolved household: the applicant's partyId (empty when the errand names no applicant), the co-applicant
-	 * presence, the applicant's payment details and display name. The partyId is what the Lifecare reads take, so
-	 * nothing here needs the citizen service.
-	 */
 	public record Household(Optional<String> applicantPartyId, boolean coApplicantPresent, Optional<FaPerson> applicantPerson, Optional<String> applicantName) {
 	}
 
-	/** Resolve the household for an errand the caller has already scope-checked. */
 	@Transactional(readOnly = true)
 	public Household household(final String municipalityId, final String namespace, final String errandId) {
 		final var stakeholders = stakeholderService.readAll(municipalityId, namespace, errandId);
@@ -67,11 +55,6 @@ public class HouseholdPartyService {
 		return new Household(applicantPartyId, coApplicantPresent, applicantPerson, applicantName);
 	}
 
-	/**
-	 * The household children's first names by partyId, for naming a child's SSBTEK income on the applicant's column and in
-	 * warnings. A child without a partyId cannot have an SSBTEK income and is left out; a child without a first name maps
-	 * to an empty name, which the callers render as just "barn".
-	 */
 	static Map<String, String> childNames(final FinancialAssistanceEntity errand) {
 		return ofNullable(errand)
 			.map(FinancialAssistanceEntity::getChildren)
@@ -81,10 +64,7 @@ public class HouseholdPartyService {
 			.collect(Collectors.toMap(FaChild::getPartyId, child -> ofNullable(child.getFirstName()).orElse(""), (first, duplicate) -> first));
 	}
 
-	/**
-	 * The partyId for a household role: the errand's stakeholder of that role first (the canonical promoted identity),
-	 * falling back to the application payload's person row — some intake flows populate only one of the two.
-	 */
+	// The stakeholder first, the application's person row as fallback: some intake flows fill only one of the two.
 	static Optional<String> resolvePartyId(final List<Stakeholder> stakeholders, final List<FaPerson> persons, final String role) {
 		return stakeholders.stream()
 			.filter(stakeholder -> role.equals(stakeholder.getRole()))
@@ -98,11 +78,8 @@ public class HouseholdPartyService {
 				.findFirst());
 	}
 
-	/**
-	 * Whether the errand's household has a medsökande. Local data only (stakeholders and the application's person rows) —
-	 * no citizen lookup — so a caller on the daily prepare path cannot be failed by the citizen register.
-	 */
 	@Transactional(readOnly = true)
+	// Local data only, so the daily prepare cannot be failed by the citizen register.
 	public boolean coApplicantPresent(final String municipalityId, final String namespace, final String errandId) {
 		final var persons = financialAssistanceRepository.findByErrandId(errandId)
 			.map(FinancialAssistanceEntity::getPersons)

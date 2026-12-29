@@ -22,16 +22,6 @@ import static org.springframework.util.StringUtils.hasText;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.outcomeCarriesAmount;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareDecisionMapper.toView;
 
-/**
- * Besluta och utbetala with the beslut read from Lifecare by careM itself.
- *
- * <p>
- * A finalize request without a decision is completed from the beslut the errand is linked to in Lifecare
- * ({@code lifecareDecisionId}): its outcome (from the beslutstyp's category), orsak, period, amount (0 for an avslag)
- * and beslutsmeddelande. A request that carries a decision is finalized as it is. Either way the Lifecare read happens
- * here, outside the finalize transaction, so no database transaction waits on Lifecare.
- * </p>
- */
 @Service
 public class LifecareFinalizeService {
 
@@ -54,16 +44,6 @@ public class LifecareFinalizeService {
 		this.validator = validator;
 	}
 
-	/**
-	 * Finalizes the errand, reading the decision from Lifecare when the request carries none.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @param  request        the finalize request
-	 * @param  decidedBy      the caseworker (X-Sent-By)
-	 * @return                the receipt
-	 */
 	public FinalizeResponse finalizeErrand(final String municipalityId, final String namespace, final String errandId, final FinalizeRequest request,
 		final String decidedBy) {
 		if (request.getDecision() != null) {
@@ -80,6 +60,7 @@ public class LifecareFinalizeService {
 		return finalizeService.finalizeErrand(municipalityId, namespace, errandId, completed, decidedBy);
 	}
 
+	/** Read outside the finalize transaction, so no database transaction waits on Lifecare. */
 	private FinalizeDecision decisionFromLifecare(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var decisionId = errand.decision().orElseThrow(() -> Problem.valueOf(BAD_REQUEST, ERROR_NOT_SAVED));
@@ -116,10 +97,7 @@ public class LifecareFinalizeService {
 		}
 	}
 
-	/**
-	 * The request built from Lifecare goes through the same rules as one a client sends (sizes, amount, period order).
-	 * A beslut that breaks them is the caseworker's to fix in Lifecare, hence 422 rather than 400.
-	 */
+	/** A decision breaking the request's rules is the caseworker's to fix in Lifecare, hence 422 rather than 400. */
 	private void requireValid(final FinalizeRequest request) {
 		final var violations = validator.validate(request);
 		if (!violations.isEmpty()) {

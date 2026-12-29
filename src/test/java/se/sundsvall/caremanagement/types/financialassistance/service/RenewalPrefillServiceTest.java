@@ -50,7 +50,6 @@ class RenewalPrefillServiceTest {
 			.containsExactly(tuple(CHILD_PARTY_ID, "Kid Andersson"));
 	}
 
-	/** The roster resolves the party ids; an unresolvable one arrives as null and the child keeps only its name. */
 	@Test
 	void childWithUnresolvablePartyIdKeepsNullPartyId() {
 		final var roster = new LifecareRoster(PARTY_ID, null, List.of(
@@ -65,10 +64,6 @@ class RenewalPrefillServiceTest {
 			.containsExactly(tuple(null, "Kid Andersson"));
 	}
 
-	/**
-	 * Two unidentifiable people are not the same person. Comparing null to null would drop the child from the form
-	 * whenever the applicant could not be resolved either — a silent loss the citizen has no way to notice.
-	 */
 	@Test
 	void anUnidentifiableChildIsNotMistakenForAnUnidentifiableApplicant() {
 		final var roster = new LifecareRoster(null, null, List.of(

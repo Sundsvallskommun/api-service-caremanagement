@@ -25,27 +25,6 @@ import static se.sundsvall.caremanagement.types.financialassistance.configuratio
 import static se.sundsvall.caremanagement.types.financialassistance.service.CalculationConstants.ORIGIN_APPLICATION;
 import static se.sundsvall.caremanagement.types.financialassistance.service.CalculationConstants.ORIGIN_SYSTEM;
 
-/**
- * The calculation draft merge — the one place the process-vs-caseworker ownership invariant is enforced. On every daily
- * prepare each section is reconciled against the freshly computed process rows via a dedicated method
- * ({@link #reconcilePersons}, {@link #reconcileIncomes}, {@link #reconcileExpenses}):
- *
- * <ul>
- * <li>a fresh row matching an existing <em>system</em> row (by the section's identity key) refreshes only its process
- * columns — the caseworker's value, the note and the soft-delete flag are left untouched, so a soft-deleted row keeps
- * its fresh process value but is never resurrected;</li>
- * <li>a fresh row with no match is inserted as a new system row and reported as added (the caller raises a NEW_*
- * warning);</li>
- * <li>an existing system row no longer in the fresh set is kept and reported as dropped (the caller raises a "no longer
- * reported" warning) — never auto-deleted;</li>
- * <li>caseworker-added rows are never matched, refreshed or dropped by the process.</li>
- * <li>the application's declared incomes ({@code origin = APPLICATION}) are process rows of their own, matched only
- * against each other.</li>
- * </ul>
- *
- * The three public methods are concrete per section (identity key, process-column copy and label all spelled out next
- * to the merge); the shared {@link #merge} carries the invariant once for all three.
- */
 @Component
 class SectionReconciler {
 
@@ -71,15 +50,11 @@ class SectionReconciler {
 		return merge(ORIGIN_SYSTEM, personRepository.findByErrandId(errandId), nullSafe(fresh), PERSON_OPS, saver);
 	}
 
-	/**
-	 * The SSBTEK rows and the application's declared incomes are reconciled apart, each against its own origin, so an
-	 * application income never refreshes, or is reported as, an SSBTEK income of the same type. Only the SSBTEK side is
-	 * reported: the NEW_INCOME / INCOME_DROPPED warnings are about what SSBTEK reports, and the application's incomes are
-	 * already in front of the handläggare on the application itself.
-	 */
 	Diff reconcileIncomes(final String errandId, final List<FaNormIncomeEntity> fresh) {
 		final var saver = positioningSaver(incomeRepository.nextPositionForErrand(errandId), FaNormIncomeEntity::getPosition, FaNormIncomeEntity::setPosition, incomeRepository::save);
 		final var existing = incomeRepository.findByErrandId(errandId);
+		// SSBTEK rows and the application's incomes are merged apart, so neither refreshes the other; only the SSBTEK side
+		// is reported, since the application's incomes are already in front of the caseworker.
 		final var byApplication = nullSafe(fresh).stream().collect(Collectors.partitioningBy(row -> ORIGIN_APPLICATION.equals(row.getOrigin())));
 		merge(ORIGIN_APPLICATION, existing, byApplication.get(true), INCOME_OPS, saver);
 		return merge(ORIGIN_SYSTEM, existing, byApplication.get(false), INCOME_OPS, saver);
@@ -90,18 +65,10 @@ class SectionReconciler {
 		return merge(ORIGIN_SYSTEM, expenseRepository.findByErrandId(errandId), nullSafe(fresh), EXPENSE_OPS, saver);
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// The shared merge invariant — an implementation detail behind the three concrete methods above. New rows inserted
-	// by the reconcile get the next stable position appended after the existing rows (via the saver); refreshed rows keep
-	// the position they already have.
-	// ------------------------------------------------------------------------------------------------------------------
-
-	/**
-	 * The per-section strategy the shared {@link #merge} runs against: how to derive a row's identity key and origin,
-	 * how to refresh only the process columns of a matched row, and how to label a row for a warning.
-	 */
 	private record SectionOps<E>(Function<E, String> keyOf, Function<E, String> originOf, BiConsumer<E, E> copyProcessInto, Function<E, String> labelOf) {}
 
+	// A matching system row gets only its process columns refreshed, so the caseworker's values, notes and soft-deletes
+	// survive. A row gone from the fresh set is reported, never deleted. Caseworker rows are never matched.
 	private static <E> Diff merge(
 		final String processOrigin,
 		final List<E> existing,
@@ -123,10 +90,10 @@ class SectionReconciler {
 			freshKeys.add(key);
 			final var match = systemByKey.get(key);
 			if (match != null) {
-				ops.copyProcessInto().accept(match, freshRow); // refresh process columns only — caseworker value + deleted untouched
+				ops.copyProcessInto().accept(match, freshRow);
 				persist.accept(match);
 			} else {
-				persist.accept(freshRow); // a genuinely new process row
+				persist.accept(freshRow);
 				added.add(ops.labelOf().apply(freshRow));
 			}
 		}
@@ -139,13 +106,7 @@ class SectionReconciler {
 		return new Diff(added, dropped);
 	}
 
-	/**
-	 * A save consumer that stamps a stable position on any row that doesn't have one yet, handing out consecutive
-	 * positions from {@code start} (the next free position for the errand) so new rows append after the existing ones.
-	 */
-	// The position accessor is typed as a general Function returning a nullable Integer rather than a primitive
-	// ToIntFunction on purpose: a row without a position yet reports null — the very condition this method keys on — and
-	// a primitive int cannot carry that null. That nullable return is what trips java:S4276, hence the suppression.
+	// A boxed Integer on purpose: a row without a position yet reports null.
 	@SuppressWarnings("java:S4276")
 	private static <E> Consumer<E> positioningSaver(final int start, final Function<E, Integer> getPosition, final ObjIntConsumer<E> setPosition, final Consumer<E> save) {
 		final var next = new AtomicInteger(start);
@@ -161,8 +122,6 @@ class SectionReconciler {
 		return ofNullable(list).orElseGet(List::of);
 	}
 
-	// --- identity keys ---
-
 	private static String incomeKey(final FaNormIncomeEntity e) {
 		return String.valueOf(e.getTypeId());
 	}
@@ -172,14 +131,10 @@ class SectionReconciler {
 	}
 
 	private static String personKey(final FaNormPersonEntity e) {
-		// partyId is the identity when present (applicants always carry one); children may have none, so fall back to the
-		// name. Without the fallback several partyId-less children collapse onto one "null|<role>" key and only the last
-		// listed is counted/reconciled.
+		// Children may carry no partyId; without the name they would all collapse onto one key.
 		final var identity = ofNullable(e.getPartyId()).filter(StringUtils::hasText).orElseGet(e::getName);
 		return identity + "|" + e.getRole();
 	}
-
-	// --- process-column copy (refresh) ---
 
 	private static void copyIncomeProcess(final FaNormIncomeEntity target, final FaNormIncomeEntity fresh) {
 		target.setTypeName(fresh.getTypeName());
@@ -189,10 +144,8 @@ class SectionReconciler {
 		target.setCoapplicantAmountDate(fresh.getCoapplicantAmountDate());
 	}
 
+	// Not appliedAmount: it is the citizen's figure, written once, and a caseworker may have corrected it.
 	private static void copyExpenseProcess(final FaNormExpenseEntity target, final FaNormExpenseEntity fresh) {
-		// appliedAmount is write-once — it is what the citizen applied for, set when the row is first inserted and editable
-		// by a caseworker (patchExpense). The daily refresh must NOT overwrite it, or a caseworker correction on a system
-		// row is lost next loop. Only the genuine process columns (the rules cap + its bucket) refresh.
 		target.setProcessAmount(fresh.getProcessAmount());
 		target.setBucket(fresh.getBucket());
 	}
@@ -203,8 +156,6 @@ class SectionReconciler {
 		target.setAmount(fresh.getAmount());
 	}
 
-	// --- warning labels ---
-
 	private static String incomeLabel(final FaNormIncomeEntity e) {
 		return ofNullable(e.getTypeName()).orElse("Income");
 	}
@@ -213,11 +164,7 @@ class SectionReconciler {
 		return ofNullable(costDisplayName(e.getCostType())).orElse("Utgift") + ofNullable(e.getSpecification()).map(spec -> " – " + spec).orElse("");
 	}
 
-	/**
-	 * A household member as a handläggare reads them: the name when the row has one, qualified by the role. A row
-	 * without a name falls back to the role alone — never to the party id, which says nothing to the reader and puts an
-	 * identifier into a warning text that is displayed verbatim.
-	 */
+	// Never the party id: the label goes verbatim into a warning text.
 	private static String personLabel(final FaNormPersonEntity e) {
 		final var role = ofNullable(roleDisplayName(e.getRole())).orElse("Hushållsmedlem");
 		if (!StringUtils.hasText(e.getName())) {
@@ -226,9 +173,5 @@ class SectionReconciler {
 		return e.getName() + " (" + role + ")";
 	}
 
-	/**
-	 * The outcome of a section reconciled: the labels of rows newly added by the process and of system rows that
-	 * disappeared.
-	 */
 	record Diff(List<String> added, List<String> dropped) {}
 }

@@ -32,7 +32,6 @@ class FinancialAssistanceLabelsTest {
 	@ParameterizedTest
 	@NullAndEmptySource
 	void anAbsentCodeHasNoLabelRatherThanBlowingUp(final String code) {
-		// Map.of rejects a null key on get(), which is how a null role once reached a NullPointerException here.
 		assertThat(FinancialAssistanceLabels.roleDisplayName(code)).isNull();
 		assertThat(FinancialAssistanceLabels.normTypeDisplayName(code)).isNull();
 		assertThat(FinancialAssistanceLabels.costDisplayName(code)).isNull();
@@ -46,7 +45,6 @@ class FinancialAssistanceLabelsTest {
 
 	@Test
 	void costAndIncomeLabelsComeFromTheTypeCatalogue() {
-		// The Lifecare (handläggare) label wins, so the warning text and the calculation row can never drift apart.
 		assertThat(FinancialAssistanceLabels.costDisplayName("RENT")).isEqualTo("Boendekostnad");
 		assertThat(FinancialAssistanceLabels.costDisplayName("DENTAL_CARE")).isEqualTo("Tandvård");
 	}

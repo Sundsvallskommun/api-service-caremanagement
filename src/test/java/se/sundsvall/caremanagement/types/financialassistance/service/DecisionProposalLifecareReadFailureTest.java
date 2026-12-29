@@ -27,11 +27,6 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 
-/**
- * The decision proposal over a real {@link WarningService} and an in-memory warning store, across runs: a failed
- * återkrav read must neither hide nor close a claim already shown, and the next successful read closes the read-failure
- * warning. The unit tests of each class mock the other; this checks what the handläggare actually sees run after run.
- */
 @ExtendWith(MockitoExtension.class)
 class DecisionProposalLifecareReadFailureTest {
 
@@ -66,7 +61,6 @@ class DecisionProposalLifecareReadFailureTest {
 			}
 			return entity;
 		});
-		// The in-memory store keeps (type, sourceKey) unique per errand, as the table does.
 		doAnswer(invocation -> {
 			final String type = invocation.getArgument(2);
 			final String sourceKey = invocation.getArgument(3);
@@ -97,17 +91,14 @@ class DecisionProposalLifecareReadFailureTest {
 			.thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"))
 			.thenReturn(List.of(recoveryClaim()));
 
-		// Run 1: the claim is read and shown.
 		assertThat(service.get(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).getWarnings())
 			.extracting("type", "status").containsExactly(tuple("RECOVERY_CLAIM", "OPEN"));
 
-		// Run 2: the read fails — the claim stays open and the failure is shown next to it on the DECISION tab.
 		assertThat(service.get(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).getWarnings())
 			.extracting("type", "sourceKey", "status", "section").containsExactlyInAnyOrder(
 				tuple("RECOVERY_CLAIM", "recovery-claim:41", "OPEN", "DECISION"),
 				tuple("LIFECARE_READ_FAILED", "lifecare-read:recovery-claims", "OPEN", "DECISION"));
 
-		// Run 3: the read succeeds — the failure closes itself, the claim is still open.
 		assertThat(service.get(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).getWarnings())
 			.extracting("type", "status", "autoResolved").containsExactlyInAnyOrder(
 				tuple("RECOVERY_CLAIM", "OPEN", false),

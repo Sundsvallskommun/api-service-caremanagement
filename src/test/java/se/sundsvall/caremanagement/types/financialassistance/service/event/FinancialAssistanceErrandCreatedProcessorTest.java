@@ -133,8 +133,6 @@ class FinancialAssistanceErrandCreatedProcessorTest {
 		verifyNoInteractions(processStarterMock);
 	}
 
-	// ---- Protected identity freeze (fail closed) ------------------------------------------------------------------------
-
 	@Test
 	void assignAndClassifyFreezesWhenAPartyIsProtectedOrUnknown() {
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(entity()));
@@ -158,7 +156,7 @@ class FinancialAssistanceErrandCreatedProcessorTest {
 				FaPerson.create().withRole("CO_APPLICANT").withPartyId(" ")))
 			.withChildren(List.of(
 				FaChild.create().withPartyId(CHILD_PARTY_ID),
-				FaChild.create().withPartyId(APPLICANT_PARTY_ID), // repeated id — read once
+				FaChild.create().withPartyId(APPLICANT_PARTY_ID),
 				FaChild.create().withFirstName("No id")));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(household));
 
@@ -187,7 +185,6 @@ class FinancialAssistanceErrandCreatedProcessorTest {
 		});
 	}
 
-	/** Runs the action with an appender on the processor's logger (level pinned to DEBUG) and returns what it logged. */
 	private static List<ILoggingEvent> capturingLogs(final Supplier<Outcome> action) {
 		final var logger = (Logger) LoggerFactory.getLogger(FinancialAssistanceErrandCreatedProcessor.class);
 		final var originalLevel = logger.getLevel();

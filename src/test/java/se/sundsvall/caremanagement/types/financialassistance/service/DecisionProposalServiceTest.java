@@ -121,15 +121,15 @@ class DecisionProposalServiceTest {
 		assertThat(proposal.getSpecialExpenseSum()).isEqualByComparingTo("250");
 		assertThat(proposal.getExplanation()).isNull();
 		assertThat(proposal.getReason()).isEqualTo("Boendekostnad");
-		assertThat(proposal.getReasonOptions()).containsExactlyElementsOf(withPreviousReason("Boendekostnad")); // outside the catalogue → appended
-		assertThat(proposal.getCoApplicantReason()).isNull(); // the decision had no co-applicant
+		assertThat(proposal.getReasonOptions()).containsExactlyElementsOf(withPreviousReason("Boendekostnad"));
+		assertThat(proposal.getCoApplicantReason()).isNull();
 		assertThat(proposal.getPreviousDecision().getType()).isEqualTo("Bifall");
 		assertThat(proposal.getWarnings()).isEmpty();
 	}
 
 	@Test
 	void previousDecisionIsTakenFromTheErrandsOwnInsats() {
-		// A decision's ServiceId is the person's insats — 25 here, not the configured 2 — so the errand's own decides.
+		// A decision's ServiceId is the person's own Lifecare service: 25 here, not the configured 2.
 		final var ownInsats = new DecisionView(3, "2026-05-28", "Bifall", "2026-06-01", "2026-06-30", "Arbetslös, ingen ersättning/stöd", "Anna", "IFO", 25,
 			new BigDecimal("5000"), null, null, List.of());
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(basis(draft(), Optional.of(APPLICANT), Optional.of(new BigDecimal("6200")), Optional.of(25)));
@@ -159,7 +159,7 @@ class DecisionProposalServiceTest {
 
 		assertThat(proposal.getOutcome()).isEqualTo("DELAVSLAG");
 		assertThat(proposal.getReason()).isEqualTo("Arbetslös, ingen ersättning/stöd");
-		assertThat(proposal.getReasonOptions()).containsExactlyElementsOf(DEFAULT_REASON_OPTIONS); // already in the catalogue → no duplicate
+		assertThat(proposal.getReasonOptions()).containsExactlyElementsOf(DEFAULT_REASON_OPTIONS);
 		assertThat(proposal.getWarnings()).containsExactlyElementsOf(reconciled);
 		@SuppressWarnings("unchecked")
 		final List<WarningService.WarningInput> inputs = captor.getValue();
@@ -171,8 +171,6 @@ class DecisionProposalServiceTest {
 
 	@Test
 	void theSavedLifecareCalculationDecidesOnceThereIsOne() {
-		// The draft still has the rent cut to 8 000; the caseworker has since approved it in full in Lifecare and cut the
-		// dental care instead. The warnings, the outcome and the sums follow Lifecare, not the frozen draft.
 		final var draft = draft().withExpenses(List.of(
 			NormExpenseRow.create().withCostType("RENT").withAppliedAmount(new BigDecimal("9000")).withEffectiveAmount(new BigDecimal("8000"))));
 		final var saved = new CalculationView(31, "Riksnorm 2026", "2026-06-01", "2026-06-30", new BigDecimal("-3500"), new BigDecimal("-9000"), new BigDecimal("-1500"),
@@ -201,7 +199,6 @@ class DecisionProposalServiceTest {
 
 	@Test
 	void recoveryClaimsInLifecareAreShownOnTheDecisionTab() {
-		// FLAG-05: a decision mot återbetalning within 36 months is flagged; the eftergift and the ordinary bifall are not.
 		when(proposalBasisServiceMock.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(basis(draft(), Optional.of(APPLICANT), Optional.of(new BigDecimal("6200"))));
 		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2025-06-01"), LocalDate.parse("2026-06-30"))).thenReturn(List.of());
 		when(lifecareCaseHistoryServiceMock.listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2023-06-01"), LocalDate.parse("2026-06-30"))).thenReturn(List.of(
@@ -234,7 +231,6 @@ class DecisionProposalServiceTest {
 
 		configured.get(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
-		// 24 months back from June 2026, not the default 36.
 		verify(lifecareCaseHistoryServiceMock).listDecisions(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, LocalDate.parse("2024-06-01"), LocalDate.parse("2026-06-30"));
 	}
 
@@ -247,15 +243,12 @@ class DecisionProposalServiceTest {
 		final var claim = Warning.create().withType("RECOVERY_CLAIM").withCreated(OffsetDateTime.parse("2026-06-01T08:00:00Z"));
 		final var readFailure = Warning.create().withType("LIFECARE_READ_FAILED").withCreated(OffsetDateTime.parse("2026-06-02T08:00:00Z"));
 		when(warningServiceMock.reconcileByTypes(ERRAND_ID, DECISION_PROPOSAL_TYPES, Set.of("RECOVERY_CLAIM"), List.of())).thenReturn(List.of(claim));
-		// lenient: the same method is also called, unstubbed, for the previous-decision read
 		lenient().when(warningServiceMock.reconcileLifecareReadFailure(ERRAND_ID, "lifecare-read:recovery-claims", true)).thenReturn(List.of(readFailure));
 
 		final var proposal = service.get(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
-		// The proposal is still computed, the claim already shown stays, and the failure is shown next to it.
 		assertThat(proposal.getOutcome()).isEqualTo("BIFALL");
 		assertThat(proposal.getWarnings()).containsExactly(claim, readFailure);
-		// The previous-decision read succeeded, so its read-failure warning is closed.
 		verify(warningServiceMock).reconcileLifecareReadFailure(ERRAND_ID, "lifecare-read:previous-decision", false);
 	}
 
@@ -272,7 +265,7 @@ class DecisionProposalServiceTest {
 		assertThat(proposal.getReason()).isNull();
 		assertThat(proposal.getCoApplicantReason()).isNull();
 		assertThat(proposal.getReasonOptions()).containsExactlyElementsOf(DEFAULT_REASON_OPTIONS);
-		assertThat(proposal.getPreviousDecision().getReason()).isEqualTo("Boendekostnad"); // still shown as history
+		assertThat(proposal.getPreviousDecision().getReason()).isEqualTo("Boendekostnad");
 	}
 
 	@Test
@@ -340,9 +333,9 @@ class DecisionProposalServiceTest {
 
 		final var proposal = service.get(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
-		assertThat(proposal.getReason()).isEqualTo("Arbetslös, ingen ersättning/stöd"); // in the catalogue
+		assertThat(proposal.getReason()).isEqualTo("Arbetslös, ingen ersättning/stöd");
 		assertThat(proposal.getCoApplicantReason()).isEqualTo("Hemarbetande");
-		assertThat(proposal.getReasonOptions()).containsExactlyElementsOf(withPreviousReason("Hemarbetande")); // only the co-applicant's is outside it
+		assertThat(proposal.getReasonOptions()).containsExactlyElementsOf(withPreviousReason("Hemarbetande"));
 		assertThat(proposal.getPreviousDecision().getCoApplicant()).isEqualTo("Astrid Testsson");
 		assertThat(proposal.getPreviousDecision().getCoApplicantReason()).isEqualTo("Hemarbetande");
 	}

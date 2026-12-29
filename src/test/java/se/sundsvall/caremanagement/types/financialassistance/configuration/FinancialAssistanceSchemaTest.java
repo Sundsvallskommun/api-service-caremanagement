@@ -76,7 +76,7 @@ class FinancialAssistanceSchemaTest {
 				.extracting("code", "displayName", "carriesAmount")
 				.containsExactly(
 					tuple("BIFALL", "Bifall", true),
-					tuple("DELAVSLAG", "Delvis bifall", true), // verksamheten's wording; the code is unchanged
+					tuple("DELAVSLAG", "Delvis bifall", true),
 					tuple("AVSLAG", "Avslag", false));
 		}
 	}

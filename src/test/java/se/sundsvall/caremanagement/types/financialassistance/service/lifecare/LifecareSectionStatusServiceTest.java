@@ -18,10 +18,6 @@ import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentFixtures.registered;
 
-/**
- * Ported from the Draken BFF's errand-lifecare-section-status.service.test.ts, with the payment reading of
- * errand-lifecare-payments.service.ts (paymentStatus) inlined.
- */
 @ExtendWith(MockitoExtension.class)
 class LifecareSectionStatusServiceTest {
 

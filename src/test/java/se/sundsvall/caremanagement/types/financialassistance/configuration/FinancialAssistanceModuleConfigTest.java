@@ -52,10 +52,7 @@ class FinancialAssistanceModuleConfigTest {
 		assertThat(contribution.isValidTransition("RECEIVED", "PAID")).isFalse();
 	}
 
-	/**
-	 * Every status change the end-to-end run with pw-drakel saw, and the ones careM makes itself: at intake, at release and
-	 * in the prepare run. Each must stay allowed, or the process or careM gets a 409.
-	 */
+	// Transitions seen in the end-to-end run with pw-drakel, plus careM's own: dropping one fails that call with 409.
 	@ParameterizedTest
 	@CsvSource({
 		"RECEIVED, UNDER_REVIEW", "UNDER_REVIEW, AWAITING_DECISION", "AWAITING_DECISION, GRANTED", "AWAITING_DECISION, REJECTED",
@@ -106,7 +103,7 @@ class FinancialAssistanceModuleConfigTest {
 		assertThat(FinancialAssistanceModuleConfig.outcomeCarriesAmount("BIFALL")).isTrue();
 		assertThat(FinancialAssistanceModuleConfig.outcomeCarriesAmount("DELAVSLAG")).isTrue();
 		assertThat(FinancialAssistanceModuleConfig.outcomeCarriesAmount("AVSLAG")).isFalse();
-		assertThat(FinancialAssistanceModuleConfig.outcomeCarriesAmount("AVVISNING")).isFalse(); // dropped outcome — still no amount
+		assertThat(FinancialAssistanceModuleConfig.outcomeCarriesAmount("AVVISNING")).isFalse();
 		assertThat(FinancialAssistanceModuleConfig.outcomeCarriesAmount(null)).isFalse();
 		assertThat(FinancialAssistanceModuleConfig.outcomeCarriesAmount("bifall")).isFalse();
 	}

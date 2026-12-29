@@ -33,8 +33,6 @@ class LateTransferFeederTest {
 
 	@Test
 	void collapsesSeveralPaymentsOfTheSameBenefitIntoOneWarning() {
-		// Two payments of the same benefit are one fact for the handläggare, and a stable source key is what lets the
-		// next run close exactly this warning.
 		final var warnings = feeder.lateTransferWarnings(List.of(classified("Underhållsstöd"), classified("underhållsstöd ")));
 
 		assertThat(warnings).singleElement().satisfies(warning -> {
@@ -45,8 +43,6 @@ class LateTransferFeederTest {
 
 	@Test
 	void takesTheCallersSetAsGivenWithoutRejudgingThePeriod() {
-		// The caller hands in the incomes the transfer filter kept; re-testing isFromComparisonPeriod here would be a
-		// second reading of the same rule, and the two could then disagree about what was transferred.
 		final var income = new SsbtekIncome("Bostadsbidrag", null, null, new BigDecimal("900"), LocalDate.parse("2026-04-20"), ApplicantRole.APPLICANT);
 		final var notFlagged = new ClassifiedIncome(income, "TA_MED", "Bostadsbidrag", false, "Ta med", false);
 

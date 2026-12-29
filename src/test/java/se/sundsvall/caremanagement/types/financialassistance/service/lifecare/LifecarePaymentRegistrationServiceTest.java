@@ -84,7 +84,6 @@ class LifecarePaymentRegistrationServiceTest {
 		assertThat(bodyCaptor.getValue().getAmount()).isEqualByComparingTo(BigDecimal.ONE);
 		assertThat(bodyCaptor.getValue().getApplicationMonth()).isEqualTo("2026-09");
 		assertThat(bodyCaptor.getValue().getPayeeId()).isEqualTo(2);
-		// The errand is locked and held over the create, and released before the link.
 		final var order = inOrder(transactionManager, errandService, lifecareIntegratorIntegrationMock);
 		order.verify(transactionManager).getTransaction(any());
 		order.verify(errandService).lock(ERRAND);

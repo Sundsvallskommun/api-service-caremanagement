@@ -31,10 +31,6 @@ import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.NormberakningMapper.BUCKET_SPECIAL_EXPENSE;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.NormberakningMapper.ROLE_APPLICANT;
 
-/**
- * The normberäkning as lifecare-integrator takes it: careM's draft as a new beräkning, and the tab's changes to a saved
- * one. lifecare-integrator places the members, counts the amounts and checks the rest against Lifecare.
- */
 final class NormCalculationRequestMapper {
 
 	private static final String ADD = "add";
@@ -44,15 +40,6 @@ final class NormCalculationRequestMapper {
 
 	private NormCalculationRequestMapper() {}
 
-	/**
-	 * careM's draft as a new beräkning, not saved as final. A person without a partyId, a removed row and a row without
-	 * an amount are left out.
-	 *
-	 * @param  draft       the draft
-	 * @param  normName    the norm's name in Lifecare's catalogue, null for Lifecare's proposed norm
-	 * @param  incomeTypes Lifecare's income types, naming an income whose own name is not in the catalogue by its type id
-	 * @return             the request
-	 */
 	static CreateNormCalculationRequest toCreateRequest(final CalculationDraft draft, final String normName, final List<NormCalculationCatalogueEntry> incomeTypes) {
 		if (draft.getCalculationFromDate() == null || draft.getCalculationToDate() == null) {
 			throw Problem.valueOf(UNPROCESSABLE_CONTENT, "Normberäkningen saknar period. Fyll i Från och Till.");
@@ -91,8 +78,9 @@ final class NormCalculationRequestMapper {
 		return member;
 	}
 
-	// careM's own income type codes do not always equal Lifecare's, so a name the catalogue lacks falls back to the type
-	// id.
+	/**
+	 * careM's income type names do not always match Lifecare's, so a name the catalogue lacks falls back to the type id.
+	 */
 	private static String resolveIncomeTypeName(final NormIncomeRow income, final List<NormCalculationCatalogueEntry> incomeTypes) {
 		final var name = income.getTypeName();
 		if ((name != null) && incomeTypes.stream().anyMatch(type -> name.trim().equalsIgnoreCase(Optional.ofNullable(type.getName()).map(String::trim).orElse(null)))) {
@@ -115,7 +103,7 @@ final class NormCalculationRequestMapper {
 			.note(income.getNote());
 	}
 
-	// The dates are stored normalised to the JVM's zone, so the day is taken in Swedish time whatever zone that is.
+	/** The dates are stored normalised to the JVM's zone, so the day is taken in Swedish time whatever that zone is. */
 	private static LocalDate toSwedishDate(final OffsetDateTime timestamp) {
 		return Optional.ofNullable(timestamp).map(value -> value.atZoneSameInstant(SWEDEN).toLocalDate()).orElse(null);
 	}
@@ -131,22 +119,10 @@ final class NormCalculationRequestMapper {
 			.toList();
 	}
 
-	/**
-	 * Saves the beräkning again, as final when asked.
-	 *
-	 * @param  finalize whether to save it as final
-	 * @return          the change
-	 */
 	static NormCalculationChange toSave(final boolean finalize) {
 		return new NormCalculationChange().finalize(finalize);
 	}
 
-	/**
-	 * A header change: the norm and the household size. The period is Lifecare's.
-	 *
-	 * @param  input the header change
-	 * @return       the change
-	 */
 	static NormCalculationChange toHeaderChange(final NormHeaderInput input) {
 		if (input.getNormType() != null || input.getCalculationFromDate() != null || input.getCalculationToDate() != null) {
 			throw Problem.valueOf(UNPROCESSABLE_CONTENT, "Perioden ändras i Lifecare. Från Drakel går normen och hushållsstorleken att ändra.");
@@ -181,7 +157,6 @@ final class NormCalculationRequestMapper {
 			.note(input.getNote());
 	}
 
-	/** An utgift or, by the input's bucket, a levnadskostnad i övrigt of a type from Lifecare's catalogue. */
 	static NormCalculationChange toExpenseAddition(final NormberakningRowInput input) {
 		return new NormCalculationChange().expense(new NormCalculationExpenseChange()
 			.action(ADD)
@@ -205,7 +180,7 @@ final class NormCalculationRequestMapper {
 		return new NormCalculationChange().expense(new NormCalculationExpenseChange().action(REMOVE).rowId(rowId));
 	}
 
-	/** A member's days in the household and norm row; no days means the whole period. */
+	/** No days means the whole period. */
 	static NormCalculationChange toMemberChange(final String rowId, final NormberakningRowInput input) {
 		return new NormCalculationChange().member(new NormCalculationMemberChange()
 			.rowId(rowId)
@@ -221,7 +196,6 @@ final class NormCalculationRequestMapper {
 		}
 	}
 
-	/** The day of an ISO date or date-time, as the caseworker picked it. */
 	private static LocalDate toDay(final String value) {
 		if (value == null || value.isEmpty()) {
 			return null;

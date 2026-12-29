@@ -17,14 +17,6 @@ import org.hibernate.annotations.UuidGenerator;
 
 import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
 
-/**
- * What careM knows about one income of a normberäkning saved in Lifecare — one Lifecare income type on one side
- * (applicant or co-applicant). It keeps the latest amount SSBTEK gave for it (written by the daily prepare) apart from
- * the amount the system last wrote to Lifecare (the proposal the prepare step created, or an SSBTEK change written
- * through careM's /lifecare calculation route and acknowledged). A Lifecare value that still equals the system-written
- * amount was not touched by a caseworker, so a new SSBTEK amount may be written over it without asking; any other value
- * was, and must be confirmed.
- */
 @Entity
 @Table(name = "errand_fa_calculation_sync",
 	indexes = {
@@ -45,7 +37,6 @@ public class FaCalculationSyncEntity {
 	@Column(name = "errand_id", nullable = false)
 	private String errandId;
 
-	/** The Lifecare income type name, normalized (trimmed, lower case) — what a Lifecare calculation row is matched on. */
 	@Column(name = "income_type_key", nullable = false)
 	private String incomeTypeKey;
 
@@ -61,11 +52,6 @@ public class FaCalculationSyncEntity {
 	@Column(name = "ssbtek_amount", precision = 12, scale = 2)
 	private BigDecimal ssbtekAmount;
 
-	/**
-	 * The SSBTEK amount the calculation was last aligned with — what SSBTEK said when the system wrote the income. Null
-	 * for an income the system never wrote. A warning is raised only when SSBTEK moves away from it; a calculation
-	 * differing from SSBTEK while SSBTEK still says this is the caseworker's doing.
-	 */
 	@Column(name = "ssbtek_baseline_amount", precision = 12, scale = 2)
 	private BigDecimal ssbtekBaselineAmount;
 
@@ -76,7 +62,7 @@ public class FaCalculationSyncEntity {
 	@Column(name = "system_written_amount", precision = 12, scale = 2)
 	private BigDecimal systemWrittenAmount;
 
-	/** Set whenever the system wrote this income to Lifecare — also when it wrote it away, leaving the amount null. */
+	// Also set when the system wrote the income away, leaving the amount null.
 	@Column(name = "system_written_at")
 	@TimeZoneStorage(NORMALIZE)
 	private OffsetDateTime systemWrittenAt;

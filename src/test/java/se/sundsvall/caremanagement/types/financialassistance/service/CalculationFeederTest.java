@@ -108,8 +108,6 @@ class CalculationFeederTest {
 
 	@Test
 	void incomeRowsSumsSameTypeSameRecipientLines() {
-		// the application/nyansökan path emits one line per raw declared income with no folding: two OTHER_INCOME for the
-		// same applicant resolve to the same FamilyCare type id + recipient and must be summed, not collapsed to the first.
 		final var firstDate = OffsetDateTime.parse("2026-05-15T00:00:00Z");
 		final var secondDate = OffsetDateTime.parse("2026-05-20T00:00:00Z");
 		final var lines = List.of(
@@ -123,9 +121,7 @@ class CalculationFeederTest {
 		final var row = rows.getFirst();
 		assertThat(row.getTypeId()).isEqualTo(40);
 		assertThat(row.getTypeName()).isEqualTo("Övriga inkomster");
-		// 1500 + 2500 summed, not just the first line's 1500
 		assertThat(row.getApplicantProcessAmount()).isEqualByComparingTo(new BigDecimal("4000"));
-		// non-amount fields come from the first line in the recipient group
 		assertThat(row.getApplicantAmountDate()).isEqualTo(firstDate);
 		assertThat(row.getNote()).isEqualTo("first");
 		assertThat(row.getCoapplicantProcessAmount()).isEqualByComparingTo(new BigDecimal("800"));
@@ -134,7 +130,6 @@ class CalculationFeederTest {
 
 	@Test
 	void incomeRowsLeavesAbsentRecipientAmountNull() {
-		// only an applicant line for the type → the co-applicant side stays null (not zero)
 		final var lines = List.of(
 			new FamilyCareIncomeLine(40, "Övriga inkomster", "APPLICANT", new BigDecimal("1500"), null, null));
 
@@ -173,7 +168,6 @@ class CalculationFeederTest {
 		assertThat(row.getProcessAmount()).isEqualByComparingTo(new BigDecimal("8500"));
 		assertThat(row.getBucket()).isEqualTo("SPECIAL_EXPENSE");
 
-		// 8500 < 9000 without a review flag → no warning: the rule's text and the decision tab's delavslag cover a cap
 		assertThat(feed.warnings()).isEmpty();
 	}
 
@@ -187,7 +181,6 @@ class CalculationFeederTest {
 
 		final var feed = feeder.expenseFeed(MUNICIPALITY_ID, ERRAND_ID, errand, Map.of(), null);
 
-		// applied == process (no cap), but flagged → a single review warning, sourceKey carries the sub-type
 		assertThat(feed.warnings()).extracting(WarningService.WarningInput::type).containsExactly(WarningService.TYPE_EXPENSE_REVIEW);
 		final var warning = feed.warnings().getFirst();
 		assertThat(warning.sourceKey()).isEqualTo("OTHER:BEGRAVNING");
@@ -254,7 +247,6 @@ class CalculationFeederTest {
 		when(expenseRulesServiceMock.verdict(any(), any(), any(), any(), any(), any(), any()))
 			.thenReturn(new ExpenseRulesService.ExpenseVerdict(BigDecimal.ZERO, "EXPENSE", true, "historik saknas"));
 
-		// only ELECTRICITY has history → RENT's godkandForra is null, and household falls back to persons + children (0)
 		feeder.expenseFeed(MUNICIPALITY_ID, ERRAND_ID, errand, Map.of("ELECTRICITY", BigDecimal.valueOf(1000.0)), 40);
 
 		final var previous = ArgumentCaptor.forClass(BigDecimal.class);
@@ -294,7 +286,6 @@ class CalculationFeederTest {
 		assertThat(childRow.getProcessDays()).isEqualTo(15);
 		assertThat(childRow.getAmount()).isEqualByComparingTo("2100.00");
 
-		// The previous calculation never covered this child, so the Belopp column stays empty rather than borrowing one.
 		final var childNoDaysRow = rows.get(2);
 		assertThat(childNoDaysRow.getName()).isEqualTo("Bo");
 		assertThat(childNoDaysRow.getProcessDays()).isEqualTo(30);
@@ -332,8 +323,6 @@ class CalculationFeederTest {
 
 	@Test
 	void personRowsCopyTheFamilyFromThePreviousCalculation() {
-		// NORM-04: the family is the previous calculation's. The application supplies what FamilyCare's read model lacks
-		// for the people it names - the role and a child's days in the home - and adds nobody.
 		when(stakeholderServiceMock.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of(
 			Stakeholder.create().withRole("APPLICANT").withFirstName("Karin").withLastName("Nilsson")));
 		final var errand = FinancialAssistanceEntity.create()
@@ -350,7 +339,6 @@ class CalculationFeederTest {
 			.containsExactly(
 				tuple("p-1", "APPLICANT", "Karin Nilsson", 30),
 				tuple("c-1", ROLE_VISITATION_CHILD, "Anna Svensson", 15),
-				// not in the application: kept, Lifecare's name, no role, the whole month
 				tuple("c-9", null, "NILSSON OLLE", 30));
 		assertThat(rows.get(2).getAmount()).isEqualByComparingTo("900");
 		assertThat(rows).allMatch(row -> ORIGIN_SYSTEM.equals(row.getOrigin()) && row.isIncluded());
@@ -408,8 +396,6 @@ class CalculationFeederTest {
 
 	@Test
 	void commonHouseholdCostWarningWhenTheApplicationHouseholdDiffersFromTheCompletePreviousFamily() {
-		// The reachable production path: a complete previous family, so the person rows ARE its two members — yet the
-		// application names only the applicant. The warning compares against the application, not the rows.
 		when(stakeholderServiceMock.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of());
 		final var errand = FinancialAssistanceEntity.create().withPersons(List.of(FaPerson.create().withRole("APPLICANT").withPartyId("p-1")));
 		final var family = new PreviousFamily(List.of(new PreviousFamily.Member("p-1", "A", null, null), new PreviousFamily.Member("c-1", "B", null, null)), true,
@@ -445,12 +431,9 @@ class CalculationFeederTest {
 			.withChildren(List.of(FaChild.create().withPartyId("c-1")));
 		final var smallerHousehold = FinancialAssistanceEntity.create().withPersons(List.of(FaPerson.create().withRole("APPLICANT").withPartyId("p-1")));
 
-		// the same head count
 		assertThat(feeder.commonHouseholdCostWarnings(new PreviousFamily(twoMembers, true, BigDecimal.TEN), sameHousehold)).isEmpty();
-		// no common costs to compare
 		assertThat(feeder.commonHouseholdCostWarnings(new PreviousFamily(twoMembers, true, null), smallerHousehold)).isEmpty();
 		assertThat(feeder.commonHouseholdCostWarnings(new PreviousFamily(twoMembers, true, BigDecimal.ZERO), smallerHousehold)).isEmpty();
-		// no previous calculation
 		assertThat(feeder.commonHouseholdCostWarnings(PreviousFamily.empty(), smallerHousehold)).isEmpty();
 		assertThat(feeder.commonHouseholdCostWarnings(null, null)).isEmpty();
 	}
@@ -482,7 +465,6 @@ class CalculationFeederTest {
 		final var errand = FinancialAssistanceEntity.create()
 			.withCosts(List.of(FaCost.create().withCostType("RENT").withAppliedAmount(new BigDecimal("6600"))));
 
-		// (6600-5000)/5000 = +32%
 		when(renewalDeltaServiceMock.classify(MUNICIPALITY_ID, "HOUSING_COST", 0, new BigDecimal("32")))
 			.thenReturn(new RenewalDeltaService.DeltaVerdict(true, "Väsentlig ökning – kontrollera hyresunderlag"));
 
@@ -515,7 +497,6 @@ class CalculationFeederTest {
 		final var errand = FinancialAssistanceEntity.create()
 			.withCosts(List.of(FaCost.create().withCostType("RENT").withAppliedAmount(new BigDecimal("6000"))));
 
-		// no previous housing cost → the delta DMN is never consulted
 		assertThat(feeder.housingDeltaWarnings(MUNICIPALITY_ID, errand, previous)).isEmpty();
 
 		verifyNoInteractions(renewalDeltaServiceMock);

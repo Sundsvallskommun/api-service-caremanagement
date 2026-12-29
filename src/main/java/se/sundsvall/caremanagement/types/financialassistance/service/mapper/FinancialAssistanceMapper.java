@@ -33,25 +33,15 @@ import se.sundsvall.caremanagement.types.financialassistance.integration.db.mode
 
 import static java.util.Optional.ofNullable;
 
-/**
- * Maps the strongly-typed {@link FinancialAssistanceData} payload to and from the {@link FinancialAssistanceEntity}
- * aggregate (scalars + the nine {@code @ElementCollection} value lists), and assembles the
- * {@link FinancialAssistanceView}
- * response from the core {@link Errand} envelope plus the typed data. Null-safe throughout; null lists stay null.
- */
 public final class FinancialAssistanceMapper {
 
-	/** How an applicant's partyId is typed when promoted to a core stakeholder externalId. */
 	private static final String EXTERNAL_ID_TYPE_PRIVATE = "PRIVATE";
 	private static final String CONTACT_CHANNEL_EMAIL = "EMAIL";
 	private static final String CONTACT_CHANNEL_PHONE = "PHONE";
 
 	private FinancialAssistanceMapper() {}
 
-	/**
-	 * A plain copy of one of the entity's string collections. They are lazy: handed on as they are, they would be read
-	 * only when the response is written, after the transaction that loaded them has ended.
-	 */
+	// The entity's collections are lazy: handed on as they are, they would be read after the transaction has ended.
 	private static List<String> copyOf(final List<String> source) {
 		return ofNullable(source)
 			.map(ArrayList::new)
@@ -108,12 +98,6 @@ public final class FinancialAssistanceMapper {
 			.orElse(null);
 	}
 
-	/**
-	 * Applies non-null fields from {@code source} onto {@code entity} (PATCH semantics — null fields on the source leave
-	 * the existing value untouched). The server-owned fields are never written from client data: {@code errandId},
-	 * {@code applicationType} (derived from the type slug), {@code lastDailyRunAt},
-	 * {@code created} and {@code modified}.
-	 */
 	public static FinancialAssistanceEntity updateEntity(final FinancialAssistanceEntity entity, final FinancialAssistanceData source) {
 		if (entity == null || source == null) {
 			return entity;
@@ -220,10 +204,6 @@ public final class FinancialAssistanceMapper {
 			.orElse(null);
 	}
 
-	/**
-	 * The communication channels chosen at finalize, or {@code null} while the errand has not been finalized (no channel
-	 * flag set yet) — so Draken can tell "not decided" from "decided and nothing to send".
-	 */
 	public static CommunicationChannels toCommunicationChannels(final FinancialAssistanceEntity entity) {
 		return ofNullable(entity)
 			.filter(e -> e.getNotifyMinaSidor() != null || e.getNotifyDigitalMailbox() != null || e.getNotifyLetter() != null)
@@ -233,8 +213,6 @@ public final class FinancialAssistanceMapper {
 				.withLetter(e.getNotifyLetter()))
 			.orElse(null);
 	}
-
-	// ---- Child --------------------------------------------------------------------------------------------------------
 
 	static FaChild toFaChild(final Child child) {
 		return ofNullable(child)
@@ -260,8 +238,6 @@ public final class FinancialAssistanceMapper {
 			.orElse(null);
 	}
 
-	// ---- Cost ---------------------------------------------------------------------------------------------------------
-
 	static FaCost toFaCost(final Cost cost) {
 		return ofNullable(cost)
 			.map(source -> FaCost.create()
@@ -284,8 +260,6 @@ public final class FinancialAssistanceMapper {
 			.orElse(null);
 	}
 
-	// ---- Income -------------------------------------------------------------------------------------------------------
-
 	static FaIncome toFaIncome(final Income income) {
 		return ofNullable(income)
 			.map(source -> FaIncome.create()
@@ -306,8 +280,6 @@ public final class FinancialAssistanceMapper {
 			.orElse(null);
 	}
 
-	// ---- Pending benefit ----------------------------------------------------------------------------------------------
-
 	static FaPendingBenefit toFaPendingBenefit(final PendingBenefit pendingBenefit) {
 		return ofNullable(pendingBenefit)
 			.map(source -> FaPendingBenefit.create()
@@ -323,8 +295,6 @@ public final class FinancialAssistanceMapper {
 				.withApplicantName(source.getApplicantName()))
 			.orElse(null);
 	}
-
-	// ---- Asset --------------------------------------------------------------------------------------------------------
 
 	static FaAsset toFaAsset(final Asset asset) {
 		return ofNullable(asset)
@@ -359,8 +329,6 @@ public final class FinancialAssistanceMapper {
 				.withPurchaseDate(source.getPurchaseDate()))
 			.orElse(null);
 	}
-
-	// ---- Person -------------------------------------------------------------------------------------------------------
 
 	static FaPerson toFaPerson(final Person person) {
 		return ofNullable(person)
@@ -404,16 +372,6 @@ public final class FinancialAssistanceMapper {
 			.orElse(null);
 	}
 
-	// ---- Person → core Stakeholder ------------------------------------------------------------------------------------
-
-	/**
-	 * Promote the application's persons to core {@link Stakeholder} rows so the errand carries its applicant/co-applicant
-	 * in
-	 * the shared stakeholders collection. Each {@link Person} with a role maps to a stakeholder holding that role, the
-	 * partyId as a {@code PRIVATE} externalId, and the supplied email/phone as contact channels. Identity (name, address)
-	 * is deliberately not denormalised here — it is resolved from the partyId on demand and is subject to
-	 * protected-identity handling. Persons without a role are skipped; a null list yields an empty list.
-	 */
 	public static List<Stakeholder> toStakeholders(final List<Person> source) {
 		return ofNullable(source).orElseGet(List::of).stream()
 			.filter(Objects::nonNull)
@@ -422,6 +380,7 @@ public final class FinancialAssistanceMapper {
 			.toList();
 	}
 
+	// No name or address: identity is resolved from the partyId on demand, under protected-identity handling.
 	static Stakeholder toStakeholder(final Person person) {
 		return ofNullable(person)
 			.map(source -> Stakeholder.create()
@@ -440,8 +399,6 @@ public final class FinancialAssistanceMapper {
 			.ifPresent(phone -> channels.add(ContactChannel.create().withKey(CONTACT_CHANNEL_PHONE).withValue(phone)));
 		return channels;
 	}
-
-	// ---- Planning -----------------------------------------------------------------------------------------------------
 
 	static FaPlanning toFaPlanning(final Planning planning) {
 		return ofNullable(planning)
@@ -475,8 +432,6 @@ public final class FinancialAssistanceMapper {
 			.orElse(null);
 	}
 
-	// ---- Planned activity ---------------------------------------------------------------------------------------------
-
 	static FaPlannedActivity toFaPlannedActivity(final PlannedActivity plannedActivity) {
 		return ofNullable(plannedActivity)
 			.map(source -> FaPlannedActivity.create()
@@ -496,8 +451,6 @@ public final class FinancialAssistanceMapper {
 				.withPeriodTo(source.getPeriodTo()))
 			.orElse(null);
 	}
-
-	// ---- Job application ----------------------------------------------------------------------------------------------
 
 	static FaJobApplication toFaJobApplication(final JobApplication jobApplication) {
 		return ofNullable(jobApplication)

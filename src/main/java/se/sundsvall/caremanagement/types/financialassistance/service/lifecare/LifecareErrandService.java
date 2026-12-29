@@ -13,12 +13,8 @@ import se.sundsvall.dept44.problem.Problem;
 import static org.springframework.http.HttpStatus.CONFLICT;
 
 /**
- * Loads an errand for its Lifecare calls, and links what those calls created back onto it.
- *
- * <p>
- * The Lifecare keys always come from here, never from the caller: a caller who could name any insats or person could
- * read or write any client in Lifecare through the integration account.
- * </p>
+ * Lifecare keys come from the errand, never from the caller: a caller naming any service or person could reach any
+ * client in Lifecare through the integration account.
  */
 @Service
 public class LifecareErrandService {
@@ -39,18 +35,9 @@ public class LifecareErrandService {
 		this.householdPartyService = householdPartyService;
 	}
 
-	/**
-	 * The errand with its Lifecare keys. Scope checked: 404 when the errand is not in this municipality and namespace.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @return                the errand
-	 */
 	public LifecareErrand load(final String municipalityId, final String namespace, final String errandId) {
 		errandService.readErrand(municipalityId, namespace, errandId);
-		// The payment ids are read here, outside any transaction (the Lifecare calls that follow take seconds): fetched with
-		// the row.
+		// No transaction here, as the Lifecare calls that follow take seconds, so the payment ids are fetched with the row.
 		final var entity = financialAssistanceRepository.findWithLifecarePaymentIdsByErrandId(errandId);
 		final var serviceId = lifecareServiceIdService.currentOrResolve(municipalityId, namespace, errandId);
 		return new LifecareErrand(municipalityId, namespace, errandId, serviceId,
@@ -61,62 +48,29 @@ public class LifecareErrandService {
 			entity.map(FinancialAssistanceEntity::getPeriodMonth).orElse(null));
 	}
 
-	/**
-	 * The applicant's partyId, which the person-based Lifecare FC reads are keyed on.
-	 *
-	 * @param  errand the errand
-	 * @return        the partyId
-	 */
 	public String applicantPartyId(final LifecareErrand errand) {
 		return householdPartyService.household(errand.municipalityId(), errand.namespace(), errand.errandId()).applicantPartyId()
 			.filter(StringUtils::hasText)
 			.orElseThrow(() -> Problem.valueOf(CONFLICT, "The errand has no applicant"));
 	}
 
-	/**
-	 * Links a Lifecare calculation to the errand. Write-once: a different id than the one already linked is a 409.
-	 *
-	 * @param errand        the errand
-	 * @param calculationId the Lifecare calculation
-	 */
 	public void linkCalculation(final LifecareErrand errand, final int calculationId) {
 		financialAssistanceErrandService.linkCalculation(errand.municipalityId(), errand.namespace(), errand.errandId(), calculationId);
 	}
 
-	/**
-	 * Links a Lifecare decision to the errand. Write-once: a different id than the one already linked is a 409 naming
-	 * both beslut.
-	 *
-	 * @param errand     the errand
-	 * @param decisionId the Lifecare decision
-	 */
 	public void linkDecision(final LifecareErrand errand, final int decisionId) {
 		financialAssistanceErrandService.linkDecision(errand.municipalityId(), errand.namespace(), errand.errandId(), decisionId);
 	}
 
 	/**
-	 * Adds a Lifecare payment to the ones linked to the errand, keeping the ones already there.
-	 *
-	 * <p>
-	 * An atomic insert, not a read-modify-write of the whole list: two registrations for the same errand racing each
-	 * other (e.g. two quick payment calls, or a payment call racing the daily job) must not have one overwrite the
-	 * other's link.
-	 * </p>
-	 *
-	 * @param errand    the errand
-	 * @param paymentId the Lifecare payment
+	 * An atomic insert, not a read-modify-write of the list, so two racing registrations cannot overwrite each other's
+	 * link.
 	 */
 	public void linkPayment(final LifecareErrand errand, final String paymentId) {
 		financialAssistanceRepository.linkPaymentIfAbsent(errand.errandId(), paymentId);
 	}
 
-	/**
-	 * Takes a write lock on the errand's row for the rest of the caller's transaction, so two requests for the same
-	 * errand cannot both pass a check before either acts on it. A database lock rather than an in-process one, so it
-	 * holds across careM instances.
-	 *
-	 * @param errand the errand
-	 */
+	/** A database row lock for the caller's transaction, so it holds across careM instances. */
 	public void lock(final LifecareErrand errand) {
 		financialAssistanceRepository.findByErrandIdForUpdate(errand.errandId());
 	}

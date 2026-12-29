@@ -9,12 +9,6 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.
 
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
-/**
- * Which of the errand's Normberäkning, Beslut and Utbetalning are done, as Lifecare has them: the checks on the tabs,
- * in place of careM's section approvals. Normberäkning is done once its beräkning is slutlig, Beslut once the beslut is
- * saved in Lifecare, and Utbetalning once an utbetalning for the errand's month is registered there. Each is read on
- * its own: one Lifecare read failing leaves that check off, not the others.
- */
 @Service
 public class LifecareSectionStatusService {
 
@@ -28,20 +22,11 @@ public class LifecareSectionStatusService {
 		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 	}
 
-	/**
-	 * The errand's section checks.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @return                the checks
-	 */
 	public LifecareSectionStatus read(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		return new LifecareSectionStatus(calculationFinalized(errand), errand.decision().isPresent(), paymentRegistered(errand));
 	}
 
-	/** Whether the errand's beräkning is slutlig, from the insats's list: one Lifecare read without any rows. */
 	private boolean calculationFinalized(final LifecareErrand errand) {
 		if (errand.serviceId() == null || errand.calculationId() == null) {
 			return false;
@@ -55,10 +40,6 @@ public class LifecareSectionStatusService {
 		}
 	}
 
-	/**
-	 * Whether the errand's utbetalning is registered, by the same rule as its payment status: one linked to the errand,
-	 * or else one for its application month. False when the errand has no month or insats, or Lifecare could not be read.
-	 */
 	private boolean paymentRegistered(final LifecareErrand errand) {
 		final var month = errand.applicationMonth();
 		if (month.isEmpty() || errand.serviceId() == null) {

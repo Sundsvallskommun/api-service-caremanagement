@@ -10,21 +10,6 @@ import se.sundsvall.caremanagement.operaton.service.ProcessService;
 
 import static java.util.Optional.ofNullable;
 
-/**
- * Resolves the default caseworker for a financial assistance errand that arrived without an assignee — evaluates the
- * modeler-editable {@code Decision_defaultAssignee} DMN in the operaton engine (the same place the income raw list,
- * expense rules and the renewal delta rules live) and returns the configured assignee: the network/AD user id used as
- * the errand {@code assignedUserId}. This is the fallback for cases the caseworker pw-drakel sets can't place
- * (a new application has no prior intervention; a renewal whose previous caseworker can't be matched), giving the
- * business unit one
- * editable place to route incoming errands without a code change.
- *
- * <p>
- * The municipalityId is passed as a decision variable so the table <em>can</em> key on it later (e.g. one default per
- * municipality) without touching this service. Best-effort: when the decision is unavailable, missing, or returns
- * nothing, this resolves to {@link Optional#empty()} so errand creation is never blocked and the errand is simply left
- * unassigned. No personal data is logged here.
- */
 @Service
 public class DefaultAssigneeService {
 
@@ -40,12 +25,6 @@ public class DefaultAssigneeService {
 		this.processService = processService;
 	}
 
-	/**
-	 * Resolve the modeler-configured default assignee for the municipality.
-	 *
-	 * @param  municipalityId the municipality the errand belongs to
-	 * @return                the default assignee (errand {@code assignedUserId}), or empty when none is configured
-	 */
 	public Optional<String> resolve(final String municipalityId) {
 		try {
 			final var rows = processService.evaluateDecision(municipalityId, DECISION_KEY, Map.of(VAR_MUNICIPALITY_ID, municipalityId));

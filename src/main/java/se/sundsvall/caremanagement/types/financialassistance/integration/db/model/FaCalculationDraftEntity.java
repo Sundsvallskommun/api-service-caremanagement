@@ -18,15 +18,6 @@ import org.hibernate.annotations.TimeZoneStorage;
 
 import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
 
-/**
- * The draft calculation header for an errand — one row per errand, holding the application month and the selected
- * norm. The section rows (persons, incomes, expenses) live in their own tables ({@code errand_fa_norm_person},
- * {@code errand_fa_norm_income}, {@code errand_fa_norm_expense}), each row owning its process and caseworker values
- * separately. The financial assistance process refreshes the draft each day and posts it to Lifecare as the
- * normberäkning proposal; the caseworker continues that calculation in Lifecare from Draken, through careM's /lifecare
- * calculation route. Once the errand has a {@code lifecareCalculationId} the draft is no longer refreshed. The errand
- * id is the primary key.
- */
 @Entity
 @Table(name = "errand_financial_assistance_calculation_draft")
 public class FaCalculationDraftEntity {
@@ -41,7 +32,6 @@ public class FaCalculationDraftEntity {
 	@Column(name = "norm_id")
 	private Integer normId;
 
-	/** The caseworker picked the norm; the daily beredning then leaves {@code normId} alone. */
 	@Column(name = "norm_set_by_caseworker")
 	private Boolean normSetByCaseworker;
 

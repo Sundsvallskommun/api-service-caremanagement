@@ -51,7 +51,6 @@ class IncomeChangeFeederTest {
 		final var warnings = IncomeChangeFeeder.changeWarnings(List.of(total("Bostadsbidrag", "1255.00", "Bostadsbidrag")),
 			previous("bostadsbidrag", "1250"), EXACT);
 
-		// 0,4 % — a rounded percent would call it no change; the exact threshold compares the amounts.
 		assertThat(warnings).containsExactly("Bostadsbidrag: 1250 kr i föregående normberäkning → 1255 kr nu – " + RULE);
 	}
 
@@ -63,7 +62,7 @@ class IncomeChangeFeederTest {
 
 	@ParameterizedTest
 	@CsvSource({
-		"1000, 1120, false", // exactly 12 % is within
+		"1000, 1120, false",
 		"1000, 880, false",
 		"1000, 1121, true",
 		"1000, 879, true",
@@ -74,7 +73,6 @@ class IncomeChangeFeederTest {
 			previous("lön efter skatt", previousAmount), DEFAULT);
 
 		if (warns) {
-			// No rule text from the default: the sentence ends with the amounts.
 			assertThat(warnings).containsExactly("Lön efter skatt: " + previousAmount + " kr i föregående normberäkning → " + currentAmount + " kr nu");
 		} else {
 			assertThat(warnings).isEmpty();
@@ -112,7 +110,6 @@ class IncomeChangeFeederTest {
 
 	@Test
 	void noPreviousCalculationMeansNoComparison() {
-		// A nyansökan: nothing was counted before, so nothing can have changed — and no threshold is asked.
 		final List<IncomeTypeTotal> asked = new ArrayList<>();
 		final Function<IncomeTypeTotal, IncomeChangeFeeder.Threshold> recording = total -> {
 			asked.add(total);
@@ -126,7 +123,6 @@ class IncomeChangeFeederTest {
 
 	@Test
 	void aTypeOnlyInThePreviousCalculationIsNotThisWarning() {
-		// MISSING_SSBTEK already names it.
 		assertThat(IncomeChangeFeeder.changeWarnings(List.of(), previous("bostadsbidrag", "1250"), EXACT)).isEmpty();
 	}
 
@@ -135,7 +131,6 @@ class IncomeChangeFeederTest {
 		final var warnings = IncomeChangeFeeder.changeWarnings(List.of(total("Bostadsbidrag", "1300", "Bostadsbidrag"), total("Underhållsstöd", "1673", "Underhållsstöd")),
 			previous("bostadsbidrag", "1250"), EXACT);
 
-		// New or changed, the dedup key is the type — so a type keeps one warning as it moves between the two.
 		assertThat(warnings).hasSize(2).extracting(WarningService::sourceKey).containsExactly("Bostadsbidrag", "Underhållsstöd");
 	}
 
@@ -163,7 +158,6 @@ class IncomeChangeFeederTest {
 		when(processServiceMock.evaluateDecision(MUNICIPALITY_ID, "Decision_inkomstTroskel", Map.of("forman", "Bostadsbidrag")))
 			.thenThrow(Problem.valueOf(BAD_GATEWAY, "engine down"));
 
-		// 10 % is within the default tolerance; without the table's exact rule there is no warning and no text.
 		assertThat(feeder.incomeChangeWarnings(MUNICIPALITY_ID, List.of(total("Bostadsbidrag", "1100", "Bostadsbidrag")), previous("bostadsbidrag", "1000"))).isEmpty();
 		assertThat(feeder.incomeChangeWarnings(MUNICIPALITY_ID, List.of(total("Bostadsbidrag", "1200", "Bostadsbidrag")), previous("bostadsbidrag", "1000")))
 			.containsExactly("Bostadsbidrag: 1000 kr i föregående normberäkning → 1200 kr nu");

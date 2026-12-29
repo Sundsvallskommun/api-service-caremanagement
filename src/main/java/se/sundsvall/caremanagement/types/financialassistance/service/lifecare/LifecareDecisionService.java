@@ -27,18 +27,6 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.life
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareDecisionMapper.toView;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
-/**
- * The errand's beslut, kept in Lifecare through lifecare-integrator. The caseworker's Spara registers it the first time
- * and changes it after that, and the errand keeps only the reference ({@code lifecareDecisionId}), so the same beslut
- * is found and changed again rather than a second one made. Previews and what goes to the applicant are Lifecare's own
- * print of it.
- *
- * <p>
- * The integrator refuses with 422 what Lifecare does not offer on the insats; careM refuses on its own only a
- * beslutstyp
- * whose category it does not register.
- * </p>
- */
 @Service
 public class LifecareDecisionService {
 
@@ -58,54 +46,20 @@ public class LifecareDecisionService {
 		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 	}
 
-	/**
-	 * The errand's beslut as it stands in Lifecare.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @return                the beslut, empty while none has been saved
-	 */
 	public Optional<LifecareDecisionView> read(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		return errand.decision().map(decisionId -> toView(lifecareIntegratorIntegration.readDecision(municipalityId, errand.errandId(), decisionId)));
 	}
 
-	/**
-	 * The beslutstyper active on the errand's insats, in Lifecare's order.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @return                the beslutstyper
-	 */
 	public List<LifecareDecisionType> types(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		return toTypes(lifecareIntegratorIntegration.readDecisionTypes(municipalityId, errand.errandId(), errand.requireServiceId()));
 	}
 
-	/**
-	 * The orsaker a beslut of the beslutstyp can carry: Lifecare's catalogue, which belongs to the type, not a person.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  decisionCode   the beslutstyp
-	 * @return                the orsaker
-	 */
 	public List<LifecareDecisionReason> reasons(final String municipalityId, final int decisionCode) {
 		return toReasons(lifecareIntegratorIntegration.readDecisionReasons(municipalityId, decisionCode));
 	}
 
-	/**
-	 * Saves the beslut in Lifecare: registers it the first time and links the errand to it, changes the same beslut every
-	 * time after. The beslutsfattare is the caseworker saving it (X-Sent-By). A first save is read with the errand's
-	 * normberäkning when one is linked, as Lifecare's calculation view reads it.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @param  request        the beslut
-	 * @return                the beslut as it stands in Lifecare after the save
-	 */
 	public LifecareDecisionView save(final String municipalityId, final String namespace, final String errandId, final LifecareDecisionSaveRequest request) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var serviceId = errand.requireServiceId();
@@ -122,24 +76,13 @@ public class LifecareDecisionService {
 		return toView(lifecareIntegratorIntegration.readDecision(municipalityId, errand.errandId(), created));
 	}
 
-	/**
-	 * The errand's beslut as Lifecare prints it: for the preview and for what is sent to the applicant.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @return                the PDF
-	 */
 	public byte[] pdf(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var decisionId = errand.decision().orElseThrow(() -> Problem.valueOf(NOT_FOUND, ERROR_NOT_SAVED));
 		return lifecareIntegratorIntegration.printDecision(errand.municipalityId(), errand.errandId(), decisionId);
 	}
 
-	/**
-	 * Refuses a beslutstyp whose category careM does not register. A code the insats does not offer is left to the
-	 * integrator, which refuses it.
-	 */
+	/** A code the service does not offer is left to lifecare-integrator, which refuses it with 422. */
 	private void requireRegistrable(final String municipalityId, final String errandId, final int serviceId, final int decisionCode) {
 		lifecareIntegratorIntegration.readDecisionTypes(municipalityId, errandId, serviceId).stream()
 			.filter(type -> Integer.valueOf(decisionCode).equals(type.getCode()))
@@ -150,10 +93,7 @@ public class LifecareDecisionService {
 			});
 	}
 
-	/**
-	 * Registers the beslut. A call Lifecare did not answer may still have written it, and saving again would then make a
-	 * second one, so that case is told apart from a plain refusal.
-	 */
+	/** An unanswered create may still have written the decision, and saving again would make a second one. */
 	private int createInLifecare(final String municipalityId, final String errandId, final int serviceId, final Integer calculationId, final DecisionRequest body) {
 		final CreateResponse created;
 		try {
@@ -169,13 +109,12 @@ public class LifecareDecisionService {
 			.orElseThrow(() -> Problem.valueOf(BAD_GATEWAY, ERROR_CREATE_UNCERTAIN));
 	}
 
-	/** Links the errand to the new beslut. Without the link the next save would make a second beslut. */
 	private void link(final LifecareErrand errand, final int decisionId) {
 		try {
 			errandService.linkDecision(errand, decisionId);
 		} catch (final RuntimeException e) {
 			if ((e instanceof final ThrowableProblem problem) && (problem.getStatus() == CONFLICT)) {
-				// Another save linked its beslut first: this one is surplus in Lifecare, and saving again is safe.
+				// A concurrent save linked its decision first, so this one is surplus in Lifecare.
 				throw Problem.valueOf(CONFLICT, ERROR_ALREADY_LINKED.formatted(decisionId));
 			}
 			LOG.error("Beslut {} was created in Lifecare but errand {} could not be linked to it ({})", decisionId, sanitizeForLogging(errand.errandId()), e.getClass().getSimpleName());

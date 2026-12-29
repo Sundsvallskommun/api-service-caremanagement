@@ -20,9 +20,8 @@ public class ValidFinalizeRequestConstraintValidator implements ConstraintValida
 
 	@Override
 	public boolean isValid(final FinalizeRequest request, final ConstraintValidatorContext context) {
-		// The decision itself is @NotNull/@OneOf-validated on its own; without a recognised outcome there is no rule to
-		// apply here, and reporting one would only duplicate (or contradict) the field violation.
 		final var decision = ofNullable(request).map(FinalizeRequest::getDecision).orElse(null);
+		// Without a recognised outcome no rule applies; the field's own violation already reports it.
 		if (decision == null || decision.getOutcome() == null || !OUTCOMES.contains(decision.getOutcome())) {
 			return true;
 		}

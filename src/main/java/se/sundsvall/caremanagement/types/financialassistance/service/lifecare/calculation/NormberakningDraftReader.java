@@ -16,10 +16,6 @@ import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.Li
 
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
-/**
- * careM's draft normberäkning, and the personnummer the caseworker identifies a member by. The personnummer are
- * resolved best-effort: a person the citizen service cannot resolve keeps none.
- */
 @Component
 class NormberakningDraftReader {
 
@@ -33,22 +29,10 @@ class NormberakningDraftReader {
 		this.citizenService = citizenService;
 	}
 
-	/**
-	 * The draft.
-	 *
-	 * @param  errand the errand
-	 * @return        the draft, 404 when there is none
-	 */
 	CalculationDraft read(final LifecareErrand errand) {
 		return calculationService.getDraft(errand.municipalityId(), errand.namespace(), errand.errandId());
 	}
 
-	/**
-	 * The draft, best-effort: empty when there is none.
-	 *
-	 * @param  errand the errand
-	 * @return        the draft
-	 */
 	Optional<CalculationDraft> find(final LifecareErrand errand) {
 		try {
 			return Optional.ofNullable(read(errand));
@@ -58,24 +42,10 @@ class NormberakningDraftReader {
 		}
 	}
 
-	/**
-	 * The personnummer of the draft's persons.
-	 *
-	 * @param  errand the errand
-	 * @param  draft  the draft
-	 * @return        personnummer by partyId
-	 */
 	Map<String, String> personalNumbersOf(final LifecareErrand errand, final CalculationDraft draft) {
 		return personalNumbers(errand.municipalityId(), Optional.ofNullable(draft.getPersons()).orElse(List.of()).stream().map(NormPersonRow::getPartyId).toList());
 	}
 
-	/**
-	 * The personnummer of the persons.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  partyIds       the persons' partyIds, null for a person without one
-	 * @return                personnummer by partyId
-	 */
 	Map<String, String> personalNumbers(final String municipalityId, final List<String> partyIds) {
 		final var numbers = new LinkedHashMap<String, String>();
 		partyIds.stream()

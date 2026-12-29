@@ -33,10 +33,6 @@ import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 
-/**
- * Ported from the Draken BFF's finalize-request.test.ts and errand-finalize.service.test.ts: the finalize request is
- * built from the beslut as it stands in Lifecare.
- */
 @ExtendWith(MockitoExtension.class)
 class LifecareFinalizeServiceTest {
 

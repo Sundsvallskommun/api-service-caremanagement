@@ -15,9 +15,6 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * Made-up persons and accounts shared by the payment tests.
- */
 final class LifecarePaymentFixtures {
 
 	static final JsonMapper JSON = JsonMapper.builder().build();
@@ -32,7 +29,6 @@ final class LifecarePaymentFixtures {
 		return JSON.writeValueAsString(node);
 	}
 
-	/** What lifecare-integrator offers on the insats: the Adress payee and one account. */
 	static PaymentOptions options() {
 		return new PaymentOptions()
 			.paymentMethods(List.of(new PaymentMethod().code(14).name("Bankgiro via Plusgiro").localNumberEnabled(false).localNumberMandatory(false)))
@@ -51,7 +47,6 @@ final class LifecarePaymentFixtures {
 			.paymentMethod("Bankgiro via Plusgiro").status("Utbetald").cancelled(cancelled);
 	}
 
-	/** The caseworker's utbetalning to account 2. */
 	static LifecarePaymentRequest payment() {
 		return new LifecarePaymentRequest(LocalDate.of(2026, 9, 21), BigDecimal.ONE, "2026-09", 14, 2, 1, null, null, "123", List.of("Ekonomiskt bistånd september"));
 	}

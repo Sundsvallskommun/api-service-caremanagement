@@ -18,12 +18,6 @@ import static java.util.Optional.ofNullable;
 import static org.springframework.util.StringUtils.hasText;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceLabels.costDisplayName;
 
-/**
- * The pure derivations behind the section proposals — the outcome rule, the estimated amount, the expense
- * partial-rejection check — and the projection of the Lifecare decision view onto the decision
- * proposal.
- * No I/O; everything here is a function of its arguments.
- */
 public final class ProposalMapper {
 
 	public static final String OUTCOME_BIFALL = "BIFALL";
@@ -32,16 +26,8 @@ public final class ProposalMapper {
 
 	private ProposalMapper() {}
 
-	/**
-	 * An expense approved below what was applied for: its warning key, its label, the applied amount and the part not
-	 * approved.
-	 */
 	public record PartialRejection(String sourceKey, String label, BigDecimal appliedAmount, BigDecimal rejectedAmount) {}
 
-	/**
-	 * The estimated bistånd: {@code normSum + expenseSum + specialExpenseSum - incomeSum}. The draft sums are the
-	 * effective (approved) amounts; a missing sum counts as zero.
-	 */
 	public static BigDecimal estimatedAmount(final CalculationDraft draft, final BigDecimal normSum) {
 		return normSum
 			.add(orZero(draft.getExpenseSum()))
@@ -49,10 +35,6 @@ public final class ProposalMapper {
 			.subtract(orZero(draft.getIncomeSum()));
 	}
 
-	/**
-	 * The outcome rule: {@code amount <= 0} → AVSLAG; {@code amount > 0} and every expense fully approved → BIFALL;
-	 * {@code amount > 0} and any expense approved below its applied amount → DELAVSLAG.
-	 */
 	public static String outcome(final BigDecimal estimatedAmount, final List<PartialRejection> partiallyRejected) {
 		if (estimatedAmount.signum() <= 0) {
 			return OUTCOME_AVSLAG;
@@ -63,9 +45,6 @@ public final class ProposalMapper {
 		return OUTCOME_DELAVSLAG;
 	}
 
-	/**
-	 * The live expense rows of careM's draft (both buckets) whose approved (effective) amount is below the applied amount.
-	 */
 	public static List<PartialRejection> partiallyRejectedExpenses(final CalculationDraft draft) {
 		return Stream.concat(orEmpty(draft.getExpenses()).stream(), orEmpty(draft.getSpecialExpenses()).stream())
 			.filter(row -> !row.isDeleted())
@@ -75,13 +54,8 @@ public final class ProposalMapper {
 			.toList();
 	}
 
-	/**
-	 * The expenses of the normberäkning saved in Lifecare (both buckets) approved below what was applied for — what the
-	 * caseworker decided there, which careM's draft no longer follows once the calculation is saved. Rows of one type
-	 * are summed, since the Lifecare listing carries no sub type to tell them apart. The amounts are compared as the
-	 * magnitudes they are, whatever sign FamilyCare's listing gives them. The key is the cost type code when the
-	 * Lifecare name is one of careM's own, so a warning raised from the draft carries over.
-	 */
+	// Summed per type, since the Lifecare listing carries no sub type, and compared as magnitudes, whatever sign
+	// FamilyCare gives them.
 	public static List<PartialRejection> partiallyRejectedExpenses(final CalculationView calculation) {
 		final var applied = new LinkedHashMap<String, BigDecimal>();
 		final var approved = new LinkedHashMap<String, BigDecimal>();
@@ -103,7 +77,6 @@ public final class ProposalMapper {
 			.toList();
 	}
 
-	/** The cost type code whose Lifecare name this is, or the name itself, prefixed, when careM has no such type. */
 	static String lifecareExpenseSourceKey(final String lifecareType) {
 		return FinancialAssistanceTypes.COST_TYPES.stream()
 			.filter(option -> hasText(option.getCode()) && lifecareType.equalsIgnoreCase(costDisplayName(option.getCode())))
@@ -112,9 +85,6 @@ public final class ProposalMapper {
 			.orElseGet(() -> "lifecare:" + lifecareType.toLowerCase(Locale.ROOT));
 	}
 
-	/**
-	 * The handläggare label for an expense row: the cost type's Lifecare name, with the sub type / specification when set.
-	 */
 	public static String expenseLabel(final NormExpenseRow row) {
 		final var label = ofNullable(costDisplayName(row.getCostType())).orElse("Utgift");
 		final var detail = Stream.of(row.getOtherSubType(), row.getSpecification())
@@ -123,7 +93,6 @@ public final class ProposalMapper {
 		return label + detail.map(text -> " (" + text + ")").orElse("");
 	}
 
-	/** A stable per-expense dedup key: the cost type code plus the sub type when set. */
 	public static String expenseSourceKey(final NormExpenseRow row) {
 		final var costType = ofNullable(row.getCostType()).orElse("");
 		if (hasText(row.getOtherSubType())) {
@@ -132,19 +101,12 @@ public final class ProposalMapper {
 		return costType;
 	}
 
-	/** The amount as a plain integer-ish string for warning texts ("8500", "1250.5"). */
 	public static String plain(final BigDecimal amount) {
 		return orZero(amount).stripTrailingZeros().toPlainString();
 	}
 
-	/**
-	 * Whether a Lifecare decision is an återkrav — a decision “mot återbetalning”, whose money Lifecare marks as owed
-	 * back (IFO-handboken, Beslut – Bistånd mot återbetalning). FamilyCare's decision read carries the decision type as
-	 * text and no category, so the type is matched case-insensitively on återbetalning or återkrav, the way
-	 * {@link #isAdvanceOnBenefit} matches förskott. An eftergift decision, which forgives such money, is not one.
-	 * The municipality's own type names are not configured for ekonomiskt bistånd yet; the match is to be verified
-	 * against them.
-	 */
+	// FamilyCare carries the decision type as free text and no category; the match is still to be verified against the
+	// municipality's own type names.
 	public static boolean isRecoveryClaim(final DecisionView decision) {
 		return ofNullable(decision.type())
 			.map(type -> type.toLowerCase(Locale.ROOT))
@@ -153,27 +115,15 @@ public final class ProposalMapper {
 			.isPresent();
 	}
 
-	/**
-	 * Whether a Lifecare decision was a förskott på förmån — matched case-insensitively on its decision type only
-	 * (verksamhetens svar 2026-09-24 §2: e.g. ”EK Förskott på förmån 12 Kap 1 § och 33 kap 2 § SoL, bifall”). The reason
-	 * is free text and is deliberately not read.
-	 */
+	// The type only: the reason is free text and deliberately not read.
 	public static boolean isAdvanceOnBenefit(final DecisionView decision) {
 		return ofNullable(decision.type())
 			.filter(type -> type.toLowerCase(Locale.ROOT).contains("förskott"))
 			.isPresent();
 	}
 
-	/**
-	 * Whether the previous beslut's reason may be proposed for this outcome. Lifecare keeps separate reasons for avslag,
-	 * so a reason from a bifall must not be preselected on an avslag, or the other way round. The previous beslut's side
-	 * is read from its type name, which says bifall or avslag (e.g. ”EK Försörjningsstöd 4 kap 1 § SoL, avslag”); delvis
-	 * bifall counts as bifall. Without an outcome the reason carries over as before.
-	 *
-	 * @param  outcome  this proposal's outcome, empty when it could not be estimated
-	 * @param  previous the previous beslut
-	 * @return          true when the reason may be proposed
-	 */
+	// Lifecare keeps separate reasons for rejections. The previous side is read from its type name ("…, avslag"); a partial
+	// grant counts as a grant.
 	public static boolean reasonCarriesOver(final Optional<String> outcome, final DecisionView previous) {
 		if (outcome.isEmpty()) {
 			return true;

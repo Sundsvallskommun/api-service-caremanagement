@@ -41,20 +41,11 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.life
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.NormberakningMapper.toTypes;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
-/**
- * The Normberäkning tab's rows, wherever they are kept. Until the beräkning is first saved in Lifecare they are careM's
- * draft (filled from the application and SSBTEK), and every change goes to the draft with careM's type catalogues. Once
- * saved, Lifecare owns the beräkning: rows are read from it and every change is made there through lifecare-integrator,
- * with Lifecare's own catalogues; the draft is then frozen and no longer shown.
- */
 @Service
 public class ErrandNormberakningService {
 
-	/** The persons section. */
 	public static final String PERSONS = "persons";
-	/** The incomes section. */
 	public static final String INCOMES = "incomes";
-	/** The expenses section. */
 	public static final String EXPENSES = "expenses";
 
 	private static final Logger LOG = LoggerFactory.getLogger(ErrandNormberakningService.class);
@@ -75,14 +66,6 @@ public class ErrandNormberakningService {
 		this.draftRowService = draftRowService;
 	}
 
-	/**
-	 * The rows: careM's draft (source CAREM), or Lifecare's beräkning once saved there (source LIFECARE).
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @return                the rows
-	 */
 	public NormberakningDraft readDraft(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		if (errand.calculation().isPresent()) {
@@ -94,21 +77,12 @@ public class ErrandNormberakningService {
 		return toCaremDraftView(draft, draftReader.personalNumbersOf(errand, draft));
 	}
 
-	/**
-	 * The norms, income and cost types a new row can have: Lifecare's once the beräkning is there, careM's before (with
-	 * Lifecare's norms for the insats, best-effort).
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @return                the catalogues
-	 */
 	public NormberakningTypes types(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		if (errand.calculation().isPresent()) {
 			return toTypes(catalogueOf(errand));
 		}
-		// The HOUSING section is Lifecare's boendekostnader (utgifter); the other sections are levnadskostnader i övrigt.
+		// Lifecare splits costs into housing costs (careM's HOUSING group) and other living costs.
 		return NormberakningTypes.create()
 			.withNorms(lifecareNorms(errand))
 			.withIncomeTypes(FinancialAssistanceTypes.INCOME_TYPES.stream().map(NormberakningMapper::toTypeOption).toList())
@@ -116,15 +90,6 @@ public class ErrandNormberakningService {
 			.withLivingCostTypes(FinancialAssistanceTypes.COST_TYPES.stream().filter(type -> !HOUSING_GROUP.equals(type.getGroup())).map(NormberakningMapper::toTypeOption).toList());
 	}
 
-	/**
-	 * Changes the header: in careM's draft anything it holds; in Lifecare the norm and the household size (the period is
-	 * Lifecare's).
-	 *
-	 * @param municipalityId the municipality
-	 * @param namespace      the namespace
-	 * @param errandId       the errand
-	 * @param input          the header change
-	 */
 	public void updateHeader(final String municipalityId, final String namespace, final String errandId, final NormHeaderInput input) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		if (errand.calculation().isPresent()) {
@@ -134,15 +99,6 @@ public class ErrandNormberakningService {
 		calculationService.patchDraftHeader(municipalityId, namespace, errandId, input);
 	}
 
-	/**
-	 * Adds a caseworker row to a section. Who is in the household is Lifecare's once the beräkning is there.
-	 *
-	 * @param municipalityId the municipality
-	 * @param namespace      the namespace
-	 * @param errandId       the errand
-	 * @param section        persons, incomes or expenses
-	 * @param input          the row
-	 */
 	public void addRow(final String municipalityId, final String namespace, final String errandId, final String section, final NormberakningRowInput input) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		if (errand.calculation().isPresent()) {
@@ -163,16 +119,6 @@ public class ErrandNormberakningService {
 		}
 	}
 
-	/**
-	 * Sets the caseworker's values on a row.
-	 *
-	 * @param municipalityId the municipality
-	 * @param namespace      the namespace
-	 * @param errandId       the errand
-	 * @param section        persons, incomes or expenses
-	 * @param rowId          the row
-	 * @param input          the values
-	 */
 	public void updateRow(final String municipalityId, final String namespace, final String errandId, final String section, final String rowId, final NormberakningRowInput input) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		if (errand.calculation().isPresent()) {
@@ -193,15 +139,6 @@ public class ErrandNormberakningService {
 		}
 	}
 
-	/**
-	 * Removes a row: a soft delete in careM's draft, a removal in Lifecare.
-	 *
-	 * @param municipalityId the municipality
-	 * @param namespace      the namespace
-	 * @param errandId       the errand
-	 * @param section        persons, incomes or expenses
-	 * @param rowId          the row
-	 */
 	public void deleteRow(final String municipalityId, final String namespace, final String errandId, final String section, final String rowId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		if (errand.calculation().isPresent()) {
@@ -217,15 +154,6 @@ public class ErrandNormberakningService {
 		setDeleted(municipalityId, namespace, errandId, section, rowId, true);
 	}
 
-	/**
-	 * Restores a soft-deleted row of careM's draft. A beräkning in Lifecare has no soft delete.
-	 *
-	 * @param municipalityId the municipality
-	 * @param namespace      the namespace
-	 * @param errandId       the errand
-	 * @param section        persons, incomes or expenses
-	 * @param rowId          the row
-	 */
 	public void restoreRow(final String municipalityId, final String namespace, final String errandId, final String section, final String rowId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		if (errand.calculation().isPresent()) {
@@ -252,7 +180,6 @@ public class ErrandNormberakningService {
 			.orElseGet(NormCalculationCatalogue::new);
 	}
 
-	/** The income type to add, by its name; an input naming only the type's id has it looked up in Lifecare's catalogue. */
 	private String incomeTypeNameOf(final LifecareErrand errand, final NormberakningRowInput input) {
 		if (input.getTypeName() != null) {
 			return input.getTypeName();
@@ -264,10 +191,7 @@ public class ErrandNormberakningService {
 			.orElseThrow(() -> Problem.valueOf(UNPROCESSABLE_CONTENT, "Lifecare har ingen inkomsttyp \"%s\".".formatted(input.getTypeId())));
 	}
 
-	/**
-	 * The norms a beräkning on the insats can have, from Lifecare's catalogue for a new one. Best-effort: without them the
-	 * norm cannot be changed, the rest still works.
-	 */
+	/** Best-effort: without Lifecare's norms only the norm cannot be changed. */
 	private List<NormberakningTypeOption> lifecareNorms(final LifecareErrand errand) {
 		if (errand.serviceId() == null) {
 			return List.of();

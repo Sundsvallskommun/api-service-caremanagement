@@ -3,12 +3,6 @@ package se.sundsvall.caremanagement.types.financialassistance.api.model;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
-/**
- * A single application the citizen can be offered, with the period it concerns. The eligibility check returns one or
- * more of these (e.g. "renewal for next month" or "supplementary application for the current month"); exactly one is
- * flagged
- * {@code recommended} as the primary suggestion.
- */
 @Schema(description = "A suggested application the citizen can submit, with its target period.")
 public class ApplicationSuggestion {
 

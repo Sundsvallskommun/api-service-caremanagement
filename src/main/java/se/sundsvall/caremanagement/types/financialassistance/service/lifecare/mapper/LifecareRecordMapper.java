@@ -27,10 +27,6 @@ import se.sundsvall.dept44.problem.Problem;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
-/**
- * Maps lifecare-integrator's journalanteckningar and documents onto careM's API models, and careM's new and changed
- * records onto the integrator's requests.
- */
 public final class LifecareRecordMapper {
 
 	public static final String JOURNAL_NOTE = "JOURNAL_NOTE";
@@ -59,7 +55,7 @@ public final class LifecareRecordMapper {
 			.withDocumentKind(record.getDocumentKind());
 	}
 
-	/** A record just written, of which Lifecare gives only the id, if that. */
+	/** Lifecare answers a create with at most the new record's id. */
 	public static LifecareRecord toCreatedRecord(final Integer id, final String category) {
 		return LifecareRecord.create()
 			.withId(idText(id))

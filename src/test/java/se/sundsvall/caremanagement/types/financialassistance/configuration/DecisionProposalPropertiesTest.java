@@ -17,7 +17,7 @@ class DecisionProposalPropertiesTest {
 
 	@Test
 	void testProperties() {
-		// application-junit.yml overrides the default of 36, so a binding that silently fell back would show here.
+		// application-junit.yml overrides the default of 36, so a binding that fell back would show here.
 		assertThat(properties.recoveryClaimLookbackMonths()).isEqualTo(24);
 	}
 }

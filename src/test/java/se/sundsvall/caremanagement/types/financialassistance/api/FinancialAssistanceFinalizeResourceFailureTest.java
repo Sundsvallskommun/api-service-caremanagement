@@ -99,7 +99,6 @@ class FinancialAssistanceFinalizeResourceFailureTest {
 
 	@Test
 	void missingCommunication() {
-		// The decision may be left out - careM then reads it from Lifecare - but the channels may not.
 		assertConstraintViolation(post(MUNICIPALITY_ID, ERRAND_ID, FinalizeRequest.create()),
 			tuple("communication", "must not be null"));
 		verifyNoInteractions(finalizeServiceMock);

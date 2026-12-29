@@ -59,9 +59,6 @@ class PeriodRulesServiceTest {
 
 	@Test
 	void anUnavailableDecisionDegradesToNoWarningRatherThanFailing() {
-		// The whole point of the best-effort contract: the daily prepare must never be blocked because the engine
-		// blinked or the table is not deployed. Silence here is a deliberate choice, not an accident - and it is the
-		// safe direction, because the alternative is an errand that never gets prepared at all.
 		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq(DECISION_KEY_DAY_CHECK), anyMap()))
 			.thenThrow(new IllegalStateException("engine unreachable"));
 

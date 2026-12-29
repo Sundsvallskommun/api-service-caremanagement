@@ -3,11 +3,6 @@ package se.sundsvall.caremanagement.types.financialassistance.api.model;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
-/**
- * A single Lifecare actualisation (case intake) registered on a person — the read model the frontend lists so a
- * caseworker can pick which actualisation to archive a supplementary application to. The personnummer
- * is deliberately not exposed.
- */
 @Schema(description = "A Lifecare actualisation (case intake) registered on a person.")
 public class Actualisation {
 

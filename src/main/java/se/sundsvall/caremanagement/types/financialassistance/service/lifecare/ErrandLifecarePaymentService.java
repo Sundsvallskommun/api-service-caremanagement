@@ -11,10 +11,6 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.life
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentMapper.toPaymentStatus;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentMapper.toRegisteredPayments;
 
-/**
- * The utbetalningar, betalsätt and betalningsmottagare of an errand's insats, read from Lifecare, the
- * register of record for all of them. careM keeps none of it.
- */
 @Service
 public class ErrandLifecarePaymentService {
 
@@ -26,32 +22,13 @@ public class ErrandLifecarePaymentService {
 		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 	}
 
-	/**
-	 * Everything the utbetalning form needs: betalsätt, payees, konteringsrader, saldon, the months it may concern, and a
-	 * proposal to start from.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @return                the options
-	 */
 	public LifecarePaymentOptions paymentOptions(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var serviceId = errand.requireServiceId();
 		return toPaymentOptions(lifecareIntegratorIntegration.readPaymentOptions(municipalityId, errand.errandId(), serviceId), errand.applicationMonth().orElse(null));
 	}
 
-	/**
-	 * Whether the errand's utbetalning has been registered: one linked to the errand, or else one for its application
-	 * month. Unavailable, rather than failing,
-	 * when the errand has no application month, or the insats or Lifecare cannot be read: Lifecare being unreachable is
-	 * a normal state for a status read.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @return                the status
-	 */
+	/** Lifecare being unreachable is a normal state for a status read, so it answers unavailable rather than failing. */
 	public LifecarePaymentStatus paymentStatus(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var month = errand.applicationMonth();
@@ -67,14 +44,6 @@ public class ErrandLifecarePaymentService {
 		}
 	}
 
-	/**
-	 * The utbetalningar registered on the insats: what has actually been paid, or is on its way.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @return                the utbetalningar, newest payment date first
-	 */
 	public List<LifecareRegisteredPayment> registeredPayments(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var registered = lifecareIntegratorIntegration.readRegisteredPayments(municipalityId, errand.errandId(), errand.requireServiceId());

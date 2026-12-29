@@ -52,7 +52,6 @@ class ValidFinalizeRequestConstraintValidatorTest {
 		assertThat(validator.isValid(null, contextMock)).isTrue();
 		assertThat(validator.isValid(FinalizeRequest.create(), contextMock)).isTrue();
 		assertThat(validator.isValid(FinalizeRequest.create().withDecision(FinalizeDecision.create()), contextMock)).isTrue();
-		// an unrecognised outcome is @OneOf's violation — no amount rule is applied on top of it
 		assertThat(validator.isValid(FinalizeRequest.create().withDecision(FinalizeDecision.create().withOutcome("BEVILJAD")), contextMock)).isTrue();
 		verifyNoInteractions(contextMock);
 	}

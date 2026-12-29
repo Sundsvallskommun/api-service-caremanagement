@@ -32,17 +32,6 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.life
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.NormberakningMapper.toLifecareCalculationView;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
-/**
- * The errand's normberäkning, kept in Lifecare. careM's draft (filled from the application and SSBTEK) is the working
- * copy until the first save creates the beräkning in Lifecare through lifecare-integrator; the errand then keeps only
- * the reference (lifecareCalculationId). After that Lifecare owns the beräkning, and Lifecare's own summering is the
- * result shown.
- *
- * <p>
- * careM's daily prepare may also create the beräkning (as the normberäkning proposal, through the FamilyCare API).
- * Whichever links first wins; the link is write-once.
- * </p>
- */
 @Service
 public class ErrandLifecareCalculationService {
 
@@ -67,27 +56,11 @@ public class ErrandLifecareCalculationService {
 		this.surplusRemover = surplusRemover;
 	}
 
-	/**
-	 * The errand's beräkning as it stands in Lifecare, or empty while none has been saved.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @return                the beräkning
-	 */
 	public Optional<LifecareCalculationView> read(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		return errand.calculation().map(calculationId -> toLifecareCalculationView(lifecareIntegratorIntegration.readNormCalculation(municipalityId, errand.errandId(), calculationId)));
 	}
 
-	/**
-	 * The errand's beräkning as Lifecare prints it; 404 while none is saved there.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @return                the PDF
-	 */
 	public byte[] pdf(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var calculationId = errand.calculation()
@@ -95,18 +68,6 @@ public class ErrandLifecareCalculationService {
 		return lifecareIntegratorIntegration.printCalculation(errand.municipalityId(), errand.errandId(), calculationId);
 	}
 
-	/**
-	 * Saves the beräkning in Lifecare. The first time it is created from careM's draft and the errand is linked to it;
-	 * lifecare-integrator places the members, carries their days over from the insats's previous beräkning and counts
-	 * it. Once it exists Lifecare owns it and the draft is no longer used: saving again has Lifecare count and save its
-	 * own beräkning, which is what finalize (slutlig, after which Lifecare allows no change) needs.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @param  finalize       whether to save it as slutlig
-	 * @return                the beräkning as Lifecare counted it
-	 */
 	public LifecareCalculationView save(final String municipalityId, final String namespace, final String errandId, final boolean finalize) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var linked = errand.calculation();
@@ -126,19 +87,10 @@ public class ErrandLifecareCalculationService {
 		if (!finalize) {
 			return toLifecareCalculationView(created);
 		}
-		// Saved as slutlig only once linked, so a failure here leaves a linked beräkning the caseworker can save again.
+		// Finalized only once linked, so a failure here leaves a linked calculation the caseworker can save again.
 		return toLifecareCalculationView(lifecareIntegratorIntegration.changeNormCalculation(municipalityId, errand.errandId(), calculationId, toSave(true)));
 	}
 
-	/**
-	 * The sökande's beräkning preceding the errand's own period, read from Lifecare. The errand's own period and sökande
-	 * are its saved beräkning's, or careM's draft's before that.
-	 *
-	 * @param  municipalityId the municipality
-	 * @param  namespace      the namespace
-	 * @param  errandId       the errand
-	 * @return                the previous beräkning, empty when there is none before the period
-	 */
 	public Optional<NormberakningPreviousCalculation> readPrevious(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		if (errand.serviceId() == null) {
@@ -176,7 +128,7 @@ public class ErrandLifecareCalculationService {
 			.findFirst();
 	}
 
-	/** The name of the draft's norm in Lifecare's catalogue for the insats; null keeps Lifecare's proposed norm. */
+	/** Null keeps Lifecare's proposed norm. */
 	private static String normNameOf(final NormCalculationCatalogue catalogue, final Integer normId) {
 		if (normId == null) {
 			return null;
@@ -188,7 +140,7 @@ public class ErrandLifecareCalculationService {
 			.orElse(null);
 	}
 
-	/** Creates the beräkning, telling a call Lifecare never answered apart from a refusal. A create is never retried. */
+	/** Never retried: an unanswered create may still have made the calculation. */
 	private NormCalculation createInLifecare(final LifecareErrand errand, final int serviceId, final CreateNormCalculationRequest request) {
 		try {
 			return Optional.ofNullable(lifecareIntegratorIntegration.createNormCalculation(errand.municipalityId(), errand.errandId(), serviceId, request)).orElseGet(NormCalculation::new);
@@ -200,17 +152,12 @@ public class ErrandLifecareCalculationService {
 		}
 	}
 
-	/**
-	 * Links the errand to the new beräkning. Without the link the next save would make a second one. When the daily
-	 * prepare (or another save) linked its beräkning first, this one is surplus: it is removed from Lifecare, and reading
-	 * the errand again is all the caseworker has to do. Should Lifecare refuse the removal, the caseworker is told to
-	 * remove it there.
-	 */
 	private void link(final LifecareErrand errand, final int calculationId) {
 		try {
 			errandService.linkCalculation(errand, calculationId);
 		} catch (final RuntimeException e) {
 			if ((e instanceof final ThrowableProblem problem) && (problem.getStatus() == CONFLICT)) {
+				// A concurrent save linked its calculation first, so this one is surplus in Lifecare.
 				if (surplusRemover.remove(errand.municipalityId(), errand.errandId(), calculationId)) {
 					throw Problem.valueOf(CONFLICT, ERROR_ALREADY_LINKED_REMOVED.formatted(calculationId));
 				}

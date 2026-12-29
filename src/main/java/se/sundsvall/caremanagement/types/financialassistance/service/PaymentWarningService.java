@@ -8,11 +8,6 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.Warning;
 import static se.sundsvall.caremanagement.types.financialassistance.service.WarningService.PAYMENT_PROPOSAL_TYPES;
 import static se.sundsvall.caremanagement.types.financialassistance.service.WarningService.TYPE_CO_APPLICANT_SPLIT_PAYMENT;
 
-/**
- * The PAYMENT-section warnings: when there is a medsökande the caseworker is warned to check for delad utbetalning.
- * Reconciled by every daily prepare, so the warning is on the errand before the caseworker reaches the payment and
- * follows the household when a medsökande is added or removed.
- */
 @Service
 public class PaymentWarningService {
 
@@ -26,7 +21,6 @@ public class PaymentWarningService {
 		this.warningService = warningService;
 	}
 
-	/** Reconcile the PAYMENT-section warnings of an errand the caller has already scope-checked. */
 	@Transactional
 	public List<Warning> reconcile(final String municipalityId, final String namespace, final String errandId) {
 		return warningService.reconcileByTypes(errandId, PAYMENT_PROPOSAL_TYPES, warningInputs(householdPartyService.coApplicantPresent(municipalityId, namespace, errandId)));
