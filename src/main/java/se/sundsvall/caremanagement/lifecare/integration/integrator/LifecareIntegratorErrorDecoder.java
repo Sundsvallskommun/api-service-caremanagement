@@ -4,7 +4,6 @@ import feign.Response;
 import feign.RetryableException;
 import feign.codec.ErrorDecoder;
 import java.io.IOException;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebErrors;
 import se.sundsvall.dept44.configuration.feign.decoder.WSO2RetryResponseVerifier;
 
 import static se.sundsvall.dept44.configuration.feign.decoder.AbstractErrorDecoder.MAX_ERROR_BODY_SIZE;
@@ -20,7 +19,7 @@ public class LifecareIntegratorErrorDecoder implements ErrorDecoder {
 
 	@Override
 	public Exception decode(final String methodKey, final Response response) {
-		final var problem = ProfessionalWebErrors.fromIntegrator(response.status(), readBody(response));
+		final var problem = LifecareIntegratorErrors.fromIntegrator(response.status(), readBody(response));
 		if (retryResponseVerifier.shouldReturnRetryableException(response)) {
 			return new RetryableException(response.status(), retryResponseVerifier.getMessage(), response.request().httpMethod(), problem, (Long) null, response.request());
 		}

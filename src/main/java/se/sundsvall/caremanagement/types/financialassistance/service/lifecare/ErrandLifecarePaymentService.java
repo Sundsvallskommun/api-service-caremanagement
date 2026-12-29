@@ -2,7 +2,7 @@ package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
 import java.util.List;
 import org.springframework.stereotype.Service;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentOptions;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentStatus;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareRegisteredPayment;
@@ -19,11 +19,11 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.life
 public class ErrandLifecarePaymentService {
 
 	private final LifecareErrandService errandService;
-	private final ProfessionalWebClient client;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 
-	ErrandLifecarePaymentService(final LifecareErrandService errandService, final ProfessionalWebClient client) {
+	ErrandLifecarePaymentService(final LifecareErrandService errandService, final LifecareIntegratorIntegration lifecareIntegratorIntegration) {
 		this.errandService = errandService;
-		this.client = client;
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 	}
 
 	/**
@@ -38,7 +38,7 @@ public class ErrandLifecarePaymentService {
 	public LifecarePaymentOptions paymentOptions(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var serviceId = errand.requireServiceId();
-		return toPaymentOptions(client.readPaymentOptions(errand.errandId(), serviceId), errand.applicationMonth().orElse(null));
+		return toPaymentOptions(lifecareIntegratorIntegration.readPaymentOptions(errand.errandId(), serviceId), errand.applicationMonth().orElse(null));
 	}
 
 	/**
@@ -60,7 +60,7 @@ public class ErrandLifecarePaymentService {
 		}
 		final var applicationMonth = month.get();
 		try {
-			final var registered = client.readRegisteredPayments(errand.errandId(), errand.requireServiceId());
+			final var registered = lifecareIntegratorIntegration.readRegisteredPayments(errand.errandId(), errand.requireServiceId());
 			return toPaymentStatus(registered, applicationMonth, errand.paymentIds());
 		} catch (final RuntimeException _) {
 			return new LifecarePaymentStatus(applicationMonth, false, null, null, null, true);
@@ -77,7 +77,7 @@ public class ErrandLifecarePaymentService {
 	 */
 	public List<LifecareRegisteredPayment> registeredPayments(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		final var registered = client.readRegisteredPayments(errand.errandId(), errand.requireServiceId());
+		final var registered = lifecareIntegratorIntegration.readRegisteredPayments(errand.errandId(), errand.requireServiceId());
 		return toRegisteredPayments(registered);
 	}
 }

@@ -9,7 +9,7 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.NormExpenseInput;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.NormHeaderInput;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.NormIncomeInput;
@@ -62,7 +62,7 @@ class ErrandNormberakningServiceTest {
 	@Mock
 	private LifecareCalculationEditService editService;
 	@Mock
-	private ProfessionalWebClient client;
+	private LifecareIntegratorIntegration lifecareIntegratorIntegrationMock;
 	@Mock
 	private NormberakningDraftReader draftReader;
 	@Mock
@@ -119,7 +119,7 @@ class ErrandNormberakningServiceTest {
 	@Test
 	void offersCaremsTypesAndLifecaresNormsBeforeTheBeräkningIsInLifecare() {
 		errandIs(UNLINKED);
-		when(client.readCalculationProposal(ERRAND_ID, 1)).thenReturn(json("{\"norms\":[{\"normId\":1,\"name\":\"Riksnorm 2026\"}]}"));
+		when(lifecareIntegratorIntegrationMock.readCalculationProposal(ERRAND_ID, 1)).thenReturn(json("{\"norms\":[{\"normId\":1,\"name\":\"Riksnorm 2026\"}]}"));
 
 		final var types = service.types(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -132,7 +132,7 @@ class ErrandNormberakningServiceTest {
 	@Test
 	void offersNoNormsWhenLifecareCannotSayOrThereIsNoInsats() {
 		errandIs(UNLINKED);
-		when(client.readCalculationProposal(ERRAND_ID, 1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "down"));
+		when(lifecareIntegratorIntegrationMock.readCalculationProposal(ERRAND_ID, 1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "down"));
 
 		assertThat(service.types(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).getNorms()).isEmpty();
 
@@ -147,7 +147,7 @@ class ErrandNormberakningServiceTest {
 		when(editService.readTypes(LINKED, 30)).thenReturn(types);
 
 		assertThat(service.types(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isSameAs(types);
-		verifyNoInteractions(client);
+		verifyNoInteractions(lifecareIntegratorIntegrationMock);
 	}
 
 	@Test

@@ -8,8 +8,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebErrors;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorErrors;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentCreated;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentRequest;
 import se.sundsvall.dept44.problem.Problem;
@@ -37,13 +37,13 @@ public class LifecarePaymentRegistrationService {
 	private static final Logger LOG = LoggerFactory.getLogger(LifecarePaymentRegistrationService.class);
 
 	private final LifecareErrandService errandService;
-	private final ProfessionalWebClient client;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 	private final TransactionTemplate transactionTemplate;
 
-	LifecarePaymentRegistrationService(final LifecareErrandService errandService, final ProfessionalWebClient client,
+	LifecarePaymentRegistrationService(final LifecareErrandService errandService, final LifecareIntegratorIntegration lifecareIntegratorIntegration,
 		final PlatformTransactionManager transactionManager) {
 		this.errandService = errandService;
-		this.client = client;
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 		this.transactionTemplate = new TransactionTemplate(transactionManager);
 	}
 
@@ -75,9 +75,9 @@ public class LifecarePaymentRegistrationService {
 	private String create(final String errandId, final int serviceId, final RegisterPaymentRequest body) {
 		final CreateResponse created;
 		try {
-			created = client.registerPayment(errandId, serviceId, body);
+			created = lifecareIntegratorIntegration.registerPayment(errandId, serviceId, body);
 		} catch (final RuntimeException e) {
-			if (ProfessionalWebErrors.isPassedOn(e)) {
+			if (LifecareIntegratorErrors.isPassedOn(e)) {
 				throw e;
 			}
 			throw Problem.valueOf(BAD_GATEWAY, NO_ANSWER);

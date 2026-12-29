@@ -4,7 +4,7 @@ import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareSectionStatus;
 
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareJson.elements;
@@ -24,11 +24,11 @@ public class LifecareSectionStatusService {
 	private static final Logger LOG = LoggerFactory.getLogger(LifecareSectionStatusService.class);
 
 	private final LifecareErrandService errandService;
-	private final ProfessionalWebClient client;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 
-	LifecareSectionStatusService(final LifecareErrandService errandService, final ProfessionalWebClient client) {
+	LifecareSectionStatusService(final LifecareErrandService errandService, final LifecareIntegratorIntegration lifecareIntegratorIntegration) {
 		this.errandService = errandService;
-		this.client = client;
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 	}
 
 	/**
@@ -50,7 +50,7 @@ public class LifecareSectionStatusService {
 			return false;
 		}
 		try {
-			final var listed = client.listLatestCalculations(errand.errandId(), errand.serviceId());
+			final var listed = lifecareIntegratorIntegration.listLatestCalculations(errand.errandId(), errand.serviceId());
 			return elements(listed).stream()
 				.anyMatch(calculation -> Objects.equals(integer(calculation.path("calculationId")).orElse(null), errand.calculationId())
 					&& isTrue(calculation.path("isFinalized")));
@@ -70,7 +70,7 @@ public class LifecareSectionStatusService {
 		}
 		final var month = "%04d-%02d".formatted(errand.periodYear(), errand.periodMonth());
 		try {
-			return client.readRegisteredPayments(errand.errandId(), errand.serviceId()).stream()
+			return lifecareIntegratorIntegration.readRegisteredPayments(errand.errandId(), errand.serviceId()).stream()
 				.filter(payment -> month.equals(payment.getConcernedMonth()))
 				.anyMatch(payment -> !LifecarePaymentMapper.isCancelled(payment));
 		} catch (final RuntimeException e) {

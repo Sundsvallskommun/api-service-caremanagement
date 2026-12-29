@@ -1,7 +1,6 @@
 package se.sundsvall.caremanagement.lifecare.integration.integrator;
 
 import java.util.function.Predicate;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebErrors;
 
 /**
  * What counts against the lifecare-integrator client's circuit breaker: everything but an answer from Lifecare that
@@ -12,6 +11,6 @@ public class LifecareIntegratorCircuitBreakerFailures implements Predicate<Throw
 
 	@Override
 	public boolean test(final Throwable failure) {
-		return !ProfessionalWebErrors.isPassedOn(failure);
+		return !LifecareIntegratorErrors.isPassedOn(failure);
 	}
 }

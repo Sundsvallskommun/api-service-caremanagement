@@ -7,7 +7,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import tools.jackson.databind.JsonNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,7 +22,7 @@ class LifecareCalculationClientTest {
 	private static final String ERRAND_ID = "b82bd8ac-1507-4d9a-958d-369261eecc15";
 
 	@Mock
-	private ProfessionalWebClient professionalWeb;
+	private LifecareIntegratorIntegration lifecareIntegratorIntegrationMock;
 
 	@Captor
 	private ArgumentCaptor<JsonNode> bodyCaptor;
@@ -31,12 +31,12 @@ class LifecareCalculationClientTest {
 
 	@BeforeEach
 	void setUp() {
-		client = new LifecareCalculationClient(professionalWeb);
+		client = new LifecareCalculationClient(lifecareIntegratorIntegrationMock);
 	}
 
 	@Test
 	void countsAMembersAmount() {
-		when(professionalWeb.readAmount(eq(ERRAND_ID), bodyCaptor.capture())).thenReturn(json("{\"amount\":1300}"));
+		when(lifecareIntegratorIntegrationMock.readAmount(eq(ERRAND_ID), bodyCaptor.capture())).thenReturn(json("{\"amount\":1300}"));
 
 		final var amount = client.amountFor(ERRAND_ID, json("{\"personId\":\"a\"}"), json("{\"rowId\":2}"), tree("\"2026-09-01\""), tree("\"2026-09-30\""));
 
@@ -47,7 +47,7 @@ class LifecareCalculationClientTest {
 
 	@Test
 	void countsTheGemensammaKostnader() {
-		when(professionalWeb.readSharedCost(eq(ERRAND_ID), bodyCaptor.capture())).thenReturn(tree("2030"));
+		when(lifecareIntegratorIntegrationMock.readSharedCost(eq(ERRAND_ID), bodyCaptor.capture())).thenReturn(tree("2030"));
 
 		assertThat(client.sharedCost(ERRAND_ID, tree("\"2026-09-01\""), tree("\"2026-09-30\""), json("{\"noOfMembers\":4}")).intValue()).isEqualTo(2030);
 		assertThat(bodyCaptor.getValue()).isEqualTo(json("{\"startDate\":\"2026-09-01\",\"endDate\":\"2026-09-30\",\"normShared\":{\"noOfMembers\":4}}"));
@@ -56,7 +56,7 @@ class LifecareCalculationClientTest {
 	@Test
 	void marksJobbstimulans() {
 		final var answer = json("{\"calculationId\":1,\"hasApplicantJobStimuli\":true}");
-		when(professionalWeb.readJobStimuliForCalculation(eq(ERRAND_ID), bodyCaptor.capture())).thenReturn(answer);
+		when(lifecareIntegratorIntegrationMock.readJobStimuliForCalculation(eq(ERRAND_ID), bodyCaptor.capture())).thenReturn(answer);
 
 		assertThat(client.withJobStimuli(ERRAND_ID, json("{\"calculationId\":1}"), json("{\"applicant\":null}"))).isSameAs(answer);
 		assertThat(bodyCaptor.getValue()).isEqualTo(json("{\"calculation\":{\"calculationId\":1},\"jobStimulus\":{\"applicant\":null}}"));

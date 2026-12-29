@@ -14,7 +14,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebProperties;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionReason;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionSaveRequest;
@@ -76,7 +76,7 @@ class LifecareDecisionServiceTest {
 	private LifecareDecisionClient lifecareMock;
 
 	@Mock
-	private ProfessionalWebClient clientMock;
+	private LifecareIntegratorIntegration lifecareIntegratorIntegrationMock;
 
 	@Mock
 	private ProfessionalWebProperties propertiesMock;
@@ -112,13 +112,13 @@ class LifecareDecisionServiceTest {
 		loaded(null);
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEmpty();
-		verifyNoInteractions(lifecareMock, clientMock);
+		verifyNoInteractions(lifecareMock, lifecareIntegratorIntegrationMock);
 	}
 
 	@Test
 	void showsTheSavedBeslutAsLifecareHasIt() {
 		loaded(98);
-		when(clientMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
+		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
 
 		final var view = service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -134,8 +134,8 @@ class LifecareDecisionServiceTest {
 		final var errand = loaded(null);
 		caseworker();
 		when(lifecareMock.readProposal(ERRAND_ID, 1)).thenReturn(tree(PROPOSAL));
-		when(clientMock.createDecision(eq(ERRAND_ID), eq(1), bodyCaptor.capture())).thenReturn(tree("{\"decisionId\": 98}"));
-		when(clientMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
+		when(lifecareIntegratorIntegrationMock.createDecision(eq(ERRAND_ID), eq(1), bodyCaptor.capture())).thenReturn(tree("{\"decisionId\": 98}"));
+		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
 
 		final var view = service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, BIFALL);
 
@@ -144,7 +144,7 @@ class LifecareDecisionServiceTest {
 		assertThat(body.path("reasonCode").asInt()).isEqualTo(19);
 		assertThat(body.path("amount").asInt()).isEqualTo(3000);
 		assertThat(body.path("decisionMaker").stringValue()).isEqualTo("TEST");
-		verify(clientMock, never()).updateDecision(eq(ERRAND_ID), anyInt(), any());
+		verify(lifecareIntegratorIntegrationMock, never()).updateDecision(eq(ERRAND_ID), anyInt(), any());
 		verify(errandServiceMock).linkDecision(errand, 98);
 		assertThat(view.id()).isEqualTo(98);
 	}
@@ -154,8 +154,8 @@ class LifecareDecisionServiceTest {
 		loaded(null);
 		when(propertiesMock.testDecisionMaker()).thenReturn("test");
 		when(lifecareMock.readProposal(ERRAND_ID, 1)).thenReturn(tree(PROPOSAL));
-		when(clientMock.createDecision(eq(ERRAND_ID), eq(1), bodyCaptor.capture())).thenReturn(tree("{\"decisionId\": 98}"));
-		when(clientMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
+		when(lifecareIntegratorIntegrationMock.createDecision(eq(ERRAND_ID), eq(1), bodyCaptor.capture())).thenReturn(tree("{\"decisionId\": 98}"));
+		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
 
 		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, BIFALL);
 
@@ -170,13 +170,13 @@ class LifecareDecisionServiceTest {
 		final var changed = (ObjectNode) tree(SAVED);
 		changed.put("message", "<p>Ändrat</p>");
 		when(lifecareMock.readProposal(ERRAND_ID, 1)).thenReturn(tree(PROPOSAL));
-		when(clientMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
-		when(clientMock.updateDecision(eq(ERRAND_ID), eq(98), bodyCaptor.capture())).thenReturn(changed);
+		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
+		when(lifecareIntegratorIntegrationMock.updateDecision(eq(ERRAND_ID), eq(98), bodyCaptor.capture())).thenReturn(changed);
 
 		final var view = service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID,
 			new LifecareDecisionSaveRequest(153, null, LocalDate.of(2026, Month.SEPTEMBER, 1), LocalDate.of(2026, Month.SEPTEMBER, 30), new BigDecimal("3000"), 19, "<p>Ändrat</p>", false, null));
 
-		verify(clientMock, never()).createDecision(eq(ERRAND_ID), anyInt(), any());
+		verify(lifecareIntegratorIntegrationMock, never()).createDecision(eq(ERRAND_ID), anyInt(), any());
 		assertThat(bodyCaptor.getValue().path("decisionId").asInt()).isEqualTo(98);
 		assertThat(bodyCaptor.getValue().path("message").stringValue()).isEqualTo("<p>Ändrat</p>");
 		assertThat(bodyCaptor.getValue().path("lockedMessage").booleanValue()).isFalse();
@@ -191,8 +191,8 @@ class LifecareDecisionServiceTest {
 		final var locked = (ObjectNode) tree(SAVED);
 		locked.put("lockedMessage", true);
 		when(lifecareMock.readProposal(ERRAND_ID, 1)).thenReturn(tree(PROPOSAL));
-		when(clientMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
-		when(clientMock.updateDecision(eq(ERRAND_ID), eq(98), bodyCaptor.capture())).thenReturn(locked);
+		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
+		when(lifecareIntegratorIntegrationMock.updateDecision(eq(ERRAND_ID), eq(98), bodyCaptor.capture())).thenReturn(locked);
 
 		final var view = service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID,
 			new LifecareDecisionSaveRequest(153, null, LocalDate.of(2026, Month.SEPTEMBER, 1), LocalDate.of(2026, Month.SEPTEMBER, 30), new BigDecimal("3000"), 19, "<p>Beslut</p>", true, null));
@@ -215,7 +215,7 @@ class LifecareDecisionServiceTest {
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", UNPROCESSABLE_CONTENT)
 			.hasMessageContaining("EK Återkrav");
-		verify(clientMock, never()).createDecision(eq(ERRAND_ID), anyInt(), any());
+		verify(lifecareIntegratorIntegrationMock, never()).createDecision(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
@@ -226,8 +226,8 @@ class LifecareDecisionServiceTest {
 		final var persons = proposal.withObjectProperty("decision").withArrayProperty("decisionPersons");
 		persons.add(((ObjectNode) persons.get(0).deepCopy()).put("personId", "20120505T020").put("coApplicant", true));
 		when(lifecareMock.readProposal(ERRAND_ID, 1)).thenReturn(proposal);
-		when(clientMock.createDecision(eq(ERRAND_ID), eq(1), bodyCaptor.capture())).thenReturn(tree("{\"decisionId\": 134}"));
-		when(clientMock.readDecision(ERRAND_ID, 134)).thenReturn(tree(SAVED));
+		when(lifecareIntegratorIntegrationMock.createDecision(eq(ERRAND_ID), eq(1), bodyCaptor.capture())).thenReturn(tree("{\"decisionId\": 134}"));
+		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 134)).thenReturn(tree(SAVED));
 
 		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, new LifecareDecisionSaveRequest(153, null, LocalDate.of(2026, Month.OCTOBER, 1), LocalDate.of(2026, Month.OCTOBER, 31),
 			new BigDecimal("100"), 3, "<p>Beslut</p>", null, 1));
@@ -245,7 +245,7 @@ class LifecareDecisionServiceTest {
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, BIFALL))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", CONFLICT);
-		verifyNoInteractions(lifecareMock, clientMock);
+		verifyNoInteractions(lifecareMock, lifecareIntegratorIntegrationMock);
 	}
 
 	@Test
@@ -253,7 +253,7 @@ class LifecareDecisionServiceTest {
 		final var errand = loaded(null);
 		caseworker();
 		when(lifecareMock.readProposal(ERRAND_ID, 1)).thenReturn(tree(PROPOSAL));
-		when(clientMock.createDecision(eq(ERRAND_ID), eq(1), any())).thenReturn(tree("{\"decisionId\": 98}"));
+		when(lifecareIntegratorIntegrationMock.createDecision(eq(ERRAND_ID), eq(1), any())).thenReturn(tree("{\"decisionId\": 98}"));
 		doThrow(Problem.valueOf(SERVICE_UNAVAILABLE, "db down")).when(errandServiceMock).linkDecision(errand, 98);
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, BIFALL))
@@ -272,7 +272,7 @@ class LifecareDecisionServiceTest {
 		caseworker();
 		when(lifecareMock.readProposal(ERRAND_ID, 1)).thenReturn(tree(PROPOSAL));
 		final var answer = Problem.valueOf(HttpStatus.valueOf(status), "Beslutsdatum saknas");
-		when(clientMock.createDecision(eq(ERRAND_ID), eq(1), any())).thenThrow(answer);
+		when(lifecareIntegratorIntegrationMock.createDecision(eq(ERRAND_ID), eq(1), any())).thenThrow(answer);
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, BIFALL)).isSameAs(answer);
 		verify(errandServiceMock, never()).linkDecision(any(), anyInt());
@@ -283,7 +283,7 @@ class LifecareDecisionServiceTest {
 		loaded(null);
 		caseworker();
 		when(lifecareMock.readProposal(ERRAND_ID, 1)).thenReturn(tree(PROPOSAL));
-		when(clientMock.createDecision(eq(ERRAND_ID), eq(1), any()))
+		when(lifecareIntegratorIntegrationMock.createDecision(eq(ERRAND_ID), eq(1), any()))
 			.thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare timed out"))
 			.thenThrow(new IllegalStateException("socket closed"))
 			.thenReturn(tree("{}"));
@@ -315,7 +315,7 @@ class LifecareDecisionServiceTest {
 
 	@Test
 	void listsTheOrsakerOfABeslutstyp() {
-		when(clientMock.readDecisionReasons(null, 153)).thenReturn(tree("""
+		when(lifecareIntegratorIntegrationMock.readDecisionReasons(null, 153)).thenReturn(tree("""
 			[{"header": "Arbetar deltid, ofrivilligt", "name": "Arbetar deltid, ofrivilligt", "reasonCode": null,
 			  "options": [{"header": "", "name": "Arbetar deltid ofrivilligt, otillräcklig inkomst", "reasonCode": 19, "options": []}]}]"""));
 
@@ -331,14 +331,14 @@ class LifecareDecisionServiceTest {
 		assertThatThrownBy(() -> service.pdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", NOT_FOUND);
-		verifyNoInteractions(lifecareMock, clientMock);
+		verifyNoInteractions(lifecareMock, lifecareIntegratorIntegrationMock);
 	}
 
 	@Test
 	void printsTheSavedBeslut() {
 		loaded(98);
 		final var pdf = "%PDF-1.7".getBytes();
-		when(clientMock.printDecision(ERRAND_ID, 98)).thenReturn(pdf);
+		when(lifecareIntegratorIntegrationMock.printDecision(ERRAND_ID, 98)).thenReturn(pdf);
 
 		assertThat(service.pdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isSameAs(pdf);
 	}
@@ -348,8 +348,8 @@ class LifecareDecisionServiceTest {
 		loadedWithCalculation(null);
 		caseworker();
 		when(lifecareMock.readProposal(ERRAND_ID, 1, 25)).thenReturn(tree(PROPOSAL_FROM_FINAL_CALCULATION));
-		when(clientMock.createDecision(eq(ERRAND_ID), eq(1), bodyCaptor.capture())).thenReturn(tree("{\"decisionId\": 133}"));
-		when(clientMock.readDecision(ERRAND_ID, 133)).thenReturn(tree(SAVED));
+		when(lifecareIntegratorIntegrationMock.createDecision(eq(ERRAND_ID), eq(1), bodyCaptor.capture())).thenReturn(tree("{\"decisionId\": 133}"));
+		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 133)).thenReturn(tree(SAVED));
 
 		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, new LifecareDecisionSaveRequest(153, null, null, null, null, 3, "<p>Beslut</p>", null, null));
 
@@ -367,8 +367,8 @@ class LifecareDecisionServiceTest {
 		final var saved = (ObjectNode) tree(SAVED);
 		saved.put("decisionId", 133).put("amount", 2068);
 		when(lifecareMock.readProposal(ERRAND_ID, 1, 25)).thenReturn(tree(PROPOSAL_FROM_FINAL_CALCULATION));
-		when(clientMock.readDecision(ERRAND_ID, 133)).thenReturn(saved);
-		when(clientMock.updateDecision(eq(ERRAND_ID), eq(133), bodyCaptor.capture())).thenReturn(saved);
+		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 133)).thenReturn(saved);
+		when(lifecareIntegratorIntegrationMock.updateDecision(eq(ERRAND_ID), eq(133), bodyCaptor.capture())).thenReturn(saved);
 
 		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID,
 			new LifecareDecisionSaveRequest(153, null, LocalDate.of(2026, Month.SEPTEMBER, 1), LocalDate.of(2026, Month.SEPTEMBER, 30), new BigDecimal("2000"), 3, "<p>Beslut</p>", false, null));
@@ -381,8 +381,8 @@ class LifecareDecisionServiceTest {
 		loadedWithCalculation(null);
 		caseworker();
 		when(lifecareMock.readProposal(ERRAND_ID, 1, 25)).thenReturn(tree(PROPOSAL));
-		when(clientMock.createDecision(eq(ERRAND_ID), eq(1), bodyCaptor.capture())).thenReturn(tree("{\"decisionId\": 98}"));
-		when(clientMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
+		when(lifecareIntegratorIntegrationMock.createDecision(eq(ERRAND_ID), eq(1), bodyCaptor.capture())).thenReturn(tree("{\"decisionId\": 98}"));
+		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
 
 		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, BIFALL);
 

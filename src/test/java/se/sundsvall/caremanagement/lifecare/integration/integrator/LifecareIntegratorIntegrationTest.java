@@ -1,5 +1,7 @@
 package se.sundsvall.caremanagement.lifecare.integration.integrator;
 
+import feign.Request;
+import feign.RetryableException;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringsOrganizationDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedDecisionDTO;
@@ -24,10 +26,17 @@ import generated.se.sundsvall.lifecareintegrator.PagedDocumentResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedPaymentResponse;
 import generated.se.sundsvall.lifecareintegrator.PagingMetaData;
 import generated.se.sundsvall.lifecareintegrator.Payment;
+import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
 import generated.se.sundsvall.lifecareintegrator.Person;
+import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
+import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -36,8 +45,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.multipart.MultipartFile;
 import se.sundsvall.caremanagement.lifecare.service.AttachmentUpload;
+import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 import se.sundsvall.dept44.support.Identifier;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import static generated.se.sundsvall.lifecareintegrator.Decision.SourceEnum.FAMILY_CARE;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -55,6 +67,8 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 import static org.springframework.http.MediaType.APPLICATION_PDF_VALUE;
 import static se.sundsvall.caremanagement.lifecare.integration.DecodedProblems.decode;
 import static se.sundsvall.caremanagement.lifecare.integration.integrator.IntegratorSender.SYSTEM_SENDER;
@@ -70,20 +84,26 @@ class LifecareIntegratorIntegrationTest {
 	private static final LocalDate END = LocalDate.of(2026, JUNE, 30);
 
 	@Mock
-	private LifecareIntegratorClient clientMock;
+	private LifecareIntegratorClient lifecareIntegratorClientMock;
 
 	@InjectMocks
-	private LifecareIntegratorIntegration integration;
+	private LifecareIntegratorIntegration lifecareIntegratorIntegration;
+
+	private static final JsonMapper JSON = JsonMapper.builder().build();
+
+	private static JsonNode json(final String text) {
+		return JSON.readTree(text);
+	}
 
 	@Test
 	void leavesTheSenderToDept44WhenThereIsACaller() {
 		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
 		try {
-			when(clientMock.getCalculations(MUNICIPALITY_ID, ERRAND_ID, null, PARTY_ID, START, END)).thenReturn(new PagedCalculationResponse());
+			when(lifecareIntegratorClientMock.getCalculations(MUNICIPALITY_ID, ERRAND_ID, null, PARTY_ID, START, END)).thenReturn(new PagedCalculationResponse());
 
-			integration.getCalculations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END);
+			lifecareIntegratorIntegration.getCalculations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END);
 
-			verify(clientMock).getCalculations(MUNICIPALITY_ID, ERRAND_ID, null, PARTY_ID, START, END);
+			verify(lifecareIntegratorClientMock).getCalculations(MUNICIPALITY_ID, ERRAND_ID, null, PARTY_ID, START, END);
 		} finally {
 			Identifier.remove();
 		}
@@ -91,12 +111,12 @@ class LifecareIntegratorIntegrationTest {
 
 	@Test
 	void getCalculationsPassesThePartyIdStraightThrough() {
-		when(clientMock.getCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenReturn(new PagedCalculationResponse());
+		when(lifecareIntegratorClientMock.getCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenReturn(new PagedCalculationResponse());
 
-		integration.getCalculations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END);
+		lifecareIntegratorIntegration.getCalculations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END);
 
-		verify(clientMock).getCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END);
-		verifyNoMoreInteractions(clientMock);
+		verify(lifecareIntegratorClientMock).getCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END);
+		verifyNoMoreInteractions(lifecareIntegratorClientMock);
 	}
 
 	/**
@@ -183,7 +203,7 @@ class LifecareIntegratorIntegrationTest {
 	}
 
 	private generated.se.sundsvall.lifecarefamilycare.ApiPaginationCompositePersonBasedCalculationDTO actOnFullCalculationsResponse() {
-		when(clientMock.getCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenReturn(new PagedCalculationResponse()
+		when(lifecareIntegratorClientMock.getCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenReturn(new PagedCalculationResponse()
 			.meta(new PagingMetaData().page(1).limit(20).totalPages(3).totalRecords(42L))
 			.calculations(List.of(new Calculation()
 				.id(5012)
@@ -206,14 +226,14 @@ class LifecareIntegratorIntegrationTest {
 				.expenses(List.of(new CalculationExpense().type("Hyra").appliedAmount(BigDecimal.valueOf(6500.0))))
 				.specialExpenses(List.of(new CalculationExpense().type("Tandvård").approvedAmount(BigDecimal.valueOf(450.0)))))));
 
-		return integration.getCalculations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END);
+		return lifecareIntegratorIntegration.getCalculations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END);
 	}
 
 	@Test
 	void getCalculationsWithNoResponseYieldsAnEmptyResultRatherThanNull() {
-		when(clientMock.getCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenReturn(null);
+		when(lifecareIntegratorClientMock.getCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenReturn(null);
 
-		final var result = integration.getCalculations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END);
+		final var result = lifecareIntegratorIntegration.getCalculations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END);
 
 		assertThat(result.getResult()).isEmpty();
 		assertThat(result.getPageNumber()).isNull();
@@ -225,9 +245,9 @@ class LifecareIntegratorIntegrationTest {
 	 */
 	@Test
 	void getCalculationsTranslatesAnUpstreamFailureIntoBadGateway() {
-		when(clientMock.getCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenThrow(new IllegalStateException("GET /2281/calculations?partyId=" + PARTY_ID));
+		when(lifecareIntegratorClientMock.getCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenThrow(new IllegalStateException("GET /2281/calculations?partyId=" + PARTY_ID));
 
-		assertThatThrownBy(() -> integration.getCalculations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.getCalculations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY)
 			.hasMessageContaining("fetching calculations")
@@ -242,56 +262,56 @@ class LifecareIntegratorIntegrationTest {
 
 	@Test
 	void getDecisionsGoesThroughTheIntegrator() {
-		when(clientMock.getDecisions(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenReturn(new DecisionsResponse()
+		when(lifecareIntegratorClientMock.getDecisions(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenReturn(new DecisionsResponse()
 			.decisions(List.of(new Decision().source(FAMILY_CARE).decisionId("4711"))));
 
-		assertThat(integration.getDecisions(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END).getResult())
+		assertThat(lifecareIntegratorIntegration.getDecisions(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END).getResult())
 			.singleElement().extracting(PersonBasedDecisionDTO::getId).isEqualTo(4711);
-		verify(clientMock).getDecisions(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END);
+		verify(lifecareIntegratorClientMock).getDecisions(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END);
 	}
 
 	@Test
 	void getActualisationsGoesThroughTheIntegrator() {
-		when(clientMock.getActualisations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenReturn(new PagedActualisationResponse()
+		when(lifecareIntegratorClientMock.getActualisations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenReturn(new PagedActualisationResponse()
 			.actualisations(List.of(new Actualisation().id(12))));
 
-		assertThat(integration.getActualisations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END).getResult())
+		assertThat(lifecareIntegratorIntegration.getActualisations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END).getResult())
 			.singleElement().extracting(PersonBasedAktualiseringDTO::getPersonId).isEqualTo(PARTY_ID);
-		verify(clientMock).getActualisations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END);
+		verify(lifecareIntegratorClientMock).getActualisations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END);
 	}
 
 	@Test
 	void getPaymentsGoesThroughTheIntegrator() {
-		when(clientMock.getPayments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenReturn(new PagedPaymentResponse()
+		when(lifecareIntegratorClientMock.getPayments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenReturn(new PagedPaymentResponse()
 			.payments(List.of(new Payment().id(9))));
 
-		assertThat(integration.getPayments(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END).getResult()).hasSize(1);
-		verify(clientMock).getPayments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END);
+		assertThat(lifecareIntegratorIntegration.getPayments(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END).getResult()).hasSize(1);
+		verify(lifecareIntegratorClientMock).getPayments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END);
 	}
 
 	@Test
 	void getDocumentsGoesThroughTheIntegrator() {
-		when(clientMock.getDocuments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenReturn(new PagedDocumentResponse()
+		when(lifecareIntegratorClientMock.getDocuments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END)).thenReturn(new PagedDocumentResponse()
 			.documents(List.of(new DocumentMetadata().id("doc-1"))));
 
-		assertThat(integration.getDocuments(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END).getResult()).hasSize(1);
-		verify(clientMock).getDocuments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END);
+		assertThat(lifecareIntegratorIntegration.getDocuments(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END).getResult()).hasSize(1);
+		verify(lifecareIntegratorClientMock).getDocuments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END);
 	}
 
 	/** Document content is fetched by document id, so there is no person to resolve. */
 	@Test
 	void getDocumentContentNeedsNoPartyId() {
 		final var content = "%PDF-1.7".getBytes(UTF_8);
-		when(clientMock.getDocumentContent(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, "doc-1")).thenReturn(content);
+		when(lifecareIntegratorClientMock.getDocumentContent(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, "doc-1")).thenReturn(content);
 
-		assertThat(integration.getDocumentContent(MUNICIPALITY_ID, ERRAND_ID, "doc-1")).isEqualTo(content);
+		assertThat(lifecareIntegratorIntegration.getDocumentContent(MUNICIPALITY_ID, ERRAND_ID, "doc-1")).isEqualTo(content);
 	}
 
 	@Test
 	void getPersonGoesThroughTheIntegrator() {
-		when(clientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenReturn(new Person().name("Berit Berg").addressProtection(true));
+		when(lifecareIntegratorClientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenReturn(new Person().name("Berit Berg").addressProtection(true));
 
-		assertThat(integration.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID))
+		assertThat(lifecareIntegratorIntegration.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID))
 			.returns(PARTY_ID, PersonBasedPersonDTO::getPersonId)
 			.returns("Berit Berg", PersonBasedPersonDTO::getName)
 			.returns(true, PersonBasedPersonDTO::getAddressProtection);
@@ -304,19 +324,19 @@ class LifecareIntegratorIntegrationTest {
 	@Test
 	void getPersonIsNullWhenLifecareHoldsNoSuchPerson() {
 		// A first-time applicant: the integrator answers 404 No person found. That is an answer, not a failure.
-		when(clientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenThrow(integratorAnswered(404,
+		when(lifecareIntegratorClientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenThrow(integratorAnswered(404,
 			"{\"title\":\"Not Found\",\"status\":404,\"detail\":\"No person found for partyId '" + PARTY_ID + "'\"}"));
 
-		assertThat(integration.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID)).isNull();
+		assertThat(lifecareIntegratorIntegration.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID)).isNull();
 	}
 
 	@Test
 	void getPersonStillFailsWhenPartyCannotResolveThePartyId() {
 		// The integrator's other 404: the identity itself is unknown. Not the same as Lifecare not holding the person.
-		when(clientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenThrow(integratorAnswered(404,
+		when(lifecareIntegratorClientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenThrow(integratorAnswered(404,
 			"{\"title\":\"Not Found\",\"status\":404,\"detail\":\"No person number found for partyId '" + PARTY_ID + "'\"}"));
 
-		assertThatThrownBy(() -> integration.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY)
 			.hasMessageContaining("fetching the person");
@@ -325,37 +345,37 @@ class LifecareIntegratorIntegrationTest {
 	@Test
 	void getPersonStillFailsOnAnUnexplainedNotFound() {
 		// A 404 from a wrong route or a proxy carries no explanation of ours — never read as a missing person.
-		when(clientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenThrow(integratorAnswered(404, null));
+		when(lifecareIntegratorClientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenThrow(integratorAnswered(404, null));
 
-		assertThatThrownBy(() -> integration.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY);
 	}
 
 	@Test
 	void getPersonStillFailsWhenTheIntegratorAnswers5xx() {
-		when(clientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenThrow(integratorAnswered(500,
+		when(lifecareIntegratorClientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenThrow(integratorAnswered(500,
 			"{\"title\":\"Internal Server Error\",\"status\":500,\"detail\":\"No person found for partyId '" + PARTY_ID + "'\"}"));
 
-		assertThatThrownBy(() -> integration.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY);
 	}
 
 	@Test
 	void getPersonStillFailsWhenTheIntegratorRefusesTheCall() {
-		when(clientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenThrow(integratorAnswered(403, null));
+		when(lifecareIntegratorClientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenThrow(integratorAnswered(403, null));
 
-		assertThatThrownBy(() -> integration.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY);
 	}
 
 	@Test
 	void getPersonStillFailsOnATransportFailure() {
-		when(clientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenThrow(new IllegalStateException("GET /2281/person?partyId=" + PARTY_ID));
+		when(lifecareIntegratorClientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenThrow(new IllegalStateException("GET /2281/person?partyId=" + PARTY_ID));
 
-		assertThatThrownBy(() -> integration.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY)
 			.hasMessageContaining("IllegalStateException")
@@ -364,33 +384,33 @@ class LifecareIntegratorIntegrationTest {
 
 	@Test
 	void getCalculationProposalGoesThroughTheIntegrator() {
-		when(clientMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenReturn(new CalculationProposal().actualisationMandatory(true));
+		when(lifecareIntegratorClientMock.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenReturn(new CalculationProposal().actualisationMandatory(true));
 
-		assertThat(integration.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID).getAktualiseringMandatory()).isTrue();
-		verify(clientMock).getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID);
+		assertThat(lifecareIntegratorIntegration.getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID).getAktualiseringMandatory()).isTrue();
+		verify(lifecareIntegratorClientMock).getCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID);
 	}
 
 	@Test
 	void getActualisationProposalGoesThroughTheIntegrator() {
-		when(clientMock.getActualisationProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenReturn(new ActualisationProposal()
+		when(lifecareIntegratorClientMock.getActualisationProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID)).thenReturn(new ActualisationProposal()
 			.organizations(List.of(new Organization().name("IFO Ekonomiskt bistånd"))));
 
-		assertThat(integration.getActualisationProposal(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID).getOrganizations())
+		assertThat(lifecareIntegratorIntegration.getActualisationProposal(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID).getOrganizations())
 			.singleElement().extracting(PersonBasedAktualiseringsOrganizationDTO::getName).isEqualTo("IFO Ekonomiskt bistånd");
-		verify(clientMock).getActualisationProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID);
+		verify(lifecareIntegratorClientMock).getActualisationProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID);
 	}
 
 	// ---- Writes -----------------------------------------------------------------------------------------------------
 
 	@Test
 	void createCalculationPassesTheApplicantsPartyIdAndReturnsTheCreatedId() {
-		when(clientMock.createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(SYSTEM_SENDER), any())).thenReturn(new CreateResponse().id(5012));
+		when(lifecareIntegratorClientMock.createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(SYSTEM_SENDER), any())).thenReturn(new CreateResponse().id(5012));
 
-		final var created = integration.createCalculation(MUNICIPALITY_ID, ERRAND_ID, completeCalculationBody());
+		final var created = lifecareIntegratorIntegration.createCalculation(MUNICIPALITY_ID, ERRAND_ID, completeCalculationBody());
 
 		assertThat(created).isEqualTo(5012);
 		final var request = ArgumentCaptor.forClass(CreateCalculationRequest.class);
-		verify(clientMock).createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(SYSTEM_SENDER), request.capture());
+		verify(lifecareIntegratorClientMock).createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(SYSTEM_SENDER), request.capture());
 		assertThat(request.getValue().getPartyId()).isEqualTo(PARTY_ID);
 		assertThat(request.getValue().getNormId()).isEqualTo(7);
 	}
@@ -402,7 +422,7 @@ class LifecareIntegratorIntegrationTest {
 	@Test
 	void createCalculationNamesTheRequiredFieldsTheBodyIsMissing() {
 
-		assertThatThrownBy(() -> integration.createCalculation(MUNICIPALITY_ID, ERRAND_ID, new PostCalculationBodyRequest().personId(PARTY_ID)))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.createCalculation(MUNICIPALITY_ID, ERRAND_ID, new PostCalculationBodyRequest().personId(PARTY_ID)))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_REQUEST)
 			.hasMessageContaining("normId")
@@ -410,28 +430,28 @@ class LifecareIntegratorIntegrationTest {
 			.hasMessageContaining("calculationFromDate")
 			.hasMessageContaining("calculationToDate");
 
-		verify(clientMock, never()).createCalculation(any(), any(), any(), any());
+		verify(lifecareIntegratorClientMock, never()).createCalculation(any(), any(), any(), any());
 	}
 
 	/** An unparseable date is a missing date, reported by name rather than as a stack trace from the mapper. */
 	@Test
 	void createCalculationRejectsAnUnparseableDateByName() {
 
-		assertThatThrownBy(() -> integration.createCalculation(MUNICIPALITY_ID, ERRAND_ID, completeCalculationBody().calculationToDate("garbage")))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.createCalculation(MUNICIPALITY_ID, ERRAND_ID, completeCalculationBody().calculationToDate("garbage")))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_REQUEST)
 			.hasMessageContaining("calculationToDate")
 			.hasMessageNotContaining("normId");
 
-		verify(clientMock, never()).createCalculation(any(), any(), any(), any());
+		verify(lifecareIntegratorClientMock, never()).createCalculation(any(), any(), any(), any());
 	}
 
 	/** A create that answers without an id yields null rather than an exception; the caller decides what that means. */
 	@Test
 	void aCreateWithNoIdInTheResponseYieldsNull() {
-		when(clientMock.createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(SYSTEM_SENDER), any())).thenReturn(new CreateResponse());
+		when(lifecareIntegratorClientMock.createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(SYSTEM_SENDER), any())).thenReturn(new CreateResponse());
 
-		assertThat(integration.createCalculation(MUNICIPALITY_ID, ERRAND_ID, completeCalculationBody())).isNull();
+		assertThat(lifecareIntegratorIntegration.createCalculation(MUNICIPALITY_ID, ERRAND_ID, completeCalculationBody())).isNull();
 	}
 
 	/**
@@ -442,10 +462,10 @@ class LifecareIntegratorIntegrationTest {
 	void postActualisationAttachmentUploadsThePdfWithoutResolvingAPerson() {
 		final var content = "%PDF-1.7".getBytes(UTF_8);
 
-		integration.postActualisationAttachment(MUNICIPALITY_ID, ERRAND_ID, 88, new AttachmentUpload("Hyresavi", "Den enskilde", "Hyra juni", "Berit Berg", "hyra.pdf", content));
+		lifecareIntegratorIntegration.postActualisationAttachment(MUNICIPALITY_ID, ERRAND_ID, 88, new AttachmentUpload("Hyresavi", "Den enskilde", "Hyra juni", "Berit Berg", "hyra.pdf", content));
 
 		final var file = ArgumentCaptor.forClass(MultipartFile.class);
-		verify(clientMock).addActualisationAttachment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(SYSTEM_SENDER), eq(88), eq("Hyresavi"), eq("Den enskilde"),
+		verify(lifecareIntegratorClientMock).addActualisationAttachment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(SYSTEM_SENDER), eq(88), eq("Hyresavi"), eq("Den enskilde"),
 			eq("Hyra juni"), eq("Berit Berg"), file.capture());
 		assertThat(file.getValue().getName()).isEqualTo("file");
 		assertThat(file.getValue().getOriginalFilename()).isEqualTo("hyra.pdf");
@@ -455,10 +475,10 @@ class LifecareIntegratorIntegrationTest {
 
 	@Test
 	void anUploadFailureBecomesBadGateway() {
-		doThrow(new IllegalStateException("connection reset")).when(clientMock)
+		doThrow(new IllegalStateException("connection reset")).when(lifecareIntegratorClientMock)
 			.addActualisationAttachment(any(), any(), any(), any(), any(), any(), any(), any(), any());
 
-		assertThatThrownBy(() -> integration.postActualisationAttachment(MUNICIPALITY_ID, ERRAND_ID, 88, new AttachmentUpload("Hyresavi", "Den enskilde", null, null, "hyra.pdf", new byte[0])))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.postActualisationAttachment(MUNICIPALITY_ID, ERRAND_ID, 88, new AttachmentUpload("Hyresavi", "Den enskilde", null, null, "hyra.pdf", new byte[0])))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY)
 			.hasMessageContaining("uploading an actualisation attachment")
@@ -472,5 +492,391 @@ class LifecareIntegratorIntegrationTest {
 			.calculationDate("2026-06-01T00:00:00")
 			.calculationFromDate("2026-06-01T00:00:00")
 			.calculationToDate("2026-06-30T00:00:00");
+	}
+
+	// Reminders
+
+	@Test
+	void listRemindersReadsTheInsatsReminders() {
+		final var answer = json("{\"reminders\":[{\"reminderId\":40}]}");
+		when(lifecareIntegratorClientMock.listReminders(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.listReminders(ERRAND_ID, 53)).isEqualTo(answer);
+	}
+
+	@Test
+	void readReminderProposalReadsTheInsatsProposal() {
+		final var answer = json("{\"reminderForAdd\":{}}");
+		when(lifecareIntegratorClientMock.readReminderProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.readReminderProposal(ERRAND_ID, 53)).isEqualTo(answer);
+	}
+
+	@Test
+	void readReminderReadsTheReminder() {
+		final var answer = json("{\"reminder\":{\"reminderId\":40}}");
+		when(lifecareIntegratorClientMock.readReminder(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 40)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.readReminder(ERRAND_ID, 40)).isEqualTo(answer);
+	}
+
+	@Test
+	void createReminderPostsTheBodyAsItIs() {
+		final var body = json("{\"text\":\"Hej\"}");
+		final var answer = json("{\"reminderId\":41}");
+		when(lifecareIntegratorClientMock.createReminder(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.createReminder(ERRAND_ID, body)).isEqualTo(answer);
+	}
+
+	@Test
+	void updateReminderPutsTheBodyOnTheReminder() {
+		final var body = json("{\"reminderId\":40}");
+
+		lifecareIntegratorIntegration.updateReminder(ERRAND_ID, 40, body);
+
+		verify(lifecareIntegratorClientMock).updateReminder(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 40, body);
+	}
+
+	@Test
+	void removeReminderRemovesTheReminder() {
+		lifecareIntegratorIntegration.removeReminder(ERRAND_ID, 40);
+
+		verify(lifecareIntegratorClientMock).removeReminder(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 40);
+	}
+
+	// Job stimulus
+
+	@Test
+	void readJobStimulusReadsTheInsatsPeriods() {
+		final var answer = json("{\"applicant\":[]}");
+		when(lifecareIntegratorClientMock.readJobStimulus(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.readJobStimulus(ERRAND_ID, 24)).isEqualTo(answer);
+	}
+
+	@Test
+	void readJobStimulusEndDateAsksWithTheStartDate() {
+		final var answer = json("\"2030-01-14\"");
+		when(lifecareIntegratorClientMock.readJobStimulusEndDate(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, "2028-01-15")).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.readJobStimulusEndDate(ERRAND_ID, "2028-01-15")).isEqualTo(answer);
+	}
+
+	@Test
+	void saveJobStimulusPostsTheBodyAsItIs() {
+		final var body = json("{\"applicant\":[]}");
+		final var answer = json("{\"applicant\":[{\"jobStimulusId\":110}]}");
+		when(lifecareIntegratorClientMock.saveJobStimulus(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.saveJobStimulus(ERRAND_ID, body)).isEqualTo(answer);
+	}
+
+	// Decisions
+
+	@Test
+	void readDecisionProposalAsksWithTheAmountTypeAndTheCalculation() {
+		final var answer = json("{\"decision\":{}}");
+		when(lifecareIntegratorClientMock.readDecisionProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 22, "TotalSum", 25)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.readDecisionProposal(ERRAND_ID, 22, "TotalSum", 25)).isEqualTo(answer);
+	}
+
+	@Test
+	void readDecisionReasonsReadsTheDecisionCodesReasons() {
+		final var answer = json("[{\"id\":1}]");
+		when(lifecareIntegratorClientMock.readDecisionReasons(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 153)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.readDecisionReasons(ERRAND_ID, 153)).isEqualTo(answer);
+	}
+
+	@Test
+	void readDecisionReadsTheDecision() {
+		final var answer = json("{\"decisionId\":98}");
+		when(lifecareIntegratorClientMock.readDecision(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 98)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.readDecision(ERRAND_ID, 98)).isEqualTo(answer);
+	}
+
+	@Test
+	void createDecisionPostsTheBodyOnTheInsats() {
+		final var body = json("{\"decisionCode\":153}");
+		final var answer = json("{\"decisionId\":98}");
+		when(lifecareIntegratorClientMock.createDecision(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 2, body)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.createDecision(ERRAND_ID, 2, body)).isEqualTo(answer);
+	}
+
+	@Test
+	void updateDecisionPutsTheBodyOnTheDecision() {
+		final var body = json("{\"decisionId\":98}");
+		final var answer = json("{\"decisionId\":98,\"saved\":true}");
+		when(lifecareIntegratorClientMock.updateDecision(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 98, body)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.updateDecision(ERRAND_ID, 98, body)).isEqualTo(answer);
+	}
+
+	// Payments
+
+	@Test
+	void readPaymentOptionsReadsTheInsatsOptions() {
+		final var answer = new PaymentOptions();
+		when(lifecareIntegratorClientMock.getPaymentOptions(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.readPaymentOptions(ERRAND_ID, 24)).isSameAs(answer);
+	}
+
+	@Test
+	void readRegisteredPaymentsReadsTheInsatsPayments() {
+		final var answer = List.of(new RegisteredPayment().id(4));
+		when(lifecareIntegratorClientMock.getRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.readRegisteredPayments(ERRAND_ID, 24)).isEqualTo(answer);
+	}
+
+	@Test
+	void readRegisteredPaymentsIsEmptyWithoutAnAnswer() {
+		when(lifecareIntegratorClientMock.getRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(null);
+
+		assertThat(lifecareIntegratorIntegration.readRegisteredPayments(ERRAND_ID, 24)).isEmpty();
+	}
+
+	@Test
+	void registerPaymentPostsTheRequestOnTheInsats() {
+		final var body = new RegisterPaymentRequest().amount(BigDecimal.ONE);
+		final var answer = new CreateResponse().id(4);
+		when(lifecareIntegratorClientMock.registerPayment(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24, body)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.registerPayment(ERRAND_ID, 24, body)).isSameAs(answer);
+	}
+
+	// Calculations
+
+	@Test
+	void readCalculationProposalReadsTheInsatsUnderlag() {
+		final var answer = json("{\"calculation\":{}}");
+		when(lifecareIntegratorClientMock.readCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.readCalculationProposal(ERRAND_ID, 24)).isEqualTo(answer);
+	}
+
+	@Test
+	void listLatestCalculationsReadsTheInsatsCalculations() {
+		final var answer = json("[{\"calculationId\":31}]");
+		when(lifecareIntegratorClientMock.listLatestCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.listLatestCalculations(ERRAND_ID, 24)).isEqualTo(answer);
+	}
+
+	@Test
+	void readCalculationReadsTheCalculation() {
+		final var answer = json("{\"calculationId\":31}");
+		when(lifecareIntegratorClientMock.readCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 31)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.readCalculation(ERRAND_ID, 31)).isEqualTo(answer);
+	}
+
+	@Test
+	void readCalculationForEditReadsTheCalculationForEdit() {
+		final var answer = json("{\"calculation\":{\"calculationId\":31}}");
+		when(lifecareIntegratorClientMock.readCalculationForEdit(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 31)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.readCalculationForEdit(ERRAND_ID, 31)).isEqualTo(answer);
+	}
+
+	@Test
+	void theComputationsPostTheirBodiesAsTheyAre() {
+		final var body = json("{\"normId\":1}");
+		when(lifecareIntegratorClientMock.placePersons(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(json("{\"placed\":1}"));
+		when(lifecareIntegratorClientMock.readAmount(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(json("{\"amount\":1300}"));
+		when(lifecareIntegratorClientMock.readSharedCost(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(json("2030"));
+		when(lifecareIntegratorClientMock.readJobStimuliForCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(json("{\"marked\":1}"));
+
+		assertThat(lifecareIntegratorIntegration.placePersons(ERRAND_ID, body)).isEqualTo(json("{\"placed\":1}"));
+		assertThat(lifecareIntegratorIntegration.readAmount(ERRAND_ID, body)).isEqualTo(json("{\"amount\":1300}"));
+		assertThat(lifecareIntegratorIntegration.readSharedCost(ERRAND_ID, body)).isEqualTo(json("2030"));
+		assertThat(lifecareIntegratorIntegration.readJobStimuliForCalculation(ERRAND_ID, body)).isEqualTo(json("{\"marked\":1}"));
+	}
+
+	@Test
+	void createServiceCalculationPostsTheBodyOnTheInsats() {
+		final var body = json("{\"calculation\":{}}");
+		final var answer = json("{\"calculationId\":31}");
+		when(lifecareIntegratorClientMock.createServiceCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24, body)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.createServiceCalculation(ERRAND_ID, 24, body)).isEqualTo(answer);
+	}
+
+	@Test
+	void updateCalculationPutsTheBodyOnTheCalculation() {
+		final var body = json("{\"calculation\":{}}");
+		final var answer = json("{\"calculationId\":31}");
+		when(lifecareIntegratorClientMock.updateCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 31, body)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.updateCalculation(ERRAND_ID, 31, body)).isEqualTo(answer);
+	}
+
+	@Test
+	void deleteCalculationDeletesTheCalculation() {
+		lifecareIntegratorIntegration.deleteCalculation(ERRAND_ID, 31);
+
+		verify(lifecareIntegratorClientMock).deleteCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 31);
+	}
+
+	// Journal notes and documents
+
+	@Test
+	void listDocumentsReadsThePersonsRecordByPartyId() {
+		final var answer = json("{\"documentModels\":[]}");
+		when(lifecareIntegratorClientMock.listDocuments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, "party-1")).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.listDocuments(ERRAND_ID, "party-1")).isEqualTo(answer);
+	}
+
+	@Test
+	void theRecordsAreReadInViewModeOrForEdit() {
+		when(lifecareIntegratorClientMock.readJournalNote(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 1)).thenReturn(json("{\"view\":\"note\"}"));
+		when(lifecareIntegratorClientMock.readJournalNoteForEdit(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 1)).thenReturn(json("{\"edit\":\"note\"}"));
+		when(lifecareIntegratorClientMock.readDocument(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 3)).thenReturn(json("{\"view\":\"document\"}"));
+		when(lifecareIntegratorClientMock.readDocumentForEdit(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 3)).thenReturn(json("{\"edit\":\"document\"}"));
+
+		assertThat(lifecareIntegratorIntegration.readJournalNote(ERRAND_ID, 1)).isEqualTo(json("{\"view\":\"note\"}"));
+		assertThat(lifecareIntegratorIntegration.readJournalNoteForEdit(ERRAND_ID, 1)).isEqualTo(json("{\"edit\":\"note\"}"));
+		assertThat(lifecareIntegratorIntegration.readDocument(ERRAND_ID, 3)).isEqualTo(json("{\"view\":\"document\"}"));
+		assertThat(lifecareIntegratorIntegration.readDocumentForEdit(ERRAND_ID, 3)).isEqualTo(json("{\"edit\":\"document\"}"));
+	}
+
+	@Test
+	void theProposalsAreReadOnTheInsats() {
+		when(lifecareIntegratorClientMock.readJournalNoteProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 2)).thenReturn(json("{\"documentJournalNote\":{}}"));
+		when(lifecareIntegratorClientMock.readDocumentProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 2)).thenReturn(json("{\"document\":{}}"));
+
+		assertThat(lifecareIntegratorIntegration.readJournalNoteProposal(ERRAND_ID, 2)).isEqualTo(json("{\"documentJournalNote\":{}}"));
+		assertThat(lifecareIntegratorIntegration.readDocumentProposal(ERRAND_ID, 2)).isEqualTo(json("{\"document\":{}}"));
+	}
+
+	@Test
+	void theRecordsAreCreatedWithTheirBodiesAsTheyAre() {
+		final var body = json("{\"title\":\"Anteckning\"}");
+		when(lifecareIntegratorClientMock.createJournalNote(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(json("{\"id\":138}"));
+		when(lifecareIntegratorClientMock.createDocument(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(json("{\"id\":139}"));
+
+		assertThat(lifecareIntegratorIntegration.createJournalNote(ERRAND_ID, body)).isEqualTo(json("{\"id\":138}"));
+		assertThat(lifecareIntegratorIntegration.createDocument(ERRAND_ID, body)).isEqualTo(json("{\"id\":139}"));
+	}
+
+	@Test
+	void theRecordsAreUpdatedOnTheirIds() {
+		final var body = json("{\"documentId\":1}");
+		when(lifecareIntegratorClientMock.updateJournalNote(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 1, body)).thenReturn(json("{\"saved\":\"note\"}"));
+		when(lifecareIntegratorClientMock.updateDocument(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 3, body)).thenReturn(json("{\"saved\":\"document\"}"));
+
+		assertThat(lifecareIntegratorIntegration.updateJournalNote(ERRAND_ID, 1, body)).isEqualTo(json("{\"saved\":\"note\"}"));
+		assertThat(lifecareIntegratorIntegration.updateDocument(ERRAND_ID, 3, body)).isEqualTo(json("{\"saved\":\"document\"}"));
+	}
+
+	// Prints
+
+	@Test
+	void thePrintsAreLifecaresPdfUnchanged() {
+		final var decision = "%PDF-1.7 beslut".getBytes(StandardCharsets.UTF_8);
+		final var document = "%PDF-1.7 dokument".getBytes(StandardCharsets.UTF_8);
+		final var calculation = "%PDF-1.7 beräkning".getBytes(StandardCharsets.UTF_8);
+		when(lifecareIntegratorClientMock.printDecision(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 98)).thenReturn(decision);
+		when(lifecareIntegratorClientMock.printDocument(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 3)).thenReturn(document);
+		when(lifecareIntegratorClientMock.printCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 31)).thenReturn(calculation);
+
+		assertThat(lifecareIntegratorIntegration.printDecision(ERRAND_ID, 98)).isEqualTo(decision);
+		assertThat(lifecareIntegratorIntegration.printDocument(ERRAND_ID, 3)).isEqualTo(document);
+		assertThat(lifecareIntegratorIntegration.printCalculation(ERRAND_ID, 31)).isEqualTo(calculation);
+	}
+
+	@Test
+	void anAnswerThatIsNotAPdfIsABadGateway() {
+		when(lifecareIntegratorClientMock.printDecision(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 98)).thenReturn("<html>".getBytes(StandardCharsets.UTF_8));
+
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.printDecision(ERRAND_ID, 98))
+			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> {
+				assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY);
+				assertThat(problem.getDetail()).isEqualTo("Lifecare did not answer with a PDF");
+			});
+	}
+
+	@Test
+	void anEmptyPrintIsABadGateway() {
+		when(lifecareIntegratorClientMock.printDocument(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 3)).thenReturn(null);
+		when(lifecareIntegratorClientMock.printCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 31)).thenReturn("%PD".getBytes(StandardCharsets.UTF_8));
+
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.printDocument(ERRAND_ID, 3))
+			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY));
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.printCalculation(ERRAND_ID, 31))
+			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY));
+	}
+
+	@Test
+	void aPrintFromAnIntegratorThatCannotBeReachedIsABadGateway() {
+		when(lifecareIntegratorClientMock.printCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 31)).thenThrow(new IllegalStateException("connection reset"));
+
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.printCalculation(ERRAND_ID, 31))
+			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> {
+				assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY);
+				assertThat(problem.getDetail()).isEqualTo("The call to lifecare-integrator failed (IllegalStateException)");
+			});
+	}
+
+	@Test
+	void aPrintTheIntegratorRefusesPassesItsProblemOn() {
+		final var notFound = Problem.valueOf(NOT_FOUND, "Beslutet finns inte");
+		when(lifecareIntegratorClientMock.printDecision(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 98)).thenThrow(notFound);
+
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.printDecision(ERRAND_ID, 98)).isSameAs(notFound);
+	}
+
+	// Answers and errors
+
+	@Test
+	void aRefusalFromTheIntegratorPassesUnchanged() {
+		final var refusal = Problem.valueOf(UNPROCESSABLE_CONTENT, "Datum i framtiden");
+		when(lifecareIntegratorClientMock.createReminder(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, json("{}"))).thenThrow(refusal);
+
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.createReminder(ERRAND_ID, json("{}"))).isSameAs(refusal);
+	}
+
+	@Test
+	void aNotFoundFromTheIntegratorPassesUnchanged() {
+		final var notFound = Problem.valueOf(NOT_FOUND, "Bevakningen finns inte");
+		doThrow(notFound).when(lifecareIntegratorClientMock).removeReminder(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 40);
+
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.removeReminder(ERRAND_ID, 40)).isSameAs(notFound);
+	}
+
+	@Test
+	void anIntegratorThatCannotBeReachedIsABadGateway() {
+		when(lifecareIntegratorClientMock.listReminders(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenThrow(new IllegalStateException("connection reset"));
+
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.listReminders(ERRAND_ID, 53))
+			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY));
+	}
+
+	@Test
+	void aTimeoutIsABadGateway() {
+		final var timeout = new RetryableException(-1, "Read timed out", Request.HttpMethod.GET, (Long) null,
+			Request.create(Request.HttpMethod.GET, "http://integrator", Map.of(), null, StandardCharsets.UTF_8, null));
+		when(lifecareIntegratorClientMock.listReminders(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenThrow(timeout);
+
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.listReminders(ERRAND_ID, 53))
+			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> {
+				assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY);
+				assertThat(problem.getDetail()).isEqualTo("The call to lifecare-integrator failed (RetryableException)");
+			});
+	}
+
+	@Test
+	void anOpenCircuitIsABadGateway() {
+		when(lifecareIntegratorClientMock.listReminders(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53))
+			.thenThrow(CallNotPermittedException.createCallNotPermittedException(CircuitBreaker.ofDefaults("x")));
+
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.listReminders(ERRAND_ID, 53))
+			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getDetail()).isEqualTo("The call to lifecare-integrator failed (CallNotPermittedException)"));
 	}
 }

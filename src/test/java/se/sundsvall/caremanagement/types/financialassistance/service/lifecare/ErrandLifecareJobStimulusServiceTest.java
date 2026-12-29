@@ -7,7 +7,7 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareJobStimulusPeriod;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareJobStimulusPeriodRequest;
 import se.sundsvall.dept44.problem.Problem;
@@ -39,7 +39,7 @@ class ErrandLifecareJobStimulusServiceTest {
 	@Mock
 	private LifecareErrandService errandService;
 	@Mock
-	private ProfessionalWebClient client;
+	private LifecareIntegratorIntegration lifecareIntegratorIntegrationMock;
 
 	@InjectMocks
 	private ErrandLifecareJobStimulusService service;
@@ -55,7 +55,7 @@ class ErrandLifecareJobStimulusServiceTest {
 	@Test
 	void periods() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
+		when(lifecareIntegratorIntegrationMock.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
 
 		final var periods = service.periods(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -65,14 +65,14 @@ class ErrandLifecareJobStimulusServiceTest {
 	@Test
 	void addPeriodWithTheEndLifecaresTwoYearRuleGivesSendingEveryExistingPeriodBack() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
-		when(client.readJobStimulusEndDate(ERRAND_ID, "2028-01-15")).thenReturn(json("\"2030-01-14\""));
-		when(client.saveJobStimulus(eq(ERRAND_ID), any())).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
+		when(lifecareIntegratorIntegrationMock.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
+		when(lifecareIntegratorIntegrationMock.readJobStimulusEndDate(ERRAND_ID, "2028-01-15")).thenReturn(json("\"2030-01-14\""));
+		when(lifecareIntegratorIntegrationMock.saveJobStimulus(eq(ERRAND_ID), any())).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
 
 		final var periods = service.addPeriod(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, new LifecareJobStimulusPeriodRequest("2028-01-15", null, null));
 
 		assertThat(periods).hasSize(3);
-		verify(client).saveJobStimulus(eq(ERRAND_ID), bodyCaptor.capture());
+		verify(lifecareIntegratorIntegrationMock).saveJobStimulus(eq(ERRAND_ID), bodyCaptor.capture());
 		final var sent = bodyCaptor.getValue().get("applicant").get("periods");
 		assertThat(sent.values()).extracting(period -> period.get("fromDate").asString()).containsExactly("2021-01-01", "2022-07-08", "2026-01-01", "2028-01-15");
 		assertThat(sent.get(3).get("toDate").asString()).isEqualTo("2030-01-14");
@@ -81,25 +81,25 @@ class ErrandLifecareJobStimulusServiceTest {
 	@Test
 	void addPeriodWithTheCaseworkersEnd() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
-		when(client.saveJobStimulus(eq(ERRAND_ID), any())).thenReturn(MissingNode.getInstance());
+		when(lifecareIntegratorIntegrationMock.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
+		when(lifecareIntegratorIntegrationMock.saveJobStimulus(eq(ERRAND_ID), any())).thenReturn(MissingNode.getInstance());
 
 		assertThat(service.addPeriod(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, new LifecareJobStimulusPeriodRequest("2028-01-15", "2028-12-31", null))).isEmpty();
 
-		verify(client, never()).readJobStimulusEndDate(eq(ERRAND_ID), anyString());
-		verify(client).saveJobStimulus(eq(ERRAND_ID), bodyCaptor.capture());
+		verify(lifecareIntegratorIntegrationMock, never()).readJobStimulusEndDate(eq(ERRAND_ID), anyString());
+		verify(lifecareIntegratorIntegrationMock).saveJobStimulus(eq(ERRAND_ID), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().get("applicant").get("periods").get(3).get("toDate").asString()).isEqualTo("2028-12-31");
 	}
 
 	@Test
 	void addPeriodForTheMedsokandeSendsBothPersonsPeriods() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(WITH_CO_APPLICANT));
-		when(client.saveJobStimulus(eq(ERRAND_ID), any())).thenReturn(json(WITH_CO_APPLICANT));
+		when(lifecareIntegratorIntegrationMock.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(WITH_CO_APPLICANT));
+		when(lifecareIntegratorIntegrationMock.saveJobStimulus(eq(ERRAND_ID), any())).thenReturn(json(WITH_CO_APPLICANT));
 
 		service.addPeriod(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, new LifecareJobStimulusPeriodRequest("2026-09-01", "2028-08-31", "CO_APPLICANT"));
 
-		verify(client).saveJobStimulus(eq(ERRAND_ID), bodyCaptor.capture());
+		verify(lifecareIntegratorIntegrationMock).saveJobStimulus(eq(ERRAND_ID), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().get("coApplicant").get("periods").values()).extracting(period -> period.get("fromDate").asString()).containsExactly("2026-09-01");
 		assertThat(bodyCaptor.getValue().get("applicant").get("periods").size()).isEqualTo(3);
 	}
@@ -107,34 +107,34 @@ class ErrandLifecareJobStimulusServiceTest {
 	@Test
 	void addPeriodForAMedsokandeTheInsatsDoesNotHaveIsRefused() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
+		when(lifecareIntegratorIntegrationMock.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
 
 		assertThatThrownBy(() -> service.addPeriod(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, new LifecareJobStimulusPeriodRequest("2026-09-01", "2028-08-31", "CO_APPLICANT")))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(UNPROCESSABLE_CONTENT));
-		verify(client, never()).saveJobStimulus(eq(ERRAND_ID), any());
+		verify(lifecareIntegratorIntegrationMock, never()).saveJobStimulus(eq(ERRAND_ID), any());
 	}
 
 	@Test
 	void addPeriodFailsWhenLifecareGivesNoEndDate() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
-		when(client.readJobStimulusEndDate(ERRAND_ID, "2028-01-15")).thenReturn(MissingNode.getInstance());
+		when(lifecareIntegratorIntegrationMock.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
+		when(lifecareIntegratorIntegrationMock.readJobStimulusEndDate(ERRAND_ID, "2028-01-15")).thenReturn(MissingNode.getInstance());
 
 		assertThatThrownBy(() -> service.addPeriod(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, new LifecareJobStimulusPeriodRequest("2028-01-15", null, null)))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY));
-		verify(client, never()).saveJobStimulus(eq(ERRAND_ID), any());
+		verify(lifecareIntegratorIntegrationMock, never()).saveJobStimulus(eq(ERRAND_ID), any());
 	}
 
 	@Test
 	void removePeriodSavesTheSetWithoutItAndAnswersWithTheNewIds() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
-		when(client.saveJobStimulus(eq(ERRAND_ID), any())).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT.replace("101", "110").replace("103", "111")));
+		when(lifecareIntegratorIntegrationMock.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
+		when(lifecareIntegratorIntegrationMock.saveJobStimulus(eq(ERRAND_ID), any())).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT.replace("101", "110").replace("103", "111")));
 
 		final var periods = service.removePeriod(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 102);
 
 		assertThat(periods).extracting(LifecareJobStimulusPeriod::id).contains(110, 111);
-		verify(client).saveJobStimulus(eq(ERRAND_ID), bodyCaptor.capture());
+		verify(lifecareIntegratorIntegrationMock).saveJobStimulus(eq(ERRAND_ID), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().get("applicant").get("periods").values()).extracting(period -> period.get("fromDate").asString())
 			.containsExactly("2021-01-01", "2026-01-01");
 	}
@@ -142,26 +142,26 @@ class ErrandLifecareJobStimulusServiceTest {
 	@Test
 	void removePeriodThatIsNoLongerInLifecareSavesNothing() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
+		when(lifecareIntegratorIntegrationMock.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
 
 		assertThatThrownBy(() -> service.removePeriod(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 107))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> {
 				assertThat(problem.getStatus()).isEqualTo(NOT_FOUND);
 				assertThat(problem.getDetail()).contains("Läs om listan");
 			});
-		verify(client, never()).saveJobStimulus(eq(ERRAND_ID), any());
+		verify(lifecareIntegratorIntegrationMock, never()).saveJobStimulus(eq(ERRAND_ID), any());
 	}
 
 	@Test
 	void removePeriodOfTheMedsokandeKeepsTheSokandes() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(WITH_CO_APPLICANT.replace("\"periods\": [], \"personId\": \"20120505T020\"",
+		when(lifecareIntegratorIntegrationMock.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(WITH_CO_APPLICANT.replace("\"periods\": [], \"personId\": \"20120505T020\"",
 			"\"periods\": [{ \"jobStimulusId\": 115, \"personId\": \"20120505T020\", \"fromDate\": \"2026-09-01\", \"toDate\": \"2028-08-31\", \"markedForRemoval\": false }], \"personId\": \"20120505T020\"")));
-		when(client.saveJobStimulus(eq(ERRAND_ID), any())).thenReturn(json(WITH_CO_APPLICANT));
+		when(lifecareIntegratorIntegrationMock.saveJobStimulus(eq(ERRAND_ID), any())).thenReturn(json(WITH_CO_APPLICANT));
 
 		service.removePeriod(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 115);
 
-		verify(client).saveJobStimulus(eq(ERRAND_ID), bodyCaptor.capture());
+		verify(lifecareIntegratorIntegrationMock).saveJobStimulus(eq(ERRAND_ID), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().get("coApplicant").get("periods").isEmpty()).isTrue();
 		assertThat(bodyCaptor.getValue().get("applicant").get("periods").size()).isEqualTo(3);
 	}
@@ -169,8 +169,8 @@ class ErrandLifecareJobStimulusServiceTest {
 	@Test
 	void removePeriodPassesLifecaresFailureOn() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
-		when(client.saveJobStimulus(eq(ERRAND_ID), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
+		when(lifecareIntegratorIntegrationMock.readJobStimulus(ERRAND_ID, 1)).thenReturn(json(LifecareJobStimulusMapperTest.CURRENT));
+		when(lifecareIntegratorIntegrationMock.saveJobStimulus(eq(ERRAND_ID), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
 
 		assertThatThrownBy(() -> service.removePeriod(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 102))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY));

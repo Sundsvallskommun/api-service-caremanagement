@@ -9,7 +9,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.stakeholders.api.model.Stakeholder;
 import se.sundsvall.caremanagement.stakeholders.service.StakeholderService;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareReminder;
@@ -61,14 +61,14 @@ public class LifecareReminderService {
 	static final String NOT_ON_INSATS = "Bevakningen finns inte på insatsen i Lifecare";
 	static final String UNEXPECTED_ANSWER = "Lifecare answered %s without the expected object";
 
-	private final ProfessionalWebClient client;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 	private final LifecareErrandService errandService;
 	private final StakeholderService stakeholderService;
 	private final Clock clock;
 
-	LifecareReminderService(final ProfessionalWebClient client, final LifecareErrandService errandService,
+	LifecareReminderService(final LifecareIntegratorIntegration lifecareIntegratorIntegration, final LifecareErrandService errandService,
 		final StakeholderService stakeholderService, final Clock clock) {
-		this.client = client;
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 		this.errandService = errandService;
 		this.stakeholderService = stakeholderService;
 		this.clock = clock;
@@ -84,7 +84,7 @@ public class LifecareReminderService {
 	 */
 	public List<LifecareReminder> list(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		return toReminders(client.listReminders(errand.errandId(), errand.requireServiceId()));
+		return toReminders(lifecareIntegratorIntegration.listReminders(errand.errandId(), errand.requireServiceId()));
 	}
 
 	/**
@@ -97,7 +97,7 @@ public class LifecareReminderService {
 	 */
 	public LifecareReminderOptions options(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		return toReminderOptions(client.readReminderProposal(errand.errandId(), errand.requireServiceId()));
+		return toReminderOptions(lifecareIntegratorIntegration.readReminderProposal(errand.errandId(), errand.requireServiceId()));
 	}
 
 	/**
@@ -115,13 +115,13 @@ public class LifecareReminderService {
 		if (isPast(request.getReminderDate())) {
 			throw Problem.valueOf(BAD_REQUEST, PAST_DATE);
 		}
-		final var proposal = client.readReminderProposal(errand.errandId(), serviceId);
+		final var proposal = lifecareIntegratorIntegration.readReminderProposal(errand.errandId(), serviceId);
 		final var blank = requireObject(proposal.path("reminderForAdd"), PATH_PROPOSAL);
 		final var target = resolveTarget(proposal, blank);
 		resolveCodeTexts(proposal.path(FIELD_OPTIONS), request);
 
 		final var body = toReminderCreateBody(blank, target, errandService.applicantPersonalNumber(errand), applicantName(errand), request);
-		client.createReminder(errand.errandId(), body);
+		lifecareIntegratorIntegration.createReminder(errand.errandId(), body);
 	}
 
 	/**
@@ -139,8 +139,8 @@ public class LifecareReminderService {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var serviceId = errand.requireServiceId();
 		assertOnInsats(errand.errandId(), serviceId, reminderId);
-		final var proposal = client.readReminderProposal(errand.errandId(), serviceId);
-		final var current = requireObject(client.readReminder(errand.errandId(), reminderId).path("reminder"), PATH_EDIT);
+		final var proposal = lifecareIntegratorIntegration.readReminderProposal(errand.errandId(), serviceId);
+		final var current = requireObject(lifecareIntegratorIntegration.readReminder(errand.errandId(), reminderId).path("reminder"), PATH_EDIT);
 
 		final var dateChanged = !Objects.equals(text(current.path("reminderDate")), request.getReminderDate());
 		if (dateChanged && isPast(request.getReminderDate())) {
@@ -148,7 +148,7 @@ public class LifecareReminderService {
 		}
 		final var texts = resolveCodeTexts(proposal.path(FIELD_OPTIONS), request);
 
-		client.updateReminder(errand.errandId(), reminderId, toReminderUpdateBody(current, request, dateChanged, texts.get(0), texts.get(1)));
+		lifecareIntegratorIntegration.updateReminder(errand.errandId(), reminderId, toReminderUpdateBody(current, request, dateChanged, texts.get(0), texts.get(1)));
 	}
 
 	/**
@@ -162,11 +162,11 @@ public class LifecareReminderService {
 	public void remove(final String municipalityId, final String namespace, final String errandId, final int reminderId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		assertOnInsats(errand.errandId(), errand.requireServiceId(), reminderId);
-		client.removeReminder(errand.errandId(), reminderId);
+		lifecareIntegratorIntegration.removeReminder(errand.errandId(), reminderId);
 	}
 
 	private void assertOnInsats(final String errandId, final int serviceId, final int reminderId) {
-		final var onInsats = client.listReminders(errandId, serviceId).path("reminders").valueStream()
+		final var onInsats = lifecareIntegratorIntegration.listReminders(errandId, serviceId).path("reminders").valueStream()
 			.anyMatch(reminder -> Integer.valueOf(reminderId).equals(integer(reminder.path("reminderId"))));
 		if (!onInsats) {
 			throw Problem.valueOf(NOT_FOUND, NOT_ON_INSATS);

@@ -14,7 +14,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.stakeholders.api.model.Stakeholder;
 import se.sundsvall.caremanagement.stakeholders.service.StakeholderService;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareReminder;
@@ -64,7 +64,7 @@ class LifecareReminderServiceTest {
 		""";
 
 	@Mock
-	private ProfessionalWebClient client;
+	private LifecareIntegratorIntegration lifecareIntegratorIntegrationMock;
 	@Mock
 	private LifecareErrandService errandService;
 	@Mock
@@ -77,7 +77,7 @@ class LifecareReminderServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new LifecareReminderService(client, errandService, stakeholderService, TODAY);
+		service = new LifecareReminderService(lifecareIntegratorIntegrationMock, errandService, stakeholderService, TODAY);
 	}
 
 	private static JsonNode json(final String text) {
@@ -99,7 +99,7 @@ class LifecareReminderServiceTest {
 	@Test
 	void list() {
 		givenErrand();
-		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
+		when(lifecareIntegratorIntegrationMock.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
 
 		final var result = service.list(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -113,13 +113,13 @@ class LifecareReminderServiceTest {
 
 		assertThatThrownBy(() -> service.list(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(CONFLICT));
-		verifyNoInteractions(client);
+		verifyNoInteractions(lifecareIntegratorIntegrationMock);
 	}
 
 	@Test
 	void options() {
 		givenErrand();
-		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
+		when(lifecareIntegratorIntegrationMock.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
 
 		final var options = service.options(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -130,7 +130,7 @@ class LifecareReminderServiceTest {
 	@Test
 	void createHangsTheBevakningOnTheInsatsForTheApplicant() {
 		givenErrand();
-		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
+		when(lifecareIntegratorIntegrationMock.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
 		when(errandService.applicantPersonalNumber(ERRAND)).thenReturn("199001122390");
 		when(stakeholderService.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of(
 			Stakeholder.create().withRole("CO_APPLICANT").withFirstName("Other").withLastName("Person"),
@@ -138,7 +138,7 @@ class LifecareReminderServiceTest {
 
 		service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30"));
 
-		verify(client).createReminder(eq(ERRAND_ID), bodyCaptor.capture());
+		verify(lifecareIntegratorIntegrationMock).createReminder(eq(ERRAND_ID), bodyCaptor.capture());
 		final var body = bodyCaptor.getValue();
 		assertThat(body.path("objectType").intValue()).isEqualTo(7083);
 		assertThat(body.path("objectTypeName").stringValue()).isEqualTo("IFO.Insats");
@@ -154,23 +154,23 @@ class LifecareReminderServiceTest {
 	@Test
 	void createTakesTodayAndAnApplicantWithoutAName() {
 		givenErrand();
-		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
+		when(lifecareIntegratorIntegrationMock.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
 		when(errandService.applicantPersonalNumber(ERRAND)).thenReturn("199001122390");
 		when(stakeholderService.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of());
 
 		service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-23"));
 
-		verify(client).createReminder(eq(ERRAND_ID), bodyCaptor.capture());
+		verify(lifecareIntegratorIntegrationMock).createReminder(eq(ERRAND_ID), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().path("personName").stringValue()).isEmpty();
 	}
 
 	@Test
 	void createPassesLifecaresRefusalOnWithItsText() {
 		givenErrand();
-		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
+		when(lifecareIntegratorIntegrationMock.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
 		when(errandService.applicantPersonalNumber(ERRAND)).thenReturn("199001122390");
 		when(stakeholderService.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of());
-		when(client.createReminder(eq(ERRAND_ID), any())).thenThrow(Problem.valueOf(UNPROCESSABLE_CONTENT, "Bevakningsdatum saknas"));
+		when(lifecareIntegratorIntegrationMock.createReminder(eq(ERRAND_ID), any())).thenThrow(Problem.valueOf(UNPROCESSABLE_CONTENT, "Bevakningsdatum saknas"));
 
 		assertRefused(() -> service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30")), UNPROCESSABLE_CONTENT, "Bevakningsdatum saknas");
 	}
@@ -180,7 +180,7 @@ class LifecareReminderServiceTest {
 		givenErrand();
 
 		assertRefused(() -> service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-22")), BAD_REQUEST, LifecareReminderService.PAST_DATE);
-		verifyNoInteractions(client);
+		verifyNoInteractions(lifecareIntegratorIntegrationMock);
 	}
 
 	@Test
@@ -188,11 +188,11 @@ class LifecareReminderServiceTest {
 		givenErrand();
 		final var proposal = proposal();
 		((ObjectNode) proposal.path("reminderTypeObjects").path(1).path("associations").path(0)).put("caseworkerId", "");
-		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal);
+		when(lifecareIntegratorIntegrationMock.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal);
 
 		assertRefused(() -> service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30")), BAD_REQUEST, LifecareReminderService.NO_CASEWORKER);
-		verify(client, never()).createReminder(eq(ERRAND_ID), any());
-		verify(client, never()).updateReminder(eq(ERRAND_ID), anyInt(), any());
+		verify(lifecareIntegratorIntegrationMock, never()).createReminder(eq(ERRAND_ID), any());
+		verify(lifecareIntegratorIntegrationMock, never()).updateReminder(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
@@ -200,7 +200,7 @@ class LifecareReminderServiceTest {
 		givenErrand();
 		final var proposal = proposal();
 		((ObjectNode) proposal.path("reminderTypeObjects").path(1)).put("text", "IFO.Beslut");
-		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal);
+		when(lifecareIntegratorIntegrationMock.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal);
 
 		assertRefused(() -> service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30")), BAD_REQUEST, LifecareReminderService.NO_MANUAL_REMINDER);
 	}
@@ -210,7 +210,7 @@ class LifecareReminderServiceTest {
 		givenErrand();
 		final var proposal = proposal();
 		((ObjectNode) proposal.path("reminderForAdd")).put("mainObjectId", "99");
-		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal);
+		when(lifecareIntegratorIntegrationMock.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal);
 
 		assertRefused(() -> service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30")), BAD_REQUEST, LifecareReminderService.NO_MANUAL_REMINDER);
 	}
@@ -220,7 +220,7 @@ class LifecareReminderServiceTest {
 		givenErrand();
 		final var proposal = proposal();
 		((ObjectNode) proposal.path("reminderTypeObjects").path(1).path("associations").path(0).path("reminderTypes").path(0)).put("isActive", false);
-		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal);
+		when(lifecareIntegratorIntegrationMock.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal);
 
 		assertRefused(() -> service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30")), BAD_REQUEST, LifecareReminderService.NO_MANUAL_REMINDER);
 	}
@@ -228,7 +228,7 @@ class LifecareReminderServiceTest {
 	@Test
 	void createRefusesAPriorityOrStatusLifecareDoesNotOffer() {
 		givenErrand();
-		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
+		when(lifecareIntegratorIntegrationMock.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
 
 		assertRefused(() -> service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30").withPriority(9)), BAD_REQUEST,
 			LifecareReminderService.UNKNOWN_CODES);
@@ -239,7 +239,7 @@ class LifecareReminderServiceTest {
 	@Test
 	void createOnAProposalWithoutABlankBevakning() {
 		givenErrand();
-		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(json("{}"));
+		when(lifecareIntegratorIntegrationMock.readReminderProposal(ERRAND_ID, 2)).thenReturn(json("{}"));
 
 		assertRefused(() -> service.create(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request("2026-09-30")), BAD_GATEWAY,
 			LifecareReminderService.UNEXPECTED_ANSWER.formatted(PATH_PROPOSAL));
@@ -248,14 +248,14 @@ class LifecareReminderServiceTest {
 	@Test
 	void updateSavesTheChange() {
 		givenErrand();
-		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
-		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
-		when(client.readReminder(ERRAND_ID, 40))
+		when(lifecareIntegratorIntegrationMock.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
+		when(lifecareIntegratorIntegrationMock.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
+		when(lifecareIntegratorIntegrationMock.readReminder(ERRAND_ID, 40))
 			.thenReturn(json("{\"reminder\": " + CURRENT + "}"));
 
 		service.update(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 40, request("2026-09-23").withText("Hejsdfdsf"));
 
-		verify(client).updateReminder(eq(ERRAND_ID), eq(40), bodyCaptor.capture());
+		verify(lifecareIntegratorIntegrationMock).updateReminder(eq(ERRAND_ID), eq(40), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().path("reminderId").intValue()).isEqualTo(40);
 		assertThat(bodyCaptor.getValue().path("text").stringValue()).isEqualTo("Hejsdfdsf");
 		assertThat(bodyCaptor.getValue().path("isDateDirty").booleanValue()).isFalse();
@@ -264,58 +264,58 @@ class LifecareReminderServiceTest {
 	@Test
 	void updateMarksAnOverdueBevakningDoneWithoutTouchingItsDate() {
 		givenErrand();
-		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
-		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
+		when(lifecareIntegratorIntegrationMock.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
+		when(lifecareIntegratorIntegrationMock.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
 		final var overdue = (ObjectNode) json(CURRENT);
 		overdue.put("reminderDate", "2026-09-01");
-		when(client.readReminder(ERRAND_ID, 40)).thenReturn(JSON.createObjectNode().set("reminder", overdue));
+		when(lifecareIntegratorIntegrationMock.readReminder(ERRAND_ID, 40)).thenReturn(JSON.createObjectNode().set("reminder", overdue));
 
 		service.update(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 40, request("2026-09-01").withStatus(2));
 
-		verify(client).updateReminder(eq(ERRAND_ID), eq(40), bodyCaptor.capture());
+		verify(lifecareIntegratorIntegrationMock).updateReminder(eq(ERRAND_ID), eq(40), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().path("statusText").stringValue()).isEqualTo("Klar");
 	}
 
 	@Test
 	void updateRefusesMovingTheDateIntoThePast() {
 		givenErrand();
-		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
-		when(client.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
-		when(client.readReminder(ERRAND_ID, 40))
+		when(lifecareIntegratorIntegrationMock.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
+		when(lifecareIntegratorIntegrationMock.readReminderProposal(ERRAND_ID, 2)).thenReturn(proposal());
+		when(lifecareIntegratorIntegrationMock.readReminder(ERRAND_ID, 40))
 			.thenReturn(json("{\"reminder\": " + CURRENT + "}"));
 
 		assertRefused(() -> service.update(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 40, request("2026-09-01")), BAD_REQUEST, LifecareReminderService.PAST_DATE);
-		verify(client, never()).createReminder(eq(ERRAND_ID), any());
-		verify(client, never()).updateReminder(eq(ERRAND_ID), anyInt(), any());
+		verify(lifecareIntegratorIntegrationMock, never()).createReminder(eq(ERRAND_ID), any());
+		verify(lifecareIntegratorIntegrationMock, never()).updateReminder(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
 	void updateRefusesABevakningNotOnTheInsats() {
 		givenErrand();
-		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
+		when(lifecareIntegratorIntegrationMock.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
 
 		assertRefused(() -> service.update(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 99, request("2026-09-30")), NOT_FOUND, LifecareReminderService.NOT_ON_INSATS);
-		verify(client, never()).createReminder(eq(ERRAND_ID), any());
-		verify(client, never()).updateReminder(eq(ERRAND_ID), anyInt(), any());
+		verify(lifecareIntegratorIntegrationMock, never()).createReminder(eq(ERRAND_ID), any());
+		verify(lifecareIntegratorIntegrationMock, never()).updateReminder(eq(ERRAND_ID), anyInt(), any());
 	}
 
 	@Test
 	void removeRemovesTheBevakning() {
 		givenErrand();
-		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
+		when(lifecareIntegratorIntegrationMock.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
 
 		service.remove(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 40);
 
-		verify(client).removeReminder(ERRAND_ID, 40);
+		verify(lifecareIntegratorIntegrationMock).removeReminder(ERRAND_ID, 40);
 	}
 
 	@Test
 	void removeRefusesABevakningNotOnTheInsats() {
 		givenErrand();
-		when(client.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
+		when(lifecareIntegratorIntegrationMock.listReminders(ERRAND_ID, 2)).thenReturn(json(LIST));
 
 		assertRefused(() -> service.remove(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 99), NOT_FOUND, LifecareReminderService.NOT_ON_INSATS);
-		verify(client, never()).removeReminder(eq(ERRAND_ID), anyInt());
+		verify(lifecareIntegratorIntegrationMock, never()).removeReminder(eq(ERRAND_ID), anyInt());
 	}
 
 	private static void assertRefused(final ThrowingCallable call, final HttpStatus status,

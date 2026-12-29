@@ -10,7 +10,7 @@ Done when they are either used by a flow or removed together with their configur
 
 ## Municipality id fixed in code for the integrator's ProfessionalWeb route
 
-`lifecare/professionalweb/ProfessionalWebClient.java` always calls the integrator with
+`lifecare/integration/integrator/LifecareIntegratorIntegration.java` always calls the integrator's ProfessionalWeb route with
 municipality `2281`. That holds while there is one Lifecare, but it is the only municipality id in the integration
 code that is not configuration.
 

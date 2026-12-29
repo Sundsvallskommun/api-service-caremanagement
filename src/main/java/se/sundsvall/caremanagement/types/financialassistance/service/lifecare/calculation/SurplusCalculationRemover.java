@@ -3,7 +3,7 @@ package se.sundsvall.caremanagement.types.financialassistance.service.lifecare.c
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 
 /**
  * Removes a normberäkning careM created in Lifecare and then lost the errand's link to. The prepare step and the
@@ -22,10 +22,10 @@ public class SurplusCalculationRemover {
 
 	private static final Logger LOG = LoggerFactory.getLogger(SurplusCalculationRemover.class);
 
-	private final ProfessionalWebClient client;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 
-	SurplusCalculationRemover(final ProfessionalWebClient client) {
-		this.client = client;
+	SurplusCalculationRemover(final LifecareIntegratorIntegration lifecareIntegratorIntegration) {
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 	}
 
 	/**
@@ -36,7 +36,7 @@ public class SurplusCalculationRemover {
 	 */
 	public boolean remove(final String errandId, final int calculationId) {
 		try {
-			client.deleteCalculation(errandId, calculationId);
+			lifecareIntegratorIntegration.deleteCalculation(errandId, calculationId);
 			LOG.info("Removed the surplus normberäkning {} from Lifecare", calculationId);
 			return true;
 		} catch (final RuntimeException e) {

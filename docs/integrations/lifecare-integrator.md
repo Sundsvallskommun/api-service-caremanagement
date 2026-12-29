@@ -3,7 +3,8 @@
 api-service-lifecare-integrator. It runs inside the municipal network and is careM's only way to Lifecare. careM
 calls it through one Feign client, `LifecareIntegratorClient`, for both the FamilyCare reads and writes and the
 ProfessionalWeb resources, with `integration.lifecare-integrator.url`, the `lifecare-integrator` OAuth2 registration
-and the `lifecare-integrator` circuit breaker.
+and the `lifecare-integrator` circuit breaker. Everything goes through `LifecareIntegratorIntegration`, the one class
+the type modules call.
 
 ## Used by
 
@@ -11,8 +12,8 @@ and the `lifecare-integrator` circuit breaker.
   implements its `LifecareFamilyCare` contract.
 - Payments: `ErrandLifecarePaymentService` (`FinancialAssistanceLifecarePaymentResource`), the payment registration in
   `LifecarePaymentRegistrationService` and the payment check in `LifecareSectionStatusService`, all in
-  `types/financialassistance/service/lifecare/`, through `ProfessionalWebClient`.
-- ProfessionalWeb: every ProfessionalWeb call, through `ProfessionalWebClient`, see
+  `types/financialassistance/service/lifecare/`.
+- ProfessionalWeb: every ProfessionalWeb call, see
   [Lifecare ProfessionalWeb](lifecare-professionalweb.md).
 
 See [architecture.md](../architecture.md) for the endpoints behind them.
@@ -57,8 +58,8 @@ it cannot log is refused with 503, which careM passes on as 502 like any other i
 one of careM's Lifecare accesses, and careM does not read it, see
 [adr/0002](../adr/0002-lifecare-access-logged-by-integrator.md).
 
-- `X-Sent-By`: a parameter on each method of both clients, filled in by `IntegratorSender` when
-  `LifecareIntegratorIntegration` and `ProfessionalWebClient` call them. On a request thread dept44's own Feign
+- `X-Sent-By`: a parameter on each method of the client, filled in by `IntegratorSender` when
+  `LifecareIntegratorIntegration` calls it. On a request thread dept44's own Feign
   interceptor already sends the caller's identity, so careM passes `null` and the header goes out once. Event
   listeners and scheduled jobs have no caller, so careM passes `caremanagement; type=custom`. Without it the protected
   identity check of a new errand and the nightly message archive would fail.
@@ -72,7 +73,6 @@ one of careM's Lifecare accesses, and careM does not read it, see
 
 - FamilyCare: `src/main/java/se/sundsvall/caremanagement/lifecare/integration/integrator/`.
 - The client, error decoder and circuit breaker predicate: `src/main/java/se/sundsvall/caremanagement/lifecare/integration/integrator/`.
-- The facade the financial assistance module calls: `src/main/java/se/sundsvall/caremanagement/lifecare/professionalweb/`.
 - Configuration: `integration.lifecare-integrator` in `application.yml`, plus the `lifecare-integrator` registration
   under `spring.security.oauth2.client`.
 
@@ -89,6 +89,9 @@ one of careM's Lifecare accesses, and careM does not read it, see
   missing fields instead of reaching the integrator.
 - **FamilyCare failures become 502** with the action and the upstream status. ProfessionalWeb failures keep 400,
   403, 404, 409 and 422, see [lifecare-professionalweb.md](lifecare-professionalweb.md#behaviour-worth-knowing).
+- **Two ways of failing.** The `LifecareFamilyCare` reads and writes turn any failure into a 502 naming the action.
+  The other calls pass the integrator's 400, 403, 404, 409 and 422 on, so a caseworker sees Lifecare's reason, and
+  make anything else a 502. A JSON call answered without a body returns `null`.
 - **One error decoder.** `LifecareIntegratorErrorDecoder` keeps the integrator's status for 400, 403, 404, 409 and
   422 and its `detail`, and makes anything else a 502. `LifecareIntegratorCircuitBreakerFailures` does not count those
   answers against the `lifecare-integrator` breaker. See
@@ -99,7 +102,7 @@ one of careM's Lifecare accesses, and careM does not read it, see
   2026-09-23, and the integrator's own read timeout to FamilyCare was raised to 90 s to match. The two are equal, so a
   FamilyCare call that runs the full 90 s may be cut in careM first. The timeout skips the error decoder, so that
   failure arrives without Lifecare's explanation. Raise careM's timeout above the integrator's if it happens.
-- **The ProfessionalWeb calls always name municipality 2281.** It is hard-coded in `ProfessionalWebClient`. careM
+- **The ProfessionalWeb calls always name municipality 2281.** It is hard-coded in `LifecareIntegratorIntegration`. careM
   holds no Lifecare session and registers no health indicator for Lifecare or the integrator.
 - **The payment register is checked by the integrator.** It refuses with 422 what Lifecare does not offer on the
   insats or a person without hushåll on the payment date, and with 409 a payment Lifecare already holds. careM holds

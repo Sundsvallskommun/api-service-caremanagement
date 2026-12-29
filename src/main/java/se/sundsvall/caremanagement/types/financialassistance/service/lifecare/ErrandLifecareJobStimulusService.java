@@ -5,7 +5,7 @@ import java.util.Objects;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareJobStimulusPeriod;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareJobStimulusPeriodRequest;
 import se.sundsvall.dept44.problem.Problem;
@@ -28,11 +28,11 @@ public class ErrandLifecareJobStimulusService {
 	static final String PERIOD_GONE = "Perioden finns inte längre i Lifecare. Läs om listan: Lifecare ger perioderna nya id vid varje sparning.";
 
 	private final LifecareErrandService errandService;
-	private final ProfessionalWebClient client;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 
-	ErrandLifecareJobStimulusService(final LifecareErrandService errandService, final ProfessionalWebClient client) {
+	ErrandLifecareJobStimulusService(final LifecareErrandService errandService, final LifecareIntegratorIntegration lifecareIntegratorIntegration) {
 		this.errandService = errandService;
-		this.client = client;
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 	}
 
 	/**
@@ -45,7 +45,7 @@ public class ErrandLifecareJobStimulusService {
 	 */
 	public List<LifecareJobStimulusPeriod> periods(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		final var raw = client.readJobStimulus(errand.errandId(), errand.requireServiceId());
+		final var raw = lifecareIntegratorIntegration.readJobStimulus(errand.errandId(), errand.requireServiceId());
 		return toJobStimulusPeriods(raw);
 	}
 
@@ -65,10 +65,10 @@ public class ErrandLifecareJobStimulusService {
 		final var serviceId = errand.requireServiceId();
 		final var role = Optional.ofNullable(request.role()).orElse(APPLICANT);
 
-		final var current = client.readJobStimulus(errand.errandId(), serviceId);
+		final var current = lifecareIntegratorIntegration.readJobStimulus(errand.errandId(), serviceId);
 		final var toDate = Optional.ofNullable(request.toDate()).orElseGet(() -> readToDate(errand.errandId(), request.fromDate()));
 
-		final var saved = client.saveJobStimulus(errand.errandId(), buildJobStimulusAdd(current, role, request.fromDate(), toDate));
+		final var saved = lifecareIntegratorIntegration.saveJobStimulus(errand.errandId(), buildJobStimulusAdd(current, role, request.fromDate(), toDate));
 		return toJobStimulusPeriods(saved);
 	}
 
@@ -88,17 +88,17 @@ public class ErrandLifecareJobStimulusService {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var serviceId = errand.requireServiceId();
 
-		final var current = client.readJobStimulus(errand.errandId(), serviceId);
+		final var current = lifecareIntegratorIntegration.readJobStimulus(errand.errandId(), serviceId);
 		if (toJobStimulusPeriods(current).stream().noneMatch(period -> Objects.equals(period.id(), periodId))) {
 			throw Problem.valueOf(NOT_FOUND, PERIOD_GONE);
 		}
 
-		final var saved = client.saveJobStimulus(errand.errandId(), buildJobStimulusRemove(current, periodId));
+		final var saved = lifecareIntegratorIntegration.saveJobStimulus(errand.errandId(), buildJobStimulusRemove(current, periodId));
 		return toJobStimulusPeriods(saved);
 	}
 
 	private String readToDate(final String errandId, final String fromDate) {
-		return Optional.ofNullable(client.readJobStimulusEndDate(errandId, fromDate))
+		return Optional.ofNullable(lifecareIntegratorIntegration.readJobStimulusEndDate(errandId, fromDate))
 			.filter(JsonNode::isString)
 			.map(JsonNode::asString)
 			.filter(StringUtils::hasText)

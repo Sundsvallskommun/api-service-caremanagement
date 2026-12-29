@@ -4,7 +4,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.NormHeaderInput;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.NormberakningDraft;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.NormberakningRowInput;
@@ -48,16 +48,16 @@ public class ErrandNormberakningService {
 
 	private final LifecareErrandService errandService;
 	private final LifecareCalculationEditService editService;
-	private final ProfessionalWebClient client;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 	private final NormberakningDraftReader draftReader;
 	private final FinancialAssistanceCalculationService calculationService;
 	private final FinancialAssistanceDraftRowService draftRowService;
 
-	ErrandNormberakningService(final LifecareErrandService errandService, final LifecareCalculationEditService editService, final ProfessionalWebClient client,
+	ErrandNormberakningService(final LifecareErrandService errandService, final LifecareCalculationEditService editService, final LifecareIntegratorIntegration lifecareIntegratorIntegration,
 		final NormberakningDraftReader draftReader, final FinancialAssistanceCalculationService calculationService, final FinancialAssistanceDraftRowService draftRowService) {
 		this.errandService = errandService;
 		this.editService = editService;
-		this.client = client;
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 		this.draftReader = draftReader;
 		this.calculationService = calculationService;
 		this.draftRowService = draftRowService;
@@ -238,7 +238,7 @@ public class ErrandNormberakningService {
 			return List.of();
 		}
 		try {
-			final var proposal = client.readCalculationProposal(errand.errandId(), errand.serviceId());
+			final var proposal = lifecareIntegratorIntegration.readCalculationProposal(errand.errandId(), errand.serviceId());
 			return toNormOptions(proposal.path("norms"));
 		} catch (final RuntimeException e) {
 			LOG.info("No Lifecare norms for errand {} ({})", sanitizeForLogging(errand.errandId()), e.getClass().getSimpleName());

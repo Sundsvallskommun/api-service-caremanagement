@@ -10,7 +10,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import se.sundsvall.caremanagement.Application;
-import se.sundsvall.caremanagement.lifecare.integration.LifecareFamilyCare;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebProperties;
 import se.sundsvall.caremanagement.lifecare.service.LifecareCaseService;
 
@@ -40,7 +40,7 @@ class LifecareSettingsBindingTest {
 	class WithTheShippedDefaults {
 
 		@MockitoBean
-		private LifecareFamilyCare familyCare;
+		private LifecareIntegratorIntegration familyCare;
 
 		@Autowired
 		private LifecareCaseService lifecareCaseService;
@@ -90,7 +90,7 @@ class LifecareSettingsBindingTest {
 	class WithEverythingSet {
 
 		@MockitoBean
-		private LifecareFamilyCare familyCare;
+		private LifecareIntegratorIntegration familyCare;
 
 		@Autowired
 		private LifecareCaseService lifecareCaseService;

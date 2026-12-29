@@ -10,16 +10,24 @@ import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationProposalD
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedPersonDTO;
 import generated.se.sundsvall.lifecarefamilycare.PostCalculationBodyRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
+import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
 import generated.se.sundsvall.lifecareintegrator.Person;
+import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
+import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
+import org.springframework.modulith.NamedInterface;
 import org.springframework.stereotype.Component;
 import se.sundsvall.caremanagement.lifecare.integration.ByteArrayMultipartFile;
 import se.sundsvall.caremanagement.lifecare.integration.LifecareFamilyCare;
 import se.sundsvall.caremanagement.lifecare.service.AttachmentUpload;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
+import tools.jackson.databind.JsonNode;
 
 import static java.util.Optional.ofNullable;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
@@ -33,6 +41,7 @@ import static se.sundsvall.caremanagement.lifecare.integration.integrator.Integr
  * straight through; the responses are mapped back into FamilyCare's DTOs, which the {@code lifecare} services consume.
  */
 @Component
+@NamedInterface("integrator")
 public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 
 	/**
@@ -40,48 +49,52 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 	 * (its {@code FamilyCareService.PERSON_NOT_FOUND}). Deliberately not the bare 404: the same endpoint also answers 404
 	 * {@code No person number found} when Party cannot resolve the partyId, and that must stay a failure.
 	 */
+	static final String ERROR_NOT_A_PDF = "Lifecare did not answer with a PDF";
+	private static final String MUNICIPALITY_ID = "2281";
+	private static final byte[] PDF_SIGNATURE = "%PDF".getBytes(StandardCharsets.US_ASCII);
+
 	static final String PERSON_NOT_FOUND = "No person found for partyId";
 	private static final String MISSING_FIELDS = "The assembled %s is missing required field(s): %s";
 
-	private final LifecareIntegratorClient client;
+	private final LifecareIntegratorClient lifecareIntegratorClient;
 
-	public LifecareIntegratorIntegration(final LifecareIntegratorClient client) {
-		this.client = client;
+	public LifecareIntegratorIntegration(final LifecareIntegratorClient lifecareIntegratorClient) {
+		this.lifecareIntegratorClient = lifecareIntegratorClient;
 	}
 
 	@Override
 	public ApiPaginationCompositePersonBasedCalculationDTO getCalculations(final String municipalityId, final String errandId, final String partyId, final LocalDate startDate, final LocalDate endDate) {
 		return call("fetching calculations", () -> IntegratorCalculationMapper.toFamilyCare(
-			client.getCalculations(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId, startDate, endDate)));
+			lifecareIntegratorClient.getCalculations(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId, startDate, endDate)));
 	}
 
 	@Override
 	public ApiPaginationCompositePersonBasedDecisionDTO getDecisions(final String municipalityId, final String errandId, final String partyId, final LocalDate startDate, final LocalDate endDate) {
 		return call("fetching decisions", () -> IntegratorCaseMapper.toDecisions(
-			client.getDecisions(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId, startDate, endDate)));
+			lifecareIntegratorClient.getDecisions(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId, startDate, endDate)));
 	}
 
 	@Override
 	public ApiPaginationCompositePersonBasedAktualiseringDTO getActualisations(final String municipalityId, final String errandId, final String partyId, final LocalDate startDate, final LocalDate endDate) {
 		return call("fetching actualisations", () -> IntegratorCaseMapper.toActualisations(
-			client.getActualisations(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId, startDate, endDate), partyId));
+			lifecareIntegratorClient.getActualisations(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId, startDate, endDate), partyId));
 	}
 
 	@Override
 	public ApiPaginationCompositePersonBasedPaymentDTO getPayments(final String municipalityId, final String errandId, final String partyId, final LocalDate startDate, final LocalDate endDate) {
 		return call("fetching payments", () -> IntegratorCaseMapper.toPayments(
-			client.getPayments(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId, startDate, endDate)));
+			lifecareIntegratorClient.getPayments(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId, startDate, endDate)));
 	}
 
 	@Override
 	public ApiPaginationCompositePersonBasedDocumentDTO getDocuments(final String municipalityId, final String errandId, final String partyId, final LocalDate startDate, final LocalDate endDate) {
 		return call("fetching documents", () -> IntegratorCaseMapper.toDocuments(
-			client.getDocuments(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId, startDate, endDate)));
+			lifecareIntegratorClient.getDocuments(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId, startDate, endDate)));
 	}
 
 	@Override
 	public byte[] getDocumentContent(final String municipalityId, final String errandId, final String id) {
-		return call("fetching document content", () -> client.getDocumentContent(municipalityId, errandId, resolveSenderWhenNoCaller(), id));
+		return call("fetching document content", () -> lifecareIntegratorClient.getDocumentContent(municipalityId, errandId, resolveSenderWhenNoCaller(), id));
 	}
 
 	/**
@@ -97,7 +110,7 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 
 	private Person personOrNull(final String municipalityId, final String errandId, final String partyId) {
 		try {
-			return client.getPerson(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId);
+			return lifecareIntegratorClient.getPerson(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId);
 		} catch (final ThrowableProblem e) {
 			if (isPersonNotFound(e)) {
 				return null;
@@ -113,13 +126,13 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 	@Override
 	public PersonBasedCalculationProposalDTO getCalculationProposal(final String municipalityId, final String errandId, final String partyId) {
 		return call("fetching the calculation proposal", () -> IntegratorProposalMapper.toCalculationProposal(
-			client.getCalculationProposal(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId)));
+			lifecareIntegratorClient.getCalculationProposal(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId)));
 	}
 
 	@Override
 	public PersonBasedAktualiseringProposalDTO getActualisationProposal(final String municipalityId, final String errandId, final String partyId) {
 		return call("fetching the actualisation proposal", () -> IntegratorProposalMapper.toActualisationProposal(
-			client.getActualisationProposal(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId)));
+			lifecareIntegratorClient.getActualisationProposal(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId)));
 	}
 
 	// ---- Writes ------------------------------------------------------------------------------------------------------
@@ -138,7 +151,7 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 			new RequiredField("calculationFromDate", request.getCalculationFromDate()),
 			new RequiredField("calculationToDate", request.getCalculationToDate()));
 
-		return call("creating a calculation", () -> createdId(client.createCalculation(municipalityId, errandId, resolveSenderWhenNoCaller(), request)));
+		return call("creating a calculation", () -> createdId(lifecareIntegratorClient.createCalculation(municipalityId, errandId, resolveSenderWhenNoCaller(), request)));
 	}
 
 	/**
@@ -149,7 +162,7 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 	public void postActualisationAttachment(final String municipalityId, final String errandId, final Integer actualisationId, final AttachmentUpload attachment) {
 		final var file = new ByteArrayMultipartFile("file", attachment.fileName(), APPLICATION_PDF_VALUE, attachment.content());
 		call("uploading an actualisation attachment", () -> {
-			client.addActualisationAttachment(municipalityId, errandId, resolveSenderWhenNoCaller(), actualisationId, attachment.documentType(), attachment.documentSenderType(), attachment.title(),
+			lifecareIntegratorClient.addActualisationAttachment(municipalityId, errandId, resolveSenderWhenNoCaller(), actualisationId, attachment.documentType(), attachment.documentSenderType(), attachment.title(),
 				attachment.senderName(), file);
 			return null;
 		});
@@ -157,6 +170,226 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 
 	/** One field the integrator declares non-nullable, paired with whatever the assembled request actually holds. */
 	private record RequiredField(String name, Object value) {}
+
+	// ---- Lifecare's own objects, passed through ----------------------------------------------------------------------
+	//
+	// A problem from the integrator passes on unchanged, so a caseworker sees Lifecare's reason; any other failure is a
+	// 502. Sundsvall's Lifecare is the only one, so the municipality is fixed.
+
+	public JsonNode listReminders(final String errandId, final int serviceId) {
+		return callPassingOn(() -> lifecareIntegratorClient.listReminders(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId));
+	}
+
+	public JsonNode readReminderProposal(final String errandId, final int serviceId) {
+		return callPassingOn(() -> lifecareIntegratorClient.readReminderProposal(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId));
+	}
+
+	public JsonNode readReminder(final String errandId, final int reminderId) {
+		return callPassingOn(() -> lifecareIntegratorClient.readReminder(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), reminderId));
+	}
+
+	/** Creates a bevakning. Not idempotent. */
+	public JsonNode createReminder(final String errandId, final JsonNode body) {
+		return callPassingOn(() -> lifecareIntegratorClient.createReminder(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), body));
+	}
+
+	/** Saves a changed bevakning; the body's reminderId is the one given. */
+	public void updateReminder(final String errandId, final int reminderId, final JsonNode body) {
+		runPassingOn(() -> lifecareIntegratorClient.updateReminder(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), reminderId, body));
+	}
+
+	public void removeReminder(final String errandId, final int reminderId) {
+		runPassingOn(() -> lifecareIntegratorClient.removeReminder(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), reminderId));
+	}
+
+	public JsonNode readJobStimulus(final String errandId, final int serviceId) {
+		return callPassingOn(() -> lifecareIntegratorClient.readJobStimulus(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId));
+	}
+
+	/** The end Lifecare gives a jobbstimulans period starting on the date, a bare JSON string. */
+	public JsonNode readJobStimulusEndDate(final String errandId, final String fromDate) {
+		return callPassingOn(() -> lifecareIntegratorClient.readJobStimulusEndDate(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), fromDate));
+	}
+
+	/** Saves a person's jobbstimulans periods; a period left out is deleted. */
+	public JsonNode saveJobStimulus(final String errandId, final JsonNode body) {
+		return callPassingOn(() -> lifecareIntegratorClient.saveJobStimulus(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), body));
+	}
+
+	/**
+	 * The underlag for a new beslut on an insats; an empty amountType and calculation 0 for one made without a beräkning.
+	 */
+	public JsonNode readDecisionProposal(final String errandId, final int serviceId, final String amountType, final int calculationId) {
+		return callPassingOn(() -> lifecareIntegratorClient.readDecisionProposal(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId, amountType, calculationId));
+	}
+
+	public JsonNode readDecisionReasons(final String errandId, final int decisionCode) {
+		return callPassingOn(() -> lifecareIntegratorClient.readDecisionReasons(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), decisionCode));
+	}
+
+	/** A beslut, whole: the object an update takes back. */
+	public JsonNode readDecision(final String errandId, final int decisionId) {
+		return callPassingOn(() -> lifecareIntegratorClient.readDecision(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), decisionId));
+	}
+
+	/** Registers a beslut on an insats. Not idempotent. */
+	public JsonNode createDecision(final String errandId, final int serviceId, final JsonNode body) {
+		return callPassingOn(() -> lifecareIntegratorClient.createDecision(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId, body));
+	}
+
+	public JsonNode updateDecision(final String errandId, final int decisionId, final JsonNode body) {
+		return callPassingOn(() -> lifecareIntegratorClient.updateDecision(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), decisionId, body));
+	}
+
+	public PaymentOptions readPaymentOptions(final String errandId, final int serviceId) {
+		return callPassingOn(() -> lifecareIntegratorClient.getPaymentOptions(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId));
+	}
+
+	public List<RegisteredPayment> readRegisteredPayments(final String errandId, final int serviceId) {
+		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.getRegisteredPayments(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId))).orElse(List.of());
+	}
+
+	/** Registers an utbetalning on an insats. Not idempotent and it moves money: never retried. */
+	public CreateResponse registerPayment(final String errandId, final int serviceId, final RegisterPaymentRequest body) {
+		return callPassingOn(() -> lifecareIntegratorClient.registerPayment(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId, body));
+	}
+
+	public JsonNode readCalculationProposal(final String errandId, final int serviceId) {
+		return callPassingOn(() -> lifecareIntegratorClient.readCalculationProposal(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId));
+	}
+
+	/** Every beräkning on an insats, without rows, as an array. */
+	public JsonNode listLatestCalculations(final String errandId, final int serviceId) {
+		return callPassingOn(() -> lifecareIntegratorClient.listLatestCalculations(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId));
+	}
+
+	public JsonNode readCalculation(final String errandId, final int calculationId) {
+		return callPassingOn(() -> lifecareIntegratorClient.readCalculation(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), calculationId));
+	}
+
+	/** A saved beräkning whole, what an update takes back, with the catalogues. */
+	public JsonNode readCalculationForEdit(final String errandId, final int calculationId) {
+		return callPassingOn(() -> lifecareIntegratorClient.readCalculationForEdit(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), calculationId));
+	}
+
+	/** Places the members on the norm's rows. Changes nothing in Lifecare. */
+	public JsonNode placePersons(final String errandId, final JsonNode body) {
+		return callPassingOn(() -> lifecareIntegratorClient.placePersons(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), body));
+	}
+
+	/** A member's amount for a period. Changes nothing in Lifecare. */
+	public JsonNode readAmount(final String errandId, final JsonNode body) {
+		return callPassingOn(() -> lifecareIntegratorClient.readAmount(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), body));
+	}
+
+	/** The gemensamma kostnader for a period, a bare number. Changes nothing in Lifecare. */
+	public JsonNode readSharedCost(final String errandId, final JsonNode body) {
+		return callPassingOn(() -> lifecareIntegratorClient.readSharedCost(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), body));
+	}
+
+	/** Marks which members have jobbstimulans during a beräkning's period. Changes nothing in Lifecare. */
+	public JsonNode readJobStimuliForCalculation(final String errandId, final JsonNode body) {
+		return callPassingOn(() -> lifecareIntegratorClient.readJobStimuliForCalculation(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), body));
+	}
+
+	/** Creates a beräkning on an insats. Not idempotent. */
+	public JsonNode createServiceCalculation(final String errandId, final int serviceId, final JsonNode body) {
+		return callPassingOn(() -> lifecareIntegratorClient.createServiceCalculation(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId, body));
+	}
+
+	/** Saves a changed beräkning; Lifecare answers with it recounted. */
+	public JsonNode updateCalculation(final String errandId, final int calculationId, final JsonNode body) {
+		return callPassingOn(() -> lifecareIntegratorClient.updateCalculation(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), calculationId, body));
+	}
+
+	public void deleteCalculation(final String errandId, final int calculationId) {
+		runPassingOn(() -> lifecareIntegratorClient.deleteCalculation(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), calculationId));
+	}
+
+	public JsonNode listDocuments(final String errandId, final String partyId) {
+		return callPassingOn(() -> lifecareIntegratorClient.listDocuments(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), partyId));
+	}
+
+	/** A journalanteckning with its content, in view mode. */
+	public JsonNode readJournalNote(final String errandId, final int id) {
+		return callPassingOn(() -> lifecareIntegratorClient.readJournalNote(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), id));
+	}
+
+	/** A journalanteckning as Lifecare's editor reads it, the object an update takes back. */
+	public JsonNode readJournalNoteForEdit(final String errandId, final int id) {
+		return callPassingOn(() -> lifecareIntegratorClient.readJournalNoteForEdit(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), id));
+	}
+
+	/** A document with its content, in view mode. */
+	public JsonNode readDocument(final String errandId, final int id) {
+		return callPassingOn(() -> lifecareIntegratorClient.readDocument(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), id));
+	}
+
+	/** A document as Lifecare's editor reads it, the object an update takes back. */
+	public JsonNode readDocumentForEdit(final String errandId, final int id) {
+		return callPassingOn(() -> lifecareIntegratorClient.readDocumentForEdit(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), id));
+	}
+
+	public JsonNode readJournalNoteProposal(final String errandId, final int serviceId) {
+		return callPassingOn(() -> lifecareIntegratorClient.readJournalNoteProposal(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId));
+	}
+
+	public JsonNode readDocumentProposal(final String errandId, final int serviceId) {
+		return callPassingOn(() -> lifecareIntegratorClient.readDocumentProposal(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId));
+	}
+
+	/** Writes a new journalanteckning. Not idempotent. */
+	public JsonNode createJournalNote(final String errandId, final JsonNode body) {
+		return callPassingOn(() -> lifecareIntegratorClient.createJournalNote(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), body));
+	}
+
+	/** Writes a new document. Not idempotent. */
+	public JsonNode createDocument(final String errandId, final JsonNode body) {
+		return callPassingOn(() -> lifecareIntegratorClient.createDocument(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), body));
+	}
+
+	public JsonNode updateJournalNote(final String errandId, final int id, final JsonNode body) {
+		return callPassingOn(() -> lifecareIntegratorClient.updateJournalNote(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), id, body));
+	}
+
+	public JsonNode updateDocument(final String errandId, final int id, final JsonNode body) {
+		return callPassingOn(() -> lifecareIntegratorClient.updateDocument(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), id, body));
+	}
+
+	public byte[] printDecision(final String errandId, final int decisionId) {
+		return requirePdf(callPassingOn(() -> lifecareIntegratorClient.printDecision(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), decisionId)));
+	}
+
+	public byte[] printDocument(final String errandId, final int id) {
+		return requirePdf(callPassingOn(() -> lifecareIntegratorClient.printDocument(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), id)));
+	}
+
+	public byte[] printCalculation(final String errandId, final int calculationId) {
+		return requirePdf(callPassingOn(() -> lifecareIntegratorClient.printCalculation(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), calculationId)));
+	}
+
+	private static <T> T callPassingOn(final Supplier<T> operation) {
+		try {
+			return operation.get();
+		} catch (final ThrowableProblem problem) {
+			throw problem;
+		} catch (final RuntimeException e) {
+			throw Problem.valueOf(BAD_GATEWAY, "The call to lifecare-integrator failed (" + e.getClass().getSimpleName() + ")");
+		}
+	}
+
+	private static void runPassingOn(final Runnable operation) {
+		callPassingOn(() -> {
+			operation.run();
+			return null;
+		});
+	}
+
+	private static byte[] requirePdf(final byte[] body) {
+		return Optional.ofNullable(body)
+			.filter(pdf -> pdf.length >= PDF_SIGNATURE.length && Arrays.equals(pdf, 0, PDF_SIGNATURE.length, PDF_SIGNATURE, 0, PDF_SIGNATURE.length))
+			.orElseThrow(() -> Problem.valueOf(BAD_GATEWAY, ERROR_NOT_A_PDF));
+	}
 
 	/**
 	 * Fails with a {@code BAD_REQUEST} naming every required field the assembled request is missing. Sending the body

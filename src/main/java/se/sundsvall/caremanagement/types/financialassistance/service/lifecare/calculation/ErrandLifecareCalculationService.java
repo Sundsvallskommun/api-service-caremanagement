@@ -7,8 +7,8 @@ import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebErrors;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorErrors;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareCalculationView;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.NormberakningPreviousCalculation;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
@@ -56,15 +56,15 @@ public class ErrandLifecareCalculationService {
 	private static final String FIELD_CALCULATION_ID = "calculationId";
 
 	private final LifecareErrandService errandService;
-	private final ProfessionalWebClient client;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 	private final LifecareCalculationEditService editService;
 	private final NormberakningDraftReader draftReader;
 	private final SurplusCalculationRemover surplusRemover;
 
-	ErrandLifecareCalculationService(final LifecareErrandService errandService, final ProfessionalWebClient client, final LifecareCalculationEditService editService,
+	ErrandLifecareCalculationService(final LifecareErrandService errandService, final LifecareIntegratorIntegration lifecareIntegratorIntegration, final LifecareCalculationEditService editService,
 		final NormberakningDraftReader draftReader, final SurplusCalculationRemover surplusRemover) {
 		this.errandService = errandService;
-		this.client = client;
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 		this.editService = editService;
 		this.draftReader = draftReader;
 		this.surplusRemover = surplusRemover;
@@ -81,7 +81,7 @@ public class ErrandLifecareCalculationService {
 	public Optional<LifecareCalculationView> read(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		return errand.calculation().map(calculationId -> {
-			final var forEdit = client.readCalculationForEdit(errand.errandId(), calculationId);
+			final var forEdit = lifecareIntegratorIntegration.readCalculationForEdit(errand.errandId(), calculationId);
 			return toLifecareCalculationView(forEdit.path("calculation"));
 		});
 	}
@@ -98,7 +98,7 @@ public class ErrandLifecareCalculationService {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var calculationId = errand.calculation()
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, "Normberäkningen är inte sparad i Lifecare än."));
-		return client.printCalculation(errand.errandId(), calculationId);
+		return lifecareIntegratorIntegration.printCalculation(errand.errandId(), calculationId);
 	}
 
 	/**
@@ -124,8 +124,8 @@ public class ErrandLifecareCalculationService {
 
 		final var serviceId = errand.requireServiceId();
 		final var draft = draftReader.read(errand);
-		final var proposal = client.readCalculationProposal(errand.errandId(), serviceId);
-		final var jobStimulus = client.readJobStimulus(errand.errandId(), serviceId);
+		final var proposal = lifecareIntegratorIntegration.readCalculationProposal(errand.errandId(), serviceId);
+		final var jobStimulus = lifecareIntegratorIntegration.readJobStimulus(errand.errandId(), serviceId);
 
 		final var base = asObject(proposal.path("calculation"));
 		final var filled = applyDraft(base, objects(base, PERSONS), draft.draft(), draft.persons(), proposal, LocalDate.now(SWEDISH_TIME).toString());
@@ -178,20 +178,20 @@ public class ErrandLifecareCalculationService {
 	 * @return               the previous beräkning, empty when the insats has none before the period
 	 */
 	private Optional<JsonNode> previousCalculation(final LifecareErrand errand, final Function<JsonNode, String> periodStartOf) {
-		final var listed = client.listLatestCalculations(errand.errandId(), errand.serviceId());
+		final var listed = lifecareIntegratorIntegration.listLatestCalculations(errand.errandId(), errand.serviceId());
 
 		return PreviousCalculationPicker.pick(listed, periodStartOf.apply(listed), errand.calculationId()).map(previous -> {
 			final var previousId = integerOrNull(previous, FIELD_CALCULATION_ID);
-			return client.readCalculation(errand.errandId(), previousId);
+			return lifecareIntegratorIntegration.readCalculation(errand.errandId(), previousId);
 		});
 	}
 
 	/** Creates the beräkning, telling a call Lifecare never answered apart from a refusal. A create is never retried. */
 	private JsonNode createInLifecare(final String errandId, final int serviceId, final ObjectNode body) {
 		try {
-			return client.createCalculation(errandId, serviceId, body);
+			return lifecareIntegratorIntegration.createServiceCalculation(errandId, serviceId, body);
 		} catch (final RuntimeException e) {
-			if (ProfessionalWebErrors.isPassedOn(e)) {
+			if (LifecareIntegratorErrors.isPassedOn(e)) {
 				throw e;
 			}
 			LOG.warn("Calculation/Create on insats {} got no answer ({})", serviceId, e.getClass().getSimpleName());

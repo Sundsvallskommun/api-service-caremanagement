@@ -6,8 +6,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebErrors;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorErrors;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebProperties;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionReason;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionSaveRequest;
@@ -52,14 +52,14 @@ public class LifecareDecisionService {
 
 	private final LifecareErrandService errandService;
 	private final LifecareDecisionClient lifecare;
-	private final ProfessionalWebClient client;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 	private final ProfessionalWebProperties properties;
 
-	LifecareDecisionService(final LifecareErrandService errandService, final LifecareDecisionClient lifecare, final ProfessionalWebClient client,
+	LifecareDecisionService(final LifecareErrandService errandService, final LifecareDecisionClient lifecare, final LifecareIntegratorIntegration lifecareIntegratorIntegration,
 		final ProfessionalWebProperties properties) {
 		this.errandService = errandService;
 		this.lifecare = lifecare;
-		this.client = client;
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 		this.properties = properties;
 	}
 
@@ -74,7 +74,7 @@ public class LifecareDecisionService {
 	public Optional<LifecareDecisionView> read(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		return errand.decision().map(decisionId -> {
-			final var saved = client.readDecision(errand.errandId(), decisionId);
+			final var saved = lifecareIntegratorIntegration.readDecision(errand.errandId(), decisionId);
 			return toView(saved);
 		});
 	}
@@ -100,7 +100,7 @@ public class LifecareDecisionService {
 	 * @return              the orsaker
 	 */
 	public List<LifecareDecisionReason> reasons(final int decisionCode) {
-		return toReasons(client.readDecisionReasons(null, decisionCode));
+		return toReasons(lifecareIntegratorIntegration.readDecisionReasons(null, decisionCode));
 	}
 
 	/**
@@ -127,19 +127,19 @@ public class LifecareDecisionService {
 
 		final var calculationId = errand.calculation();
 		final var proposal = calculationId.map(id -> lifecare.readProposal(errand.errandId(), serviceId, id)).orElseGet(() -> lifecare.readProposal(errand.errandId(), serviceId));
-		final var saved = errand.decision().map(decisionId -> client.readDecision(errand.errandId(), decisionId));
+		final var saved = errand.decision().map(decisionId -> lifecareIntegratorIntegration.readDecision(errand.errandId(), decisionId));
 		final var prefill = calculationId.flatMap(id -> toPrefill(proposal, id));
 		final var input = toInput(prefill.map(basis -> basis.fillIn(request)).orElse(request), decisionMaker);
 
 		if (saved.isPresent()) {
 			final var decisionId = errand.decisionId();
-			final var updated = client.updateDecision(errand.errandId(), decisionId, buildUpdate(saved.get(), proposal, input));
+			final var updated = lifecareIntegratorIntegration.updateDecision(errand.errandId(), decisionId, buildUpdate(saved.get(), proposal, input));
 			return toView(updated);
 		}
 
 		final var created = createInLifecare(errand.errandId(), serviceId, buildCreate(proposal, input));
 		link(errand, created);
-		return toView(client.readDecision(errand.errandId(), created));
+		return toView(lifecareIntegratorIntegration.readDecision(errand.errandId(), created));
 	}
 
 	/**
@@ -153,7 +153,7 @@ public class LifecareDecisionService {
 	public byte[] pdf(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var decisionId = errand.decision().orElseThrow(() -> Problem.valueOf(NOT_FOUND, ERROR_NOT_SAVED));
-		return client.printDecision(errand.errandId(), decisionId);
+		return lifecareIntegratorIntegration.printDecision(errand.errandId(), decisionId);
 	}
 
 	private static LifecareDecisionInput toInput(final LifecareDecisionSaveRequest request, final String decisionMaker) {
@@ -175,9 +175,9 @@ public class LifecareDecisionService {
 	private int createInLifecare(final String errandId, final int serviceId, final JsonNode body) {
 		final JsonNode created;
 		try {
-			created = client.createDecision(errandId, serviceId, body);
+			created = lifecareIntegratorIntegration.createDecision(errandId, serviceId, body);
 		} catch (final RuntimeException e) {
-			if (ProfessionalWebErrors.isPassedOn(e)) {
+			if (LifecareIntegratorErrors.isPassedOn(e)) {
 				throw e;
 			}
 			throw Problem.valueOf(BAD_GATEWAY, ERROR_CREATE_UNCERTAIN);

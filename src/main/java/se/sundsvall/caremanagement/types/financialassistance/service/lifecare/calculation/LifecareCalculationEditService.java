@@ -1,7 +1,7 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation;
 
 import org.springframework.stereotype.Service;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.NormberakningDraft;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.NormberakningTypes;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
@@ -53,11 +53,11 @@ class LifecareCalculationEditService {
 	private static final String END_DATE = "endDate";
 
 	private final LifecareCalculationClient calculationClient;
-	private final ProfessionalWebClient client;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 
-	LifecareCalculationEditService(final LifecareCalculationClient calculationClient, final ProfessionalWebClient client) {
+	LifecareCalculationEditService(final LifecareCalculationClient calculationClient, final LifecareIntegratorIntegration lifecareIntegratorIntegration) {
 		this.calculationClient = calculationClient;
-		this.client = client;
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 	}
 
 	/**
@@ -77,7 +77,7 @@ class LifecareCalculationEditService {
 	 * @return               the view
 	 */
 	NormberakningDraft readDraftView(final LifecareErrand errand, final int calculationId) {
-		final var forEdit = client.readCalculationForEdit(errand.errandId(), calculationId);
+		final var forEdit = lifecareIntegratorIntegration.readCalculationForEdit(errand.errandId(), calculationId);
 		return toLifecareDraftView(forEdit, applicationMonthOf(errand));
 	}
 
@@ -89,7 +89,7 @@ class LifecareCalculationEditService {
 	 * @return               the catalogues
 	 */
 	NormberakningTypes readTypes(final LifecareErrand errand, final int calculationId) {
-		final var forEdit = client.readCalculationForEdit(errand.errandId(), calculationId);
+		final var forEdit = lifecareIntegratorIntegration.readCalculationForEdit(errand.errandId(), calculationId);
 		return NormberakningTypes.create()
 			.withNorms(toNormOptions(forEdit.path("norms")))
 			.withIncomeTypes(toTypeOptions(forEdit.path(INCOME_TYPES)))
@@ -109,12 +109,12 @@ class LifecareCalculationEditService {
 	 */
 	JsonNode change(final LifecareErrand errand, final int calculationId, final CalculationChange change, final boolean finalize) {
 		final var serviceId = errand.requireServiceId();
-		final var forEdit = client.readCalculationForEdit(errand.errandId(), calculationId);
+		final var forEdit = lifecareIntegratorIntegration.readCalculationForEdit(errand.errandId(), calculationId);
 		final var before = asObject(forEdit.path(CALCULATION));
 		if (truthy(before, "isFinalized")) {
 			throw Problem.valueOf(UNPROCESSABLE_CONTENT, "Normberäkningen är sparad som slutlig i Lifecare och kan inte ändras.");
 		}
-		final var jobStimulus = client.readJobStimulus(errand.errandId(), serviceId);
+		final var jobStimulus = lifecareIntegratorIntegration.readJobStimulus(errand.errandId(), serviceId);
 
 		final var types = forEdit.path(INCOME_TYPES);
 		final var changed = change.apply(withEnteredIncomes(before.deepCopy(), types), forEdit);
@@ -123,7 +123,7 @@ class LifecareCalculationEditService {
 		final var counted = withCountedAmounts(errand.errandId(), before, placeAndMark(errand.errandId(), changed, jobStimulus, keepPlacements));
 		final var calculation = withJobStimulusIncomes(withSharedCost(errand.errandId(), before, counted), types);
 
-		return client.updateCalculation(errand.errandId(), calculationId, CalculationBodyBuilder.update(calculation, householdSizeOfSaved(calculation), finalize));
+		return lifecareIntegratorIntegration.updateCalculation(errand.errandId(), calculationId, CalculationBodyBuilder.update(calculation, householdSizeOfSaved(calculation), finalize));
 	}
 
 	/**
@@ -141,7 +141,7 @@ class LifecareCalculationEditService {
 		body.set(END_DATE, calculation.path(END_DATE).deepCopy());
 		body.set(NORM_ID, calculation.path(NORM_ID).deepCopy());
 		body.set(PERSONS, array(objects(calculation, PERSONS).stream().filter(person -> truthy(person, INCLUDED)).map(ObjectNode::deepCopy).toList()));
-		final var placed = client.placePersons(errandId, body);
+		final var placed = lifecareIntegratorIntegration.placePersons(errandId, body);
 
 		withPlacedPersons(calculation, objects(placed, PERSONS), keepPlacements);
 		// The norm comes back with its rows and gemensamma kostnader: the new one's, when the norm was changed.

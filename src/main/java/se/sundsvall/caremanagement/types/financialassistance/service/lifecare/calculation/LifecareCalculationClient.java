@@ -1,7 +1,7 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation;
 
 import org.springframework.stereotype.Component;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 
@@ -15,10 +15,10 @@ class LifecareCalculationClient {
 	private static final String START_DATE = "startDate";
 	private static final String END_DATE = "endDate";
 
-	private final ProfessionalWebClient client;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 
-	LifecareCalculationClient(final ProfessionalWebClient client) {
-		this.client = client;
+	LifecareCalculationClient(final LifecareIntegratorIntegration lifecareIntegratorIntegration) {
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 	}
 
 	/**
@@ -37,7 +37,7 @@ class LifecareCalculationClient {
 		body.set("normRow", normRow);
 		body.set(START_DATE, startDate);
 		body.set(END_DATE, endDate);
-		return client.readAmount(errandId, body).path("amount");
+		return lifecareIntegratorIntegration.readAmount(errandId, body).path("amount");
 	}
 
 	/**
@@ -53,7 +53,7 @@ class LifecareCalculationClient {
 		body.set(START_DATE, startDate);
 		body.set(END_DATE, endDate);
 		body.set("normShared", normShared);
-		return client.readSharedCost(errandId, body);
+		return lifecareIntegratorIntegration.readSharedCost(errandId, body);
 	}
 
 	/**
@@ -67,6 +67,6 @@ class LifecareCalculationClient {
 		final var body = JsonNodeFactory.instance.objectNode();
 		body.set("calculation", calculation);
 		body.set("jobStimulus", jobStimulus);
-		return client.readJobStimuliForCalculation(errandId, body);
+		return lifecareIntegratorIntegration.readJobStimuliForCalculation(errandId, body);
 	}
 }

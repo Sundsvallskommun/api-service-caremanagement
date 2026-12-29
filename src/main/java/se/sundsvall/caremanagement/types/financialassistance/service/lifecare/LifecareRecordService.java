@@ -5,7 +5,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.lifecare.service.LifecareCaseHistoryService;
 import se.sundsvall.caremanagement.lifecare.service.model.DocumentView;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.CreateLifecareDocumentRequest;
@@ -86,14 +86,14 @@ public class LifecareRecordService {
 	private static final Kind NOTE = new Kind(JOURNAL_NOTE, PATH_READ_NOTE_FOR_EDIT);
 	private static final Kind DOC = new Kind(DOCUMENT, PATH_READ_DOCUMENT_FOR_EDIT);
 
-	private final ProfessionalWebClient client;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 	private final LifecareErrandService errandService;
 	private final LifecareCaseHistoryService caseHistoryService;
 	private final LifecareRecordFilter recordFilter;
 
-	LifecareRecordService(final ProfessionalWebClient client, final LifecareErrandService errandService,
+	LifecareRecordService(final LifecareIntegratorIntegration lifecareIntegratorIntegration, final LifecareErrandService errandService,
 		final LifecareCaseHistoryService caseHistoryService, final LifecareRecordFilter recordFilter) {
-		this.client = client;
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 		this.errandService = errandService;
 		this.caseHistoryService = caseHistoryService;
 		this.recordFilter = recordFilter;
@@ -168,7 +168,7 @@ public class LifecareRecordService {
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, NOT_THE_CLIENTS));
 		final byte[] pdf;
 		if (PRINTED_KINDS.contains(textOrEmpty(row.path("documentType_Name")))) {
-			pdf = client.printDocument(errand.errandId(), id);
+			pdf = lifecareIntegratorIntegration.printDocument(errand.errandId(), id);
 		} else {
 			pdf = storedDocumentPdf(municipalityId, errand, row);
 		}
@@ -195,7 +195,7 @@ public class LifecareRecordService {
 	 */
 	public List<LifecareNoteType> journalNoteTypes(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		return toNoteTypes(client.readJournalNoteProposal(errand.errandId(), errand.requireServiceId()));
+		return toNoteTypes(lifecareIntegratorIntegration.readJournalNoteProposal(errand.errandId(), errand.requireServiceId()));
 	}
 
 	/**
@@ -208,7 +208,7 @@ public class LifecareRecordService {
 	 */
 	public List<LifecareDocumentType> documentTypes(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		return toDocumentTypes(client.readDocumentProposal(errand.errandId(), errand.requireServiceId()));
+		return toDocumentTypes(lifecareIntegratorIntegration.readDocumentProposal(errand.errandId(), errand.requireServiceId()));
 	}
 
 	/**
@@ -224,13 +224,13 @@ public class LifecareRecordService {
 	public LifecareRecord createJournalNote(final String municipalityId, final String namespace, final String errandId,
 		final CreateLifecareJournalNoteRequest request) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		final var proposal = client.readJournalNoteProposal(errand.errandId(), errand.requireServiceId());
+		final var proposal = lifecareIntegratorIntegration.readJournalNoteProposal(errand.errandId(), errand.requireServiceId());
 		final var noteType = activeNoteTypes(proposal).stream()
 			.filter(candidate -> request.getNoteTypeCode().equals(integer(candidate.path("id"))))
 			.findFirst()
 			.orElseThrow(() -> Problem.valueOf(BAD_REQUEST, UNKNOWN_NOTE_TYPE));
 
-		final var created = client.createJournalNote(errand.errandId(),
+		final var created = lifecareIntegratorIntegration.createJournalNote(errand.errandId(),
 			toJournalNoteBody(requireObject(proposal.path("documentJournalNote"), PATH_NOTE_PROPOSAL), noteType, request));
 		return toRecord(created, JOURNAL_NOTE);
 	}
@@ -248,13 +248,13 @@ public class LifecareRecordService {
 	public LifecareRecord createDocument(final String municipalityId, final String namespace, final String errandId,
 		final CreateLifecareDocumentRequest request) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
-		final var proposal = client.readDocumentProposal(errand.errandId(), errand.requireServiceId());
+		final var proposal = lifecareIntegratorIntegration.readDocumentProposal(errand.errandId(), errand.requireServiceId());
 		final var documentType = writableDocumentTypes(proposal).stream()
 			.filter(candidate -> request.getDocumentTypeCode().equals(integer(candidate.path("documentCode"))))
 			.findFirst()
 			.orElseThrow(() -> Problem.valueOf(BAD_REQUEST, UNKNOWN_DOCUMENT_TYPE));
 
-		final var created = client.createDocument(errand.errandId(),
+		final var created = lifecareIntegratorIntegration.createDocument(errand.errandId(),
 			toDocumentBody(requireObject(proposal.path("document"), PATH_DOCUMENT_PROPOSAL), documentType, request));
 		return toRecord(created, DOCUMENT);
 	}
@@ -313,23 +313,23 @@ public class LifecareRecordService {
 	 */
 	private ObjectNode readEditable(final String errandId, final Kind kind, final int id) {
 		if (kind == NOTE) {
-			return requireObject(client.readJournalNoteForEdit(errandId, id), kind.editPath());
+			return requireObject(lifecareIntegratorIntegration.readJournalNoteForEdit(errandId, id), kind.editPath());
 		}
-		return requireObject(client.readDocumentForEdit(errandId, id), kind.editPath());
+		return requireObject(lifecareIntegratorIntegration.readDocumentForEdit(errandId, id), kind.editPath());
 	}
 
 	private JsonNode readInViewMode(final String errandId, final Kind kind, final int id) {
 		if (kind == NOTE) {
-			return client.readJournalNote(errandId, id);
+			return lifecareIntegratorIntegration.readJournalNote(errandId, id);
 		}
-		return client.readDocument(errandId, id);
+		return lifecareIntegratorIntegration.readDocument(errandId, id);
 	}
 
 	private void save(final String errandId, final Kind kind, final int id, final ObjectNode updated) {
 		if (kind == NOTE) {
-			client.updateJournalNote(errandId, id, updated);
+			lifecareIntegratorIntegration.updateJournalNote(errandId, id, updated);
 		} else {
-			client.updateDocument(errandId, id, updated);
+			lifecareIntegratorIntegration.updateDocument(errandId, id, updated);
 		}
 	}
 
@@ -367,7 +367,7 @@ public class LifecareRecordService {
 
 	/** The applicant's list, with only the rows written under an ekonomiskt bistånd owner. */
 	private JsonNode readList(final LifecareErrand errand) {
-		return recordFilter.financialAssistanceOnly(client.listDocuments(errand.errandId(), errandService.applicantPartyId(errand)));
+		return recordFilter.financialAssistanceOnly(lifecareIntegratorIntegration.listDocuments(errand.errandId(), errandService.applicantPartyId(errand)));
 	}
 
 	private static ObjectNode requireObject(final JsonNode node, final String path) {

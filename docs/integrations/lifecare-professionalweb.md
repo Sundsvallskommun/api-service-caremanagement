@@ -4,7 +4,7 @@ The internal api2 endpoints Lifecare's own web client calls, in the module `WESE
 lifecare-integrator's resources. The service uses them for what the public FamilyCare API lacks: editing a
 normberäkning, decisions, reminders, journal notes and documents, job stimulus periods, and
 Lifecare's PDF prints. The API is undocumented and unversioned on Lifecare's side, so all of it stays behind
-`ProfessionalWebClient`.
+`LifecareIntegratorIntegration`.
 
 ## Used by
 
@@ -26,7 +26,7 @@ The financial assistance resources under `/{municipalityId}/{namespace}/errands/
 
 Each call goes to one of api-service-lifecare-integrator's resources under `/2281/professional-web/`, see
 [lifecare-integrator.md](lifecare-integrator.md). The integrator makes the matching api2 or print call in Lifecare and
-returns Lifecare's JSON untouched. `ProfessionalWebClient` has one method per resource.
+returns Lifecare's JSON untouched. `LifecareIntegratorIntegration` has one method per resource.
 
 |            Area             |                                                                                                                                          Resources                                                                                                                                          |
 |-----------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -57,7 +57,7 @@ the session, and does the session escalation. careM authenticates only to the in
 
 ## Behaviour worth knowing
 
-- **Error mapping** (`LifecareIntegratorErrorDecoder`, `ProfessionalWebErrors`): the integrator's 400, 403,
+- **Error mapping** (`LifecareIntegratorErrorDecoder`, `LifecareIntegratorErrors`): the integrator's 400, 403,
   404, 409 and 422 keep their status, anything else is a 502. The integrator's `detail`, which carries Lifecare's sentence
   when there is one, becomes the problem's detail. A problem without a detail gets `lifecare-integrator answered
   <status>`. A timeout, an integrator that cannot be reached or an open circuit is a 502. A 401 whose

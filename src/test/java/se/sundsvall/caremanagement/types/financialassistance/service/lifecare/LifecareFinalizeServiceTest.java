@@ -11,7 +11,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.CommunicationChannels;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.FinalizeDecision;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.FinalizeRequest;
@@ -52,7 +52,7 @@ class LifecareFinalizeServiceTest {
 	private LifecareErrandService errandServiceMock;
 
 	@Mock
-	private ProfessionalWebClient lifecareMock;
+	private LifecareIntegratorIntegration lifecareIntegratorIntegrationMock;
 
 	@Mock
 	private FinancialAssistanceFinalizeService finalizeServiceMock;
@@ -65,7 +65,7 @@ class LifecareFinalizeServiceTest {
 	@BeforeEach
 	void setUp() {
 		final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
-		service = new LifecareFinalizeService(errandServiceMock, lifecareMock, finalizeServiceMock, validator);
+		service = new LifecareFinalizeService(errandServiceMock, lifecareIntegratorIntegrationMock, finalizeServiceMock, validator);
 	}
 
 	private static FinalizeRequest withoutDecision() {
@@ -85,13 +85,13 @@ class LifecareFinalizeServiceTest {
 		when(finalizeServiceMock.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request, DECIDED_BY)).thenReturn(response);
 
 		assertThat(service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request, DECIDED_BY)).isSameAs(response);
-		verifyNoInteractions(errandServiceMock, lifecareMock);
+		verifyNoInteractions(errandServiceMock, lifecareIntegratorIntegrationMock);
 	}
 
 	@Test
 	void buildsTheDecisionFromTheLifecareBeslut() {
 		linkedTo(98);
-		when(lifecareMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
+		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 98)).thenReturn(tree(SAVED));
 		final var response = FinalizeResponse.create().withDecisionId("decision-1");
 		when(finalizeServiceMock.finalizeErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), requestCaptor.capture(), eq(DECIDED_BY))).thenReturn(response);
 
@@ -114,7 +114,7 @@ class LifecareFinalizeServiceTest {
 		linkedTo(98);
 		final var avslag = (ObjectNode) tree(SAVED);
 		avslag.put("decisionType", 10).put("amount", 500).put("fromDate", "2026-09-01T00:00:00").put("toDate", "");
-		when(lifecareMock.readDecision(ERRAND_ID, 98)).thenReturn(avslag);
+		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 98)).thenReturn(avslag);
 		when(finalizeServiceMock.finalizeErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), requestCaptor.capture(), eq(DECIDED_BY)))
 			.thenReturn(FinalizeResponse.create());
 
@@ -135,7 +135,7 @@ class LifecareFinalizeServiceTest {
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_REQUEST)
 			.hasMessageContaining("Spara beslutet");
-		verifyNoInteractions(lifecareMock, finalizeServiceMock);
+		verifyNoInteractions(lifecareIntegratorIntegrationMock, finalizeServiceMock);
 	}
 
 	@Test
@@ -143,7 +143,7 @@ class LifecareFinalizeServiceTest {
 		linkedTo(98);
 		final var recovery = (ObjectNode) tree(SAVED);
 		recovery.put("decisionType", 9);
-		when(lifecareMock.readDecision(ERRAND_ID, 98)).thenReturn(recovery);
+		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 98)).thenReturn(recovery);
 
 		assertThatThrownBy(() -> service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, withoutDecision(), DECIDED_BY))
 			.isInstanceOf(ThrowableProblem.class)
@@ -157,7 +157,7 @@ class LifecareFinalizeServiceTest {
 		linkedTo(98);
 		final var tooLong = (ObjectNode) tree(SAVED);
 		tooLong.put("message", "x".repeat(8193)).put("toDate", "2026-08-31");
-		when(lifecareMock.readDecision(ERRAND_ID, 98)).thenReturn(tooLong);
+		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 98)).thenReturn(tooLong);
 
 		assertThatThrownBy(() -> service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, withoutDecision(), DECIDED_BY))
 			.isInstanceOf(ThrowableProblem.class)
@@ -172,7 +172,7 @@ class LifecareFinalizeServiceTest {
 		linkedTo(98);
 		final var odd = (ObjectNode) tree(SAVED);
 		odd.put("fromDate", "01.09.2026");
-		when(lifecareMock.readDecision(ERRAND_ID, 98)).thenReturn(odd);
+		when(lifecareIntegratorIntegrationMock.readDecision(ERRAND_ID, 98)).thenReturn(odd);
 
 		assertThatThrownBy(() -> service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, withoutDecision(), DECIDED_BY))
 			.isInstanceOf(ThrowableProblem.class)
@@ -185,6 +185,6 @@ class LifecareFinalizeServiceTest {
 		assertThatThrownBy(() -> service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, withoutDecision(), " "))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_REQUEST);
-		verifyNoInteractions(errandServiceMock, lifecareMock, finalizeServiceMock);
+		verifyNoInteractions(errandServiceMock, lifecareIntegratorIntegrationMock, finalizeServiceMock);
 	}
 }

@@ -8,7 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentStatus;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
@@ -34,7 +34,7 @@ class ErrandLifecarePaymentServiceTest {
 	@Mock
 	private LifecareErrandService errandService;
 	@Mock
-	private ProfessionalWebClient client;
+	private LifecareIntegratorIntegration lifecareIntegratorIntegrationMock;
 
 	@InjectMocks
 	private ErrandLifecarePaymentService service;
@@ -46,7 +46,7 @@ class ErrandLifecarePaymentServiceTest {
 	@Test
 	void paymentOptions() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readPaymentOptions(ERRAND_ID, 1)).thenReturn(options());
+		when(lifecareIntegratorIntegrationMock.readPaymentOptions(ERRAND_ID, 1)).thenReturn(options());
 
 		final var options = service.paymentOptions(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -58,7 +58,7 @@ class ErrandLifecarePaymentServiceTest {
 	@Test
 	void paymentStatus() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(REGISTERED);
+		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(REGISTERED);
 
 		final var status = service.paymentStatus(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -69,7 +69,7 @@ class ErrandLifecarePaymentServiceTest {
 	void paymentStatusCountsTheLinkedUtbetalningFiledUnderAnotherMonth() {
 		final var october = new LifecareErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1, null, null, List.of("4"), 2026, 10);
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(october);
-		when(client.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(REGISTERED);
+		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(REGISTERED);
 
 		assertThat(service.paymentStatus(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.isEqualTo(new LifecarePaymentStatus("2026-10", true, "2026-09-21", BigDecimal.ONE, "Utbetald", false));
@@ -82,13 +82,13 @@ class ErrandLifecarePaymentServiceTest {
 		for (var call = 0; call < 4; call++) {
 			assertThat(service.paymentStatus(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecarePaymentStatus(null, false, null, null, null, true));
 		}
-		verifyNoInteractions(client);
+		verifyNoInteractions(lifecareIntegratorIntegrationMock);
 	}
 
 	@Test
 	void paymentStatusUnavailableWhenLifecareCannotBeRead() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readRegisteredPayments(ERRAND_ID, 1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare could not be reached"));
+		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(ERRAND_ID, 1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare could not be reached"));
 
 		assertThat(service.paymentStatus(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecarePaymentStatus("2026-09", false, null, null, null, true));
 	}
@@ -98,13 +98,13 @@ class ErrandLifecarePaymentServiceTest {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(errand(null, 2026, 9));
 
 		assertThat(service.paymentStatus(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).unavailable()).isTrue();
-		verifyNoInteractions(client);
+		verifyNoInteractions(lifecareIntegratorIntegrationMock);
 	}
 
 	@Test
 	void registeredPayments() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(client.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(REGISTERED);
+		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(REGISTERED);
 
 		assertThat(service.registeredPayments(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).hasSize(2);
 	}
@@ -115,6 +115,6 @@ class ErrandLifecarePaymentServiceTest {
 
 		assertThatThrownBy(() -> service.registeredPayments(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(CONFLICT));
-		verifyNoInteractions(client);
+		verifyNoInteractions(lifecareIntegratorIntegrationMock);
 	}
 }

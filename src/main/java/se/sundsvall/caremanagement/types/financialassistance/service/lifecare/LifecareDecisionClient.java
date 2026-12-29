@@ -1,7 +1,7 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
 import org.springframework.stereotype.Component;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -17,15 +17,15 @@ class LifecareDecisionClient {
 	 */
 	static final String AMOUNT_TYPE_TOTAL_SUM = "TotalSum";
 
-	private final ProfessionalWebClient client;
+	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 
-	LifecareDecisionClient(final ProfessionalWebClient client) {
-		this.client = client;
+	LifecareDecisionClient(final LifecareIntegratorIntegration lifecareIntegratorIntegration) {
+		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 	}
 
 	/** The underlag for a new beslut on the insats: the blank beslut, the beslutstyper and the beslutsfattare. */
 	JsonNode readProposal(final String errandId, final int serviceId) {
-		return client.readDecisionProposal(errandId, serviceId, "", 0);
+		return lifecareIntegratorIntegration.readDecisionProposal(errandId, serviceId, "", 0);
 	}
 
 	/**
@@ -35,6 +35,6 @@ class LifecareDecisionClient {
 	 * beslut and the normberäkning.
 	 */
 	JsonNode readProposal(final String errandId, final int serviceId, final int calculationId) {
-		return client.readDecisionProposal(errandId, serviceId, AMOUNT_TYPE_TOTAL_SUM, calculationId);
+		return lifecareIntegratorIntegration.readDecisionProposal(errandId, serviceId, AMOUNT_TYPE_TOTAL_SUM, calculationId);
 	}
 }

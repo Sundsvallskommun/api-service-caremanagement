@@ -1,17 +1,10 @@
 /**
- * Lifecare ProfessionalWeb integration.
- *
- * <p>
- * The internal api2 surface Lifecare's own web client uses, reached through lifecare-integrator, which holds the
- * integration account's session. It covers what the public FamilyCare API cannot: editing a
- * normberäkning, decisions, payments, payees, reminders, journal notes, documents and job stimulus periods.
- * </p>
+ * What careM puts in the Lifecare decision calls, configured under {@code integration.lifecare-professionalweb}.
  *
  * <p>
  * Exposed to the type modules through
- * {@link se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient}.
- * The API is undocumented and unversioned on Lifecare's side, so everything that depends on its shape stays behind
- * that client and the services built on it.
+ * {@link se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebProperties}. The calls themselves go
+ * through {@link se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration}.
  * </p>
  */
 @NamedInterface("professionalweb")
