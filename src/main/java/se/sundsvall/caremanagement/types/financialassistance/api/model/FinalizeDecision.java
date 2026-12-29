@@ -11,15 +11,12 @@ import se.sundsvall.dept44.common.validators.annotation.OneOf;
 
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE;
 
-/**
- * The caseworker's decision on the application, as entered in the Draken decision section. Recorded on the errand as a
- * {@code PAYMENT} decision and receipted against the beslut already saved in Lifecare ({@code lifecareDecisionId}).
- */
 @Schema(description = "The caseworker's decision on the application — outcome, period, amount and what is communicated to the applicant.")
 public class FinalizeDecision {
 
 	@Schema(
-		description = "Decision outcome code. BIFALL/DELAVSLAG grant an amount (and require payments); AVSLAG grants nothing. DELAVSLAG is labelled \"Delvis bifall\" in the dropdown (see the errand type's decision options). AVVISNING was dropped 2026-09-21 and is no longer accepted.",
+		description = "Decision outcome code. BIFALL and DELAVSLAG grant an amount; AVSLAG grants nothing. DELAVSLAG is labelled "
+			+ "\"Delvis bifall\" in the decision options.",
 		examples = "BIFALL",
 		allowableValues = {
 			"BIFALL", "DELAVSLAG", "AVSLAG"
@@ -30,13 +27,11 @@ public class FinalizeDecision {
 	})
 	private String outcome;
 
-	@Schema(description = "Internal motivation for the decision — stored as the decision's description, not shown to the applicant", examples = "Inkomster enligt SSBTEK, hyra styrkt")
+	@Schema(description = "Internal motivation for the decision, stored as its description and not shown to the applicant", examples = "Inkomster enligt SSBTEK, hyra styrkt")
 	@Size(max = 4096)
 	private String reason;
 
-	@Schema(description = """
-		The co-applicant's orsak, when the household has a co-applicant — picked from the same reasonOptions as reason. \
-		Stored on the decision as coApplicantReason.""", examples = "Beviljad")
+	@Schema(description = "The co-applicant's reason, when the household has a co-applicant; picked from the same reasonOptions as reason", examples = "Beviljad")
 	@Size(max = 255)
 	private String coApplicantReason;
 
@@ -48,11 +43,11 @@ public class FinalizeDecision {
 	@DateTimeFormat(iso = DATE)
 	private LocalDate periodTo;
 
-	@Schema(description = "The granted amount in SEK. Required when the outcome carries an amount (BIFALL/DELAVSLAG); ignored and recorded as 0 otherwise.", examples = "7900.00")
+	@Schema(description = "The granted amount in SEK. Required for BIFALL and DELAVSLAG; ignored and recorded as 0 otherwise.", examples = "7900.00")
 	@PositiveOrZero
 	private BigDecimal amount;
 
-	@Schema(description = "The underrättelse — the free-text decision message communicated to the applicant on the decision letter", examples = "Du beviljas ekonomiskt bistånd för juni 2026 enligt riksnorm.")
+	@Schema(description = "The free-text decision message to the applicant on the decision letter", examples = "Du beviljas ekonomiskt bistånd för juni 2026 enligt riksnorm.")
 	@Size(max = 8192)
 	private String decisionMessage;
 

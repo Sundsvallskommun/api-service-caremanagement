@@ -30,22 +30,6 @@ import static org.springframework.http.ResponseEntity.ok;
 import static se.sundsvall.caremanagement.Constants.NAMESPACE_REGEXP;
 import static se.sundsvall.caremanagement.Constants.NAMESPACE_VALIDATION_MESSAGE;
 
-/**
- * Logguppföljning: what one user has done, across every errand.
- *
- * <p>
- * Sits at the namespace root rather than under the per-errand events route because the question is not about an
- * errand — the errand is the answer, not the input. Verksamhetens regelverk (revision 2026-09-22) asks for it in as
- * many words: <em>”Måste kunna söka upp loggar på en användare, inte bara per ärende”</em>.
- * </p>
- *
- * <p>
- * Not itself recorded in the event log: the errand interceptor only matches {@code /errands/**}. That is a gap worth
- * naming rather than hiding — reading someone's follow-up log is itself a disclosure, and who may run this is an open
- * question with verksamheten (D2 in the 2026-09-22 question round). Once answered, this endpoint needs both an
- * authorisation rule and a log of its own.
- * </p>
- */
 @RestController
 @Validated
 @RequestMapping("/{municipalityId}/{namespace}/events")
@@ -66,7 +50,7 @@ class ActorEventResource {
 
 	@GetMapping(produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "List one actor's activity across all errands (newest first)",
-		description = "Logguppföljning for a single user: every errand they read or changed in this namespace, newest first. "
+		description = "Audit follow-up of a single user: every errand they read or changed in this namespace, newest first. "
 			+ "Optionally filter by action (READ/CREATE/UPDATE/DELETE), source (HTTP access log or EVENT change log) and a "
 			+ "[from, to) time window. Reads are included — a follow-up is mostly about what someone looked at. The listing is "
 			+ "capped; compare the returned events against 'total' to see whether it was truncated.",

@@ -3,7 +3,7 @@ package se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 
-@Schema(description = "Who an utbetalning is paid to, each field given in place of the payee's own")
+@Schema(description = "Who a payment is paid to, each field given in place of the payee's own")
 public record LifecarePaymentRecipient(
 
 	@Schema(description = "The name", examples = "Kontoinnehavare A") @Size(max = 255) String name,

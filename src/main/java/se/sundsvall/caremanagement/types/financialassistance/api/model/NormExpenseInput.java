@@ -5,10 +5,6 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.Objects;
 
-/**
- * What a caseworker sends to add a new expense row (origin CASEWORKER) or patch an existing one — the applied
- * amount, the caseworker amount and the note are all honoured on both create and patch.
- */
 @Schema(description = "What a caseworker sends to add or patch an expense row (identity + caseworker-writable fields only).")
 public class NormExpenseInput {
 
@@ -28,7 +24,7 @@ public class NormExpenseInput {
 	@Schema(description = "The cost specification", examples = "Hyra för juni 2026")
 	private String specification;
 
-	@Schema(description = "The amount applied for (ansökt). Honoured on both create and patch.", examples = "1100.00")
+	@Schema(description = "The amount applied for. Applied on both create and patch.", examples = "1100.00")
 	private BigDecimal appliedAmount;
 
 	@Schema(description = "The amount the caseworker decided", examples = "1100.00")

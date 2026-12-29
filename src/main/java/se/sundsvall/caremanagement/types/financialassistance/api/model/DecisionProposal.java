@@ -9,24 +9,13 @@ import java.util.List;
 import java.util.Objects;
 import se.sundsvall.caremanagement.errandtypes.api.model.DecisionOption;
 
-/**
- * The decision proposal (beslutsförslag) for an errand — derived on every read from the calculation draft and the
- * applicant's previous Lifecare decision, never stored. Computed when the CALCULATION section is approved and on every
- * GET; only the DECISION-section warnings it raises are persisted (and reconciled).
- *
- * <p>
- * Outcome rule: {@code estimatedAmount <= 0} → AVSLAG; {@code > 0} and every expense fully approved → BIFALL;
- * {@code > 0} and any expense approved below its applied amount → DELAVSLAG. Once the normberäkning is saved in
- * Lifecare, the amount is that calculation's underskott ({@code -balance}); before that it is estimated as
- * {@code normSum + expenseSum + specialExpenseSum - incomeSum}, where the norm comes from the applicant's most recent
- * Lifecare calculation before the application month (the draft carries no norm). {@code amountBasis} says which.
- * </p>
- */
-@Schema(description = "The decision proposal (beslutsförslag) — derived data, recomputed on every read.")
+@Schema(description = "The decision proposal, recomputed on every read.")
 public class DecisionProposal {
 
 	@Schema(
-		description = "The proposed decision outcome. Rule: estimatedAmount <= 0 → AVSLAG; estimatedAmount > 0 and every expense fully approved → BIFALL; estimatedAmount > 0 and any expense approved below the applied amount → DELAVSLAG. Null when no amount could be estimated (see explanation)",
+		description = "The proposed outcome: estimatedAmount <= 0 gives AVSLAG; > 0 with every expense fully approved gives BIFALL; > "
+			+ "0 with any expense approved below its applied amount gives DELAVSLAG. Null when no amount could be estimated "
+			+ "(see explanation)",
 		examples = "BIFALL",
 		allowableValues = {
 			"BIFALL", "DELAVSLAG", "AVSLAG"
@@ -46,12 +35,17 @@ public class DecisionProposal {
 	private String concernedMonth;
 
 	@Schema(
-		description = "The bistånd the outcome is decided on; positive is an underskott, zero or negative an överskott. When the normberäkning is saved in Lifecare (lifecareCalculationId) this is its result as Lifecare computed it (-balance) — amountBasis LIFECARE_CALCULATION. Before that, or when the saved calculation cannot be read, it is estimated: normSum + expenseSum + specialExpenseSum − incomeSum, all from the calculation draft except the norm, which is taken from the applicant's most recent Lifecare calculation before the application month — amountBasis ESTIMATE. Null when no previous norm is known (see explanation)",
+		description = "The amount the outcome is decided on; positive is a deficit, zero or negative a surplus. With a norm "
+			+ "calculation saved in Lifecare it is that calculation's result (amountBasis LIFECARE_CALCULATION). Otherwise, "
+			+ "or when that calculation cannot be read, it is estimated as normSum + expenseSum + specialExpenseSum - "
+			+ "incomeSum, with the norm from the applicant's most recent Lifecare calculation before the application month "
+			+ "(amountBasis ESTIMATE). Null when no previous norm is known (see explanation)",
 		examples = "4250")
 	private BigDecimal estimatedAmount;
 
 	@Schema(
-		description = "Where estimatedAmount (and thereby outcome) comes from: LIFECARE_CALCULATION = the normberäkning saved in Lifecare, ESTIMATE = the draft plus the previous calculation's norm. Null when there is no amount",
+		description = "Where estimatedAmount comes from: LIFECARE_CALCULATION = the norm calculation saved in Lifecare, ESTIMATE = "
+			+ "the draft plus the previous calculation's norm. Null when there is no amount",
 		examples = "LIFECARE_CALCULATION",
 		allowableValues = {
 			"LIFECARE_CALCULATION", "ESTIMATE"
@@ -74,15 +68,17 @@ public class DecisionProposal {
 		examples = "Ingen norm kunde läsas från Lifecare – beloppet kunde inte beräknas.")
 	private String explanation;
 
-	@Schema(description = "The proposed orsak: the previous Lifecare decision's reason, or null when there is none", examples = "Arbetslös, ingen ersättning/stöd")
+	@Schema(description = "The proposed reason: the previous Lifecare decision's reason, or null when there is none", examples = "Arbetslös, ingen ersättning/stöd")
 	private String reason;
 
 	@ArraySchema(schema = @Schema(implementation = String.class),
 		arraySchema = @Schema(
-			description = "Every orsak the caseworker can pick instead — Lifecare's orsak-catalogue (försörjningshinder) in Lifecare's order, plus the previous decision's reason(s) when those are not in the catalogue (FamilyCare exposes no reason catalogue over the API). The same catalogue applies to the applicant and the co-applicant"))
+			description = "Every reason the caseworker can pick: Lifecare's reason catalogue in Lifecare's order, plus the previous "
+				+ "decision's reasons when they are not in it. The same catalogue applies to the applicant and the co-applicant"))
 	private List<String> reasonOptions = new ArrayList<>();
 
-	@Schema(description = "The proposed orsak for the co-applicant (medsökande): the previous Lifecare decision's co-applicant reason, or null when there is none. Picked from the same reasonOptions catalogue as the applicant's",
+	@Schema(description = "The proposed reason for the co-applicant: the previous Lifecare decision's co-applicant reason, or null when "
+		+ "there is none. Picked from reasonOptions",
 		examples = "Sjukskriven m läkarintyg, otillräcklig sjukpenning")
 	private String coApplicantReason;
 

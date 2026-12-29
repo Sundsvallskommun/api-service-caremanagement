@@ -14,7 +14,7 @@ public class LifecareRecordContent {
 	})
 	private String category;
 
-	@Schema(description = "The rubrik", examples = "Journalanteckning")
+	@Schema(description = "The title", examples = "Journalanteckning")
 	private String title;
 
 	@Schema(description = "The body as HTML", examples = "<p>Hej</p>")

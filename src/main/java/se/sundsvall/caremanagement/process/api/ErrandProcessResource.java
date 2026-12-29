@@ -98,7 +98,7 @@ class ErrandProcessResource {
 	@Operation(summary = "Start the failed process again", description = """
 		Called by a caseworker once the errand's process is reported FAILED, for instance after an incident has been \
 		fixed: pw-drakel gives each step that has run out of retries one more attempt. The sender (X-Sent-By) must be an \
-		ad account. The request is written to the process event outbox and delivered to pw-drakel after the answer.""", responses = {
+		ad account. The request reaches pw-drakel after the answer is sent.""", responses = {
 		@ApiResponse(responseCode = "202", description = "Accepted", useReturnTypeSchema = true),
 		@ApiResponse(responseCode = "403",
 			description = "Forbidden - the sender is not an ad account",

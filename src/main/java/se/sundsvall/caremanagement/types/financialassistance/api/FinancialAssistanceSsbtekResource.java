@@ -51,21 +51,14 @@ class FinancialAssistanceSsbtekResource {
 
 	@GetMapping(path = "/financial-assistance/{errandId}/ssbtek", produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Read the SSBTEK basis of an errand's applicant, co-applicant or child",
-		description = """
-			The SSBTEK basis of the errand's applicant (or, with person=CO_APPLICANT, co-applicant; with person=CHILD and \
-			childPartyId, one of the household children named on the application), fetched live via \
-			api-service-financial-aid, so a caseworker can see what the composite service said rather than only the \
-			classified result. careM returns only the payment fields the caseworker's payment view needs: the payments \
-			Försäkringskassan and Pensionsmyndigheten report (fk) and the a-kassor's payments (so) — förmån, betalningsdag, \
-			type, amounts, periods and delförmåner — in the agencies' own shape. Everything else in the agency answers, \
-			such as personnummer, names, addresses and the other agencies' answers, is dropped by careM before the answer \
-			is returned (dataminimering). The person is resolved from the errand, never taken from the caller. The read \
-			is logged on the errand with the person and the period before the answer is returned, and a read that \
-			cannot be logged is refused. No personnummer is accepted, and nothing is stored. The period is echoed on \
-			the response. A missing bound is filled in whole months: without bounds it runs from the first day of \
-			M−2 to the last day of M, where M is the current month. An end after today is read up to today, since the \
-			agencies have no future payments. Agency payload shapes are heterogeneous and follow the SSBTEK contract, so they are not \
-			modelled here.""",
+		description = "The SSBTEK basis of the errand's applicant, co-applicant (person=CO_APPLICANT) or one of the household "
+			+ "children (person=CHILD with childPartyId), read live. Only the payment fields the caseworker's payment view "
+			+ "needs are returned, in the agencies' own shape: the payments of Försäkringskassan and Pensionsmyndigheten (fk) "
+			+ "and the unemployment funds (so). Personal numbers, names, addresses and the other agencies' answers are "
+			+ "dropped. The person is resolved from the errand. The read is logged on the errand before the answer is "
+			+ "returned, and a read that cannot be logged is refused. Nothing is stored. Without bounds the period runs from "
+			+ "the first day of M-2 to the last day of M, where M is the current month; a missing bound is filled in whole "
+			+ "months, and an end after today is read up to today.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "404",

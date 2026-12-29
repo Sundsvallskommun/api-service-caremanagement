@@ -4,23 +4,19 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.util.Objects;
 
-/**
- * The applicant's most recent Lifecare decision — the baseline the decision proposal takes its reason from and checks
- * for förskott på förmån. Type and reason are Lifecare's own free-text values (no codes exist); dates are raw strings.
- */
 @Schema(description = "The applicant's most recent Lifecare decision.")
 public class PreviousDecision {
 
 	@Schema(description = "The Lifecare decision type (free text as Lifecare names it)", examples = "Bifall")
 	private String type;
 
-	@Schema(description = "The Lifecare decision reason / orsak (free text)", examples = "Arbetslös, ingen ersättning/stöd")
+	@Schema(description = "The Lifecare decision reason (free text)", examples = "Arbetslös, ingen ersättning/stöd")
 	private String reason;
 
-	@Schema(description = "The co-applicant (medsökande) the decision also concerned, as Lifecare names them. Null when the decision had none", examples = "Astrid Testsson")
+	@Schema(description = "The co-applicant the decision also concerned, as Lifecare names them. Null when the decision had none", examples = "Astrid Testsson")
 	private String coApplicant;
 
-	@Schema(description = "The co-applicant's own reason / orsak on the decision (free text). Null when the decision had no co-applicant", examples = "Sjukskriven m läkarintyg, otillräcklig sjukpenning")
+	@Schema(description = "The co-applicant's own reason on the decision (free text). Null when the decision had no co-applicant", examples = "Sjukskriven m läkarintyg, otillräcklig sjukpenning")
 	private String coApplicantReason;
 
 	@Schema(description = "The decision period start (raw Lifecare string)", examples = "2026-05-01")

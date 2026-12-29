@@ -47,11 +47,9 @@ class FinancialAssistanceLifecareSectionStatusResource {
 
 	@GetMapping(path = "/{errandId}/lifecare/section-status", produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Read which of the errand's sections Lifecare has as done",
-		description = """
-			The checks on the Normberäkning, Beslut and Utbetalning tabs, from their state in Lifecare: the linked beräkning is \
-			slutlig (ListCalculations of the insats), a beslut is saved (lifecareDecisionId is set), and an utbetalning that is \
-			not makulerad concerns the errand's month (GetLatestPayments of the insats). Each check is read on its own: one \
-			Lifecare read failing leaves that check false, not the others.""",
+		description = "The checks on the calculation, decision and payment tabs, from Lifecare: the linked calculation is final, a "
+			+ "decision is saved (lifecareDecisionId is set), and a payment that is not cancelled concerns the errand's "
+			+ "month. Each check is read on its own: a failed Lifecare read leaves only that check false.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))

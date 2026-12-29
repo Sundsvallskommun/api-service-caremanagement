@@ -59,14 +59,12 @@ class FinancialAssistanceLifecarePaymentResource {
 	}
 
 	@GetMapping(path = "/payment-options", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "The betalsätt, betalningsmottagare, ändamål, saldon and months an utbetalning on the errand's insats can use, read from Lifecare",
-		description = """
-			Everything the utbetalning form needs, read from Lifecare's underlag for a new utbetalning on the errand's insats, \
-			plus a proposal to start from (Lifecare's date and first open month, what is left on the saldon, and the payee the \
-			latest standing utbetalning went to).""",
+	@Operation(summary = "The payment methods, payees, purposes, balances and months a payment on the errand's Lifecare service can use",
+		description = "Everything the payment form needs, read from Lifecare, plus a proposal to start from: Lifecare's date and "
+			+ "first open month, what is left on the balances, and the payee of the latest standing payment.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
-			@ApiResponse(responseCode = "409", description = "The errand has no Lifecare insats yet", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
+			@ApiResponse(responseCode = "409", description = "The errand has no Lifecare service yet", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
 			@ApiResponse(responseCode = "502", description = "Bad Gateway", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
 		})
 	ResponseEntity<LifecarePaymentOptions> readPaymentOptions(
@@ -78,12 +76,10 @@ class FinancialAssistanceLifecarePaymentResource {
 	}
 
 	@GetMapping(path = "/payment-status", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Whether the utbetalning for the errand's application month has been registered, read from Lifecare",
-		description = """
-			Looks for a standing (not makulerad) utbetalning on the errand's insats linked to the errand, or else concerning \
-			the errand's application month. \
-			Never fails on Lifecare: unavailable is true when the errand has no application month or insats, or Lifecare \
-			could not be read.""",
+	@Operation(summary = "Whether the payment for the errand's application month has been registered in Lifecare",
+		description = "Looks for a standing (not cancelled) payment on the errand's service that is linked to the errand, or else "
+			+ "concerns the errand's application month. Never fails on Lifecare: unavailable is true when the errand has no "
+			+ "application month or service, or Lifecare could not be read.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true)
 		})
@@ -96,11 +92,11 @@ class FinancialAssistanceLifecarePaymentResource {
 	}
 
 	@GetMapping(path = "/payments", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "The utbetalningar registered on the errand's insats, read from Lifecare",
-		description = "Lifecare's latest utbetalningar on the insats, newest payment date first.",
+	@Operation(summary = "The payments registered on the errand's Lifecare service",
+		description = "Lifecare's latest payments on the service, newest payment date first.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
-			@ApiResponse(responseCode = "409", description = "The errand has no Lifecare insats yet", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
+			@ApiResponse(responseCode = "409", description = "The errand has no Lifecare service yet", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
 			@ApiResponse(responseCode = "502", description = "Bad Gateway", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
 		})
 	ResponseEntity<List<LifecareRegisteredPayment>> readPayments(
@@ -112,14 +108,13 @@ class FinancialAssistanceLifecarePaymentResource {
 	}
 
 	@PostMapping(path = "/payments", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Register an utbetalning on the errand's insats in Lifecare",
-		description = """
-			Registers the utbetalning in Lifecare through lifecare-integrator and links it to the errand. Refused with the \
-			reason (422) when it cannot be made: a betalsätt, month, ändamål or payee Lifecare does not offer on the insats, \
-			a saldo that does not cover the amount, a blocking maximum amount, or no hushåll on the payment date. 409 when an \
-			identical standing utbetalning (amount, month, date and account) is already registered. 502 when Lifecare did not \
-			answer: whether it paid is then unknown, so the caseworker checks Lifecare before trying again. Also 502, with a \
-			detail saying nothing was sent, when the call never reached Lifecare. Never retried.""",
+	@Operation(summary = "Register a payment on the errand's Lifecare service",
+		description = "Registers the payment in Lifecare and links it to the errand. 422 with the reason when Lifecare refuses it: a "
+			+ "payment method, month, purpose or payee not offered on the service, a balance that does not cover the amount, "
+			+ "a blocking maximum amount, or no household on the payment date. 409 when an identical standing payment "
+			+ "(amount, month, date and account) is already registered. 502 when Lifecare did not answer: whether the payment "
+			+ "was made is then unknown, so check Lifecare before trying again. Also 502, with a detail saying nothing was "
+			+ "sent, when the call never reached Lifecare. Never retried.",
 		responses = {
 			@ApiResponse(responseCode = "201", description = "Created", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "409", description = "Conflict", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),

@@ -4,10 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
-/**
- * A new jobbstimulans period for the sökande, written straight to the insats in Lifecare.
- */
-@Schema(description = "A new jobbstimulans period for the sökande")
+@Schema(description = "A new job stimulus period for the applicant")
 public record LifecareJobStimulusPeriodRequest(
 
 	@Schema(description = "Period start, yyyy-MM-dd", examples = "2028-01-15", requiredMode = Schema.RequiredMode.REQUIRED) @NotNull @Pattern(regexp = LifecareJobStimulusPeriodRequest.DATE_PATTERN,

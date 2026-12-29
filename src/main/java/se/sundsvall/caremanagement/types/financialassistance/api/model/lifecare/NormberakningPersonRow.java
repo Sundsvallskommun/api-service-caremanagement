@@ -6,13 +6,10 @@ import java.util.Objects;
 
 import static io.swagger.v3.oas.annotations.media.Schema.AccessMode.READ_ONLY;
 
-/**
- * A household member row of the normberäkning, in careM's draft or in the beräkning saved in Lifecare.
- */
-@Schema(description = "A household member row of the normberäkning.")
+@Schema(description = "A household member row of the norm calculation.")
 public class NormberakningPersonRow {
 
-	@Schema(description = "The row id: careM's row id, or Lifecare's personKey (new-N for a member not saved yet)")
+	@Schema(description = "The row id: the draft's row id, or Lifecare's person key (new-N for a member not saved yet)")
 	private String id;
 
 	@Schema(description = "Stable 0-based position of the row within its section", examples = "0")
@@ -23,10 +20,10 @@ public class NormberakningPersonRow {
 	}, accessMode = READ_ONLY)
 	private String origin;
 
-	@Schema(description = "The party id of the household member (careM draft only)")
+	@Schema(description = "The party id of the household member (draft only)")
 	private String partyId;
 
-	@Schema(description = "The personnummer of the household member; best-effort, can be absent")
+	@Schema(description = "The personal number of the household member; may be absent")
 	private String personalNumber;
 
 	@Schema(description = "The role of the household member", allowableValues = {
@@ -34,13 +31,13 @@ public class NormberakningPersonRow {
 	})
 	private String role;
 
-	@Schema(description = "Swedish display name for the role (careM draft only)", examples = "Medsökande")
+	@Schema(description = "Swedish display name for the role (draft only)", examples = "Medsökande")
 	private String roleDisplayName;
 
 	@Schema(description = "The name of the household member")
 	private String name;
 
-	@Schema(description = "The number of days in the home the process derived (careM draft only)", examples = "30")
+	@Schema(description = "The number of days in the home the process derived (draft only)", examples = "30")
 	private Integer processDays;
 
 	@Schema(description = "The number of days a caseworker decided", examples = "15")
@@ -58,16 +55,16 @@ public class NormberakningPersonRow {
 	@Schema(description = "The end date of the member's deviation from the household (ISO date)", examples = "2026-09-30")
 	private String deviationToDate;
 
-	@Schema(description = "The normintervall the member is placed on", examples = "Ensamstående")
+	@Schema(description = "The norm interval the member is placed on", examples = "Ensamstående")
 	private String normInterval;
 
 	@Schema(description = "The Lifecare norm row the member is placed on (Lifecare only)", examples = "2")
 	private Integer normRowId;
 
-	@Schema(description = "The member's own share of the norm (the Belopp column)", examples = "3940")
+	@Schema(description = "The member's own share of the norm", examples = "3940")
 	private BigDecimal amount;
 
-	@Schema(description = "Whether the row is soft-deleted (careM draft only)")
+	@Schema(description = "Whether the row is soft-deleted (draft only)")
 	private Boolean deleted;
 
 	@Schema(description = "Free-text note")

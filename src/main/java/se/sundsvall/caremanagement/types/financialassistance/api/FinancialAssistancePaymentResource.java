@@ -49,7 +49,13 @@ class FinancialAssistancePaymentResource {
 
 	@PostMapping(path = "/financial-assistance/payment-status", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Read whether the Lifecare payment has been effectuated",
-		description = "Reads from Lifecare whether the payments of a bifall have been paid out, returning the effectuated flag, the payment date when effectuated, the reason when not, and the working-day deadline with an overdue flag. With errandId the check is errand-specific: the Lifecare payments linked to the errand (lifecarePaymentIds) must all be reported paid; otherwise the applicant's Lifecare payments on the errand's own insats for the application month are used, never one another errand references, and once they are all paid they are linked to the errand. Overdue only after the deadline of three working days from the decision. Without errandId, any payment for the applicant and application month counts. caremanagement makes no payment; the process polls this to detect when it is done.",
+		description = "Reads from Lifecare whether the payments of a granted decision have been paid out: the effectuated flag, the "
+			+ "payment date or the reason it is not paid, and the deadline with an overdue flag. With errandId the check is "
+			+ "errand-specific: the payments linked to the errand (lifecarePaymentIds) must all be paid; without links, the "
+			+ "applicant's payments on the errand's service for the application month are used, never one another errand "
+			+ "references, and are linked once all are paid. Overdue after three working days from the decision. Without "
+			+ "errandId, any payment for the applicant and application month counts. The process polls this to detect when "
+			+ "the payments are done.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "502", description = "Bad Gateway", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))

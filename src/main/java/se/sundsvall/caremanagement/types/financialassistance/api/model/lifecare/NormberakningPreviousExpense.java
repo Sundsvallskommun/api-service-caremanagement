@@ -4,10 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.util.Objects;
 
-/**
- * An expense row of a previous Lifecare beräkning.
- */
-@Schema(description = "An expense row of a previous Lifecare beräkning.")
+@Schema(description = "An expense row of a previous Lifecare calculation.")
 public class NormberakningPreviousExpense {
 
 	@Schema(description = "The expense type", examples = "Boendekostnad")

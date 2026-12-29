@@ -63,13 +63,11 @@ class FinancialAssistanceLifecareDecisionResource {
 	}
 
 	@GetMapping(path = "/{errandId}/lifecare/decision", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Read the errand's beslut as it stands in Lifecare",
-		description = """
-			The beslut the errand is linked to in Lifecare (lifecareDecisionId), read from Lifecare. 204 while no beslut has \
-			been saved.""",
+	@Operation(summary = "Read the errand's decision as it stands in Lifecare",
+		description = "The Lifecare decision linked to the errand (lifecareDecisionId). 204 while none has been saved.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
-			@ApiResponse(responseCode = "204", description = "No beslut saved in Lifecare yet"),
+			@ApiResponse(responseCode = "204", description = "No decision saved in Lifecare yet"),
 			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
 		})
 	ResponseEntity<LifecareDecisionView> readDecision(
@@ -83,28 +81,24 @@ class FinancialAssistanceLifecareDecisionResource {
 	}
 
 	@PutMapping(path = "/{errandId}/lifecare/decision", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Save the errand's beslut in Lifecare - created the first time, changed after that",
-		description = """
-			Writes the beslut to Lifecare through lifecare-integrator: registered the first time, after which the errand is \
-			linked to it (lifecareDecisionId) in the same call, and that same beslut changed every time after. With a \
-			normberäkning linked (lifecareCalculationId) a first save is read with it. An amount left out is 0. The \
-			beslutsfattare is the caller (X-Sent-By), who must be one of Lifecare's beslutsfattare for the insats. Refused \
-			with 422 when the beslutstyp cannot be registered from careM. The integrator refuses with 422, in its words, a \
-			beslutstyp not active on the insats, a missing orsak for a medsökande (coApplicantReasonCode), a caller who is not \
-			a beslutsfattare, a missing period the beslutstyp requires, a locked beslut, a changed beslutstyp and Lifecare's \
-			own refusals. 502 when Lifecare did not answer the create (check Lifecare before saving again) or when the beslut \
-			was created but could not be linked to the errand (do not save again). Answers with the beslut as it stands in \
-			Lifecare after the save.""",
+	@Operation(summary = "Save the errand's decision in Lifecare - created the first time, changed after that",
+		description = "The first save registers the decision in Lifecare and links it to the errand (lifecareDecisionId); later saves "
+			+ "change that decision. With a linked norm calculation, a first save is registered with it. An omitted amount is "
+			+ "0. The decision maker is the caller (X-Sent-By), who must be one of Lifecare's decision makers for the "
+			+ "service. 422 with Lifecare's reason when the decision cannot be saved, e.g. an inactive decision type, a "
+			+ "missing co-applicant reason, a missing required period, a locked decision or a changed decision type. 502 when "
+			+ "Lifecare did not answer the create (check Lifecare before saving again) or when the decision was created but "
+			+ "could not be linked to the errand (do not save again). Answers with the decision as it stands in Lifecare.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
 			@ApiResponse(responseCode = "409",
-				description = "Conflict - the errand has no Lifecare insats yet, or another beslut was linked to it first",
+				description = "Conflict - the errand has no Lifecare service yet, or another decision was linked to it first",
 				content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(
 						implementation = Problem.class))),
 			@ApiResponse(responseCode = "422",
-				description = "Unprocessable - the beslut cannot be saved as it stands",
+				description = "Unprocessable - the decision cannot be saved as it stands",
 				content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(
 						implementation = Problem.class)))
@@ -119,15 +113,14 @@ class FinancialAssistanceLifecareDecisionResource {
 	}
 
 	@GetMapping(path = "/{errandId}/lifecare/decision/types", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "List the beslutstyper the errand's insats offers in Lifecare",
-		description = """
-			The active beslutstyper of the errand's insats, in Lifecare's order, each with careM's \
-			outcome (BIFALL or AVSLAG; absent for a beslutstyp that cannot be registered from careM).""",
+	@Operation(summary = "List the decision types the errand's Lifecare service offers",
+		description = "The active decision types of the errand's service, in Lifecare's order, each with its outcome (BIFALL or "
+			+ "AVSLAG; absent for a type that cannot be registered here).",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
 			@ApiResponse(responseCode = "409",
-				description = "Conflict - the errand has no Lifecare insats yet",
+				description = "Conflict - the errand has no Lifecare service yet",
 				content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(
 						implementation = Problem.class)))
@@ -141,26 +134,24 @@ class FinancialAssistanceLifecareDecisionResource {
 	}
 
 	@GetMapping(path = "/lifecare/decision-types/{decisionCode}/reasons", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "List the orsaker a beslut of a Lifecare beslutstyp can carry",
-		description = """
-			Lifecare's orsak catalogue for the beslutstyp, flattened to its choosable orsaker, each with the heading it sits \
-			under. The catalogue belongs to the beslutstyp, not to an applicant, so it is not errand-scoped.""",
+	@Operation(summary = "List the reasons a decision of a Lifecare decision type can carry",
+		description = "Lifecare's reasons for the decision type, flattened, each with the heading it sits under. Not errand-scoped: "
+			+ "the catalogue belongs to the decision type.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true)
 		})
 	ResponseEntity<List<LifecareDecisionReason>> readDecisionReasons(
 		@Parameter(name = "municipalityId", example = "2281") @ValidMunicipalityId @PathVariable final String municipalityId,
 		@Parameter(name = "namespace", example = "FINANCIAL_ASSISTANCE") @Pattern(regexp = NAMESPACE_REGEXP, message = NAMESPACE_VALIDATION_MESSAGE) @PathVariable final String namespace,
-		@Parameter(name = "decisionCode", description = "Lifecare's beslutstyp code", example = "153") @Positive @PathVariable final Integer decisionCode) {
+		@Parameter(name = "decisionCode", description = "Lifecare's decision type code", example = "153") @Positive @PathVariable final Integer decisionCode) {
 
 		return ok(service.reasons(municipalityId, decisionCode));
 	}
 
 	@GetMapping(path = "/{errandId}/lifecare/decision/pdf", produces = APPLICATION_PDF_VALUE)
-	@Operation(summary = "Read the errand's beslut as Lifecare prints it (PDF)",
-		description = """
-			The beslut the errand is linked to, rendered by Lifecare's own decision print template - for the preview and for \
-			what is sent to the applicant. 404 while no beslut is saved in Lifecare.""",
+	@Operation(summary = "Read the errand's decision as Lifecare prints it (PDF)",
+		description = "The linked decision rendered by Lifecare's decision print template, for preview and for sending to the "
+			+ "applicant. 404 while no decision is saved in Lifecare.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", content = @Content(mediaType = APPLICATION_PDF_VALUE, schema = @Schema(type = "string", format = "binary"))),
 			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))

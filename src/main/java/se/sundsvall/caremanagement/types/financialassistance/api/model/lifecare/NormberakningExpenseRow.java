@@ -6,13 +6,10 @@ import java.util.Objects;
 
 import static io.swagger.v3.oas.annotations.media.Schema.AccessMode.READ_ONLY;
 
-/**
- * An expense row of the normberäkning: an utgift (EXPENSE) or a levnadskostnad i övrigt (SPECIAL_EXPENSE).
- */
-@Schema(description = "An expense row of the normberäkning.")
+@Schema(description = "An expense row of the norm calculation.")
 public class NormberakningExpenseRow {
 
-	@Schema(description = "The row id: careM's row id, or the Lifecare bucket and code (E-3, S-7, E-3-2 for a repeated code)")
+	@Schema(description = "The row id: the draft's row id, or the Lifecare bucket and code (E-3, S-7, E-3-2 for a repeated code)")
 	private String id;
 
 	@Schema(description = "Stable 0-based position of the row within its section", examples = "0")
@@ -28,22 +25,22 @@ public class NormberakningExpenseRow {
 	})
 	private String bucket;
 
-	@Schema(description = "The cost type: careM's code, or Lifecare's expense code")
+	@Schema(description = "The cost type: the draft's code, or Lifecare's expense code")
 	private String costType;
 
 	@Schema(description = "The Lifecare label of the cost type", examples = "Boendekostnad")
 	private String costTypeDisplayName;
 
-	@Schema(description = "The other sub-type (careM draft only)")
+	@Schema(description = "The other sub-type (draft only)")
 	private String otherSubType;
 
-	@Schema(description = "The cost specification (careM draft only)")
+	@Schema(description = "The cost specification (draft only)")
 	private String specification;
 
-	@Schema(description = "The amount applied for (ansökt)")
+	@Schema(description = "The amount applied for")
 	private BigDecimal appliedAmount;
 
-	@Schema(description = "The amount the rules allowed (careM draft only)")
+	@Schema(description = "The amount the rules allowed (draft only)")
 	private BigDecimal processAmount;
 
 	@Schema(description = "The amount a caseworker decided")
@@ -52,7 +49,7 @@ public class NormberakningExpenseRow {
 	@Schema(description = "The amount actually used")
 	private BigDecimal effectiveAmount;
 
-	@Schema(description = "Whether the row is soft-deleted (careM draft only)")
+	@Schema(description = "Whether the row is soft-deleted (draft only)")
 	private Boolean deleted;
 
 	@Schema(description = "Free-text note")

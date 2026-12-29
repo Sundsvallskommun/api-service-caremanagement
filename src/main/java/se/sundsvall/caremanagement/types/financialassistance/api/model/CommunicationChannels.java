@@ -4,11 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import java.util.Objects;
 
-/**
- * The channels the caseworker chose for sending the calculation and decision to the applicant. Recorded on the errand
- * for the audit trail and echoed back to Draken, whose BFF performs the actual send (PDF via templating, then Mina
- * sidor message / digital brevlåda / brev) — caremanagement sends nothing itself.
- */
 @Schema(description = "The channels chosen for communicating the calculation and decision to the applicant.")
 public class CommunicationChannels {
 
@@ -16,7 +11,7 @@ public class CommunicationChannels {
 	@NotNull
 	private Boolean minaSidor;
 
-	@Schema(description = "Send to the applicant's digital mailbox (digital brevlåda)", examples = "false", requiredMode = Schema.RequiredMode.REQUIRED)
+	@Schema(description = "Send to the applicant's digital mailbox", examples = "false", requiredMode = Schema.RequiredMode.REQUIRED)
 	@NotNull
 	private Boolean digitalMailbox;
 

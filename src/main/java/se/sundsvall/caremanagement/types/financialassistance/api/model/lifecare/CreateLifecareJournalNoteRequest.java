@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.Objects;
 
-@Schema(description = "A new journalanteckning, written straight to the errand's insats in Lifecare.")
+@Schema(description = "A new journal note, written to the errand's Lifecare service.")
 public class CreateLifecareJournalNoteRequest {
 
 	@Schema(description = "The note body as HTML", examples = "<p>Hej</p>", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -16,11 +16,11 @@ public class CreateLifecareJournalNoteRequest {
 	@Size(max = 1048576)
 	private String content;
 
-	@Schema(description = "Lifecare's noteTypeCode, from the journal-note-types endpoint", examples = "1", requiredMode = Schema.RequiredMode.REQUIRED)
+	@Schema(description = "Lifecare's note type code, from the journal-note-types endpoint", examples = "1", requiredMode = Schema.RequiredMode.REQUIRED)
 	@NotNull
 	private Integer noteTypeCode;
 
-	@Schema(description = "The rubrik; the note type's name when left out", examples = "Telefonsamtal")
+	@Schema(description = "The title; the note type's name when left out", examples = "Telefonsamtal")
 	@Size(max = 255)
 	private String title;
 
@@ -32,7 +32,7 @@ public class CreateLifecareJournalNoteRequest {
 	@Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "must be YYYY-MM-DD")
 	private String occurenceDate;
 
-	@Schema(name = "protected", description = "Saved skrivskyddad, after which it can no longer be changed. The note type's own default when left out.", examples = "false")
+	@Schema(name = "protected", description = "Save write-protected, after which it can no longer be changed. The note type's default when left out.", examples = "false")
 	@JsonProperty("protected")
 	private Boolean writeProtected;
 

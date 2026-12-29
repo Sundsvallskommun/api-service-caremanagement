@@ -6,13 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Result of building and posting an SSBTEK-driven calculation: the id of the calculation created in Lifecare
- * FamilyCare, plus the warnings the caseworker must review — incomes Drakel could not auto-transfer ({@code
- * unhandledIncomes}) and income types whose amount differs beyond the threshold from the previous normberäkning, or
- * that are new since it ({@code changeWarnings}, computed by careM). The warnings are human-readable lines; the
- * structured form lives in the service layer.
- */
 @Schema(description = "The created Lifecare calculation id plus the income warnings to review.")
 public class CalculationResponse {
 
@@ -24,7 +17,8 @@ public class CalculationResponse {
 	private List<String> unhandledIncomes = new ArrayList<>();
 
 	@ArraySchema(schema = @Schema(implementation = String.class),
-		arraySchema = @Schema(description = "Income types whose amount this month differs from the previous normberäkning beyond the threshold, or that are new since it", examples = "[\"Bostadsbidrag: 1250 kr i föregående normberäkning → 1300 kr nu\"]"))
+		arraySchema = @Schema(description = "Income types whose amount this month differs from the previous norm calculation beyond the threshold, or that "
+			+ "are new since it", examples = "[\"Bostadsbidrag: 1250 kr i föregående normberäkning → 1300 kr nu\"]"))
 	private List<String> changeWarnings = new ArrayList<>();
 
 	@Schema(description = "Whether this month's calculation covers every income type the previous month's did — false means SSBTEK data is still missing and the process should poll again", examples = "true")

@@ -6,19 +6,12 @@ import jakarta.validation.constraints.Pattern;
 import java.util.Objects;
 import se.sundsvall.dept44.common.validators.annotation.ValidUuid;
 
-/**
- * Request to read whether the Lifecare payments of a bifall have been effectuated. The process polls this after the
- * decision to detect when the payments are registered in Lifecare — caremanagement makes no payment. With
- * {@code errandId}, exactly the payments the errand's decision registered are verified; without it, any payment for the
- * applicant and month counts.
- */
 @Schema(description = "Request to read whether the Lifecare payment for an application month has been effectuated.")
 public class PaymentStatusRequest {
 
-	@Schema(description = """
-		The errand whose payments to verify. When given, the check is errand-specific: the Lifecare payments linked to the
-		errand (lifecarePaymentIds), else the applicant's Lifecare payments on the errand's own insats for the application month that no other errand references. Without it, any
-		Lifecare payment for the applicant and application month counts — kept only for callers that predate the field.""", examples = "a3c1f4de-2b6a-4c1e-9d3f-7e8a9b0c1d2e")
+	@Schema(description = "The errand whose payments to check. When given, the check uses the payments linked to the errand "
+		+ "(lifecarePaymentIds), or else the applicant's payments on the errand's service for the application month that "
+		+ "no other errand references. Without it, any Lifecare payment for the applicant and application month counts.", examples = "a3c1f4de-2b6a-4c1e-9d3f-7e8a9b0c1d2e")
 	@ValidUuid(nullable = true)
 	private String errandId;
 

@@ -27,6 +27,7 @@ Every change to the service, newest date first. One short line per change.
 - Require the caseworker on a Lifecare beslut, keep the co-applicant reason on finalize, send income dates in Swedish time, and keep partyIds out of Lifecare errors.
 - Decode lifecare-integrator errors with dept44's ProblemErrorDecoder and let its circuit breaker ignore client problems, as the other integrations do.
 - Send careM as the lifecare-integrator sender from a request interceptor, and tell a refused Lifecare create apart by dept44's ClientProblem.
+- Remove the Javadoc and comments the code makes redundant, and shorten the OpenAPI texts and write them in English.
 
 ## 2026-12-28
 

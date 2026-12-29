@@ -12,11 +12,6 @@ import se.sundsvall.caremanagement.core.api.validation.groups.OnCreate;
 import static io.swagger.v3.oas.annotations.media.Schema.AccessMode.READ_ONLY;
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME;
 
-/**
- * Pure envelope. Sibling collections (stakeholders, decisions, attachments, notes,
- * status history) are owned by their respective modules and fetched via their own
- * endpoints — not embedded here.
- */
 @Schema(description = "Errand envelope")
 public class Errand {
 
@@ -36,7 +31,7 @@ public class Errand {
 	@Null(groups = OnCreate.class)
 	private String errandNumber;
 
-	@Schema(description = "Errand type slug. Types whose module owns a dedicated create endpoint (e.g. financial-assistance) are rejected on this generic endpoint and must be created through that endpoint; any other slug is accepted as-is.",
+	@Schema(description = "Errand type slug. A type with its own create endpoint (e.g. financial-assistance) is refused here.",
 		examples = "case-type-slug")
 	@NotBlank(groups = OnCreate.class)
 	@Size(max = 64)
@@ -67,7 +62,7 @@ public class Errand {
 	private String assignedUserId;
 
 	@Schema(description = """
-		Denormalized display name of the errand's applicant, maintained from the APPLICANT stakeholder. \
+		Display name of the errand's applicant. \
 		Sortable and searchable on the errand list (e.g. ?sort=applicantName,asc). Null for errand types with no applicant.""",
 		examples = "Anna Andersson",
 		accessMode = READ_ONLY)
@@ -75,7 +70,7 @@ public class Errand {
 	private String applicantName;
 
 	@Schema(
-		description = "Name of the Operaton process definition associated with the errand. Recorded on the errand; the core create endpoint does not itself start a process — process start, when applicable, is handled per errand type by a type module reacting to the errand-created domain event.",
+		description = "Name of the Operaton process definition for the errand. Creating an errand here does not start a process.",
 		examples = "Handläggning av ärende")
 	@Size(max = 128)
 	private String processDefinitionName;

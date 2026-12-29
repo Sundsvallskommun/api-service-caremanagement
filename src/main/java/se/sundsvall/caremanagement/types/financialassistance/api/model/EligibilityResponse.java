@@ -5,12 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Result of the application-eligibility check (common entry point). Carries the ordered {@link ApplicationSuggestion}s
- * the
- * citizen can be offered (one flagged {@code recommended}) together with the facts each gate was decided from, so the
- * frontend can explain the routing.
- */
 @Schema(description = "Eligibility result: which application(s) the citizen should be offered, plus the supporting facts.")
 public class EligibilityResponse {
 
@@ -33,25 +27,26 @@ public class EligibilityResponse {
 		examples = "Utifrån dina uppgifter kan du göra någon av följande ansökningar:")
 	private String introText;
 
-	@Schema(description = "True when the applicant already has a financial assistance errand in caremanagement", examples = "true")
+	@Schema(description = "True when the applicant already has a financial assistance errand in this service", examples = "true")
 	private boolean existsInCm;
 
 	@Schema(description = "True when the applicant has a financial assistance footprint in Lifecare (actualisation/decision/calculation)", examples = "true")
 	private boolean existsInLc;
 
-	@Schema(description = "True when Lifecare shows an actualisation with an open status, false when the statuses were readable but none is open, null when no actualisation carried a readable status (or Lifecare was not reached).", examples = "true")
+	@Schema(description = "True when Lifecare shows an actualisation with an open status, false when the statuses were readable but none "
+		+ "is open, null when no status could be read or Lifecare was not reached.", examples = "true")
 	private Boolean hasOpenCase;
 
 	@Schema(description = "Whether the requested marital status (alone vs with a partner) matches the previous application. Null when not evaluated (no existing case).", examples = "true")
 	private Boolean maritalStatusMatches;
 
-	@Schema(description = "The staleness bound in days applied to ongoing caremanagement applications in the per-month check", examples = "90")
+	@Schema(description = "The staleness bound in days applied to ongoing applications in the per-month check", examples = "90")
 	private int windowDays;
 
-	@Schema(description = "True when the current month is already taken — an ongoing application in caremanagement, or a decision in Lifecare", examples = "false")
+	@Schema(description = "True when the current month is already taken by an ongoing application or a decision in Lifecare", examples = "false")
 	private boolean applicationExistsThisMonth;
 
-	@Schema(description = "True when next month is already taken — an ongoing application in caremanagement, or a decision in Lifecare", examples = "false")
+	@Schema(description = "True when next month is already taken by an ongoing application or a decision in Lifecare", examples = "false")
 	private boolean applicationExistsNextMonth;
 
 	@Schema(description = "True when Lifecare shows a decision for the current month (the current month is decided/closed)", examples = "false")

@@ -3,7 +3,7 @@ package se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
-@Schema(description = "A coded choice in the bevakning form.")
+@Schema(description = "A coded choice in the reminder form.")
 public class LifecareReminderChoice {
 
 	@Schema(description = "Lifecare's code", examples = "2")

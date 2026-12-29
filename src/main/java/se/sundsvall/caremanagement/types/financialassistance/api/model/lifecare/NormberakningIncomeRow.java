@@ -6,13 +6,10 @@ import java.util.Objects;
 
 import static io.swagger.v3.oas.annotations.media.Schema.AccessMode.READ_ONLY;
 
-/**
- * An income row of the normberäkning: one income type with the applicant (S) and co-applicant (M) side.
- */
-@Schema(description = "An income row of the normberäkning.")
+@Schema(description = "An income row of the norm calculation.")
 public class NormberakningIncomeRow {
 
-	@Schema(description = "The row id: careM's row id, or Lifecare's income code")
+	@Schema(description = "The row id: the draft's row id, or Lifecare's income code")
 	private String id;
 
 	@Schema(description = "Stable 0-based position of the row within its section", examples = "0")
@@ -29,10 +26,10 @@ public class NormberakningIncomeRow {
 	@Schema(description = "The income type name", examples = "Aktivitetsstöd")
 	private String typeName;
 
-	@Schema(description = "The amount the process decided for the applicant (careM draft only)")
+	@Schema(description = "The amount the process decided for the applicant (draft only)")
 	private BigDecimal applicantProcessAmount;
 
-	@Schema(description = "The amount a caseworker decided for the applicant; the gross when jobbstimulans applies")
+	@Schema(description = "The amount a caseworker decided for the applicant; the gross amount when job stimulus applies")
 	private BigDecimal applicantCaseworkerAmount;
 
 	@Schema(description = "The amount actually used for the applicant")
@@ -41,13 +38,13 @@ public class NormberakningIncomeRow {
 	@Schema(description = "The date the applicant amount is attributed to")
 	private String applicantAmountDate;
 
-	@Schema(description = "Whether jobbstimulans applies to the applicant side of this income (Lifecare only)")
+	@Schema(description = "Whether job stimulus applies to the applicant side of this income (Lifecare only)")
 	private Boolean applicantJobStimulus;
 
-	@Schema(description = "The applicant amount Lifecare counts once jobbstimulans is taken off (Lifecare only)")
+	@Schema(description = "The applicant amount Lifecare counts once job stimulus is taken off (Lifecare only)")
 	private BigDecimal applicantCountedAmount;
 
-	@Schema(description = "The amount the process decided for the co-applicant (careM draft only)")
+	@Schema(description = "The amount the process decided for the co-applicant (draft only)")
 	private BigDecimal coapplicantProcessAmount;
 
 	@Schema(description = "The amount a caseworker decided for the co-applicant")
@@ -59,13 +56,13 @@ public class NormberakningIncomeRow {
 	@Schema(description = "The date the co-applicant amount is attributed to")
 	private String coapplicantAmountDate;
 
-	@Schema(description = "Whether jobbstimulans applies to the co-applicant side of this income (Lifecare only)")
+	@Schema(description = "Whether job stimulus applies to the co-applicant side of this income (Lifecare only)")
 	private Boolean coapplicantJobStimulus;
 
-	@Schema(description = "The co-applicant amount Lifecare counts once jobbstimulans is taken off (Lifecare only)")
+	@Schema(description = "The co-applicant amount Lifecare counts once job stimulus is taken off (Lifecare only)")
 	private BigDecimal coapplicantCountedAmount;
 
-	@Schema(description = "Whether the row is soft-deleted (careM draft only)")
+	@Schema(description = "Whether the row is soft-deleted (draft only)")
 	private Boolean deleted;
 
 	@Schema(description = "Free-text note")

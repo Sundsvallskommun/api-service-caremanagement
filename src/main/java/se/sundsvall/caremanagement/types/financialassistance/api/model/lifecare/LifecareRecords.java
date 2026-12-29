@@ -8,7 +8,7 @@ import java.util.Objects;
 @Schema(description = "The applicant's Lifecare records, split into the two groups the tab shows.")
 public class LifecareRecords {
 
-	@ArraySchema(schema = @Schema(implementation = LifecareRecord.class), arraySchema = @Schema(description = "The journalanteckningar, in Lifecare's order"))
+	@ArraySchema(schema = @Schema(implementation = LifecareRecord.class), arraySchema = @Schema(description = "The journal notes, in Lifecare's order"))
 	private List<LifecareRecord> journalNotes;
 
 	@ArraySchema(schema = @Schema(implementation = LifecareRecord.class), arraySchema = @Schema(description = "The documents, in Lifecare's order"))

@@ -48,9 +48,7 @@ public class FinancialAssistanceData {
 	}, nullable = true)
 	private String periodChoice;
 
-	// Mina sidor sends normType as a bare string rather than a one-element array, so a lone scalar is accepted as a
-	// single-element list. Declared here rather than by reading the payload leniently at the endpoint, so it applies
-	// wherever the model is bound.
+	// Mina sidor sends normType as a bare string, not an array.
 	@JsonFormat(with = ACCEPT_SINGLE_VALUE_AS_ARRAY)
 	@ArraySchema(schema = @Schema(description = "The norm types used for the calculation", examples = "NATIONAL_NORM", allowableValues = {
 		"NATIONAL_NORM", "OTHER_NORM"
@@ -119,30 +117,20 @@ public class FinancialAssistanceData {
 	@DateTimeFormat(iso = DATE_TIME)
 	private OffsetDateTime attestedAt;
 
-	@Schema(description = """
-		Reference to the Lifecare decision (beslut) the errand concerns, set by careM when it saves the beslut in Lifecare \
-		through the errand's /lifecare/decision route. A reference only: whether the beslut is locked (skrivskyddat) is \
-		Lifecare's status and is never stored here. finalize requires it for every outcome. Server-owned: ignored on \
-		create and PATCH.""", examples = "4711", accessMode = Schema.AccessMode.READ_ONLY)
+	@Schema(description = "The Lifecare decision the errand concerns, set when the decision is saved in Lifecare. finalize requires it "
+		+ "for every outcome. Server-owned: ignored on create and PATCH.", examples = "4711", accessMode = Schema.AccessMode.READ_ONLY)
 	private Integer lifecareDecisionId;
 
-	@Schema(description = """
-		Reference to the Lifecare normberäkning (calculation) the errand concerns. Set by the daily prepare when it creates the \
-		proposal in Lifecare, or by careM's /lifecare calculation route when the caseworker saves a calculation for an errand \
-		that has none; once set it is not replaced. Later saves update this calculation rather than creating another. A \
-		reference only: whether the calculation is final (slutlig) is Lifecare's status and is never stored here. finalize \
-		requires it for a granting outcome (BIFALL/DELAVSLAG). Server-owned: ignored on create and PATCH.""",
+	@Schema(description = "The Lifecare norm calculation the errand concerns, set when the daily preparation or a caseworker's save "
+		+ "creates it in Lifecare; once set it is not replaced. finalize requires it for BIFALL and DELAVSLAG. "
+		+ "Server-owned: ignored on create and PATCH.",
 		examples = "4242",
 		accessMode = Schema.AccessMode.READ_ONLY)
 	private Integer lifecareCalculationId;
 
-	@ArraySchema(arraySchema = @Schema(description = """
-		References to the Lifecare payments (utbetalningar) a bifall pays with. Set by careM when it registers a \
-		payment in Lifecare through the errand's /lifecare/payments route, or once payment-status has found the \
-		errand's payments paid in Lifecare on the errand's own insats. Server-owned: ignored on create and PATCH. \
-		References only: whether a payment is registered or paid out is read from Lifecare, never stored here. When \
-		set, payment-status verifies exactly these ids against Lifecare, and no other errand can take them; finalize \
-		refuses an AVSLAG that carries any.""", accessMode = Schema.AccessMode.READ_ONLY),
+	@ArraySchema(arraySchema = @Schema(description = "The Lifecare payments a granted decision pays with, set when a payment is registered in Lifecare or when "
+		+ "payment-status finds the errand's payments paid. When set, payment-status checks exactly these and no other "
+		+ "errand can take them; finalize refuses an AVSLAG that has any. Server-owned: ignored on create and PATCH.", accessMode = Schema.AccessMode.READ_ONLY),
 		schema = @Schema(implementation = String.class, maxLength = 64, examples = "90210"))
 	private List<@NotBlank @Size(max = 64) String> lifecarePaymentIds;
 

@@ -4,11 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.util.Objects;
 
-/**
- * Lifecare's summering of a beräkning, signed the way the caseworker reads it: norm, utgifter and levnadskostnader i
- * övrigt are positive and subtracted; result is the överskott (positive) or underskott (negative).
- */
-@Schema(description = "Lifecare's summering of a beräkning.")
+@Schema(description = "Lifecare's summary of a calculation.")
 public class LifecareCalculationSummary {
 
 	@Schema(description = "The incomes")
@@ -17,7 +13,7 @@ public class LifecareCalculationSummary {
 	@Schema(description = "Jobbstimulans gross: the income it is counted on")
 	private BigDecimal jobStimulus;
 
-	@Schema(description = "The part of the income jobbstimulans leaves out")
+	@Schema(description = "The part of the income job stimulus leaves out")
 	private BigDecimal jobStimulusDeduction;
 
 	@Schema(description = "The norm")
@@ -26,7 +22,7 @@ public class LifecareCalculationSummary {
 	@Schema(description = "The norm part for the members")
 	private BigDecimal familyCost;
 
-	@Schema(description = "The norm part for the gemensamma kostnader")
+	@Schema(description = "The norm part for the common costs")
 	private BigDecimal commonHouseholdCost;
 
 	@Schema(description = "The utgifter")
@@ -35,10 +31,10 @@ public class LifecareCalculationSummary {
 	@Schema(description = "Incomes minus norm minus utgifter")
 	private BigDecimal sum;
 
-	@Schema(description = "The levnadskostnader i övrigt")
+	@Schema(description = "The other living costs")
 	private BigDecimal specialExpenses;
 
-	@Schema(description = "The överskott (positive) or underskott (negative)")
+	@Schema(description = "The surplus (positive) or deficit (negative)")
 	private BigDecimal result;
 
 	public static LifecareCalculationSummary create() {

@@ -8,11 +8,6 @@ import java.util.List;
 import java.util.Objects;
 import se.sundsvall.dept44.common.validators.annotation.ValidUuid;
 
-/**
- * Request to build and post an SSBTEK-driven calculation to Lifecare FamilyCare for one applicant (and optional
- * co-applicant) and one application month. The household's income basis is fetched from SSBTEK for the rule periods
- * derived from the month; the resulting calculation is created in Lifecare.
- */
 @Schema(description = "Request to build and post the SSBTEK-driven calculation for an application month.")
 public class CalculationRequest {
 
@@ -30,17 +25,17 @@ public class CalculationRequest {
 	private String applicationMonth;
 
 	@Schema(
-		description = "The id of the caremanagement errand the calculation concerns — used to load the errand and, on the daily prepare, to record the Decision(RECOMMENDATION) the caseworker reviews.",
+		description = "The errand the calculation concerns",
 		examples = "cb20c51f-fcf3-42c0-b613-de563634a8ec",
 		requiredMode = Schema.RequiredMode.REQUIRED)
 	@ValidUuid
 	private String errandId;
 
-	@Schema(description = "The incomes classified by the operaton rules (the evaluate-income-rules worker output), as JSON. When present, caremanagement maps these to FamilyCare income rows instead of fetching SSBTEK and evaluating the raw list itself.")
+	@Schema(description = "The incomes classified by the income rules, as JSON. When present, they are used instead of reading SSBTEK.")
 	private String classifiedIncomes;
 
 	@ArraySchema(schema = @Schema(implementation = String.class),
-		arraySchema = @Schema(description = "The unhandled-income warnings from the operaton rules, recorded on the errand recommendation"))
+		arraySchema = @Schema(description = "The unhandled-income warnings from the income rules, recorded on the errand's recommendation"))
 	private List<String> unhandledIncomes;
 
 	@ArraySchema(schema = @Schema(implementation = String.class),
@@ -48,13 +43,14 @@ public class CalculationRequest {
 	private List<String> changeWarnings;
 
 	@Schema(
-		description = "Whether SSBTEK could not be read for this run. True means the rules were deliberately not evaluated: the calculation is left exactly as it stands and the errand carries the read-failure warning until a later run succeeds. Absent is read as false, so a caller that does not know about the flag behaves as before.",
+		description = "Whether SSBTEK could not be read for this run. When true, the rules were not evaluated: the calculation is "
+			+ "left as it stands and the errand carries the read-failure warning until a later run succeeds. Absent means "
+			+ "false.",
 		examples = "false")
 	private Boolean ssbtekError;
 
-	@Schema(description = """
-		The SSBTEK facts that gate the dagersättning day check (AF economic decision, FK consumed days). Absent means \
-		the caller did not read them, and the day check is then not made at all.""")
+	@Schema(description = "The SSBTEK facts for the daily allowance day check. Absent means they were not read, and the day check is not "
+		+ "made.")
 	private DayCheckBasis dayCheckBasis;
 
 	public static CalculationRequest create() {

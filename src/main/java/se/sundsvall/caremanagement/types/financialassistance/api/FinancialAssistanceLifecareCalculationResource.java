@@ -44,12 +44,6 @@ import static org.springframework.http.ResponseEntity.ok;
 import static se.sundsvall.caremanagement.Constants.NAMESPACE_REGEXP;
 import static se.sundsvall.caremanagement.Constants.NAMESPACE_VALIDATION_MESSAGE;
 
-/**
- * The errand's normberäkning in Lifecare, through lifecare-integrator: the beräkning saved in Lifecare (read, save,
- * PDF), the
- * previous beräkning, and the Normberäkning tab's rows, which are careM's draft until the beräkning is first saved in
- * Lifecare and Lifecare's beräkning after that.
- */
 @RestController
 @Validated
 @RequestMapping("/{municipalityId}/{namespace}/errands/financial-assistance/{errandId}/lifecare")
@@ -78,11 +72,12 @@ class FinancialAssistanceLifecareCalculationResource {
 	}
 
 	@GetMapping(path = "/calculation", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Read the errand's normberäkning as it stands in Lifecare",
-		description = "Lifecare's own beräkning linked to the errand (lifecareCalculationId) with Lifecare's summering. 204 while none is saved in Lifecare.",
+	@Operation(summary = "Read the errand's norm calculation as it stands in Lifecare",
+		description = "The Lifecare calculation linked to the errand (lifecareCalculationId) with Lifecare's summary. 204 while none "
+			+ "is saved in Lifecare.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
-			@ApiResponse(responseCode = "204", description = "No beräkning saved in Lifecare yet")
+			@ApiResponse(responseCode = "204", description = "No calculation saved in Lifecare yet")
 		})
 	ResponseEntity<LifecareCalculationView> readCalculation(
 		@ValidMunicipalityId @PathVariable final String municipalityId,
@@ -95,8 +90,11 @@ class FinancialAssistanceLifecareCalculationResource {
 	}
 
 	@PostMapping(path = "/calculation", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Save the errand's normberäkning in Lifecare",
-		description = "The first save creates the beräkning in Lifecare from careM's draft through lifecare-integrator and links it to the errand; after that Lifecare counts and saves its own beräkning again. finalize saves it as slutlig, after which Lifecare allows no change. 422 when the draft has no period, or when lifecare-integrator or Lifecare refuses it, in their words. A create that got no answer is never retried: 502 then tells the caseworker to check Lifecare before saving again.",
+	@Operation(summary = "Save the errand's norm calculation in Lifecare",
+		description = "The first save creates the calculation in Lifecare from the draft and links it to the errand; later saves make "
+			+ "Lifecare recalculate and save it. Once saved as final, Lifecare allows no change. 422 when the draft has no "
+			+ "period or Lifecare refuses the calculation, with Lifecare's reason. A create that got no answer is never "
+			+ "retried: 502 then means check Lifecare before saving again.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "409", description = "Conflict", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
@@ -112,8 +110,8 @@ class FinancialAssistanceLifecareCalculationResource {
 	}
 
 	@GetMapping(path = "/calculation/pdf", produces = APPLICATION_PDF_VALUE)
-	@Operation(summary = "Read the errand's normberäkning as Lifecare prints it (PDF)",
-		description = "Lifecare's print of the linked beräkning (RenderPdf/PrintContainer). 404 while none is saved in Lifecare.",
+	@Operation(summary = "Read the errand's norm calculation as Lifecare prints it (PDF)",
+		description = "Lifecare's print of the linked calculation. 404 while none is saved in Lifecare.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", content = @Content(mediaType = APPLICATION_PDF_VALUE, schema = @Schema(type = "string", format = "binary")))
 		})
@@ -126,11 +124,12 @@ class FinancialAssistanceLifecareCalculationResource {
 	}
 
 	@GetMapping(path = "/normberakning/previous", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Read the beräkning preceding the errand's own period from Lifecare",
-		description = "The sökande's beräkning in Lifecare with the latest period before the errand's own month (its saved beräkning's, or the draft's), a slutlig one first. Read-only; members go without personnummer. 204 when there is none.",
+	@Operation(summary = "Read the calculation preceding the errand's own period from Lifecare",
+		description = "The applicant's Lifecare calculation with the latest period before the errand's own month, preferring a final "
+			+ "one. Members are returned without personal numbers. 204 when there is none.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
-			@ApiResponse(responseCode = "204", description = "No previous beräkning")
+			@ApiResponse(responseCode = "204", description = "No previous calculation")
 		})
 	ResponseEntity<NormberakningPreviousCalculation> readPreviousCalculation(
 		@ValidMunicipalityId @PathVariable final String municipalityId,
@@ -143,8 +142,9 @@ class FinancialAssistanceLifecareCalculationResource {
 	}
 
 	@GetMapping(path = "/normberakning", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Read the Normberäkning tab's rows",
-		description = "careM's draft (source CAREM, persons with their personnummer) until the beräkning is saved in Lifecare, and Lifecare's beräkning (source LIFECARE) after that. 404 when neither exists.",
+	@Operation(summary = "Read the rows of the norm calculation tab",
+		description = "The draft (source CAREM, persons with their personal numbers) until the calculation is saved in Lifecare, and "
+			+ "Lifecare's calculation (source LIFECARE) after that. 404 when neither exists.",
 		responses = @ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true))
 	ResponseEntity<NormberakningDraft> readNormberakning(
 		@ValidMunicipalityId @PathVariable final String municipalityId,
@@ -156,7 +156,8 @@ class FinancialAssistanceLifecareCalculationResource {
 
 	@GetMapping(path = "/normberakning/types", produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Read the norms, income and cost types a new row can have",
-		description = "Lifecare's own catalogues once the beräkning is saved there; careM's catalogue before, with Lifecare's norms for the insats (best-effort).",
+		description = "Lifecare's own catalogues once the calculation is saved there; before that, this service's catalogue with "
+			+ "Lifecare's norms for the service.",
 		responses = @ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true))
 	ResponseEntity<NormberakningTypes> readNormberakningTypes(
 		@ValidMunicipalityId @PathVariable final String municipalityId,
@@ -167,8 +168,9 @@ class FinancialAssistanceLifecareCalculationResource {
 	}
 
 	@PatchMapping(path = "/normberakning/header", consumes = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Change the normberäkning header",
-		description = "In careM's draft: norm, dates and household size. In Lifecare: the norm and the household size (Annan hushållsstorlek, saved for the household's coming beräkningar); the period is Lifecare's and is refused with 422.",
+	@Operation(summary = "Change the norm calculation header",
+		description = "In the draft: norm, dates and household size. In Lifecare: the norm and the custom household size, which "
+			+ "Lifecare keeps for the household's coming calculations; a change of period is refused with 422.",
 		responses = {
 			@ApiResponse(responseCode = "204", description = "Successful Operation"),
 			@ApiResponse(responseCode = "422", description = "Unprocessable Content", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
@@ -184,8 +186,9 @@ class FinancialAssistanceLifecareCalculationResource {
 	}
 
 	@PostMapping(path = "/normberakning/{section}", consumes = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Add a caseworker row to a normberäkning section",
-		description = "In careM's draft any section. In Lifecare an income by its type name (a type already on the beräkning is refused) or an utgift / levnadskostnad i övrigt by Lifecare code; persons are added in Lifecare itself (422).",
+	@Operation(summary = "Add a caseworker row to a norm calculation section",
+		description = "In the draft, any section. In Lifecare, an income by its type name (a type already on the calculation is "
+			+ "refused) or an expense or other living cost by Lifecare code; persons are added in Lifecare itself (422).",
 		responses = {
 			@ApiResponse(responseCode = "204", description = "Successful Operation"),
 			@ApiResponse(responseCode = "422", description = "Unprocessable Content", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
@@ -204,8 +207,9 @@ class FinancialAssistanceLifecareCalculationResource {
 	}
 
 	@PatchMapping(path = "/normberakning/{section}/{rowId}", consumes = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Set the caseworker's values on a normberäkning row",
-		description = "rowId is careM's row id in the draft, and in Lifecare the row id Lifecare gives: the income type id, the expense id (E-3, S-7, E-3-2) or the member's key. A member's days and normintervall make Lifecare count its amount again.",
+	@Operation(summary = "Set the caseworker's values on a norm calculation row",
+		description = "rowId is the draft's row id, or the row id Lifecare gives: the income type id, the expense id (E-3, S-7, "
+			+ "E-3-2) or the member's key. Changing a member's days or norm interval makes Lifecare recalculate its amount.",
 		responses = {
 			@ApiResponse(responseCode = "204", description = "Successful Operation"),
 			@ApiResponse(responseCode = "422", description = "Unprocessable Content", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
@@ -225,8 +229,9 @@ class FinancialAssistanceLifecareCalculationResource {
 	}
 
 	@DeleteMapping(path = "/normberakning/{section}/{rowId}")
-	@Operation(summary = "Remove a normberäkning row",
-		description = "A soft delete in careM's draft; in Lifecare the row's amounts go to 0 and Lifecare drops it. Members are not removed from a beräkning in Lifecare (422).",
+	@Operation(summary = "Remove a norm calculation row",
+		description = "A soft delete in the draft; in Lifecare the row's amounts are set to 0 and Lifecare drops it. Members cannot "
+			+ "be removed from a Lifecare calculation (422).",
 		responses = {
 			@ApiResponse(responseCode = "204", description = "Successful Operation"),
 			@ApiResponse(responseCode = "422", description = "Unprocessable Content", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
@@ -245,8 +250,8 @@ class FinancialAssistanceLifecareCalculationResource {
 	}
 
 	@PostMapping(path = "/normberakning/{section}/{rowId}/restore")
-	@Operation(summary = "Restore a soft-deleted row of careM's draft",
-		description = "careM's draft only: a beräkning in Lifecare has no soft delete (422).",
+	@Operation(summary = "Restore a soft-deleted row of the draft",
+		description = "Draft only: a Lifecare calculation has no soft delete (422).",
 		responses = {
 			@ApiResponse(responseCode = "204", description = "Successful Operation"),
 			@ApiResponse(responseCode = "422", description = "Unprocessable Content", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))

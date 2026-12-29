@@ -3,13 +3,10 @@ package se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
-/**
- * How the errand's normberäkning is saved in Lifecare.
- */
-@Schema(description = "How the errand's normberäkning is saved in Lifecare.")
+@Schema(description = "How the errand's norm calculation is saved in Lifecare.")
 public class LifecareCalculationSaveRequest {
 
-	@Schema(description = "Save it as slutlig: Lifecare then allows no further change", examples = "false")
+	@Schema(description = "Save it as final: Lifecare then allows no further change", examples = "false")
 	private Boolean finalize;
 
 	public static LifecareCalculationSaveRequest create() {

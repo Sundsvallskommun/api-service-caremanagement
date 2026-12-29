@@ -58,14 +58,7 @@ import static se.sundsvall.caremanagement.Constants.NAMESPACE_VALIDATION_MESSAGE
 })
 class FinancialAssistanceErrandResource {
 
-	/**
-	 * Scopes the create mapping to the three slugs this module owns. Every errand type contributes its own {@code POST
-	 * .../errands/{its-slugs}} under the same prefix, so a bare {@code {typeSlug}} here would match every single-segment
-	 * POST under {@code /errands} and swallow the create path of every type module added later. This is routing ownership,
-	 * not validation — which is why it cannot be a constraint annotation on the {@code @PathVariable}: a constraint runs
-	 * after routing has already chosen this handler. The trade-off is that a slug no module owns is a dispatcher {@code
-	 * 404} rather than a {@code 400}.
-	 */
+	// Routing, not validation: a bare {typeSlug} would swallow the create POST of every other errand type module.
 	private static final String SLUG_REGEXP = "financial-assistance-new|financial-assistance-renewal|financial-assistance-supplementary";
 
 	private final FinancialAssistanceErrandService service;
@@ -76,7 +69,12 @@ class FinancialAssistanceErrandResource {
 
 	@PostMapping(path = "/{typeSlug:" + SLUG_REGEXP + "}", consumes = MULTIPART_FORM_DATA_VALUE, produces = ALL_VALUE)
 	@Operation(summary = "Create financial assistance errand",
-		description = "Multipart request. The 'request' part carries the application (JSON); the optional 'attachments' part carries the citizen's supporting files (any type); the optional 'caseData' part carries the application snapshot (case data), stored as a single CASE_DATA attachment renamed to {errandNumber}.pdf; the optional 'formSnapshot' part carries the self-describing JSON snapshot of the form exactly as the applicant saw it (every question, help/info/notice text, option label and answer), captured write-once for the legal record and readable back via GET .../form-snapshot. typeSlug is one of financial-assistance-new, financial-assistance-renewal, financial-assistance-supplementary. Each attachment is stored on the errand, and a single combined PDF merging them all is generated and stored alongside.",
+		description = "Multipart request. The 'request' part carries the application as JSON. The optional 'attachments' part carries "
+			+ "the citizen's supporting files; 'caseData' carries the application snapshot, stored as a CASE_DATA attachment "
+			+ "named {errandNumber}.pdf; 'formSnapshot' carries the JSON snapshot of the form as the applicant saw it, stored "
+			+ "write-once and readable via GET .../form-snapshot. typeSlug is financial-assistance-new, "
+			+ "financial-assistance-renewal or financial-assistance-supplementary. A combined PDF of all attachments is "
+			+ "stored alongside them.",
 		responses = {
 			@ApiResponse(responseCode = "201", headers = @Header(name = LOCATION, schema = @Schema(type = "string")), description = "Successful operation", useReturnTypeSchema = true)
 		})
@@ -112,7 +110,8 @@ class FinancialAssistanceErrandResource {
 
 	@GetMapping(path = "/financial-assistance/{errandId}/form-snapshot", produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Read the application form snapshot",
-		description = "The immutable, self-describing snapshot of the citizen-facing application form exactly as the applicant saw and answered it — every section, question label, help/info/notice text, option label and answer — captured at submission for the legal record. A generic renderer can walk it without the frontend that produced it. 404 when no snapshot was captured for the errand.",
+		description = "The write-once snapshot of the application form as the applicant saw and answered it, captured at submission "
+			+ "for the legal record. 404 when no snapshot was captured.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
@@ -127,12 +126,14 @@ class FinancialAssistanceErrandResource {
 
 	@PatchMapping(path = "/financial-assistance/{errandId}/data", consumes = APPLICATION_JSON_VALUE, produces = ALL_VALUE)
 	@Operation(summary = "Update financial assistance data",
-		description = "PATCH semantics: non-null fields replace the stored values, null fields are left untouched. Server-owned fields (applicationType, lastDailyRunAt, timestamps) are never written from client data. lifecareCalculationId is write-once: sending the linked id again is a no-op, sending another one is refused with 409 (the daily prepare or an earlier save has already linked a normberäkning — read the errand again instead of creating another calculation).",
+		description = "PATCH semantics: non-null fields replace the stored values, null fields are left untouched. Server-owned "
+			+ "fields (applicationType, lastDailyRunAt, timestamps) are never written. lifecareCalculationId is write-once: "
+			+ "sending the linked id again is a no-op, sending another one is refused with 409.",
 		responses = {
 			@ApiResponse(responseCode = "204", description = "Successful operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
 			@ApiResponse(responseCode = "409",
-				description = "Conflict - another normberäkning is already linked",
+				description = "Conflict - another norm calculation is already linked",
 				content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(
 						implementation = Problem.class)))

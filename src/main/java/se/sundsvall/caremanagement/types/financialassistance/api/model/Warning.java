@@ -7,18 +7,13 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME;
 
-/**
- * A financial assistance income warning on an errand — an acknowledgeable object the caseworker reviews in Draken.
- * Produced and
- * reconciled by the daily prepare step; a caseworker can acknowledge or close it.
- */
 @Schema(description = "A financial assistance income warning the caseworker can acknowledge or close.")
 public class Warning {
 
 	@Schema(description = "The warning id", examples = "f47ac10b-58cc-4372-a567-0e02b2c3d479", accessMode = Schema.AccessMode.READ_ONLY)
 	private String id;
 
-	@Schema(description = "The warning type (machine code; use typeDisplayName for the label)", examples = "EXPENSE_REVIEW", allowableValues = {
+	@Schema(description = "The warning type (code; typeDisplayName has the label)", examples = "EXPENSE_REVIEW", allowableValues = {
 		"UNHANDLED_INCOME", "INCOME_CHANGE", "MISSING_SSBTEK", "NEW_INCOME", "NEW_EXPENSE", "NEW_PERSON",
 		"INCOME_DROPPED", "HOUSEHOLD_CHANGE", "HOUSING_COST_CHANGE", "EXPENSE_REVIEW",
 		"INCOME_DUPLICATED", "CHILD_NOT_FULL_TIME", "CHILDREN_RESIDENCE_CHANGED", "HOUSING_SITUATION_CHANGED",
@@ -37,7 +32,9 @@ public class Warning {
 	private String typeDisplayName;
 
 	@Schema(
-		description = "The Draken view section (tab) the warning belongs to — derived from the type: the decision proposal's types are DECISION, the payment warnings' are PAYMENT, a LIFECARE_READ_FAILED is on the tab whose warnings depend on the failed read (its sourceKey), everything else is CALCULATION",
+		description = "The view section (tab) the warning belongs to, derived from the type: decision proposal warnings are DECISION, "
+			+ "payment warnings PAYMENT, a LIFECARE_READ_FAILED is on the tab whose data failed to read (its sourceKey), "
+			+ "everything else CALCULATION",
 		examples = "CALCULATION",
 		allowableValues = {
 			"CALCULATION", "DECISION", "PAYMENT"
@@ -51,7 +48,7 @@ public class Warning {
 	@Schema(description = "Human-readable warning text (Swedish)", examples = "Saknas fortfarande i SSBTEK: Dagersättning")
 	private String message;
 
-	@Schema(description = "The warning status (machine code; use statusDisplayName for the label)", examples = "OPEN", allowableValues = {
+	@Schema(description = "The warning status (code; statusDisplayName has the label)", examples = "OPEN", allowableValues = {
 		"OPEN", "ACKNOWLEDGED", "CLOSED"
 	})
 	private String status;

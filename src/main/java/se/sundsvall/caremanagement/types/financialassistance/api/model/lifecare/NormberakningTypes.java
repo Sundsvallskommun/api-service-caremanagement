@@ -5,13 +5,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * The type catalogues the add-row dropdowns offer: Lifecare's own once the beräkning is saved there.
- */
-@Schema(description = "The type catalogues of the normberäkning.")
+@Schema(description = "The type catalogues of the norm calculation.")
 public class NormberakningTypes {
 
-	@ArraySchema(schema = @Schema(description = "Lifecare's norms for the insats; the code is the normId"))
+	@ArraySchema(schema = @Schema(description = "Lifecare's norms for the service; the code is the normId"))
 	private List<NormberakningTypeOption> norms;
 
 	@ArraySchema(schema = @Schema(description = "The income types"))
@@ -20,7 +17,7 @@ public class NormberakningTypes {
 	@ArraySchema(schema = @Schema(description = "The utgift types"))
 	private List<NormberakningTypeOption> costTypes;
 
-	@ArraySchema(schema = @Schema(description = "The levnadskostnad i övrigt types"))
+	@ArraySchema(schema = @Schema(description = "The other living cost types"))
 	private List<NormberakningTypeOption> livingCostTypes;
 
 	public static NormberakningTypes create() {

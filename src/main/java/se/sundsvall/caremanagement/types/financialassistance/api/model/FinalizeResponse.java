@@ -6,11 +6,6 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.
 
 import static io.swagger.v3.oas.annotations.media.Schema.AccessMode.READ_ONLY;
 
-/**
- * The receipt of a finalize: the recorded decision and the communication channels
- * echoed back so the Draken BFF can send the decision the way the caseworker asked. No payment ids: careM creates no
- * payments — the ones the decision pays with are already in Lifecare and linked to the errand.
- */
 @Schema(description = "The receipt of a finalize — decision id and the communication channels to act on.", accessMode = READ_ONLY)
 public class FinalizeResponse {
 
@@ -20,9 +15,7 @@ public class FinalizeResponse {
 	@Schema(description = "The communication channels chosen — the frontend sends the decision through these")
 	private CommunicationChannels communication;
 
-	@Schema(description = """
-		How the recorded decision was tied to the errand's beslut in Lifecare (lifecareDecisionId), receipted by careM in the \
-		same call.""")
+	@Schema(description = "How the recorded decision was tied to the errand's Lifecare decision (lifecareDecisionId)")
 	private LifecareDecisionRegistration lifecareDecision;
 
 	public static FinalizeResponse create() {

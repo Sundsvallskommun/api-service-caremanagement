@@ -7,7 +7,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME;
 
-@Schema(description = "A co-caseworker (medhandläggare) on an errand. Both the errand's ordinary caseworker and every "
+@Schema(description = "A co-caseworker on an errand. Both the errand's ordinary caseworker and every "
 	+ "co-caseworker receive the errand's notifications as one shared, logical message")
 public class CoCaseworker {
 

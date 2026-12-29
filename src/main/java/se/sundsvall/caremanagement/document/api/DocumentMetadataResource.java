@@ -28,7 +28,7 @@ import static se.sundsvall.caremanagement.Constants.NAMESPACE_VALIDATION_MESSAGE
 @RestController
 @Validated
 @RequestMapping("/{municipalityId}/{namespace}/errands/documents")
-@Tag(name = "Documents", description = "The catalogue of Lifecare document types (Typ/Dokumenttyp)")
+@Tag(name = "Documents", description = "The catalogue of Lifecare document types")
 @ApiResponses(value = {
 	@ApiResponse(responseCode = "400", description = "Bad request", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(oneOf = {
 		Problem.class, ConstraintViolationProblem.class
@@ -44,7 +44,7 @@ class DocumentMetadataResource {
 	}
 
 	@GetMapping(path = "/metadata", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Read the document metadata — the catalogue of selectable document types (seeded DOCUMENT_TYPE lookups for the namespace, or a built-in provisional set as fallback)", responses = {
+	@Operation(summary = "Read the catalogue of selectable document types", responses = {
 		@ApiResponse(responseCode = "200", description = "Successful operation", useReturnTypeSchema = true)
 	})
 	ResponseEntity<DocumentMetadata> metadata(

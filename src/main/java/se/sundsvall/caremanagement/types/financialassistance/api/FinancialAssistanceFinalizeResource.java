@@ -52,32 +52,25 @@ class FinancialAssistanceFinalizeResource {
 	}
 
 	@PostMapping(path = "/financial-assistance/{errandId}/finalize", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Besluta och utbetala — finalize the errand (caseworker)",
-		description = """
-			Records the caseworker's decision as a PAYMENT decision on the errand, stores the chosen communication channels and \
-			household-size flag, and writes the decision (APPROVED for BIFALL/DELAVSLAG, REJECTED otherwise) for pw-drakel, \
-			whose process sets GRANTED/REJECTED and, for a bifall, reads the payments from \
-			Lifecare until they are paid out. Leave out decision to have careM read the beslut the errand is linked to in \
-			Lifecare (lifecareDecisionId) and record that: its outcome from the beslutstyp's category, orsak, period, amount \
-			and beslutsmeddelande; 400 when no beslut is saved or its beslutstyp cannot be finalized, 422 when the beslut breaks \
-			the decision's rules. The recorded decision is receipted against the Lifecare beslut in the same call (marked \
-			SYNCED with lifecareId, reported as lifecareDecision). Creates no payments: they are registered in Lifecare \
-			beforehand through the errand's /lifecare/payments route. Every outcome requires \
-			the beslut to be saved in Lifecare and linked as lifecareDecisionId; a BIFALL/DELAVSLAG also requires the \
-			normberäkning saved in Lifecare and linked as lifecareCalculationId, otherwise 409. An AVSLAG linked to Lifecare \
-			payments (lifecarePaymentIds) is refused with 409. A decision on a normberäkning linked as lifecareCalculationId \
-			purges careM's calculation draft: the decided calculation is Lifecare's, and the draft read answers 404 from then \
-			on. Does not send anything to the applicant: the response echoes the communication channels for the frontend to \
-			act on. Requires the errand in AWAITING_DECISION or SUPPLEMENT_REQUESTED and an identified caller (X-Sent-By); a second finalize is \
-			rejected with 409. pw-drakel hears of the decision after the call has committed, so the response does not say whether \
-			the process has moved on.""",
+	@Operation(summary = "Finalize the errand (\"Decide and pay\")",
+		description = "Records the caseworker's decision as a PAYMENT decision on the errand, stores the communication channels and "
+			+ "household-size flag, and resumes the process with APPROVED (BIFALL, DELAVSLAG) or REJECTED. When decision is "
+			+ "left out, the decision linked in Lifecare (lifecareDecisionId) is read and recorded: 400 when none is saved or "
+			+ "its decision type cannot be finalized, 422 when it breaks the decision rules. Creates no payments: they are "
+			+ "registered in Lifecare beforehand. Requires lifecareDecisionId for every outcome and lifecareCalculationId for "
+			+ "BIFALL and DELAVSLAG (409 otherwise); an AVSLAG linked to Lifecare payments is refused with 409. Finalizing on "
+			+ "a linked norm calculation removes the calculation draft, whose read then answers 404. Sends nothing to the "
+			+ "applicant: the response echoes the communication channels. Requires status AWAITING_DECISION or "
+			+ "SUPPLEMENT_REQUESTED and an identified caller (X-Sent-By); a second finalize is refused with 409. The process "
+			+ "is notified after the call commits, so the response does not say whether it has moved on.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "409",
-				description = "Conflict - wrong status, already finalized, no lifecareDecisionId, a granting decision without lifecareCalculationId, or an avslag linked to Lifecare payments",
+				description = "Conflict - wrong status, already finalized, no lifecareDecisionId, a granting decision without "
+					+ "lifecareCalculationId, or an AVSLAG linked to Lifecare payments",
 				content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
 			@ApiResponse(responseCode = "422",
-				description = "Unprocessable - the beslut read from Lifecare breaks the decision's rules",
+				description = "Unprocessable - the decision read from Lifecare breaks the decision rules",
 				content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
 			@ApiResponse(responseCode = "502",
 				description = "Bad Gateway - Lifecare could not be read",
@@ -89,7 +82,7 @@ class FinancialAssistanceFinalizeResource {
 		@ValidUuid @PathVariable final String errandId,
 		@Valid @NotNull @RequestBody final FinalizeRequest request) {
 
-		// The decider is the authenticated caseworker (X-Sent-By), not a client-supplied field, so it can't be spoofed.
+		// The decider comes from X-Sent-By, not the body, so a client cannot spoof it.
 		final var decidedBy = Optional.ofNullable(Identifier.get()).map(Identifier::getValue).orElse(null);
 		return ok(finalizeService.finalizeErrand(municipalityId, namespace, errandId, request, decidedBy));
 	}

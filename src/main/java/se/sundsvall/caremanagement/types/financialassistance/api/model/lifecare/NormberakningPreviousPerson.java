@@ -4,10 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.util.Objects;
 
-/**
- * A household member of a previous Lifecare beräkning, without personnummer.
- */
-@Schema(description = "A household member of a previous Lifecare beräkning.")
+@Schema(description = "A household member of a previous Lifecare calculation.")
 public class NormberakningPreviousPerson {
 
 	@Schema(description = "The name")

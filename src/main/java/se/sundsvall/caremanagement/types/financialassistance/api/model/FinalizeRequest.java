@@ -6,24 +6,13 @@ import jakarta.validation.constraints.NotNull;
 import java.util.Objects;
 import se.sundsvall.caremanagement.types.financialassistance.api.validation.ValidFinalizeRequest;
 
-/**
- * The Besluta och utbetala request — the decision the caseworker confirmed in Draken and how it is sent. It carries
- * no payments: they are registered in Lifecare beforehand through the errand's /lifecare/payments route, and the
- * process reads them from there. The cross-field rules (amount required with a granting outcome, period order) are
- * enforced by {@link ValidFinalizeRequest}.
- */
-@Schema(description = """
-	Finalize a financial assistance errand: record the decision and resume the process. Carries no payments - they are \
-	registered in Lifecare beforehand through the errand's /lifecare/payments route, and the process reads them from \
-	there. A payments field from an older client is ignored. Leave out decision to have careM read the beslut saved in \
-	Lifecare.""")
+@Schema(description = "Finalize a financial assistance errand: record the decision and resume the process. Payments are registered in "
+	+ "Lifecare beforehand, not sent here.")
 @ValidFinalizeRequest
 public class FinalizeRequest {
 
-	@Schema(description = """
-		The decision. Optional: when left out, careM reads the beslut the errand is linked to in Lifecare \
-		(lifecareDecisionId) and records that - its outcome from the beslutstyp, orsak, period, amount (0 for an avslag) and \
-		beslutsmeddelande.""")
+	@Schema(description = "The decision. When left out, the decision linked in Lifecare (lifecareDecisionId) is read and recorded: "
+		+ "outcome, reason, period, amount (0 for AVSLAG) and decision message.")
 	@Valid
 	private FinalizeDecision decision;
 
@@ -33,7 +22,8 @@ public class FinalizeRequest {
 	private CommunicationChannels communication;
 
 	@Schema(
-		description = "Whether the caseworker changed the household size (gemensamma kostnader) in the calculation draft. Recorded on the errand and served on the view. Defaults to false.",
+		description = "Whether the caseworker changed the household size (common costs) in the calculation draft. Recorded on the "
+			+ "errand and shown on the view. Defaults to false.",
 		examples = "false")
 	private Boolean householdSizeChanged;
 

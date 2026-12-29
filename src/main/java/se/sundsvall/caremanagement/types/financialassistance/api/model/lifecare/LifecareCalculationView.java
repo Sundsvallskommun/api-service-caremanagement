@@ -3,10 +3,7 @@ package se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
-/**
- * The errand's beräkning as it stands in Lifecare. The household and its personnummer are left out.
- */
-@Schema(description = "The errand's beräkning as it stands in Lifecare.")
+@Schema(description = "The errand's calculation as it stands in Lifecare.")
 public class LifecareCalculationView {
 
 	@Schema(description = "Lifecare's calculation id", examples = "31")
@@ -24,13 +21,13 @@ public class LifecareCalculationView {
 	@Schema(description = "The end of the period", examples = "2026-09-30")
 	private String endDate;
 
-	@Schema(description = "Saved as slutlig in Lifecare; it can no longer be changed then")
+	@Schema(description = "Saved as final in Lifecare; it can no longer be changed")
 	private Boolean finalized;
 
 	@Schema(description = "When Lifecare last saved it")
 	private String updated;
 
-	@Schema(description = "Lifecare's summering, absent before Lifecare has counted it")
+	@Schema(description = "Lifecare's summary, absent before Lifecare has calculated it")
 	private LifecareCalculationSummary summary;
 
 	public static LifecareCalculationView create() {
