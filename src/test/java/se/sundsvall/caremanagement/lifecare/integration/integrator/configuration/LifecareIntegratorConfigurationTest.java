@@ -68,11 +68,6 @@ class LifecareIntegratorConfigurationTest {
 		}
 	}
 
-	/**
-	 * Feign logging must stay at {@link Logger.Level#NONE}: the reads carry a partyId and return calculation, decision
-	 * and payment payloads, so anything above NONE puts personal data in the log as soon as the client logger is raised
-	 * to DEBUG. Asserting the customizer is registered keeps a well-meaning "let's see the traffic" change honest.
-	 */
 	@Test
 	void feignLoggingIsPinnedToNone() {
 		final var configuration = new LifecareIntegratorConfiguration();
@@ -85,19 +80,15 @@ class LifecareIntegratorConfigurationTest {
 
 			configuration.lifecareIntegratorFeignBuilderCustomizer(propertiesMock, clientRegistrationRepositoryMock);
 
-			// FeignMultiCustomizer routes several of its own builder methods through withCustomizer, so apply them all
-			// and assert that one of them pins the level.
 			final ArgumentCaptor<FeignBuilderCustomizer> customizerCaptor = ArgumentCaptor.forClass(FeignBuilderCustomizer.class);
 			verify(feignMultiCustomizerSpy, atLeastOnce()).withCustomizer(customizerCaptor.capture());
 
-			// The OAuth2 customizer among them needs a fully built ClientRegistration to run, which this test has no
-			// reason to construct — only the log-level one is under test, so the others are allowed to fail.
 			final var builderMock = mock(feign.Feign.Builder.class);
 			customizerCaptor.getAllValues().forEach(customizer -> {
 				try {
 					customizer.customize(builderMock);
 				} catch (final RuntimeException ignored) {
-					// not the customizer under test
+					// Only the log-level customizer is under test; the OAuth2 one needs a real ClientRegistration.
 				}
 			});
 			verify(builderMock).logLevel(Logger.Level.NONE);

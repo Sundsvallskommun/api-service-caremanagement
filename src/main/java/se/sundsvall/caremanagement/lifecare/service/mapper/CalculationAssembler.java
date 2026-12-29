@@ -18,36 +18,10 @@ import se.sundsvall.caremanagement.lifecare.service.model.CalculationSections;
 import static java.util.Optional.ofNullable;
 import static se.sundsvall.caremanagement.lifecare.service.mapper.MapperUtil.normalize;
 
-/**
- * Assembles the full FamilyCare {@link CreateCalculationRequest} for an SSBTEK-driven calculation by combining the
- * FamilyCare calculation proposal (the service / investigation / norm / actualisation links FamilyCare offers for the
- * person) with the prepared income rows and the application month.
- *
- * <p>
- * Where the proposal offers a choice: the first actualisation is taken when one is mandatory, and the norm covering the
- * application month — falling back to the first. No service or investigation is taken from the proposal: those lists
- * are all of the person's open insatser and utredningar across socialtjänsten, so "the first" can be a Vux utredning
- * or a BoU insats, and FamilyCare refuses a calculation carrying both. The insats comes from the draft header instead
- * (the errand's own EB insats), and only when the proposal offers it. The calculation
- * spans the application month. Expenses are left to the caseworker. The household size is always sent: left unset,
- * FamilyCare stores 0 and computes no gemensamma kostnader (seen on 2026-09-25), so a draft without its own size sends
- * the number of persons posted, as Lifecare's own web app does. These selections are intentionally simple and isolated
- * here so
- * they are easy to refine once real FamilyCare proposals are available.
- */
 public final class CalculationAssembler {
 
 	private CalculationAssembler() {}
 
-	/**
-	 * Build the FamilyCare calculation body for one applicant and application month.
-	 *
-	 * @param  applicantPartyId   the applicant's partyId (the FamilyCare calculation owner)
-	 * @param  proposal           the FamilyCare calculation proposal supplying the link ids; may be {@code null}
-	 * @param  calculationIncomes the prepared FamilyCare income rows; may be {@code null}
-	 * @param  applicationMonth   the month the application concerns
-	 * @return                    the assembled {@link CreateCalculationRequest}
-	 */
 	public static CreateCalculationRequest assemble(
 		final String applicantPartyId,
 		final CalculationProposal proposal,
@@ -71,18 +45,6 @@ public final class CalculationAssembler {
 		return body;
 	}
 
-	/**
-	 * Build the full three-section FamilyCare calculation body — incomes (subtracted), expenses (added) and the
-	 * household persons (the norm base) — for one applicant and application month. Reuses the income + proposal-link
-	 * selection of {@link #assemble(String, CalculationProposal, List, YearMonth)}; adds the expenses and
-	 * persons and, when given, overrides the proposal-selected norm with the one chosen on the draft header.
-	 *
-	 * @param  applicantPartyId the applicant's partyId (the FamilyCare calculation owner)
-	 * @param  proposal         the FamilyCare calculation proposal supplying the link ids; may be {@code null}
-	 * @param  sections         the income/expense/special-expense/person rows + draft header; fields may be {@code null}
-	 * @param  applicationMonth the month the application concerns
-	 * @return                  the assembled {@link CreateCalculationRequest}
-	 */
 	public static CreateCalculationRequest assemble(
 		final String applicantPartyId,
 		final CalculationProposal proposal,
@@ -102,10 +64,8 @@ public final class CalculationAssembler {
 		return body;
 	}
 
-	/**
-	 * The household size unless the draft header set a custom one: not custom, and as many as the persons posted. A body
-	 * without persons is left as it is.
-	 */
+	// Left unset, FamilyCare stores household size 0 and computes no common household costs, so the number of persons
+	// posted is sent, as Lifecare's own web app does.
 	private static void applyHouseholdSize(final CreateCalculationRequest body) {
 		final var members = ofNullable(body.getPersons()).map(List::size).orElse(0);
 		if (members == 0) {
@@ -119,10 +79,6 @@ public final class CalculationAssembler {
 		}
 	}
 
-	/**
-	 * Apply the draft header onto the body — the chosen norm overrides the proposal selection, dates + household when
-	 * set.
-	 */
 	private static void applyHeader(final CreateCalculationRequest body, final CalculationHeader header) {
 		ofNullable(header.normId()).ifPresent(body::normId);
 		ofNullable(header.calculationFromDate()).ifPresent(body::calculationFromDate);
@@ -132,21 +88,12 @@ public final class CalculationAssembler {
 		ofNullable(header.householdSize()).ifPresent(body::householdSize);
 	}
 
-	/**
-	 * The norm id for the application month — the one the application's {@code normType} names among those covering
-	 * the month; see {@link #normIdForMonth}.
-	 */
 	public static Optional<Integer> selectNormId(final CalculationProposal proposal, final YearMonth applicationMonth,
 		final List<String> normNames) {
 		return ofNullable(proposal).flatMap(p -> normIdForMonth(p, applicationMonth.atDay(1), normNames));
 	}
 
-	/**
-	 * The first norm covering the application month whose name starts with one of {@code normNames} — a strict match,
-	 * empty when none does, unlike {@link #selectNormId(CalculationProposal, YearMonth, List)}, which falls
-	 * back to the first covering norm. Strict because the name comes from the previous calculation, and falling through
-	 * to “the first norm that covers the month” on a miss is the coin toss that once picked Matnorm.
-	 */
+	// Strict, with no fallback to the first covering norm: several norms cover every month, so that is a coin toss.
 	public static Optional<Integer> matchingNormId(final CalculationProposal proposal, final YearMonth applicationMonth,
 		final List<String> normNames) {
 		final var monthStart = applicationMonth.atDay(1);
@@ -164,10 +111,8 @@ public final class CalculationAssembler {
 			.findFirst();
 	}
 
-	/**
-	 * The errand's insats, when the proposal offers it. An insats the proposal does not list is closed or belongs to
-	 * someone else; linking it would be refused, so the calculation is then left unlinked.
-	 */
+	// The proposal lists every open service the person has across social services, so none is taken from it, only the
+	// errand's own when offered. FamilyCare refuses a calculation linked to both a service and an investigation.
 	private static Optional<Integer> offeredServiceId(final CalculationProposal proposal, final Integer serviceId) {
 		return ofNullable(serviceId).filter(id -> ofNullable(proposal)
 			.map(CalculationProposal::getServices).orElseGet(List::of).stream()
@@ -175,23 +120,8 @@ public final class CalculationAssembler {
 			.anyMatch(id::equals));
 	}
 
-	/**
-	 * The norm to calculate against: the one the application asked for, among those whose [fromDate, toDate] window
-	 * covers the application month.
-	 *
-	 * <p>
-	 * The window alone does not choose. FamilyCare offered four norms for September 2026 — Riksnorm, Matnorm,
-	 * Nettonorm and Specnorm — and every one of them covered the month, so "the first that covers" was a coin toss
-	 * that landed on Matnorm. Matnorm is a reduced food norm with no row for a single-person household, and
-	 * FamilyCare refused the calculation with <em>Saknar norm för angiven hushållsstorlek</em>. The application had
-	 * said {@code NATIONAL_NORM} all along; it was simply never read.
-	 *
-	 * <p>
-	 * The caller passes norm <em>names</em> rather than its own norm-type codes: this module serves every errand type
-	 * and has no business knowing what {@code NATIONAL_NORM} means. Matching is on the name as a prefix of the
-	 * catalogue entry ("Riksnorm" → "Riksnorm 2026"), because the catalogue names carry the year and the labels do
-	 * not. A name that matches nothing selects nothing and falls through to the covering-window default.
-	 */
+	// Several norms (Riksnorm, Matnorm, ...) cover the same month, so the window alone does not choose; Matnorm has
+	// no row for a single-person household. Names match as a prefix: catalogue names carry the year ("Riksnorm 2026").
 	private static Optional<Integer> normIdForMonth(final CalculationProposal proposal, final LocalDate monthStart,
 		final List<String> normNames) {
 
@@ -216,13 +146,11 @@ public final class CalculationAssembler {
 				.findFirst());
 	}
 
-	/** Whether the catalogue norm's name starts with any of the requested labels, ignoring case and surrounding space. */
 	private static boolean matchesAnyLabel(final Norm norm, final List<String> labels) {
 		final var name = normalize(norm.getName());
 		return labels.stream().map(MapperUtil::normalize).anyMatch(label -> !label.isEmpty() && name.startsWith(label));
 	}
 
-	/** Only link an actualisation when FamilyCare says one is mandatory; then take the first offered. */
 	private static Optional<Integer> mandatoryActualisationId(final CalculationProposal proposal) {
 		if (!Boolean.TRUE.equals(proposal.getActualisationMandatory())) {
 			return Optional.empty();

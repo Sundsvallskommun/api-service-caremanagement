@@ -8,10 +8,6 @@ import se.sundsvall.caremanagement.Application;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 
-/**
- * Pins the actualisation type verksamheten named for an EB återansökan (Regelverk Drakel, 2026-09-21). Its accepted
- * service types are what identify the person's EB insats, so a typo here finds no insats.
- */
 @SpringBootTest(classes = Application.class)
 @ActiveProfiles("junit")
 class ActualisationPropertiesTest {

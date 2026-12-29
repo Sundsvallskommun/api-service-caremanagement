@@ -123,10 +123,6 @@ class PaymentStatusServiceTest {
 				LocalDate.parse("2026-05-01"), LocalDate.parse("2026-06-30"))));
 	}
 
-	/**
-	 * A failed Lifecare read must fail the call: answering "no payments" would count towards the escalation deadline, or
-	 * leave the errand waiting, on data that was never read.
-	 */
 	@ParameterizedTest(name = "{0}")
 	@MethodSource("everyRead")
 	void aLifecareIntegratorFailureIsPropagatedNotReadAsNoPayments(final String name, final Consumer<PaymentStatusService> read) {

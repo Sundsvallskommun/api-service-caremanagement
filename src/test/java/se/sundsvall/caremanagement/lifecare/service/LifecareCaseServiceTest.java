@@ -132,7 +132,6 @@ class LifecareCaseServiceTest {
 
 	@Test
 	void anActualisationWithoutAReadableStatusLeavesTheOpenCaseUnknown() {
-		// FamilyCare's status vocabulary is not fully confirmed — an unreadable status must report "unknown", not "closed".
 		when(integrationMock.getActualisations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(List.of(
 				new Actualisation().status(" ")));
@@ -207,7 +206,7 @@ class LifecareCaseServiceTest {
 	@Test
 	void latestDecisionDrivesPeriodAndConstellation() {
 		final var older = new Decision().validTo(LocalDate.parse("2026-03-31")).familyCareDetails(new FamilyCareDecisionDetails().coApplicant("Karl Karlsson"));
-		final var newer = new Decision().validTo(LocalDate.parse("2026-05-31")); // no co-applicant
+		final var newer = new Decision().validTo(LocalDate.parse("2026-05-31"));
 		noActualisations();
 		when(integrationMock.getDecisions(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(List.of(older, newer));
@@ -216,7 +215,7 @@ class LifecareCaseServiceTest {
 		final var summary = service().summarize(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, REFERENCE);
 
 		assertThat(summary.latestDecisionPeriod()).isEqualTo(YearMonth.of(2026, MAY));
-		assertThat(summary.hasCoApplicant()).isFalse(); // newest decision has none
+		assertThat(summary.hasCoApplicant()).isFalse();
 		assertThat(summary.decisionMonths()).containsExactlyInAnyOrder(YearMonth.of(2026, MARCH), YearMonth.of(2026, MAY));
 	}
 
@@ -260,7 +259,6 @@ class LifecareCaseServiceTest {
 		assertThat(roster.members()).containsExactly(
 			new LifecareRoster.Member(APPLICANT_PARTY_ID, "Anna"),
 			new LifecareRoster.Member(null, "Kid"));
-		// FamilyCare's own co-applicant field is free text, not an identity, so it is passed through as it came.
 		assertThat(roster.coApplicant()).isEqualTo("Bo Berg");
 	}
 
@@ -285,7 +283,7 @@ class LifecareCaseServiceTest {
 		final var previous = new Calculation().toDate(LocalDate.parse("2026-05-31"))
 			.addIncomesItem(new CalculationIncome().type("Bostadsbidrag"))
 			.addIncomesItem(new CalculationIncome().type("Dagersättning"))
-			.addIncomesItem(new CalculationIncome().type("Bostadsbidrag")); // duplicate collapses
+			.addIncomesItem(new CalculationIncome().type("Bostadsbidrag"));
 		final var thisMonth = new Calculation().toDate(LocalDate.parse("2026-06-30"))
 			.addIncomesItem(new CalculationIncome().type("Bostadsbidrag"));
 		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
@@ -352,13 +350,12 @@ class LifecareCaseServiceTest {
 			.normSum(BigDecimal.valueOf(12345.0))
 			.addPersonsItem(new CalculationPerson().partyId(APPLICANT_PARTY_ID))
 			.addPersonsItem(new CalculationPerson().partyId(CHILD_PARTY_ID))
-			// Lifecare's own catalogue names: "Boendekostnad" is the housing cost, "El 1" is not.
 			.addExpensesItem(new CalculationExpense().type("Boendekostnad").approvedAmount(BigDecimal.valueOf(6000.0)))
-			.addExpensesItem(new CalculationExpense().type("Boendekostnad").appliedAmount(BigDecimal.valueOf(1500.0))) // approved null -> applied
-			.addExpensesItem(new CalculationExpense().type("El 1").approvedAmount(BigDecimal.valueOf(900.0))) // not housing
-			.addExpensesItem(new CalculationExpense().type(null).approvedAmount(BigDecimal.valueOf(50.0))) // no type -> not housing
+			.addExpensesItem(new CalculationExpense().type("Boendekostnad").appliedAmount(BigDecimal.valueOf(1500.0)))
+			.addExpensesItem(new CalculationExpense().type("El 1").approvedAmount(BigDecimal.valueOf(900.0)))
+			.addExpensesItem(new CalculationExpense().type(null).approvedAmount(BigDecimal.valueOf(50.0)))
 			.norm("Riksnorm 2026");
-		final var current = new Calculation().toDate(LocalDate.parse("2026-06-30")); // not strictly before June -> excluded
+		final var current = new Calculation().toDate(LocalDate.parse("2026-06-30"));
 		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(List.of(older, previous, current));
 
@@ -368,7 +365,7 @@ class LifecareCaseServiceTest {
 		assertThat(household.partyIdsComplete()).isTrue();
 		assertThat(household.memberCount()).isEqualTo(2);
 		assertThat(household.normSum()).isEqualTo(BigDecimal.valueOf(12345.0));
-		assertThat(household.housingCost()).isEqualTo(BigDecimal.valueOf(7500.0)); // 6000 (approved) + 1500 (applied fallback)
+		assertThat(household.housingCost()).isEqualTo(BigDecimal.valueOf(7500.0));
 		assertThat(household.norm()).isEqualTo("Riksnorm 2026");
 	}
 
@@ -387,7 +384,6 @@ class LifecareCaseServiceTest {
 		assertThat(household.memberCount()).isEqualTo(2);
 	}
 
-	/** Keyed by the party ids careM's own draft person rows carry, so the Belopp column matches each member. */
 	@Test
 	void previousPersonAmountsKeyedByPartyId() {
 		final var older = new Calculation().toDate(LocalDate.parse("2026-03-31"))
@@ -395,8 +391,8 @@ class LifecareCaseServiceTest {
 		final var previous = new Calculation().toDate(LocalDate.parse("2026-05-31"))
 			.addPersonsItem(new CalculationPerson().partyId(APPLICANT_PARTY_ID).amount(BigDecimal.valueOf(1431.0)))
 			.addPersonsItem(new CalculationPerson().partyId(CHILD_PARTY_ID).amount(BigDecimal.valueOf(2100.0)))
-			.addPersonsItem(new CalculationPerson().partyId(CO_APPLICANT_PARTY_ID)) // no amount -> skipped
-			.addPersonsItem(new CalculationPerson().partyId(null).amount(BigDecimal.valueOf(50.0))); // no party id -> skipped
+			.addPersonsItem(new CalculationPerson().partyId(CO_APPLICANT_PARTY_ID))
+			.addPersonsItem(new CalculationPerson().partyId(null).amount(BigDecimal.valueOf(50.0)));
 		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(List.of(older, previous));
 
@@ -413,12 +409,12 @@ class LifecareCaseServiceTest {
 			.addIncomesItem(new CalculationIncome().type("Lön efter skatt").amountApplicant(BigDecimal.valueOf(999.0)));
 		final var previous = new Calculation().toDate(LocalDate.parse("2026-05-31"))
 			.addIncomesItem(new CalculationIncome().type("Lön efter skatt").amountApplicant(BigDecimal.valueOf(12000.0)).amountCoApplicant(BigDecimal.valueOf(3000.0)))
-			.addIncomesItem(new CalculationIncome().type("Lön efter skatt").amountApplicant(BigDecimal.valueOf(500.0))) // same careM type -> merged
-			.addIncomesItem(new CalculationIncome().type("Pension/SA/Livränta/Omvårdnadsbidrag").amountCoApplicant(BigDecimal.valueOf(1800.0))) // applicant side null -> 0
+			.addIncomesItem(new CalculationIncome().type("Lön efter skatt").amountApplicant(BigDecimal.valueOf(500.0)))
+			.addIncomesItem(new CalculationIncome().type("Pension/SA/Livränta/Omvårdnadsbidrag").amountCoApplicant(BigDecimal.valueOf(1800.0)))
 			.addIncomesItem(new CalculationIncome().type("Underhållsstöd").amountApplicant(BigDecimal.valueOf(1500.0)))
-			.addIncomesItem(new CalculationIncome().type("Barnbidrag/Flerbarnstillägg").amountApplicant(BigDecimal.valueOf(1250.0))) // unmapped
-			.addIncomesItem(new CalculationIncome().type("Barnpension").amountApplicant(BigDecimal.valueOf(2000.0))); // never a pension insurance
-		final var current = new Calculation().toDate(LocalDate.parse("2026-06-30")); // not strictly before June
+			.addIncomesItem(new CalculationIncome().type("Barnbidrag/Flerbarnstillägg").amountApplicant(BigDecimal.valueOf(1250.0)))
+			.addIncomesItem(new CalculationIncome().type("Barnpension").amountApplicant(BigDecimal.valueOf(2000.0)));
+		final var current = new Calculation().toDate(LocalDate.parse("2026-06-30"));
 		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(List.of(older, previous, current));
 
@@ -434,9 +430,9 @@ class LifecareCaseServiceTest {
 	void previousCalculationIncomeTypeAmountsSumsBothSidesPerNormalisedTypeName() {
 		final var previous = new Calculation().toDate(LocalDate.parse("2026-05-31"))
 			.addIncomesItem(new CalculationIncome().type("Bostadsbidrag").amountApplicant(BigDecimal.valueOf(1000.0)).amountCoApplicant(BigDecimal.valueOf(250.0)))
-			.addIncomesItem(new CalculationIncome().type(" bostadsbidrag ").amountApplicant(BigDecimal.valueOf(100.0))) // same type -> merged
-			.addIncomesItem(new CalculationIncome().type("Barnbidrag/Flerbarnstillägg").amountCoApplicant(BigDecimal.valueOf(1250.0))) // applicant side null -> 0
-			.addIncomesItem(new CalculationIncome().type(" ").amountApplicant(BigDecimal.valueOf(77.0))); // no type -> skipped
+			.addIncomesItem(new CalculationIncome().type(" bostadsbidrag ").amountApplicant(BigDecimal.valueOf(100.0)))
+			.addIncomesItem(new CalculationIncome().type("Barnbidrag/Flerbarnstillägg").amountCoApplicant(BigDecimal.valueOf(1250.0)))
+			.addIncomesItem(new CalculationIncome().type(" ").amountApplicant(BigDecimal.valueOf(77.0)));
 		when(integrationMock.getCalculations(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any(), any()))
 			.thenReturn(List.of(previous));
 
@@ -486,7 +482,6 @@ class LifecareCaseServiceTest {
 		assertThat(service().hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID)).isFalse();
 	}
 
-	/** A first-time applicant: Lifecare holds no record of them, so it cannot flag them (the integration answers empty). */
 	@Test
 	void notProtectedWhenNoPersonRecord() {
 		when(integrationMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.empty());

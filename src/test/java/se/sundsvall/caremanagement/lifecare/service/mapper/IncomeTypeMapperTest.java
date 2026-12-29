@@ -27,21 +27,16 @@ class IncomeTypeMapperTest {
 			Arguments.of(null, null),
 			Arguments.of("", null),
 			Arguments.of("   ", null),
-			// names verified against the live FamilyCare Calculations/Proposals catalogue (2026-09-18)
 			Arguments.of("Lön efter skatt", "SALARY"),
 			Arguments.of("  LÖN EFTER SKATT  ", "SALARY"),
 			Arguments.of("Pension/SA/Livränta/Omvårdnadsbidrag", "OCCUPATIONAL_PENSION_INSURANCE"),
 			Arguments.of("Underhållsstöd", "CHILD_SUPPORT"),
 			Arguments.of("Swish/Insättningar/Överföringar", "SWISH_DEPOSITS"),
-			// "Övriga inkomster" is posted to by hyresdel, annan inkomst and bistånd från annan kommun alike, so a
-			// previous calculation's row cannot be attributed to any one of them
 			Arguments.of("Övriga inkomster", null),
-			// guessed names that do not exist in the catalogue — these are what the old fragment table matched on
 			Arguments.of("PLV", null),
 			Arguments.of("Tjänstepension", null),
 			Arguments.of("Underhållsbidrag från den andra föräldern", null),
 			Arguments.of("Hyresdel från barn", null),
-			// real catalogue names that must not be mistaken for a compared type
 			Arguments.of("Barnpension", null),
 			Arguments.of("Pension", null),
 			Arguments.of("Bostadsbidrag", null),

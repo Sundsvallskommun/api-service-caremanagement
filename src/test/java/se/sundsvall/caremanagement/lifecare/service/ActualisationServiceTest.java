@@ -31,7 +31,6 @@ class ActualisationServiceTest {
 	@Mock
 	private LifecareIntegratorIntegration lifecareIntegratorIntegrationMock;
 
-	/** The real record, not a mock: it is configuration, and the service reads the type off it. */
 	private final ActualisationProperties names = new ActualisationProperties("Ek Återansökan Digital Ekonomiskt bistånd");
 
 	private ActualisationService service;

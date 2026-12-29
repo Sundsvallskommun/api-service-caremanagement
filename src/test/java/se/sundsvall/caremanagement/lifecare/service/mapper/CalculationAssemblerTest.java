@@ -35,7 +35,6 @@ class CalculationAssemblerTest {
 		assertThat(body.getCalculationFromDate()).isEqualTo(LocalDate.of(2026, JUNE, 1));
 		assertThat(body.getCalculationToDate()).isEqualTo(LocalDate.of(2026, JUNE, 30));
 		assertThat(body.getIncomes()).containsExactly(income);
-		// No proposal → no links resolved.
 		assertThat(body.getServiceId()).isNull();
 		assertThat(body.getInvestigationId()).isNull();
 		assertThat(body.getNormId()).isNull();
@@ -53,16 +52,11 @@ class CalculationAssemblerTest {
 
 		final var body = CalculationAssembler.assemble(PERSON_ID, proposal, List.of(), MONTH, List.of());
 
-		// The proposal's services and investigations are all of the person's open cases: never "take the first".
 		assertThat(body.getServiceId()).isNull();
 		assertThat(body.getInvestigationId()).isNull();
-		assertThat(body.getNormId()).isEqualTo(200); // the norm whose window covers 2026-06
+		assertThat(body.getNormId()).isEqualTo(200);
 	}
 
-	/**
-	 * The regression behind FamilyCare's "Cannot contain both investigation and service": a calculation belongs to the
-	 * errand's EB insats, and to nothing else.
-	 */
 	@Test
 	void linksTheErrandsInsatsWhenTheProposalOffersItAndNeverAnInvestigation() {
 		final var proposal = new CalculationProposal()
@@ -89,11 +83,6 @@ class CalculationAssemblerTest {
 		assertThat(CalculationAssembler.assemble(PERSON_ID, null, withUnofferedInsats, MONTH, List.of()).getServiceId()).isNull();
 	}
 
-	/**
-	 * The regression behind <em>Saknar norm för angiven hushållsstorlek</em>: FamilyCare offered four norms for
-	 * September 2026 and all four covered the month, so "first that covers" picked Matnorm — a reduced food norm with
-	 * no single-person row — while the application had asked for Riksnorm all along.
-	 */
 	@Test
 	void picksTheNormTheApplicationAskedForWhenSeveralCoverTheMonth() {
 		final var proposal = new CalculationProposal()
@@ -104,7 +93,6 @@ class CalculationAssemblerTest {
 		assertThat(CalculationAssembler.selectNormId(proposal, MONTH, List.of("NATIONAL_NORM"))).contains(1);
 	}
 
-	/** "Annan norm" names no FamilyCare norm, so it selects nothing and the covering-window default stands. */
 	@Test
 	void fallsBackToTheCoveringNormWhenTheNormTypeNamesNoCatalogueEntry() {
 		final var proposal = new CalculationProposal()
@@ -138,8 +126,6 @@ class CalculationAssemblerTest {
 		assertThat(CalculationAssembler.assemble(PERSON_ID, notMandatory, List.of(), MONTH, List.of()).getActualisationId()).isNull();
 	}
 
-	// ---- Full sections overload --------------------------------------------------------------------------------------
-
 	@Test
 	void assemblesAllSectionsAndAppliesHeaderOverrides() {
 		final var income = new CalculationIncomeRequest().typeId(10).applicantAmount(BigDecimal.valueOf(2400));
@@ -160,7 +146,6 @@ class CalculationAssemblerTest {
 		assertThat(body.getExpenses()).containsExactly(expense);
 		assertThat(body.getSpecialExpenses()).containsExactly(specialExpense);
 		assertThat(body.getPersons()).containsExactly(person);
-		// Header overrides the proposal norm and the date window + household.
 		assertThat(body.getNormId()).isEqualTo(999);
 		assertThat(body.getCalculationFromDate()).isEqualTo(LocalDate.of(2026, JUNE, 5));
 		assertThat(body.getCalculationToDate()).isEqualTo(LocalDate.of(2026, JUNE, 25));
@@ -181,7 +166,6 @@ class CalculationAssemblerTest {
 		assertThat(body.getExpenses()).isEmpty();
 		assertThat(body.getSpecialExpenses()).isEmpty();
 		assertThat(body.getPersons()).isEmpty();
-		// No header → proposal norm + application-month window stand.
 		assertThat(body.getNormId()).isEqualTo(200);
 		assertThat(body.getCalculationFromDate()).isEqualTo(LocalDate.of(2026, JUNE, 1));
 		assertThat(body.getCalculationToDate()).isEqualTo(LocalDate.of(2026, JUNE, 30));
@@ -196,7 +180,6 @@ class CalculationAssemblerTest {
 		final var september = YearMonth.of(2026, Month.SEPTEMBER);
 
 		assertThat(CalculationAssembler.matchingNormId(proposal, september, List.of("riksnorm"))).contains(1);
-		// a norm that does not cover the month does not match, and nothing falls back to the first covering one
 		assertThat(CalculationAssembler.matchingNormId(proposal, september, List.of("Specnorm"))).isEmpty();
 		assertThat(CalculationAssembler.matchingNormId(proposal, september, List.of())).isEmpty();
 		assertThat(CalculationAssembler.matchingNormId(proposal, september, null)).isEmpty();

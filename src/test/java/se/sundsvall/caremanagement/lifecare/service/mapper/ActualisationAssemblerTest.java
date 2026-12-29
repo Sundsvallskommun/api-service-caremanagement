@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ActualisationAssemblerTest {
 
-	/** The actualisation type verksamheten named for an EB återansökan. */
 	private static final ActualisationProperties NAMES = new ActualisationProperties("Ek Återansökan Digital Ekonomiskt bistånd");
 
 	@Test

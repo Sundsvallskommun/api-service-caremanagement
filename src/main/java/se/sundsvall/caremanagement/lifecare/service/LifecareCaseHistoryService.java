@@ -23,17 +23,6 @@ import se.sundsvall.caremanagement.lifecare.service.model.DocumentView;
 import static java.util.Optional.ofNullable;
 import static se.sundsvall.caremanagement.lifecare.service.mapper.MapperUtil.toText;
 
-/**
- * Reads a person's Lifecare FamilyCare case history — calculations, decisions and documents — for the
- * caseworker-facing case view, and fetches a single document's content. Reduces the integrator's types to the display
- * projections in {@code lifecare.service.model}, so those types never leave this module.
- *
- * <p>
- * The list reads bound the FamilyCare query with ISO local dates; an empty/absent FamilyCare page maps to an empty
- * list. Calls propagate the integration's {@code BAD_GATEWAY} problem on failure — the caller decides whether to
- * treat the lookup as best-effort.
- * </p>
- */
 @Service
 public class LifecareCaseHistoryService {
 
@@ -43,57 +32,24 @@ public class LifecareCaseHistoryService {
 		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 	}
 
-	/**
-	 * List the calculations registered on a person in the given period, newest-first as Lifecare returns them.
-	 *
-	 * @param  partyId  the person's partyId (the calculation owner)
-	 * @param  fromDate the inclusive start of the listing period
-	 * @param  toDate   the inclusive end of the listing period
-	 * @return          the person's calculations in the period (empty when none)
-	 */
 	public List<CalculationView> listCalculations(final String municipalityId, final String errandId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
 		return lifecareIntegratorIntegration.getCalculations(municipalityId, errandId, partyId, fromDate, toDate).stream()
 			.map(LifecareCaseHistoryService::toCalculation)
 			.toList();
 	}
 
-	/**
-	 * List the decisions registered on a person in the given period, newest-first as Lifecare returns them.
-	 *
-	 * @param  partyId  the person's partyId (the decision owner)
-	 * @param  fromDate the inclusive start of the listing period
-	 * @param  toDate   the inclusive end of the listing period
-	 * @return          the person's decisions in the period (empty when none)
-	 */
 	public List<DecisionView> listDecisions(final String municipalityId, final String errandId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
 		return lifecareIntegratorIntegration.getDecisions(municipalityId, errandId, partyId, fromDate, toDate).stream()
 			.map(LifecareCaseHistoryService::toDecision)
 			.toList();
 	}
 
-	/**
-	 * List the documents registered on a person in the given period (metadata only), newest-first as Lifecare returns
-	 * them.
-	 *
-	 * @param  partyId  the person's partyId (the document owner)
-	 * @param  fromDate the inclusive start of the listing period
-	 * @param  toDate   the inclusive end of the listing period
-	 * @return          the person's documents in the period (empty when none)
-	 */
 	public List<DocumentView> listDocuments(final String municipalityId, final String errandId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
 		return lifecareIntegratorIntegration.getDocuments(municipalityId, errandId, partyId, fromDate, toDate).stream()
 			.map(LifecareCaseHistoryService::toDocument)
 			.toList();
 	}
 
-	/**
-	 * Fetch a single document's content (the generated PDF) by its document id. The integrator refuses a document that
-	 * is not the person's.
-	 *
-	 * @param  partyId the person the document belongs to
-	 * @param  id      the document id ({@code DocumentView.id})
-	 * @return         the raw document bytes (PDF)
-	 */
 	public byte[] documentContent(final String municipalityId, final String errandId, final String partyId, final String id) {
 		return lifecareIntegratorIntegration.getDocumentContent(municipalityId, errandId, partyId, id);
 	}
@@ -149,7 +105,6 @@ public class LifecareCaseHistoryService {
 			ofNullable(details.getPersons()).orElseGet(List::of).stream().map(LifecareCaseHistoryService::toDecisionPerson).toList());
 	}
 
-	/** The integrator carries a decision id as text; one that is not a number becomes {@code null}. */
 	private static Integer toDecisionId(final String value) {
 		try {
 			return ofNullable(value).map(Integer::valueOf).orElse(null);
@@ -162,7 +117,6 @@ public class LifecareCaseHistoryService {
 		return new DecisionPersonView(dto.getName(), dto.getCoApplicant());
 	}
 
-	/** The integrator never carries the owner id: for some owner types it is a personal identity number. */
 	private static DocumentView toDocument(final DocumentMetadata dto) {
 		return new DocumentView(dto.getId(), dto.getTitle(), toText(dto.getDate()), dto.getDocumentType(), null, dto.getOwnerType());
 	}

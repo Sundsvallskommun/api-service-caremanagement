@@ -35,7 +35,6 @@ class ClassifiedIncomeToFamilyCareMapperTest {
 		return new ClassifiedIncome(new SsbtekIncome(benefit, null, "Månad", new BigDecimal(amount), LocalDate.of(2026, MAY, 15), role), atgard, calculation, false, "note");
 	}
 
-	/** A classified income picked up from the comparison period rather than the control period. */
 	private static ClassifiedIncome fromComparisonPeriod(final String benefit, final String calculation, final String amount) {
 		return new ClassifiedIncome(new SsbtekIncome(benefit, null, "Månad", new BigDecimal(amount), LocalDate.of(2026, MAY, 15), APPLICANT),
 			"TA_MED", calculation, false, "note", true);
@@ -48,9 +47,9 @@ class ClassifiedIncomeToFamilyCareMapperTest {
 			classified("Bostadsbidrag", "Bostadsbidrag", "TA_MED", "250", CO_APPLICANT),
 			classified("Dagersättning", "Dagersättning", "TA_MED", "300", CHILD),
 			classified("Aktivitetsstöd", "Dagersättning", "TA_MED", "200", APPLICANT),
-			classified("Bostadstillägg", "Bostadsbidrag", "EJ_TA_MED", "999", APPLICANT), // not transferred
-			classified("Studiemedel", "Studiemedel", "TA_MED", "3000", APPLICANT), // no type in the proposal
-			classified("Bostadsbidrag", "Bostadsbidrag", "TA_MED", "50", null)), // no role
+			classified("Bostadstillägg", "Bostadsbidrag", "EJ_TA_MED", "999", APPLICANT),
+			classified("Studiemedel", "Studiemedel", "TA_MED", "3000", APPLICANT),
+			classified("Bostadsbidrag", "Bostadsbidrag", "TA_MED", "50", null)),
 			proposal());
 
 		assertThat(totals).extracting(total -> total.typeName(), total -> total.amount().toPlainString(), total -> total.benefits())
@@ -75,7 +74,6 @@ class ClassifiedIncomeToFamilyCareMapperTest {
 			List.of(fromComparisonPeriod("Underhållsstöd", "Underhållsstöd", "1673")),
 			List.of("Underhållsstöd"));
 
-		// the comparison period was last month's control period - taking it again counts the same money twice
 		assertThat(kept).isEmpty();
 	}
 
@@ -85,7 +83,6 @@ class ClassifiedIncomeToFamilyCareMapperTest {
 			List.of(fromComparisonPeriod("Underhållsstöd", "Underhållsstöd", "1673")),
 			List.of("Bostadsbidrag"));
 
-		// the regelverk's "nödlösning": an income that never made it across last month still has to come along
 		assertThat(kept).hasSize(1);
 	}
 
@@ -95,7 +92,6 @@ class ClassifiedIncomeToFamilyCareMapperTest {
 			List.of(classified("Bostadsbidrag", "Bostadsbidrag", "TA_MED_KVITTNING", "1850", APPLICANT)),
 			List.of("Bostadsbidrag"));
 
-		// the control period transfers in full every month; last month's calculation says nothing about it
 		assertThat(kept).hasSize(1);
 	}
 
@@ -136,7 +132,6 @@ class ClassifiedIncomeToFamilyCareMapperTest {
 		assertThat(lines).isEmpty();
 	}
 
-	/** The proposal as Lifecare names its types — the dropdown names, not the regelverk's categories. */
 	private static CalculationProposal lifecareNamedProposal() {
 		return new CalculationProposal()
 			.addIncomeTypesItem(new Lookup().id(40).name("Barnbidrag/Flerbarnstillägg"))
@@ -164,7 +159,6 @@ class ClassifiedIncomeToFamilyCareMapperTest {
 
 	@Test
 	void prefersTheCategorysOwnNameWhenLifecareOffersIt() {
-		// proposal() has a type called exactly "Dagersättning": the translation is a fallback, never an override.
 		final var lines = ClassifiedIncomeToFamilyCareMapper.toIncomeLines(
 			List.of(classified("Dagersättning", "Dagersättning", "TA_MED", "5000", APPLICANT)), proposal());
 
@@ -173,7 +167,6 @@ class ClassifiedIncomeToFamilyCareMapperTest {
 
 	@Test
 	void dropsAComparisonPeriodIncomeTheLifecareNamedPreviousMonthAlreadyTransferred() {
-		// The previous calculation is read back from Lifecare, so it carries Lifecare's name for the type.
 		final var kept = ClassifiedIncomeToFamilyCareMapper.withoutAlreadyTransferred(
 			List.of(fromComparisonPeriod("Allmänt barnbidrag", "Barnbidrag", "1250")),
 			List.of("Barnbidrag/Flerbarnstillägg"));
@@ -190,7 +183,6 @@ class ClassifiedIncomeToFamilyCareMapperTest {
 			classified("Okänd", "-", "EJ_PA_LISTAN", "100", APPLICANT)),
 			lifecareNamedProposal());
 
-		// Only the income the rules say to transfer and nothing can take — the others are not the draft's to hold.
 		assertThat(untransferable).extracting(income -> income.income().benefit()).containsExactly("Studiemedel");
 	}
 
@@ -214,8 +206,6 @@ class ClassifiedIncomeToFamilyCareMapperTest {
 
 	@Test
 	void missingPreviousIncomeTypesNeverExpectsApplicantReportedIncomesFromSsbtek() {
-		// Swish, lön and övriga inkomster come from the application, never from SSBTEK - expecting them kept the errand
-		// incomplete with a warning no SSBTEK answer could close. Underhållsstöd is SSBTEK-reported and still required.
 		final var missing = ClassifiedIncomeToFamilyCareMapper.missingPreviousIncomeTypes(
 			List.of("Swish/Insättningar/Överföringar", " lön efter skatt ", "Övriga inkomster",
 				"Överskjutande inkomst från föregående månad", "Underhållsstöd"),
@@ -232,8 +222,6 @@ class ClassifiedIncomeToFamilyCareMapperTest {
 
 	@Test
 	void toIncomeLinesDropsNullRoleInsteadOfFailing() {
-		// A classified income with no role must be skipped (it can't be folded per-recipient) rather than NPE in the grouping
-		// key.
 		final var lines = ClassifiedIncomeToFamilyCareMapper.toIncomeLines(List.of(
 			classified("Bostadsbidrag", "Bostadsbidrag", "TA_MED_KVITTNING", "1850", APPLICANT),
 			classified("Dagersättning", "Dagersättning", "TA_MED", "5000", null)),

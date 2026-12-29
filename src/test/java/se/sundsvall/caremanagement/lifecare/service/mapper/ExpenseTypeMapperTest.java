@@ -11,12 +11,6 @@ import static se.sundsvall.caremanagement.lifecare.service.mapper.ExpenseTypeMap
 
 class ExpenseTypeMapperTest {
 
-	/**
-	 * The two directions are written out by hand, so this locks them together: every forward entry must have a reverse
-	 * entry keyed by the normalized name, and neither map may carry an entry the other lacks. Adding a cost type to one
-	 * and forgetting the other fails here rather than silently dropping an amount when a previous calculation is read
-	 * back.
-	 */
 	@Test
 	void theCostTypeAndNameMapsAreExactInverses() {
 		final var nameByCostType = ExpenseTypeMapper.familyCareNameByCostType();
@@ -33,10 +27,7 @@ class ExpenseTypeMapperTest {
 
 	@Test
 	void namesAgreeWithTheFinancialAssistanceCostCatalogue() {
-		// The Lifecare dropdown labels live in FinancialAssistanceTypes.COST_TYPES; this mapper cannot read them
-		// (types.financialassistance already depends on lifecare, so that would be a module cycle), so the two are
-		// held together here instead. They had drifted -- this mapper said "Rent"/"El"/"Bredband"/"A-kassa"/"Resor"/
-		// "Ovrigt", none of which FamilyCare offers, and every one of those costs was dropped at commit.
+		// The mapper cannot read FinancialAssistanceTypes without a module cycle, so the tables are held together here.
 		final var expected = FinancialAssistanceTypes.COST_TYPES.stream()
 			.filter(option -> option.getInternalDisplayName() != null)
 			.collect(java.util.stream.Collectors.toMap(option -> option.getCode(), option -> option.getInternalDisplayName()));
@@ -85,11 +76,10 @@ class ExpenseTypeMapperTest {
 	@Test
 	void specialExpenseBucketResolvesAgainstSpecialCatalogue() {
 		final var proposal = new CalculationProposal()
-			.expenseTypes(List.of(new Lookup().id(7).name("El 1"))) // wrong catalogue
+			.expenseTypes(List.of(new Lookup().id(7).name("El 1")))
 			.specialExpenseTypes(List.of(new Lookup().id(88).name("Läkarvård")));
 
 		assertThat(ExpenseTypeMapper.resolveExpenseTypeId("MEDICAL_CARE", proposal, BUCKET_SPECIAL_EXPENSE)).contains(88);
-		// regular bucket would miss it (not in the regular catalogue)
 		assertThat(ExpenseTypeMapper.resolveExpenseTypeId("MEDICAL_CARE", proposal, null)).isEmpty();
 	}
 }

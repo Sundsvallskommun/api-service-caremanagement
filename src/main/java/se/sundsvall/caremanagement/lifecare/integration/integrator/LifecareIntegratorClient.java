@@ -60,12 +60,6 @@ import static org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE;
 import static se.sundsvall.caremanagement.lifecare.integration.integrator.configuration.LifecareIntegratorConfiguration.CLIENT_ID;
 import static se.sundsvall.caremanagement.lifecare.integration.integrator.configuration.LifecareIntegratorConfiguration.REFERENCE_HEADER;
 
-/**
- * Everything careM reads and writes in Lifecare, through {@code api-service-lifecare-integrator}: one client, so one
- * circuit breaker and one way of reading the integrator's errors. The FamilyCare reads are keyed on {@code partyId},
- * since the integrator refuses to take or return a personal identity number, and their periods are plain
- * {@link LocalDate}s.
- */
 @FeignClient(name = CLIENT_ID, url = "${integration.lifecare-integrator.url}", configuration = se.sundsvall.caremanagement.lifecare.integration.integrator.configuration.LifecareIntegratorConfiguration.class)
 @CircuitBreaker(name = CLIENT_ID)
 public interface LifecareIntegratorClient {
@@ -112,18 +106,9 @@ public interface LifecareIntegratorClient {
 	@GetMapping(path = "/{municipalityId}/actualisations/proposal", produces = APPLICATION_JSON_VALUE)
 	ActualisationProposal getActualisationProposal(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestParam final String partyId);
 
-	// ---- Writes ------------------------------------------------------------------------------------------------------
-	//
-	// These two write into Lifecare. The integrator answers 201 with the created id for the create and 204 for
-	// the upload.
-
 	@PostMapping(path = "/{municipalityId}/calculations", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
 	CreateResponse createCalculation(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestBody final CreateCalculationRequest body);
 
-	/**
-	 * The part names are the integrator's own ({@code documentType}, {@code senderType}, {@code title},
-	 * {@code senderName}, {@code file}) — not FamilyCare's capitalised {@code InsertDocumentType} / {@code Content}.
-	 */
 	@PostMapping(path = "/{municipalityId}/actualisations/{actualisationId}/attachments", consumes = MULTIPART_FORM_DATA_VALUE)
 	void addActualisationAttachment(
 		@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @PathVariable final Integer actualisationId,
@@ -236,11 +221,6 @@ public interface LifecareIntegratorClient {
 
 	@GetMapping(path = "/{municipalityId}/family-care/persons/{partyId}/calculations/previous", produces = APPLICATION_JSON_VALUE)
 	Calculation getPreviousCalculation(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @PathVariable final String partyId, @RequestParam final String before);
-
-	// ---- Pass-through ----------------------------------------------------------------------------------------------
-	//
-	// Lifecare's internal api2 surface, which the integrator passes through under /professional-web/: the removal of a
-	// beräkning and the prints.
 
 	@DeleteMapping(path = "/{municipalityId}/professional-web/calculations/{calculationId}")
 	void deleteCalculation(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @PathVariable final int calculationId);

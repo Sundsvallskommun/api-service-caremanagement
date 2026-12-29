@@ -134,10 +134,6 @@ class LifecareIntegratorIntegrationTest {
 		assertThat(lifecareIntegratorIntegration.getCalculations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END)).isEmpty();
 	}
 
-	/**
-	 * The failure message deliberately says only what class of failure it was. A Feign exception embeds the request
-	 * line, which on this route carries the party id and the query window.
-	 */
 	@Test
 	void getCalculationsTranslatesAnUpstreamFailureIntoBadGateway() {
 		when(lifecareIntegratorClientMock.getCalculations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END)).thenThrow(new IllegalStateException("GET /2281/calculations?partyId=" + PARTY_ID));
@@ -203,7 +199,6 @@ class LifecareIntegratorIntegrationTest {
 
 	@Test
 	void getPersonIsEmptyWhenLifecareHoldsNoSuchPerson() {
-		// A first-time applicant: the integrator answers 404 No person found. That is an answer, not a failure.
 		when(lifecareIntegratorClientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID)).thenThrow(integratorAnswered(404,
 			"{\"title\":\"Not Found\",\"status\":404,\"detail\":\"No person found for partyId '" + PARTY_ID + "'\"}"));
 
@@ -212,7 +207,6 @@ class LifecareIntegratorIntegrationTest {
 
 	@Test
 	void getPersonStillFailsWhenPartyCannotResolveThePartyId() {
-		// The integrator's other 404: the identity itself is unknown. Not the same as Lifecare not holding the person.
 		when(lifecareIntegratorClientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID)).thenThrow(integratorAnswered(404,
 			"{\"title\":\"Not Found\",\"status\":404,\"detail\":\"No person number found for partyId '" + PARTY_ID + "'\"}"));
 
@@ -224,7 +218,6 @@ class LifecareIntegratorIntegrationTest {
 
 	@Test
 	void getPersonStillFailsOnAnUnexplainedNotFound() {
-		// A 404 from a wrong route or a proxy carries no explanation of ours — never read as a missing person.
 		when(lifecareIntegratorClientMock.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID)).thenThrow(integratorAnswered(404, null));
 
 		assertThatThrownBy(() -> lifecareIntegratorIntegration.getPerson(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID))
@@ -243,8 +236,6 @@ class LifecareIntegratorIntegrationTest {
 		assertThat(lifecareIntegratorIntegration.getActualisationProposal(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID)).isSameAs(actualisationProposal);
 	}
 
-	// ---- Writes -----------------------------------------------------------------------------------------------------
-
 	@Test
 	void createCalculationSendsTheRequestAndReturnsTheCreatedId() {
 		final var request = completeCalculationRequest();
@@ -253,10 +244,6 @@ class LifecareIntegratorIntegrationTest {
 		assertThat(lifecareIntegratorIntegration.createCalculation(MUNICIPALITY_ID, ERRAND_ID, request)).isEqualTo(5012);
 	}
 
-	/**
-	 * The integrator declares these non-nullable. Naming them beats a constraint violation from two hops away, and it
-	 * has to happen before the call so an incomplete request never reaches Lifecare.
-	 */
 	@Test
 	void createCalculationNamesTheRequiredFieldsTheRequestIsMissing() {
 
@@ -271,7 +258,6 @@ class LifecareIntegratorIntegrationTest {
 		verify(lifecareIntegratorClientMock, never()).createCalculation(any(), any(), any());
 	}
 
-	/** A create that answers without an id yields null rather than an exception; the caller decides what that means. */
 	@Test
 	void aCreateWithNoIdInTheResponseYieldsNull() {
 		when(lifecareIntegratorClientMock.createCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any())).thenReturn(new CreateResponse());
@@ -279,7 +265,6 @@ class LifecareIntegratorIntegrationTest {
 		assertThat(lifecareIntegratorIntegration.createCalculation(MUNICIPALITY_ID, ERRAND_ID, completeCalculationRequest())).isNull();
 	}
 
-	/** The attachment names the person its actualisation is about, and the bytes are sent as a PDF part. */
 	@Test
 	void postActualisationAttachmentUploadsThePdfForThePerson() {
 		final var content = "%PDF-1.7".getBytes(UTF_8);
@@ -303,8 +288,6 @@ class LifecareIntegratorIntegrationTest {
 			.calculationFromDate(LocalDate.of(2026, JUNE, 1))
 			.calculationToDate(LocalDate.of(2026, JUNE, 30));
 	}
-
-	// Reminders
 
 	@Test
 	void readRemindersReadsTheInsatsReminders() {
@@ -347,8 +330,6 @@ class LifecareIntegratorIntegrationTest {
 		verify(lifecareIntegratorClientMock).removeReminder(OTHER_MUNICIPALITY_ID, ERRAND_ID, 53, 40);
 	}
 
-	// Job stimulus
-
 	@Test
 	void readJobStimulusPeriodsReadsTheInsatsPeriods() {
 		final var periods = List.of(new JobStimulusPeriod().id(101));
@@ -365,8 +346,6 @@ class LifecareIntegratorIntegrationTest {
 
 		assertThat(lifecareIntegratorIntegration.addJobStimulusPeriod(OTHER_MUNICIPALITY_ID, ERRAND_ID, 24, body)).isEqualTo(periods);
 	}
-
-	// Decisions
 
 	@Test
 	void readDecisionTypesReadsTheInsatsTypes() {
@@ -410,8 +389,6 @@ class LifecareIntegratorIntegrationTest {
 		verify(lifecareIntegratorClientMock).changeDecision(OTHER_MUNICIPALITY_ID, ERRAND_ID, 98, body);
 	}
 
-	// Payments
-
 	@Test
 	void readPaymentOptionsReadsTheInsatsOptions() {
 		final var answer = new PaymentOptions();
@@ -436,8 +413,6 @@ class LifecareIntegratorIntegrationTest {
 
 		assertThat(lifecareIntegratorIntegration.registerPayment(OTHER_MUNICIPALITY_ID, ERRAND_ID, 24, body)).isSameAs(answer);
 	}
-
-	// Calculations
 
 	@Test
 	void readNormCalculationCatalogueReadsTheInsatsCatalogue() {
@@ -490,8 +465,6 @@ class LifecareIntegratorIntegrationTest {
 
 		verify(lifecareIntegratorClientMock).deleteCalculation(MUNICIPALITY_ID, ERRAND_ID, 31);
 	}
-
-	// Journal notes and documents
 
 	@Test
 	void readRecordsReadsThePersonsRecordUnderTheAreas() {
@@ -552,8 +525,6 @@ class LifecareIntegratorIntegrationTest {
 		assertThat(lifecareIntegratorIntegration.createDocument(MUNICIPALITY_ID, ERRAND_ID, 2, document)).isEmpty();
 	}
 
-	// Prints
-
 	@Test
 	void thePrintsAreLifecaresPdfUnchanged() {
 		final var decision = "%PDF-1.7 beslut".getBytes(StandardCharsets.UTF_8);
@@ -589,8 +560,6 @@ class LifecareIntegratorIntegrationTest {
 		assertThatThrownBy(() -> lifecareIntegratorIntegration.printCalculation(MUNICIPALITY_ID, ERRAND_ID, 31))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY));
 	}
-
-	// Answers and errors
 
 	@Test
 	void aRefusalFromTheIntegratorPassesUnchanged() {

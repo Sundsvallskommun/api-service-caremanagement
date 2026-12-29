@@ -12,11 +12,6 @@ import static java.util.stream.Collectors.toMap;
 import static org.springframework.util.StringUtils.hasText;
 import static se.sundsvall.caremanagement.lifecare.service.mapper.MapperUtil.toText;
 
-/**
- * Reads whether a Lifecare payment concerning an application month has been effectuated for an applicant. The payment
- * itself is a manual caseworker step in Lifecare (FamilyCare exposes no payment write) — this service only reads the
- * registered payments through {@link LifecareIntegratorIntegration}. Mirrors {@link ActualisationService}.
- */
 @Service
 public class PaymentStatusService {
 
@@ -26,21 +21,8 @@ public class PaymentStatusService {
 		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 	}
 
-	/**
-	 * Read the payment status for the applicant and application month. A payment counts as effectuated when it has a
-	 * PayDate and its ConcernedMonth carries the application month (yyyy-MM). The query window spans the month before the
-	 * application month (payments are typically made late in the preceding month) through the application month.
-	 *
-	 * <p>
-	 * This matches <em>any</em> payment for the person and month — another errand's or an older insats's counts too. It
-	 * is only the answer for a caller that names no errand; with an errand, the decided payments are verified by id
-	 * through {@link #paidPaymentDates}.
-	 * </p>
-	 *
-	 * @param  applicantPartyId the applicant's partyId
-	 * @param  applicationMonth the month the payment concerns
-	 * @return                  the effectuated flag and, when effectuated, the Lifecare PayDate
-	 */
+	// Matches any of the person's payments for the month, another errand's included. The window starts a month early:
+	// payments are typically made late in the preceding month.
 	public PaymentStatus read(final String municipalityId, final String errandId, final String applicantPartyId, final YearMonth applicationMonth) {
 		final var monthKey = applicationMonth.toString();
 		return payments(municipalityId, errandId, applicantPartyId, applicationMonth.minusMonths(1).atDay(1), applicationMonth.atEndOfMonth()).stream()
@@ -51,23 +33,12 @@ public class PaymentStatusService {
 			.orElseGet(() -> new PaymentStatus(false, null));
 	}
 
-	/**
-	 * The applicant's Lifecare payments in a date window that carry a PayDate, keyed on their Lifecare id. This is what
-	 * lets a caller verify specific payments — the ones a decision registered — instead of any payment for the person.
-	 *
-	 * @return Lifecare payment id to PayDate; payments without an id or a PayDate are left out
-	 */
 	public Map<String, String> paidPaymentDates(final String municipalityId, final String errandId, final String applicantPartyId, final LocalDate from, final LocalDate to) {
 		return payments(municipalityId, errandId, applicantPartyId, from, to).stream()
 			.filter(payment -> payment.getId() != null && payment.getPayDate() != null)
 			.collect(toMap(payment -> String.valueOf(payment.getId()), payment -> toText(payment.getPayDate()), (first, second) -> first));
 	}
 
-	/**
-	 * The applicant's Lifecare payments in a date window, as Lifecare holds them: id, the insats (service) they are
-	 * registered on, the month they concern and the PayDate when there is one. Payments without an id are left out. What
-	 * lets a caller find the payments of one decision when it has not been told their ids.
-	 */
 	public List<LifecarePayment> registeredPayments(final String municipalityId, final String errandId, final String applicantPartyId, final LocalDate from, final LocalDate to) {
 		return payments(municipalityId, errandId, applicantPartyId, from, to).stream()
 			.filter(payment -> payment.getId() != null)
