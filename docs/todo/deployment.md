@@ -30,8 +30,9 @@ used to call Lifecare directly set the direct route's variables instead, and the
 - `INTEGRATION_LIFECARE_PROFESSIONALWEB_` followed by `URL`, `DOMAIN`, `FEDERATION_PROFILE`, `USERNAME`, `PASSWORD`,
   `SESSION_TTL`, `PROVIDER`, `CONNECT_TIMEOUT` or `READ_TIMEOUT`.
 
-The other variables under the FamilyCare prefix still bind, such as the lookback months and the open actualisation
-statuses. Which environments are affected is not visible from this repo.
+The lookback months and the open actualisation statuses moved to `lifecare.case`, so an environment that overrides
+`INTEGRATION_LIFECARE_FAMILYCARE_LOOKBACK_MONTHS` or `INTEGRATION_LIFECARE_FAMILYCARE_OPEN_ACTUALISATION_STATUSES`
+sets `LIFECARE_CASE_LOOKBACK_MONTHS` or `LIFECARE_CASE_OPEN_ACTUALISATION_STATUSES` instead. Which environments are affected is not visible from this repo.
 
 Done when every environment sets the four variables before this version is deployed there, and the unused ones are
 removed from its configuration.

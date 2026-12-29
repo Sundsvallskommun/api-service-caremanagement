@@ -58,8 +58,8 @@ public class LifecareCaseService {
 	private final Set<String> openActualisationStatuses;
 
 	LifecareCaseService(final LifecareIntegratorIntegration lifecareIntegratorIntegration,
-		@Value("${integration.lifecare-familycare.lookback-months:13}") final int lookbackMonths,
-		@Value("${integration.lifecare-familycare.open-actualisation-statuses:Aktuell}") final List<String> openActualisationStatuses) {
+		@Value("${lifecare.case.lookback-months:13}") final int lookbackMonths,
+		@Value("${lifecare.case.open-actualisation-statuses:Aktuell}") final List<String> openActualisationStatuses) {
 		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 		this.lookbackMonths = lookbackMonths;
 		this.openActualisationStatuses = openActualisationStatuses.stream()
@@ -103,7 +103,7 @@ public class LifecareCaseService {
 
 	/**
 	 * Whether any actualisation in the window is still open, read from FamilyCare's {@code Status} against the
-	 * configured open-status vocabulary ({@code integration.lifecare-familycare.open-actualisation-statuses}).
+	 * configured open-status vocabulary ({@code lifecare.case.open-actualisation-statuses}).
 	 * Returns {@code null} when no actualisation carried a readable status — the vocabulary is not fully confirmed
 	 * against production data, so "unknown" is reported as such rather than guessed at.
 	 */

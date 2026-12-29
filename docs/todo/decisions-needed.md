@@ -45,7 +45,7 @@ Done when the guard reads an ended Lifecare insats and its window is confirmed, 
 
 ## Which FamilyCare statuses mean an open case
 
-`integration.lifecare-familycare.open-actualisation-statuses` holds `Aktuell`, a guess not checked against production
+`lifecare.case.open-actualisation-statuses` holds `Aktuell`, a guess not checked against production
 Lifecare. `financial-assistance.eligibility.require-open-case` stays off until it is, so the eligibility check counts
 any Lifecare footprint as an existing case.
 

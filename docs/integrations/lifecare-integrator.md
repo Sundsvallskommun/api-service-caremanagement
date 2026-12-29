@@ -122,8 +122,7 @@ one of careM's Lifecare accesses, and careM does not read it, see
 - Configuration: `integration.lifecare-integrator` in `application.yml`, plus the `lifecare-integrator` registration
   under `spring.security.oauth2.client`. The areas whose journal notes and documents are shown are
   `financial-assistance.lifecare.record-areas`. The print templates are configured in the integrator, not here.
-  `integration.lifecare-familycare` holds only `LifecareCaseService`'s lookback window and open actualisation
-  statuses.
+  `lifecare.case` holds `LifecareCaseService`'s lookback window and open actualisation statuses.
 
 ## Behaviour worth knowing
 

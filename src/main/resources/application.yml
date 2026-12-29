@@ -118,11 +118,6 @@ integration:
     url: ${INTEGRATION_CITIZEN_URL}
     connect-timeout: 5
     read-timeout: 30
-  lifecare-familycare:
-    # Months back from the reference date that the eligibility check reads actualisations, decisions and calculations.
-    lookback-months: 13
-    # FamilyCare actualisation statuses that count as an open case, matched case-insensitively.
-    open-actualisation-statuses: Aktuell
 notification:
   ttl: P30D
 scheduler:
@@ -185,6 +180,11 @@ archive:
 # The Lifecare actualisation type whose accepted service types identify the person's open EB insats, matched on name,
 # case- and space-insensitively.
 lifecare:
+  case:
+    # Months back from the reference date that the eligibility check reads actualisations, decisions and calculations.
+    lookback-months: 13
+    # FamilyCare actualisation statuses that count as an open case, matched case-insensitively.
+    open-actualisation-statuses: Aktuell
   actualisation:
     type: ${LIFECARE_ACTUALISATION_TYPE:Ek Återansökan Digital Ekonomiskt bistånd}
 financial-assistance:

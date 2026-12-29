@@ -19,6 +19,7 @@ Every change to the service, newest date first. One short line per change.
 - Read and write Lifecare FamilyCare in lifecare-integrator's own types, without mapping its answers back into FamilyCare's DTOs, so amounts stay exact.
 - Remove the messaging and templating clients, which nothing called, with their configuration.
 - Send the errand's municipality on Lifecare prints and calculation removals instead of a fixed 2281, and remove unused Lifecare and label code.
+- Move the Lifecare lookback months and open actualisation statuses from `integration.lifecare-familycare` to `lifecare.case`.
 
 ## 2026-12-28
 
