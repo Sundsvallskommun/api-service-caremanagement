@@ -36,6 +36,13 @@ statuses. Which environments are affected is not visible from this repo.
 Done when every environment sets the four variables before this version is deployed there, and the unused ones are
 removed from its configuration.
 
+## The messaging and templating variables are no longer read
+
+careM no longer has the messaging and templating clients. `INTEGRATION_MESSAGING_` and `INTEGRATION_TEMPLATING_`
+followed by `URL`, `CLIENT_ID`, `CLIENT_SECRET` or `TOKEN_URI` are ignored and no longer needed to start.
+
+Done when they are removed from every environment's configuration.
+
 ## lifecare-integrator's pass-through resources must be deployed first
 
 careM calls lifecare-integrator's pass-through resources under `/{municipalityId}/professional-web/` and no longer

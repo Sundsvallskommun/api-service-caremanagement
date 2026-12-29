@@ -16,8 +16,6 @@ Getting started and configuration are in the [root README](../README.md). The AP
 | [integrations/lifecare-integrator.md](integrations/lifecare-integrator.md)                           | careM's only way to Lifecare: FamilyCare, the typed family-care calls, prints              |
 | [integrations/citizen.md](integrations/citizen.md)                                                   | partyId ↔ personnummer, and protected identity                                             |
 | [integrations/financial-aid.md](integrations/financial-aid.md)                                       | SSBTEK payments from other agencies                                                        |
-| [integrations/messaging.md](integrations/messaging.md)                                               | Email, client without callers                                                              |
-| [integrations/templating.md](integrations/templating.md)                                             | PDF rendering, client without callers                                                      |
 | [todo/cleanup.md](todo/cleanup.md)                                                                   | Comments, references and code to correct or remove                                         |
 | [todo/decisions-needed.md](todo/decisions-needed.md)                                                 | Behaviour that needs a decision before it changes                                          |
 | [todo/process-events.md](todo/process-events.md)                                                     | Gaps in how process events reach pw-drakel                                                 |

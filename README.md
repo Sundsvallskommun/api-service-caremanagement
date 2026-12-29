@@ -83,7 +83,7 @@ comment there saying what it does. The application does not start until the vari
 | `INTEGRATION_<NAME>_CLIENT_ID`, `INTEGRATION_<NAME>_CLIENT_SECRET`                  | OAuth2 client credentials        |
 | `INTEGRATION_<NAME>_TOKEN_URI`                                                      | The token endpoint               |
 
-`<NAME>` is `PW_DRAKEL`, `LIFECARE_INTEGRATOR`, `FINANCIAL_AID`, `CITIZEN`, `MESSAGING` and `TEMPLATING`. Operaton
+`<NAME>` is `PW_DRAKEL`, `LIFECARE_INTEGRATOR`, `FINANCIAL_AID` and `CITIZEN`. Operaton
 has none of these in `application.yml`. Its URL and credentials have to come from the environment through Spring's
 relaxed binding (`INTEGRATION_OPERATON_URL` and the `operaton` registration under `SPRING_SECURITY_OAUTH2_CLIENT_*`).
 

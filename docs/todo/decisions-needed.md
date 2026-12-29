@@ -1,13 +1,5 @@
 # Decisions needed
 
-## Keep or remove the messaging and templating clients
-
-`messaging/integration/MessagingClient.java` and `templating/integration/TemplatingIntegration.java` have no callers in
-`src/main`. The application still needs their `INTEGRATION_MESSAGING_*` and `INTEGRATION_TEMPLATING_*` environment
-variables to start. See [messaging](../integrations/messaging.md) and [templating](../integrations/templating.md).
-
-Done when they are either used by a flow or removed together with their configuration.
-
 ## Municipality id fixed in code for the integrator's pass-through route
 
 `lifecare/integration/integrator/LifecareIntegratorIntegration.java` always calls the integrator's pass-through route with

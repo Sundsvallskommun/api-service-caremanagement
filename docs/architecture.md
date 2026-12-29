@@ -15,28 +15,28 @@ module with its own `api`, `service` and `integration` layers, described in its 
 `operaton` and `process` are shared modules that every module may use, see `Application.java`. Type modules live under
 `types/`.
 
-|                                    Module                                    |                                                                          Role                                                                          |
-|------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `core`                                                                       | The errand envelope: create, read, search, patch, delete, the errand type registry and the errand events                                               |
-| `types/financialassistance`                                                  | The financial assistance type: its data, eligibility routing, calculation draft, warnings, finalising, and every Lifecare read and write for an errand |
-| `stakeholders`                                                               | People on an errand, with roles contributed per type                                                                                                   |
-| `conversation`                                                               | Messages between caseworker and applicant, with attachments and read state                                                                             |
-| `attachments`                                                                | Files on an errand                                                                                                                                     |
-| `notes`                                                                      | Free-text notes on an errand                                                                                                                           |
-| `decisions`                                                                  | The errand's decision trail                                                                                                                            |
-| `permit`, `referral`                                                         | Permits issued on an errand, and referrals to other authorities                                                                                        |
-| `cocaseworkers`                                                              | Co-caseworkers besides the assignee                                                                                                                    |
-| `notifications`                                                              | Notifications to caseworkers, raised from events                                                                                                       |
-| `statushistory`                                                              | Every status change, recorded from `ErrandStatusChanged`                                                                                               |
-| `eventlog`                                                                   | Who did what on which errand, for every errand-scoped request and every SSBTEK read                                                                    |
-| `formsnapshot`                                                               | The application form exactly as the citizen saw and answered it, stored once per errand                                                                |
-| `errandtypes`                                                                | The catalogue of errand types and their form fields                                                                                                    |
-| `metadata`, `namespaceconfig`, `document`, `journal`                         | Lookup values, per-namespace settings, and the catalogues of Lifecare document and journal types                                                       |
-| `statistics`                                                                 | Errand counts per status and assignee                                                                                                                  |
-| `usersettings`                                                               | Per-user preferences for the caseworker interface                                                                                                      |
-| `operaton`, `citizen`, `messaging`, `templating`, `financialaid`, `lifecare` | Integrations, see [integrations/](integrations/)                                                                                                       |
-| `process`                                                                    | The link to pw-drakel, which runs the financial assistance processes                                                                                   |
-| `shared`                                                                     | Auditing, the errand access guard and other types any module uses                                                                                      |
+|                        Module                        |                                                                          Role                                                                          |
+|------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `core`                                               | The errand envelope: create, read, search, patch, delete, the errand type registry and the errand events                                               |
+| `types/financialassistance`                          | The financial assistance type: its data, eligibility routing, calculation draft, warnings, finalising, and every Lifecare read and write for an errand |
+| `stakeholders`                                       | People on an errand, with roles contributed per type                                                                                                   |
+| `conversation`                                       | Messages between caseworker and applicant, with attachments and read state                                                                             |
+| `attachments`                                        | Files on an errand                                                                                                                                     |
+| `notes`                                              | Free-text notes on an errand                                                                                                                           |
+| `decisions`                                          | The errand's decision trail                                                                                                                            |
+| `permit`, `referral`                                 | Permits issued on an errand, and referrals to other authorities                                                                                        |
+| `cocaseworkers`                                      | Co-caseworkers besides the assignee                                                                                                                    |
+| `notifications`                                      | Notifications to caseworkers, raised from events                                                                                                       |
+| `statushistory`                                      | Every status change, recorded from `ErrandStatusChanged`                                                                                               |
+| `eventlog`                                           | Who did what on which errand, for every errand-scoped request and every SSBTEK read                                                                    |
+| `formsnapshot`                                       | The application form exactly as the citizen saw and answered it, stored once per errand                                                                |
+| `errandtypes`                                        | The catalogue of errand types and their form fields                                                                                                    |
+| `metadata`, `namespaceconfig`, `document`, `journal` | Lookup values, per-namespace settings, and the catalogues of Lifecare document and journal types                                                       |
+| `statistics`                                         | Errand counts per status and assignee                                                                                                                  |
+| `usersettings`                                       | Per-user preferences for the caseworker interface                                                                                                      |
+| `operaton`, `citizen`, `financialaid`, `lifecare`    | Integrations, see [integrations/](integrations/)                                                                                                       |
+| `process`                                            | The link to pw-drakel, which runs the financial assistance processes                                                                                   |
+| `shared`                                             | Auditing, the errand access guard and other types any module uses                                                                                      |
 
 Tables and migrations: [data-model.md](data-model.md).
 

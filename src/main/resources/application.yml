@@ -45,16 +45,6 @@ spring:
           operaton:
             authorization-grant-type: client_credentials
             provider: operaton
-          messaging:
-            client-id: ${INTEGRATION_MESSAGING_CLIENT_ID}
-            client-secret: ${INTEGRATION_MESSAGING_CLIENT_SECRET}
-            authorization-grant-type: client_credentials
-            provider: messaging
-          templating:
-            client-id: ${INTEGRATION_TEMPLATING_CLIENT_ID}
-            client-secret: ${INTEGRATION_TEMPLATING_CLIENT_SECRET}
-            authorization-grant-type: client_credentials
-            provider: templating
           citizen:
             client-id: ${INTEGRATION_CITIZEN_CLIENT_ID}
             client-secret: ${INTEGRATION_CITIZEN_CLIENT_SECRET}
@@ -76,10 +66,6 @@ spring:
             authorization-grant-type: client_credentials
             provider: pw-drakel
         provider:
-          messaging:
-            token-uri: ${INTEGRATION_MESSAGING_TOKEN_URI}
-          templating:
-            token-uri: ${INTEGRATION_TEMPLATING_TOKEN_URI}
           citizen:
             token-uri: ${INTEGRATION_CITIZEN_TOKEN_URI}
           financial-aid:
@@ -126,14 +112,6 @@ integration:
     read-timeout: 90
   financial-aid:
     url: ${INTEGRATION_FINANCIAL_AID_URL}
-    connect-timeout: 5
-    read-timeout: 30
-  messaging:
-    url: ${INTEGRATION_MESSAGING_URL}
-    connect-timeout: 5
-    read-timeout: 30
-  templating:
-    url: ${INTEGRATION_TEMPLATING_URL}
     connect-timeout: 5
     read-timeout: 30
   citizen:
