@@ -80,7 +80,8 @@ class FinancialAssistanceLifecarePaymentResource {
 	@GetMapping(path = "/payment-status", produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Whether the utbetalning for the errand's application month has been registered, read from Lifecare",
 		description = """
-			Looks for a standing (not makulerad) utbetalning on the errand's insats concerning the errand's application month. \
+			Looks for a standing (not makulerad) utbetalning on the errand's insats linked to the errand, or else concerning \
+			the errand's application month. \
 			Never fails on Lifecare: unavailable is true when the errand has no application month or insats, or Lifecare \
 			could not be read.""",
 		responses = {

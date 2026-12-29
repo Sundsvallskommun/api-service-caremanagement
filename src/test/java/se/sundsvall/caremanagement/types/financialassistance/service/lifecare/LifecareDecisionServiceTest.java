@@ -40,6 +40,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
@@ -283,5 +284,15 @@ class LifecareDecisionServiceTest {
 		when(lifecareIntegratorIntegrationMock.printDecision(MUNICIPALITY_ID, ERRAND_ID, 98)).thenReturn(pdf);
 
 		assertThat(service.pdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isSameAs(pdf);
+	}
+
+	@Test
+	void saveWithoutACaseworkerIsRefusedBeforeLifecareIsCalled() {
+		when(errandServiceMock.caller()).thenThrow(Problem.valueOf(BAD_REQUEST, "Missing or malformed required header 'X-Sent-By'"));
+
+		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, BIFALL))
+			.hasFieldOrPropertyWithValue("status", BAD_REQUEST);
+
+		verifyNoInteractions(lifecareIntegratorIntegrationMock);
 	}
 }

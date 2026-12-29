@@ -56,18 +56,17 @@ public class LifecareSectionStatusService {
 	}
 
 	/**
-	 * Whether an utbetalning for the errand's month is registered on the insats: one concerning that month that is not
-	 * makulerad. False when the errand has no month or insats, or Lifecare could not be read.
+	 * Whether the errand's utbetalning is registered, by the same rule as its payment status: one linked to the errand,
+	 * or else one for its application month. False when the errand has no month or insats, or Lifecare could not be read.
 	 */
 	private boolean paymentRegistered(final LifecareErrand errand) {
-		if (errand.periodYear() == null || errand.periodMonth() == null || errand.serviceId() == null) {
+		final var month = errand.applicationMonth();
+		if (month.isEmpty() || errand.serviceId() == null) {
 			return false;
 		}
-		final var month = "%04d-%02d".formatted(errand.periodYear(), errand.periodMonth());
 		try {
-			return lifecareIntegratorIntegration.readRegisteredPayments(errand.municipalityId(), errand.errandId(), errand.serviceId()).stream()
-				.filter(payment -> month.equals(payment.getConcernedMonth()))
-				.anyMatch(payment -> !LifecarePaymentMapper.isCancelled(payment));
+			final var registered = lifecareIntegratorIntegration.readRegisteredPayments(errand.municipalityId(), errand.errandId(), errand.serviceId());
+			return LifecarePaymentMapper.toPaymentStatus(registered, month.get(), errand.paymentIds()).effectuated();
 		} catch (final RuntimeException e) {
 			LOG.warn("Could not read the utbetalningar of errand {} in Lifecare ({})", sanitizeForLogging(errand.errandId()), e.getClass().getSimpleName());
 			return false;

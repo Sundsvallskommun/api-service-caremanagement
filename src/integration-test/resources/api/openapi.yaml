@@ -896,7 +896,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: Conflict - the errand has no Lifecare insats yet
+          description: "Conflict - the errand has no Lifecare insats yet, or another beslut\
+            \ was linked to it first"
           content:
             application/problem+json:
               schema:
@@ -7908,7 +7909,8 @@ paths:
       summary: "Whether the utbetalning for the errand's application month has been\
         \ registered, read from Lifecare"
       description: "Looks for a standing (not makulerad) utbetalning on the errand's\
-        \ insats concerning the errand's application month. Never fails on Lifecare:\
+        \ insats linked to the errand, or else concerning the errand's application\
+        \ month. Never fails on Lifecare:\
         \ unavailable is true when the errand has no application month or insats,\
         \ or Lifecare could not be read."
       operationId: readPaymentStatus
@@ -14742,8 +14744,8 @@ components:
           - 2026-09
         effectuated:
           type: boolean
-          description: True when a standing Lifecare utbetalning concerning the application
-            month is registered
+          description: "True when a standing Lifecare utbetalning linked to the errand,\
+            \ or else concerning the application month, is registered"
           examples:
           - true
         paymentDate:

@@ -13,6 +13,7 @@ import generated.se.sundsvall.lifecareintegrator.NormCalculationMemberRequest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +40,7 @@ final class NormCalculationRequestMapper {
 	private static final String ADD = "add";
 	private static final String CHANGE = "change";
 	private static final String REMOVE = "remove";
+	private static final ZoneId SWEDEN = ZoneId.of("Europe/Stockholm");
 
 	private NormCalculationRequestMapper() {}
 
@@ -108,9 +110,14 @@ final class NormCalculationRequestMapper {
 			.typeName(typeName)
 			.amountApplicant(income.getApplicantEffectiveAmount())
 			.amountCoApplicant(income.getCoapplicantEffectiveAmount())
-			.applicantDate(Optional.ofNullable(income.getApplicantAmountDate()).map(OffsetDateTime::toLocalDate).orElse(null))
-			.coApplicantDate(Optional.ofNullable(income.getCoapplicantAmountDate()).map(OffsetDateTime::toLocalDate).orElse(null))
+			.applicantDate(toSwedishDate(income.getApplicantAmountDate()))
+			.coApplicantDate(toSwedishDate(income.getCoapplicantAmountDate()))
 			.note(income.getNote());
+	}
+
+	// The dates are stored normalised to the JVM's zone, so the day is taken in Swedish time whatever zone that is.
+	private static LocalDate toSwedishDate(final OffsetDateTime timestamp) {
+		return Optional.ofNullable(timestamp).map(value -> value.atZoneSameInstant(SWEDEN).toLocalDate()).orElse(null);
 	}
 
 	private static List<NormCalculationExpenseRequest> toExpenseRequests(final Stream<NormExpenseRow> expenses) {

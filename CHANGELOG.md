@@ -24,6 +24,7 @@ Every change to the service, newest date first. One short line per change.
 - Remove the recently-closed guard, with the eligibility reason `RECENTLY_CLOSED` and its `reopenableErrandId` and `closedAt` fields.
 - Fix comments and documentation left behind by the Lifecare configuration and municipality changes.
 - Name a normberäkning income by its Lifecare type id when its name is not in the catalogue, and correct what the docs say about 503 and the circuit breaker.
+- Require the caseworker on a Lifecare beslut, keep the co-applicant reason on finalize, send income dates in Swedish time, and keep partyIds out of Lifecare errors.
 
 ## 2026-12-28
 

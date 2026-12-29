@@ -107,6 +107,7 @@ public class LifecareDecisionService {
 	 * @return                the beslut as it stands in Lifecare after the save
 	 */
 	public LifecareDecisionView save(final String municipalityId, final String namespace, final String errandId, final LifecareDecisionSaveRequest request) {
+		errandService.caller();
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var serviceId = errand.requireServiceId();
 		requireRegistrable(municipalityId, errand.errandId(), serviceId, request.decisionCode());

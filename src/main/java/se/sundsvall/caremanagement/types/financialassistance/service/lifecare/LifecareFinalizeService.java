@@ -90,6 +90,7 @@ public class LifecareFinalizeService {
 		return FinalizeDecision.create()
 			.withOutcome(outcome)
 			.withReason(view.reason())
+			.withCoApplicantReason(view.coApplicantReason())
 			.withPeriodFrom(toDate(view.periodFrom()))
 			.withPeriodTo(toDate(view.periodTo()))
 			.withAmount(amountOf(outcome, view.amount()))

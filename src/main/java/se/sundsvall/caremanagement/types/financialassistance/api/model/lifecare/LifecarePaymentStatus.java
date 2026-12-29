@@ -11,7 +11,7 @@ public record LifecarePaymentStatus(
 
 	@Schema(description = "The application month (yyyy-MM) the status concerns", examples = "2026-09") String applicationMonth,
 
-	@Schema(description = "True when a standing Lifecare utbetalning concerning the application month is registered", examples = "true") boolean effectuated,
+	@Schema(description = "True when a standing Lifecare utbetalning linked to the errand, or else concerning the application month, is registered", examples = "true") boolean effectuated,
 
 	@Schema(description = "The date of that utbetalning (Lifecare PayDate), when effectuated", examples = "2026-09-21") String paymentDate,
 

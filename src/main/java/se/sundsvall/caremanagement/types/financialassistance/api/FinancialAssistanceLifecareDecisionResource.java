@@ -99,7 +99,7 @@ class FinancialAssistanceLifecareDecisionResource {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
 			@ApiResponse(responseCode = "409",
-				description = "Conflict - the errand has no Lifecare insats yet",
+				description = "Conflict - the errand has no Lifecare insats yet, or another beslut was linked to it first",
 				content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(
 						implementation = Problem.class))),

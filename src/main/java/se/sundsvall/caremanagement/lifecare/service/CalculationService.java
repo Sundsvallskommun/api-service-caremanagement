@@ -7,6 +7,7 @@ import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -52,6 +53,7 @@ import static se.sundsvall.caremanagement.lifecare.service.mapper.ExpenseTypeMap
 public class CalculationService {
 
 	private static final Logger LOG = LoggerFactory.getLogger(CalculationService.class);
+	private static final ZoneId SWEDEN = ZoneId.of("Europe/Stockholm");
 	/** A full month in careM's draft — the day count the caseworker reads, whatever the month's length. */
 	static final int FULL_MONTH_DAYS = 30;
 	private static final String UNKNOWN_INCOME_TYPE = "Income row '%s' has no Lifecare income type id and its name matches none of Lifecare's income types";
@@ -307,8 +309,9 @@ public class CalculationService {
 		return (int) Math.min(days.longValue(), periodDays);
 	}
 
+	// The dates are stored normalised to the JVM's zone, so the day is taken in Swedish time whatever zone that is.
 	private static LocalDate toDate(final OffsetDateTime timestamp) {
-		return ofNullable(timestamp).map(OffsetDateTime::toLocalDate).orElse(null);
+		return ofNullable(timestamp).map(value -> value.atZoneSameInstant(SWEDEN).toLocalDate()).orElse(null);
 	}
 
 	private List<String> missingPreviousIncomeTypes(final String municipalityId, final String errandId, final String applicantPartyId, final YearMonth applicationMonth,

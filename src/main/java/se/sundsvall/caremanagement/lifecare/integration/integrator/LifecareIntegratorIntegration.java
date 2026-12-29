@@ -467,7 +467,8 @@ public class LifecareIntegratorIntegration {
 
 	private static String describe(final Throwable e) {
 		if (e instanceof final ThrowableProblem problem) {
-			return ofNullable(problem.getStatus()).map(status -> status.value() + " " + problem.getMessage()).orElseGet(problem::getMessage);
+			// The status only: the integrator's detail can name the partyId.
+			return ofNullable(problem.getStatus()).map(status -> String.valueOf(status.value())).orElse("no status");
 		}
 		return e.getClass().getSimpleName();
 	}
