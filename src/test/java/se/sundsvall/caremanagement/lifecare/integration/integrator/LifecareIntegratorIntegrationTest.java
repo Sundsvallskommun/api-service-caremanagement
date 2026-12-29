@@ -501,7 +501,7 @@ class LifecareIntegratorIntegrationTest {
 
 	@Test
 	void deleteCalculationDeletesTheCalculation() {
-		lifecareIntegratorIntegration.deleteCalculation(ERRAND_ID, 31);
+		lifecareIntegratorIntegration.deleteCalculation(MUNICIPALITY_ID, ERRAND_ID, 31);
 
 		verify(lifecareIntegratorClientMock).deleteCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 31);
 	}
@@ -578,16 +578,16 @@ class LifecareIntegratorIntegrationTest {
 		when(lifecareIntegratorClientMock.printDocument(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 3)).thenReturn(document);
 		when(lifecareIntegratorClientMock.printCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 31)).thenReturn(calculation);
 
-		assertThat(lifecareIntegratorIntegration.printDecision(ERRAND_ID, 98)).isEqualTo(decision);
-		assertThat(lifecareIntegratorIntegration.printDocument(ERRAND_ID, 3)).isEqualTo(document);
-		assertThat(lifecareIntegratorIntegration.printCalculation(ERRAND_ID, 31)).isEqualTo(calculation);
+		assertThat(lifecareIntegratorIntegration.printDecision(MUNICIPALITY_ID, ERRAND_ID, 98)).isEqualTo(decision);
+		assertThat(lifecareIntegratorIntegration.printDocument(MUNICIPALITY_ID, ERRAND_ID, 3)).isEqualTo(document);
+		assertThat(lifecareIntegratorIntegration.printCalculation(MUNICIPALITY_ID, ERRAND_ID, 31)).isEqualTo(calculation);
 	}
 
 	@Test
 	void anAnswerThatIsNotAPdfIsABadGateway() {
 		when(lifecareIntegratorClientMock.printDecision(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 98)).thenReturn("<html>".getBytes(StandardCharsets.UTF_8));
 
-		assertThatThrownBy(() -> lifecareIntegratorIntegration.printDecision(ERRAND_ID, 98))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.printDecision(MUNICIPALITY_ID, ERRAND_ID, 98))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> {
 				assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY);
 				assertThat(problem.getDetail()).isEqualTo("Lifecare did not answer with a PDF");
@@ -599,9 +599,9 @@ class LifecareIntegratorIntegrationTest {
 		when(lifecareIntegratorClientMock.printDocument(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 3)).thenReturn(null);
 		when(lifecareIntegratorClientMock.printCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 31)).thenReturn("%PD".getBytes(StandardCharsets.UTF_8));
 
-		assertThatThrownBy(() -> lifecareIntegratorIntegration.printDocument(ERRAND_ID, 3))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.printDocument(MUNICIPALITY_ID, ERRAND_ID, 3))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY));
-		assertThatThrownBy(() -> lifecareIntegratorIntegration.printCalculation(ERRAND_ID, 31))
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.printCalculation(MUNICIPALITY_ID, ERRAND_ID, 31))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY));
 	}
 

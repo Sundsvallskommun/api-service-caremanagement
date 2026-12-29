@@ -203,8 +203,8 @@ class LifecareRecordServiceTest {
 	void readDocumentPdfPrintsAWrittenDocumentAndABlankett() {
 		final var pdf = "%PDF-1.7".getBytes();
 		givenDocuments(new RecordSummary().id(3).documentKind("Regular"), new RecordSummary().id(5).documentKind("Form"));
-		when(lifecareIntegratorIntegrationMock.printDocument(ERRAND_ID, 3)).thenReturn(pdf);
-		when(lifecareIntegratorIntegrationMock.printDocument(ERRAND_ID, 5)).thenReturn(pdf);
+		when(lifecareIntegratorIntegrationMock.printDocument(MUNICIPALITY_ID, ERRAND_ID, 3)).thenReturn(pdf);
+		when(lifecareIntegratorIntegrationMock.printDocument(MUNICIPALITY_ID, ERRAND_ID, 5)).thenReturn(pdf);
 
 		assertThat(service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3)).isEqualTo(pdf);
 		assertThat(service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 5)).isEqualTo(pdf);
@@ -216,7 +216,7 @@ class LifecareRecordServiceTest {
 		givenDocuments(new RecordSummary().id(8).title("Fil").dateTime("2026-09-23"));
 
 		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 8), NOT_FOUND, LifecareRecordService.NO_PDF);
-		verify(lifecareIntegratorIntegrationMock, never()).printDocument(any(), any(Integer.class));
+		verify(lifecareIntegratorIntegrationMock, never()).printDocument(any(), any(), any(Integer.class));
 		verify(caseHistoryService).listDocuments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(PARTY_ID), eq(LocalDate.of(2026, Month.SEPTEMBER, 23)), eq(LocalDate.of(2026, Month.SEPTEMBER, 23)));
 	}
 

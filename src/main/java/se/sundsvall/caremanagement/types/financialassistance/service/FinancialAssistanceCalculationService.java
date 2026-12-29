@@ -539,7 +539,7 @@ public class FinancialAssistanceCalculationService {
 			LOG.info("Created the normberäkning proposal {} in Lifecare for errand {}", calculationId, sanitizeForLogging(input.errandId()));
 			return;
 		}
-		if (surplusRemover.remove(input.errandId(), calculationId)) {
+		if (surplusRemover.remove(municipalityId, input.errandId(), calculationId)) {
 			LOG.info("Errand {} got a normberäkning linked while the prepare step created Lifecare calculation {}; that calculation was removed",
 				sanitizeForLogging(input.errandId()), calculationId);
 			return;

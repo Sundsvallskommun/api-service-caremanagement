@@ -200,14 +200,14 @@ class ErrandLifecareCalculationServiceTest {
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
 			.hasFieldOrPropertyWithValue("status", CONFLICT)
 			.hasFieldOrPropertyWithValue("detail", ErrandLifecareCalculationService.ERROR_ALREADY_LINKED.formatted(30));
-		verify(surplusRemover).remove(ERRAND_ID, 30);
+		verify(surplusRemover).remove(MUNICIPALITY_ID, ERRAND_ID, 30);
 	}
 
 	@Test
 	void removesTheSurplusBeräkningWhenAnotherWasLinkedFirst() {
 		errandIs(UNLINKED);
 		doThrow(Problem.valueOf(CONFLICT, "Another calculation is linked")).when(errandService).linkCalculation(UNLINKED, 30);
-		when(surplusRemover.remove(ERRAND_ID, 30)).thenReturn(true);
+		when(surplusRemover.remove(MUNICIPALITY_ID, ERRAND_ID, 30)).thenReturn(true);
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, true))
 			.hasFieldOrPropertyWithValue("status", CONFLICT)
@@ -229,7 +229,7 @@ class ErrandLifecareCalculationServiceTest {
 	@Test
 	void givesTheBeräkningAsLifecarePrintsIt() {
 		errandIs(LINKED);
-		when(lifecareIntegratorIntegrationMock.printCalculation(ERRAND_ID, 30)).thenReturn(new byte[] {
+		when(lifecareIntegratorIntegrationMock.printCalculation(MUNICIPALITY_ID, ERRAND_ID, 30)).thenReturn(new byte[] {
 			1
 		});
 

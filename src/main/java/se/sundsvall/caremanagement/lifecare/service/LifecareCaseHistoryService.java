@@ -7,7 +7,6 @@ import generated.se.sundsvall.lifecareintegrator.CalculationPerson;
 import generated.se.sundsvall.lifecareintegrator.Decision;
 import generated.se.sundsvall.lifecareintegrator.DocumentMetadata;
 import generated.se.sundsvall.lifecareintegrator.FamilyCareDecisionDetails;
-import generated.se.sundsvall.lifecareintegrator.Payment;
 import generated.se.sundsvall.lifecareintegrator.RelatedPerson;
 import java.time.LocalDate;
 import java.util.List;
@@ -20,7 +19,6 @@ import se.sundsvall.caremanagement.lifecare.service.model.CalculationView;
 import se.sundsvall.caremanagement.lifecare.service.model.DecisionPersonView;
 import se.sundsvall.caremanagement.lifecare.service.model.DecisionView;
 import se.sundsvall.caremanagement.lifecare.service.model.DocumentView;
-import se.sundsvall.caremanagement.lifecare.service.model.PaymentView;
 
 import static java.util.Optional.ofNullable;
 import static se.sundsvall.caremanagement.lifecare.service.mapper.MapperUtil.toText;
@@ -85,21 +83,6 @@ public class LifecareCaseHistoryService {
 	public List<DocumentView> listDocuments(final String municipalityId, final String errandId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
 		return lifecareIntegratorIntegration.getDocuments(municipalityId, errandId, partyId, fromDate, toDate).stream()
 			.map(LifecareCaseHistoryService::toDocument)
-			.toList();
-	}
-
-	/**
-	 * List the payments registered on a person in the given period, as Lifecare returns them. The payment's person list
-	 * (personal numbers) is not projected — see {@link PaymentView}.
-	 *
-	 * @param  partyId  the person's partyId (the payment owner)
-	 * @param  fromDate the inclusive start of the listing period
-	 * @param  toDate   the inclusive end of the listing period
-	 * @return          the person's payments in the period (empty when none)
-	 */
-	public List<PaymentView> listPayments(final String municipalityId, final String errandId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
-		return lifecareIntegratorIntegration.getPayments(municipalityId, errandId, partyId, fromDate, toDate).stream()
-			.map(LifecareCaseHistoryService::toPayment)
 			.toList();
 	}
 
@@ -182,22 +165,5 @@ public class LifecareCaseHistoryService {
 	/** The integrator never carries the owner id: for some owner types it is a personal identity number. */
 	private static DocumentView toDocument(final DocumentMetadata dto) {
 		return new DocumentView(dto.getId(), dto.getTitle(), toText(dto.getDate()), dto.getDocumentType(), null, dto.getOwnerType());
-	}
-
-	private static PaymentView toPayment(final Payment dto) {
-		return new PaymentView(
-			dto.getId(),
-			dto.getAmount(),
-			dto.getPaymentMethod(),
-			toText(dto.getPayDate()),
-			dto.getClearing(),
-			dto.getAccountNumber(),
-			dto.getName(),
-			dto.getStreetAddress(),
-			dto.getCareOfAddress(),
-			dto.getPostalCode(),
-			dto.getPostalAddress(),
-			dto.getMessage(),
-			dto.getConcernedMonth());
 	}
 }

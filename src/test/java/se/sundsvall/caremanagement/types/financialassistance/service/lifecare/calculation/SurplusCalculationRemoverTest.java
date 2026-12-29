@@ -16,6 +16,7 @@ import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 @ExtendWith(MockitoExtension.class)
 class SurplusCalculationRemoverTest {
 
+	private static final String MUNICIPALITY_ID = "2281";
 	private static final String ERRAND_ID = "b82bd8ac-1507-4d9a-958d-369261eecc15";
 
 	@Mock
@@ -26,15 +27,15 @@ class SurplusCalculationRemoverTest {
 
 	@Test
 	void removesTheBeräkningFromLifecare() {
-		assertThat(remover.remove(ERRAND_ID, 53)).isTrue();
+		assertThat(remover.remove(MUNICIPALITY_ID, ERRAND_ID, 53)).isTrue();
 
-		verify(lifecareIntegratorIntegrationMock).deleteCalculation(ERRAND_ID, 53);
+		verify(lifecareIntegratorIntegrationMock).deleteCalculation(MUNICIPALITY_ID, ERRAND_ID, 53);
 	}
 
 	@Test
 	void leavesItWhenLifecareRefuses() {
-		doThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare refused")).when(lifecareIntegratorIntegrationMock).deleteCalculation(ERRAND_ID, 53);
+		doThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare refused")).when(lifecareIntegratorIntegrationMock).deleteCalculation(MUNICIPALITY_ID, ERRAND_ID, 53);
 
-		assertThat(remover.remove(ERRAND_ID, 53)).isFalse();
+		assertThat(remover.remove(MUNICIPALITY_ID, ERRAND_ID, 53)).isFalse();
 	}
 }

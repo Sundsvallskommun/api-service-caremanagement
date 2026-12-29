@@ -761,7 +761,7 @@ class FinancialAssistanceCalculationServiceTest {
 		verifyNoInteractions(calculationSyncServiceMock);
 		verify(repositoryMock).save(errand);
 		// Its own calculation is surplus: removal was tried (the mock answers false, so it is left unlinked).
-		verify(surplusRemoverMock).remove(ERRAND_ID, 778);
+		verify(surplusRemoverMock).remove(MUNICIPALITY_ID, ERRAND_ID, 778);
 	}
 
 	@Test
@@ -770,11 +770,11 @@ class FinancialAssistanceCalculationServiceTest {
 		final var errand = completeRunWithDraft(month);
 		when(calculationServiceMock.commitEffective(any(), any(), any(), any(), any(), any(), any(), any())).thenReturn(778);
 		when(repositoryMock.linkLifecareCalculationIfAbsent(ERRAND_ID, 778)).thenReturn(0);
-		when(surplusRemoverMock.remove(ERRAND_ID, 778)).thenReturn(true);
+		when(surplusRemoverMock.remove(MUNICIPALITY_ID, ERRAND_ID, 778)).thenReturn(true);
 
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, completeRequest());
 
-		verify(surplusRemoverMock).remove(ERRAND_ID, 778);
+		verify(surplusRemoverMock).remove(MUNICIPALITY_ID, ERRAND_ID, 778);
 		assertThat(errand.getLifecareCalculationId()).isNull();
 		verifyNoInteractions(calculationSyncServiceMock);
 		verify(repositoryMock).save(errand);

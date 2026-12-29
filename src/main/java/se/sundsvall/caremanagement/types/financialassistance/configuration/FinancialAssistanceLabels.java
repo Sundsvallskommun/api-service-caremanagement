@@ -37,12 +37,6 @@ public final class FinancialAssistanceLabels {
 		"NATIONAL_NORM", "Riksnorm",
 		"OTHER_NORM", "Annan norm");
 
-	/** Row provenance → label ({@code CalculationConstants.ORIGIN_*}). */
-	private static final Map<String, String> ORIGIN_DISPLAY_NAME = Map.of(
-		"SYSTEM", "Automatiskt",
-		"APPLICATION", "Ansökan",
-		"CASEWORKER", "Handläggare");
-
 	private static final Map<String, TypeOption> COST_OPTION = byCode(FinancialAssistanceTypes.COST_TYPES);
 	private static final Map<String, TypeOption> INCOME_OPTION = byCode(FinancialAssistanceTypes.INCOME_TYPES);
 
@@ -54,11 +48,6 @@ public final class FinancialAssistanceLabels {
 	/** The norm type's label, or {@code null} when the norm type is unknown or absent. */
 	public static String normTypeDisplayName(final String normType) {
 		return lookup(NORM_TYPE_DISPLAY_NAME, normType);
-	}
-
-	/** The row provenance's label, or {@code null} when it is unknown or absent. */
-	public static String originDisplayName(final String origin) {
-		return lookup(ORIGIN_DISPLAY_NAME, origin);
 	}
 
 	/** A label lookup that answers {@code null} for an absent code — {@code Map.of} rejects a null key outright. */
@@ -75,11 +64,6 @@ public final class FinancialAssistanceLabels {
 	 */
 	public static String costDisplayName(final String costType) {
 		return displayName(COST_OPTION, costType);
-	}
-
-	/** The income type's label, with the same fallback chain as {@link #costDisplayName}. */
-	public static String incomeDisplayName(final String incomeType) {
-		return displayName(INCOME_OPTION, incomeType);
 	}
 
 	/**

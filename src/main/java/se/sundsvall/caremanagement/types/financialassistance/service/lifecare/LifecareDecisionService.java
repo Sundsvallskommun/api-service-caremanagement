@@ -133,7 +133,7 @@ public class LifecareDecisionService {
 	public byte[] pdf(final String municipalityId, final String namespace, final String errandId) {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var decisionId = errand.decision().orElseThrow(() -> Problem.valueOf(NOT_FOUND, ERROR_NOT_SAVED));
-		return lifecareIntegratorIntegration.printDecision(errand.errandId(), decisionId);
+		return lifecareIntegratorIntegration.printDecision(errand.municipalityId(), errand.errandId(), decisionId);
 	}
 
 	/**

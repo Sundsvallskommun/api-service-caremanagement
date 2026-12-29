@@ -85,11 +85,6 @@ public final class IncomeTypeMapper {
 		return unmodifiableMap(byName);
 	}
 
-	/** The resolved table, exposed so the test can assert what does and does not map. */
-	static Map<String, String> incomeTypeByName() {
-		return INCOME_TYPE_BY_NAME;
-	}
-
 	/**
 	 * The financial assistance income type a FamilyCare income-type name maps to (e.g. "Lön efter skatt" →
 	 * {@code SALARY}), or empty when the name is not one of the unambiguously mapped types.

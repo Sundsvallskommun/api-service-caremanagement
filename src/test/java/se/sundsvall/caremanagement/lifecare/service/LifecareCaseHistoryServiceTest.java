@@ -7,7 +7,6 @@ import generated.se.sundsvall.lifecareintegrator.CalculationPerson;
 import generated.se.sundsvall.lifecareintegrator.Decision;
 import generated.se.sundsvall.lifecareintegrator.DocumentMetadata;
 import generated.se.sundsvall.lifecareintegrator.FamilyCareDecisionDetails;
-import generated.se.sundsvall.lifecareintegrator.Payment;
 import generated.se.sundsvall.lifecareintegrator.RelatedPerson;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -101,34 +100,6 @@ class LifecareCaseHistoryServiceTest {
 			assertThat(document.id()).isEqualTo("doc-1");
 			assertThat(document.title()).isEqualTo("Beslut");
 			assertThat(document.documentType()).isEqualTo("Beslut");
-		});
-	}
-
-	@Test
-	void listPaymentsMapsHeaderAndPayeeButNotPersons() {
-		final var dto = new Payment()
-			.id(4711).amount(BigDecimal.valueOf(8500.0)).paymentMethod("Bankkonto").payDate(LocalDate.parse("2026-05-27")).clearing("1234").accountNumber("5678901")
-			.name("Anna Andersson").streetAddress("Storgatan 1").careOfAddress("c/o Test").postalCode("85230").postalAddress("Sundsvall")
-			.message("Ekonomiskt bistånd").concernedMonth("2026-06")
-			.addPersonsItem(new RelatedPerson().partyId("198001019999").name("Sven"));
-		when(lifecareIntegratorIntegrationMock.getPayments(MUNICIPALITY_ID, ERRAND_ID, PERSON_ID, LocalDate.parse("2026-01-01"), LocalDate.parse("2026-06-30")))
-			.thenReturn(List.of(dto));
-
-		assertThat(service.listPayments(MUNICIPALITY_ID, ERRAND_ID, PERSON_ID, FROM, TO)).singleElement().satisfies(payment -> {
-			assertThat(payment.id()).isEqualTo(4711);
-			assertThat(payment.amount()).isEqualTo(BigDecimal.valueOf(8500.0));
-			assertThat(payment.paymentMethod()).isEqualTo("Bankkonto");
-			assertThat(payment.payDate()).isEqualTo("2026-05-27");
-			assertThat(payment.clearing()).isEqualTo("1234");
-			assertThat(payment.accountNumber()).isEqualTo("5678901");
-			assertThat(payment.name()).isEqualTo("Anna Andersson");
-			assertThat(payment.streetAddress()).isEqualTo("Storgatan 1");
-			assertThat(payment.careOfAddress()).isEqualTo("c/o Test");
-			assertThat(payment.postalCode()).isEqualTo("85230");
-			assertThat(payment.postalAddress()).isEqualTo("Sundsvall");
-			assertThat(payment.message()).isEqualTo("Ekonomiskt bistånd");
-			assertThat(payment.concernedMonth()).isEqualTo("2026-06");
-			assertThat(payment.toString()).doesNotContain("198001019999");
 		});
 	}
 

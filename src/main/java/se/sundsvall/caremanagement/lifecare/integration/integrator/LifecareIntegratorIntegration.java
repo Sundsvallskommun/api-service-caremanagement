@@ -84,7 +84,6 @@ import static se.sundsvall.caremanagement.lifecare.integration.integrator.Integr
 public class LifecareIntegratorIntegration {
 
 	static final String ERROR_NOT_A_PDF = "Lifecare did not answer with a PDF";
-	private static final String MUNICIPALITY_ID = "2281";
 	private static final byte[] PDF_SIGNATURE = "%PDF".getBytes(StandardCharsets.US_ASCII);
 
 	/**
@@ -204,7 +203,7 @@ public class LifecareIntegratorIntegration {
 	// ---- The pass-through route and the typed family-care calls ----------------------------------------------------
 	//
 	// A problem from the integrator passes on unchanged, so a caseworker sees Lifecare's reason; any other failure is a
-	// 502. The pass-through route names Sundsvall's Lifecare, the only one, so its municipality is fixed.
+	// 502.
 
 	/** The beslutstyper active on the insats, in Lifecare's order. */
 	public List<DecisionType> readDecisionTypes(final String municipalityId, final String errandId, final int serviceId) {
@@ -393,20 +392,20 @@ public class LifecareIntegratorIntegration {
 		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.getPreviousCalculation(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId, before)));
 	}
 
-	public void deleteCalculation(final String errandId, final int calculationId) {
-		runPassingOn(() -> lifecareIntegratorClient.deleteCalculation(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), calculationId));
+	public void deleteCalculation(final String municipalityId, final String errandId, final int calculationId) {
+		runPassingOn(() -> lifecareIntegratorClient.deleteCalculation(municipalityId, errandId, resolveSenderWhenNoCaller(), calculationId));
 	}
 
-	public byte[] printDecision(final String errandId, final int decisionId) {
-		return requirePdf(callPassingOn(() -> lifecareIntegratorClient.printDecision(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), decisionId)));
+	public byte[] printDecision(final String municipalityId, final String errandId, final int decisionId) {
+		return requirePdf(callPassingOn(() -> lifecareIntegratorClient.printDecision(municipalityId, errandId, resolveSenderWhenNoCaller(), decisionId)));
 	}
 
-	public byte[] printDocument(final String errandId, final int id) {
-		return requirePdf(callPassingOn(() -> lifecareIntegratorClient.printDocument(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), id)));
+	public byte[] printDocument(final String municipalityId, final String errandId, final int id) {
+		return requirePdf(callPassingOn(() -> lifecareIntegratorClient.printDocument(municipalityId, errandId, resolveSenderWhenNoCaller(), id)));
 	}
 
-	public byte[] printCalculation(final String errandId, final int calculationId) {
-		return requirePdf(callPassingOn(() -> lifecareIntegratorClient.printCalculation(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), calculationId)));
+	public byte[] printCalculation(final String municipalityId, final String errandId, final int calculationId) {
+		return requirePdf(callPassingOn(() -> lifecareIntegratorClient.printCalculation(municipalityId, errandId, resolveSenderWhenNoCaller(), calculationId)));
 	}
 
 	private static <T> T callPassingOn(final Supplier<T> operation) {

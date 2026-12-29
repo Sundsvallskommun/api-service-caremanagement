@@ -78,7 +78,7 @@ Family care, typed, under `/{municipalityId}/family-care`:
 | `GET /services/{serviceId}/document-types`                   | The document types a new document on the insats can have, blanketter left out                         |
 | `POST /services/{serviceId}/journal-notes`, `/documents`     | Writes a journal note or a document on the insats, answering its id when Lifecare gives one           |
 
-Pass-through, under `/2281/professional-web/`, for what the integrator has no typed operation for:
+Pass-through, under `/{municipalityId}/professional-web/`, for what the integrator has no typed operation for:
 
 |    Area     |                                                    Resources                                                     |
 |-------------|------------------------------------------------------------------------------------------------------------------|
@@ -154,8 +154,7 @@ one of careM's Lifecare accesses, and careM does not read it, see
   2026-09-23, and the integrator's own read timeout to FamilyCare was raised to 90 s to match. The two are equal, so a
   FamilyCare call that runs the full 90 s may be cut in careM first. The timeout skips the error decoder, so that
   failure arrives without Lifecare's explanation. Raise careM's timeout above the integrator's if it happens.
-- **The pass-through calls always name municipality 2281.** The typed family-care calls pass the errand's. It is
-  hard-coded in `LifecareIntegratorIntegration`. careM holds no Lifecare session and registers no health indicator for
+- **Every call names the errand's municipality.** careM holds no Lifecare session and registers no health indicator for
   Lifecare or the integrator.
 - **A print that is not a PDF is a 502.** The integrator answers the parameter questions some templates ask, such as
   "Beslut" for a decision with a medsökande, so careM only checks that the answer starts with `%PDF`.

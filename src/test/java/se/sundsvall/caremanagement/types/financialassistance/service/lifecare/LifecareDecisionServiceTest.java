@@ -280,7 +280,7 @@ class LifecareDecisionServiceTest {
 	void printsTheSavedBeslut() {
 		loaded(null, 98);
 		final var pdf = "%PDF-1.7".getBytes();
-		when(lifecareIntegratorIntegrationMock.printDecision(ERRAND_ID, 98)).thenReturn(pdf);
+		when(lifecareIntegratorIntegrationMock.printDecision(MUNICIPALITY_ID, ERRAND_ID, 98)).thenReturn(pdf);
 
 		assertThat(service.pdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isSameAs(pdf);
 	}

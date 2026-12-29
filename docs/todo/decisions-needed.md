@@ -1,13 +1,5 @@
 # Decisions needed
 
-## Municipality id fixed in code for the integrator's pass-through route
-
-`lifecare/integration/integrator/LifecareIntegratorIntegration.java` always calls the integrator's pass-through route with
-municipality `2281`. That holds while there is one Lifecare, but it is the only municipality id in the integration
-code that is not configuration.
-
-Done when it is configuration, or an ADR records why it stays in code.
-
 ## Circuit breaker settings for the Lifecare clients
 
 `application.yml` configures the `lifecare-integrator` breaker only with which failures count, on

@@ -30,29 +30,17 @@ class FinancialAssistanceLabelsTest {
 	}
 
 	@ParameterizedTest
-	@CsvSource({
-		"SYSTEM,Automatiskt",
-		"CASEWORKER,Handläggare"
-	})
-	void originDisplayNameLabelsEveryOrigin(final String origin, final String expected) {
-		assertThat(FinancialAssistanceLabels.originDisplayName(origin)).isEqualTo(expected);
-	}
-
-	@ParameterizedTest
 	@NullAndEmptySource
 	void anAbsentCodeHasNoLabelRatherThanBlowingUp(final String code) {
 		// Map.of rejects a null key on get(), which is how a null role once reached a NullPointerException here.
 		assertThat(FinancialAssistanceLabels.roleDisplayName(code)).isNull();
 		assertThat(FinancialAssistanceLabels.normTypeDisplayName(code)).isNull();
-		assertThat(FinancialAssistanceLabels.originDisplayName(code)).isNull();
 		assertThat(FinancialAssistanceLabels.costDisplayName(code)).isNull();
-		assertThat(FinancialAssistanceLabels.incomeDisplayName(code)).isNull();
 	}
 
 	@Test
 	void anUnknownCodeKeepsItsOwnValue() {
 		assertThat(FinancialAssistanceLabels.costDisplayName("NO_SUCH_COST")).isEqualTo("NO_SUCH_COST");
-		assertThat(FinancialAssistanceLabels.incomeDisplayName("NO_SUCH_INCOME")).isEqualTo("NO_SUCH_INCOME");
 		assertThat(FinancialAssistanceLabels.roleDisplayName("NO_SUCH_ROLE")).isNull();
 	}
 
@@ -61,7 +49,6 @@ class FinancialAssistanceLabelsTest {
 		// The Lifecare (handläggare) label wins, so the warning text and the calculation row can never drift apart.
 		assertThat(FinancialAssistanceLabels.costDisplayName("RENT")).isEqualTo("Boendekostnad");
 		assertThat(FinancialAssistanceLabels.costDisplayName("DENTAL_CARE")).isEqualTo("Tandvård");
-		assertThat(FinancialAssistanceLabels.incomeDisplayName("HOUSING_ALLOWANCE")).isEqualTo("Bostadsbidrag");
 	}
 
 	@Test
@@ -71,10 +58,5 @@ class FinancialAssistanceLabelsTest {
 		assertThat(FinancialAssistanceLabels.applicationIncomeDisplayName("NO_SUCH_INCOME")).isEqualTo("NO_SUCH_INCOME");
 		assertThat(FinancialAssistanceLabels.applicationIncomeDisplayName(" ")).isNull();
 		assertThat(FinancialAssistanceLabels.applicationIncomeDisplayName(null)).isNull();
-	}
-
-	@Test
-	void aTypeWithOnlyACitizenLabelFallsBackToIt() {
-		assertThat(FinancialAssistanceLabels.incomeDisplayName("FINANCIAL_AID_OTHER_MUNICIPALITY")).isEqualTo("Ekonomiskt bistånd från annan kommun");
 	}
 }

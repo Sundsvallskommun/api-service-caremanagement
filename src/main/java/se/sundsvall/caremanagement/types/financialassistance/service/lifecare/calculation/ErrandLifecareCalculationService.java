@@ -91,7 +91,7 @@ public class ErrandLifecareCalculationService {
 		final var errand = errandService.load(municipalityId, namespace, errandId);
 		final var calculationId = errand.calculation()
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, "Normberäkningen är inte sparad i Lifecare än."));
-		return lifecareIntegratorIntegration.printCalculation(errand.errandId(), calculationId);
+		return lifecareIntegratorIntegration.printCalculation(errand.municipalityId(), errand.errandId(), calculationId);
 	}
 
 	/**
@@ -208,7 +208,7 @@ public class ErrandLifecareCalculationService {
 			errandService.linkCalculation(errand, calculationId);
 		} catch (final RuntimeException e) {
 			if ((e instanceof final ThrowableProblem problem) && (problem.getStatus() == CONFLICT)) {
-				if (surplusRemover.remove(errand.errandId(), calculationId)) {
+				if (surplusRemover.remove(errand.municipalityId(), errand.errandId(), calculationId)) {
 					throw Problem.valueOf(CONFLICT, ERROR_ALREADY_LINKED_REMOVED.formatted(calculationId));
 				}
 				throw Problem.valueOf(CONFLICT, ERROR_ALREADY_LINKED.formatted(calculationId));

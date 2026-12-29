@@ -143,7 +143,7 @@ public class LifecareRecordService {
 			.findFirst()
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, NOT_THE_CLIENTS));
 		if (isPrinted(row)) {
-			return lifecareIntegratorIntegration.printDocument(errand.errandId(), id);
+			return lifecareIntegratorIntegration.printDocument(municipalityId, errand.errandId(), id);
 		}
 		return storedDocumentPdf(municipalityId, errand, partyId, row);
 	}
