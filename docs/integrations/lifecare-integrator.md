@@ -48,6 +48,8 @@ Family care, typed, under `/{municipalityId}/family-care`:
 | `GET /norm-calculations/{calculationId}`                | A saved normberäkning with its rows, summering and catalogue                                          |
 | `PATCH /norm-calculations/{calculationId}`              | Makes one change to a normberäkning, or saves it again or as slutlig, answering it recounted          |
 | `GET /persons/{partyId}/calculations/previous?before=`  | The person's normberäkning with the latest period before the month                                    |
+| `GET /services/{serviceId}/job-stimulus-periods`        | The sökandes and then the medsökandes jobbstimulans periods                                           |
+| `POST /services/{serviceId}/job-stimulus-periods`       | Adds a jobbstimulans period for the sökande, answering every period after the save                    |
 
 ProfessionalWeb: one resource per operation under `/2281/professional-web/`, listed in
 [lifecare-professionalweb.md](lifecare-professionalweb.md#calls). The integrator answers with Lifecare's JSON untouched, or
@@ -136,5 +138,8 @@ one of careM's Lifecare accesses, and careM does not read it, see
   jobbstimulans, and refuses with 422, in English, what Lifecare's catalogue or household does not have. careM creates
   the beräkning before it is final, links it to the errand, and only then saves it as slutlig, so a failed finalize
   leaves a linked beräkning. The create is never retried; a failure other than a refusal means it may have been saved.
+- **The jobbstimulans period is added by the integrator.** careM sends the start and, when the caseworker set one,
+  the end; the integrator keeps the other periods and, without an end, sets Lifecare's. A period is only ever added
+  for the sökande, and careM removes none. Its 502 means the period may have been saved.
 - **Nothing is logged.** Feign logging is pinned to `NONE`.
 

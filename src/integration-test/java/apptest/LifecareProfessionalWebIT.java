@@ -175,4 +175,16 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 		wiremock.verify(1, patchRequestedFor(urlPathEqualTo("/api-lifecare-integrator/2281/family-care/norm-calculations/9930")));
 		verifyStubs();
 	}
+
+	@Test
+	void test10_aJobStimulusPeriodIsAddedThroughTheIntegrator() {
+		setupCall()
+			.withServicePath(PATH + "/" + ERRAND_ID + "/lifecare/job-stimulus-periods")
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY, CASEWORKER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(CREATED)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequestAndVerifyResponse();
+	}
 }

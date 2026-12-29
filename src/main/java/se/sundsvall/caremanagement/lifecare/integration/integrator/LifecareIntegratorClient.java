@@ -1,6 +1,7 @@
 package se.sundsvall.caremanagement.lifecare.integration.integrator;
 
 import generated.se.sundsvall.lifecareintegrator.ActualisationProposal;
+import generated.se.sundsvall.lifecareintegrator.AddJobStimulusPeriodRequest;
 import generated.se.sundsvall.lifecareintegrator.Calculation;
 import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
 import generated.se.sundsvall.lifecareintegrator.CreateCalculationRequest;
@@ -10,6 +11,7 @@ import generated.se.sundsvall.lifecareintegrator.DecisionReasonsResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionRequest;
 import generated.se.sundsvall.lifecareintegrator.DecisionTypesResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionsResponse;
+import generated.se.sundsvall.lifecareintegrator.JobStimulusPeriodsResponse;
 import generated.se.sundsvall.lifecareintegrator.NormCalculation;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationCatalogue;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationChange;
@@ -164,6 +166,16 @@ public interface LifecareIntegratorClient {
 	void changeDecision(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
 		@PathVariable final int decisionId, @RequestBody final DecisionRequest body);
 
+	@GetMapping(path = "/{municipalityId}/family-care/services/{serviceId}/job-stimulus-periods", produces = APPLICATION_JSON_VALUE)
+	JobStimulusPeriodsResponse getJobStimulusPeriods(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME,
+		required = false) final String sentBy,
+		@PathVariable final int serviceId);
+
+	@PostMapping(path = "/{municipalityId}/family-care/services/{serviceId}/job-stimulus-periods", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
+	JobStimulusPeriodsResponse addJobStimulusPeriod(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME,
+		required = false) final String sentBy,
+		@PathVariable final int serviceId, @RequestBody final AddJobStimulusPeriodRequest body);
+
 	@GetMapping(path = "/{municipalityId}/family-care/services/{serviceId}/norm-calculations/catalogue", produces = APPLICATION_JSON_VALUE)
 	NormCalculationCatalogue getNormCalculationCatalogue(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME,
 		required = false) final String sentBy,
@@ -213,18 +225,6 @@ public interface LifecareIntegratorClient {
 	@DeleteMapping(path = "/{municipalityId}/professional-web/reminders/{reminderId}")
 	void removeReminder(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
 		@PathVariable final int reminderId);
-
-	@GetMapping(path = "/{municipalityId}/professional-web/services/{serviceId}/job-stimulus", produces = APPLICATION_JSON_VALUE)
-	JsonNode readJobStimulus(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final int serviceId);
-
-	@GetMapping(path = "/{municipalityId}/professional-web/job-stimulus/end-date", produces = APPLICATION_JSON_VALUE)
-	JsonNode readJobStimulusEndDate(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@RequestParam final String fromDate);
-
-	@PostMapping(path = "/{municipalityId}/professional-web/job-stimulus", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	JsonNode saveJobStimulus(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@RequestBody final JsonNode body);
 
 	@GetMapping(path = "/{municipalityId}/professional-web/services/{serviceId}/calculations/latest", produces = APPLICATION_JSON_VALUE)
 	JsonNode listLatestCalculations(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,

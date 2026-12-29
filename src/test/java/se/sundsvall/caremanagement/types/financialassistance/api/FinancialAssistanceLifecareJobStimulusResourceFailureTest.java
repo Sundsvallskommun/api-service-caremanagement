@@ -60,7 +60,7 @@ class FinancialAssistanceLifecareJobStimulusResourceFailureTest {
 		webTestClient.post()
 			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", randomUUID().toString())))
 			.contentType(APPLICATION_JSON)
-			.bodyValue(new LifecareJobStimulusPeriodRequest("2028-1-15", "15/01/2030", null))
+			.bodyValue(new LifecareJobStimulusPeriodRequest("2028-1-15", "15/01/2030"))
 			.exchange()
 			.expectStatus().isBadRequest()
 			.expectBody(ConstraintViolationProblem.class)
@@ -88,59 +88,6 @@ class FinancialAssistanceLifecareJobStimulusResourceFailureTest {
 				assertThat(body).isNotNull();
 				assertThat(body.getViolations()).extracting(Violation::field, Violation::message)
 					.containsExactly(tuple("fromDate", "must not be null"));
-			});
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void removeJobStimulusPeriodInvalidPeriodId() {
-		webTestClient.delete()
-			.uri(uri -> uri.path(PATH + "/{periodId}").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", randomUUID().toString(), "periodId", "0")))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> {
-				final var body = result.getResponseBody();
-				assertThat(body).isNotNull();
-				assertThat(body.getViolations()).extracting(Violation::field, Violation::message)
-					.containsExactly(tuple("removeJobStimulusPeriod.periodId", "must be greater than 0"));
-			});
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void removeJobStimulusPeriodInvalidErrandId() {
-		webTestClient.delete()
-			.uri(uri -> uri.path(PATH + "/{periodId}").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", "not-a-uuid", "periodId", "102")))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> {
-				final var body = result.getResponseBody();
-				assertThat(body).isNotNull();
-				assertThat(body.getViolations()).extracting(Violation::field, Violation::message)
-					.containsExactly(tuple("removeJobStimulusPeriod.errandId", "not a valid UUID"));
-			});
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void addJobStimulusPeriodForAnUnknownPerson() {
-		webTestClient.post()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", randomUUID().toString())))
-			.contentType(APPLICATION_JSON)
-			.bodyValue(new LifecareJobStimulusPeriodRequest("2026-09-01", null, "CHILD"))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> {
-				final var body = result.getResponseBody();
-				assertThat(body).isNotNull();
-				assertThat(body.getViolations()).extracting(Violation::field, Violation::message)
-					.containsExactly(tuple("role", "must be one of: [APPLICANT, CO_APPLICANT]"));
 			});
 
 		verifyNoInteractions(serviceMock);

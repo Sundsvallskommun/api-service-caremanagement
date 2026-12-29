@@ -78,6 +78,17 @@ careM creates, reads and changes a normberäkning, and reads the previous one, t
 Done when every environment runs an integrator with the family-care normberäkningar before this version is deployed
 there.
 
+## lifecare-integrator's family-care jobbstimulans and drakel's period form
+
+careM reads and adds jobbstimulans periods through the integrator's
+`/{municipalityId}/family-care/services/{serviceId}/job-stimulus-periods`, and an integrator without it answers 404.
+`DELETE …/lifecare/job-stimulus-periods/{periodId}` is gone, and `LifecareJobStimulusPeriodRequest` no longer takes
+`role`: a period is always the sökande's. drakel calls neither, but its contract and the BFF comment on careM refusing
+a medsökande are out of date.
+
+Done when every environment runs an integrator with the family-care jobbstimulans before this version is deployed
+there, and drakel's contract no longer names `role`.
+
 ## Deploy careM before lifecare-integrator's access log
 
 lifecare-integrator's access log version answers 400 to a call without `X-Sent-By`. careM sends it from event

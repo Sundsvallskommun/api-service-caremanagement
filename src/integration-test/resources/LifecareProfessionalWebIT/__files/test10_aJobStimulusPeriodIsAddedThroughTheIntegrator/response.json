@@ -1,0 +1,13 @@
+[
+	{
+		"id": 110,
+		"role": "APPLICANT",
+		"fromDate": "2028-01-15",
+		"toDate": "2030-01-14"
+	},
+	{
+		"id": 201,
+		"role": "CO_APPLICANT",
+		"fromDate": "2026-03-01"
+	}
+]

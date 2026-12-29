@@ -10,6 +10,7 @@ Every change to the service, newest date first. One short line per change.
 - Read the registered Lifecare payments from lifecare-integrator's wrapped list answer.
 - Read, register and change Lifecare beslut through lifecare-integrator's typed family-care endpoints, which now set the test decision maker.
 - Create, read and change the Lifecare normberäkning through lifecare-integrator's typed family-care endpoints, which now place and count it.
+- Read and add jobbstimulans periods through lifecare-integrator's typed family-care endpoints, and remove the period delete and the request's role.
 
 ## 2026-12-28
 

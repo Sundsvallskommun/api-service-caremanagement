@@ -9,6 +9,7 @@ import generated.se.sundsvall.lifecarefamilycare.PersonBasedPersonDTO;
 import generated.se.sundsvall.lifecarefamilycare.PostCalculationBodyRequest;
 import generated.se.sundsvall.lifecareintegrator.Actualisation;
 import generated.se.sundsvall.lifecareintegrator.ActualisationProposal;
+import generated.se.sundsvall.lifecareintegrator.AddJobStimulusPeriodRequest;
 import generated.se.sundsvall.lifecareintegrator.Calculation;
 import generated.se.sundsvall.lifecareintegrator.CalculationExpense;
 import generated.se.sundsvall.lifecareintegrator.CalculationIncome;
@@ -25,6 +26,8 @@ import generated.se.sundsvall.lifecareintegrator.DecisionType;
 import generated.se.sundsvall.lifecareintegrator.DecisionTypesResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionsResponse;
 import generated.se.sundsvall.lifecareintegrator.DocumentMetadata;
+import generated.se.sundsvall.lifecareintegrator.JobStimulusPeriod;
+import generated.se.sundsvall.lifecareintegrator.JobStimulusPeriodsResponse;
 import generated.se.sundsvall.lifecareintegrator.NormCalculation;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationCatalogue;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationCatalogueEntry;
@@ -562,28 +565,27 @@ class LifecareIntegratorIntegrationTest {
 	// Job stimulus
 
 	@Test
-	void readJobStimulusReadsTheInsatsPeriods() {
-		final var answer = json("{\"applicant\":[]}");
-		when(lifecareIntegratorClientMock.readJobStimulus(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
+	void readJobStimulusPeriodsReadsTheInsatsPeriods() {
+		final var periods = List.of(new JobStimulusPeriod().id(101));
+		when(lifecareIntegratorClientMock.getJobStimulusPeriods(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(new JobStimulusPeriodsResponse().periods(periods));
 
-		assertThat(lifecareIntegratorIntegration.readJobStimulus(ERRAND_ID, 24)).isEqualTo(answer);
+		assertThat(lifecareIntegratorIntegration.readJobStimulusPeriods(OTHER_MUNICIPALITY_ID, ERRAND_ID, 24)).isEqualTo(periods);
 	}
 
 	@Test
-	void readJobStimulusEndDateAsksWithTheStartDate() {
-		final var answer = json("\"2030-01-14\"");
-		when(lifecareIntegratorClientMock.readJobStimulusEndDate(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, "2028-01-15")).thenReturn(answer);
+	void readJobStimulusPeriodsIsEmptyWithoutAnAnswer() {
+		when(lifecareIntegratorClientMock.getJobStimulusPeriods(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(null);
 
-		assertThat(lifecareIntegratorIntegration.readJobStimulusEndDate(ERRAND_ID, "2028-01-15")).isEqualTo(answer);
+		assertThat(lifecareIntegratorIntegration.readJobStimulusPeriods(OTHER_MUNICIPALITY_ID, ERRAND_ID, 24)).isEmpty();
 	}
 
 	@Test
-	void saveJobStimulusPostsTheBodyAsItIs() {
-		final var body = json("{\"applicant\":[]}");
-		final var answer = json("{\"applicant\":[{\"jobStimulusId\":110}]}");
-		when(lifecareIntegratorClientMock.saveJobStimulus(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(answer);
+	void addJobStimulusPeriodPostsTheRequestOnTheInsats() {
+		final var body = new AddJobStimulusPeriodRequest().fromDate(LocalDate.of(2028, 1, 15));
+		final var periods = List.of(new JobStimulusPeriod().id(110));
+		when(lifecareIntegratorClientMock.addJobStimulusPeriod(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24, body)).thenReturn(new JobStimulusPeriodsResponse().periods(periods));
 
-		assertThat(lifecareIntegratorIntegration.saveJobStimulus(ERRAND_ID, body)).isEqualTo(answer);
+		assertThat(lifecareIntegratorIntegration.addJobStimulusPeriod(OTHER_MUNICIPALITY_ID, ERRAND_ID, 24, body)).isEqualTo(periods);
 	}
 
 	// Decisions

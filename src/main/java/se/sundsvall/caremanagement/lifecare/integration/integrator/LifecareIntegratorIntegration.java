@@ -9,6 +9,7 @@ import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringProposa
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationProposalDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedPersonDTO;
 import generated.se.sundsvall.lifecarefamilycare.PostCalculationBodyRequest;
+import generated.se.sundsvall.lifecareintegrator.AddJobStimulusPeriodRequest;
 import generated.se.sundsvall.lifecareintegrator.Calculation;
 import generated.se.sundsvall.lifecareintegrator.CreateNormCalculationRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
@@ -17,6 +18,8 @@ import generated.se.sundsvall.lifecareintegrator.DecisionReasonsResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionRequest;
 import generated.se.sundsvall.lifecareintegrator.DecisionType;
 import generated.se.sundsvall.lifecareintegrator.DecisionTypesResponse;
+import generated.se.sundsvall.lifecareintegrator.JobStimulusPeriod;
+import generated.se.sundsvall.lifecareintegrator.JobStimulusPeriodsResponse;
 import generated.se.sundsvall.lifecareintegrator.NormCalculation;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationCatalogue;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationChange;
@@ -217,20 +220,6 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 		runPassingOn(() -> lifecareIntegratorClient.removeReminder(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), reminderId));
 	}
 
-	public JsonNode readJobStimulus(final String errandId, final int serviceId) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.readJobStimulus(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId)));
-	}
-
-	/** The end Lifecare gives a jobbstimulans period starting on the date, a bare JSON string. */
-	public JsonNode readJobStimulusEndDate(final String errandId, final String fromDate) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.readJobStimulusEndDate(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), fromDate)));
-	}
-
-	/** Saves a person's jobbstimulans periods; a period left out is deleted. */
-	public JsonNode saveJobStimulus(final String errandId, final JsonNode body) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.saveJobStimulus(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), body)));
-	}
-
 	/** The beslutstyper active on the insats, in Lifecare's order. */
 	public List<DecisionType> readDecisionTypes(final String municipalityId, final String errandId, final int serviceId) {
 		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.getDecisionTypes(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId)))
@@ -278,6 +267,20 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 	 */
 	public CreateResponse registerPayment(final String municipalityId, final String errandId, final int serviceId, final RegisterPaymentRequest body) {
 		return lifecareIntegratorClient.registerPayment(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId, body);
+	}
+
+	/** The sökandes and then the medsökandes jobbstimulans periods on the insats. */
+	public List<JobStimulusPeriod> readJobStimulusPeriods(final String municipalityId, final String errandId, final int serviceId) {
+		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.getJobStimulusPeriods(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId)))
+			.map(JobStimulusPeriodsResponse::getPeriods)
+			.orElse(List.of());
+	}
+
+	/** Adds a period for the sökande, answering every period after the save. */
+	public List<JobStimulusPeriod> addJobStimulusPeriod(final String municipalityId, final String errandId, final int serviceId, final AddJobStimulusPeriodRequest body) {
+		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.addJobStimulusPeriod(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId, body)))
+			.map(JobStimulusPeriodsResponse::getPeriods)
+			.orElse(List.of());
 	}
 
 	/** The norms and types Lifecare offers for a new beräkning on the insats. */

@@ -1,8 +1,8 @@
 # Lifecare ProfessionalWeb
 
 The internal api2 endpoints Lifecare's own web client calls, in the module `WESE.FC.ProfessionalWeb`, reached through
-lifecare-integrator's resources. The service uses them for what the public FamilyCare API lacks: editing a
-reminders, journal notes and documents, job stimulus periods, the normberäkning's removal and section status, and
+lifecare-integrator's resources. The service uses them for what the public FamilyCare API lacks: reminders,
+journal notes and documents, the normberäkning's removal and section status, and
 Lifecare's PDF prints. The API is undocumented and unversioned on Lifecare's side, so all of it stays behind
 `LifecareIntegratorIntegration`.
 
@@ -15,7 +15,6 @@ The financial assistance resources under `/{municipalityId}/{namespace}/errands/
 |---------------------------------------------------------|---------------------------------------------------------------------------|
 | `calculation/SurplusCalculationRemover`                 | The removal of a beräkning careM created twice                            |
 | `LifecareDecisionService`                               | The beslut PDF of `FinancialAssistanceLifecareDecisionResource`           |
-| `ErrandLifecareJobStimulusService`                      | `FinancialAssistanceLifecareJobStimulusResource`                          |
 | `LifecareRecordService`                                 | `FinancialAssistanceLifecareRecordResource` (journal notes and documents) |
 | `LifecareReminderService`                               | `FinancialAssistanceLifecareReminderResource`                             |
 | `LifecareSectionStatusService`                          | `FinancialAssistanceLifecareSectionStatusResource`                        |
@@ -29,7 +28,6 @@ returns Lifecare's JSON untouched. `LifecareIntegratorIntegration` has one metho
 |            Area             |                                                                                                                               Resources                                                                                                                               |
 |-----------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Calculation                 | `GET services/{serviceId}/calculations/latest`; `DELETE calculations/{calculationId}`                                                                                                                                                                                 |
-| Job stimulus                | `GET services/{serviceId}/job-stimulus`, `GET job-stimulus/end-date?fromDate=`, `POST job-stimulus`                                                                                                                                                                   |
 | Journal notes and documents | `GET persons/{partyId}/documents`; `GET journal-notes/{id}`, `/edit`; `GET documents/{id}`, `/edit`; `GET services/{serviceId}/journal-notes/proposal`, `/documents/proposal`; `POST journal-notes`, `POST documents`; `PUT journal-notes/{id}`, `PUT documents/{id}` |
 | Reminders                   | `GET services/{serviceId}/reminders`, `/reminders/proposal`; `POST reminders`; `GET`, `PUT`, `DELETE reminders/{reminderId}`                                                                                                                                          |
 | Prints                      | `GET calculations/{calculationId}/pdf`, `GET decisions/{decisionId}/pdf`, `GET documents/{id}/pdf`, with `Accept: application/pdf`                                                                                                                                    |
