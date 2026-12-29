@@ -20,6 +20,7 @@ Every change to the service, newest date first. One short line per change.
 - Remove the messaging and templating clients, which nothing called, with their configuration.
 - Send the errand's municipality on Lifecare prints and calculation removals instead of a fixed 2281, and remove unused Lifecare and label code.
 - Move the Lifecare lookback months and open actualisation statuses from `integration.lifecare-familycare` to `lifecare.case`.
+- Make the errand type registry, the stakeholder role registry and the financial aid access log plain classes instead of interfaces with one implementation.
 
 ## 2026-12-28
 

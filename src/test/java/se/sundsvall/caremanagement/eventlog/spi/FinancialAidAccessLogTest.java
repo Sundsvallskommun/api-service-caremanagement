@@ -1,4 +1,4 @@
-package se.sundsvall.caremanagement.eventlog.service;
+package se.sundsvall.caremanagement.eventlog.spi;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -6,6 +6,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import se.sundsvall.caremanagement.eventlog.service.ErrandEventService;
 import se.sundsvall.dept44.support.Identifier;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -14,13 +15,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
-class FinancialAidAccessLogServiceTest {
+class FinancialAidAccessLogTest {
 
 	@Mock
 	private ErrandEventService errandEventServiceMock;
 
 	@InjectMocks
-	private FinancialAidAccessLogService service;
+	private FinancialAidAccessLog service;
 
 	@AfterEach
 	void tearDown() {

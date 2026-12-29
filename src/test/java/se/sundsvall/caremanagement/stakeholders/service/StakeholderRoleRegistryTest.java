@@ -7,7 +7,7 @@ import se.sundsvall.caremanagement.stakeholders.api.model.RoleDefinition;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class StakeholderRoleRegistryImplTest {
+class StakeholderRoleRegistryTest {
 
 	private static StakeholderRoleContribution fostercare() {
 		return new StakeholderRoleContribution("fostercare",
@@ -21,7 +21,7 @@ class StakeholderRoleRegistryImplTest {
 
 	@Test
 	void rolesForReturnsRegisteredRoles() {
-		final var registry = new StakeholderRoleRegistryImpl(List.of(fostercare(), adoption()));
+		final var registry = new StakeholderRoleRegistry(List.of(fostercare(), adoption()));
 		assertThat(registry.rolesFor("fostercare"))
 			.extracting(RoleDefinition::code)
 			.containsExactly("FOSTER_PARENT");
@@ -29,31 +29,31 @@ class StakeholderRoleRegistryImplTest {
 
 	@Test
 	void rolesForUnknownTypeReturnsEmpty() {
-		final var registry = new StakeholderRoleRegistryImpl(List.of(fostercare()));
+		final var registry = new StakeholderRoleRegistry(List.of(fostercare()));
 		assertThat(registry.rolesFor("unknown")).isEmpty();
 	}
 
 	@Test
 	void isValidRoleTrueForRegistered() {
-		final var registry = new StakeholderRoleRegistryImpl(List.of(fostercare()));
+		final var registry = new StakeholderRoleRegistry(List.of(fostercare()));
 		assertThat(registry.isValidRole("fostercare", "FOSTER_PARENT")).isTrue();
 	}
 
 	@Test
 	void isValidRoleFalseForUnknownRole() {
-		final var registry = new StakeholderRoleRegistryImpl(List.of(fostercare()));
+		final var registry = new StakeholderRoleRegistry(List.of(fostercare()));
 		assertThat(registry.isValidRole("fostercare", "OTHER")).isFalse();
 	}
 
 	@Test
 	void isValidRoleFalseForUnknownType() {
-		final var registry = new StakeholderRoleRegistryImpl(List.of(fostercare()));
+		final var registry = new StakeholderRoleRegistry(List.of(fostercare()));
 		assertThat(registry.isValidRole("unknown-type", "FOSTER_PARENT")).isFalse();
 	}
 
 	@Test
 	void knownTypesReturnsRegisteredTypeSlugs() {
-		final var registry = new StakeholderRoleRegistryImpl(List.of(fostercare(), adoption()));
+		final var registry = new StakeholderRoleRegistry(List.of(fostercare(), adoption()));
 		assertThat(registry.knownTypes()).containsExactlyInAnyOrder("fostercare", "adoption");
 	}
 }
