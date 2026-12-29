@@ -84,7 +84,7 @@ resilience4j:
       lifecare-integrator:
         base-config: default
         # Lifecare's own answers (400, 403, 404, 409, 422) do not mean the integrator is failing.
-        record-failure-predicate: se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorCircuitBreakerFailures
+        ignore-exceptions: se.sundsvall.dept44.exception.ClientProblem
       pw-drakel:
         base-config: default
         # Any answer, a 5xx included, concerns one event; only a timeout, a failed connection or a missing token count.

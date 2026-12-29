@@ -66,6 +66,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.multipart.MultipartFile;
 import se.sundsvall.caremanagement.lifecare.service.AttachmentUpload;
+import se.sundsvall.dept44.configuration.feign.decoder.ProblemErrorDecoder;
 import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 import se.sundsvall.dept44.support.Identifier;
@@ -213,7 +214,7 @@ class LifecareIntegratorIntegrationTest {
 	}
 
 	private static ThrowableProblem integratorAnswered(final int status, final String body) {
-		return decode(new LifecareIntegratorErrorDecoder(), status, body);
+		return decode(new ProblemErrorDecoder("lifecare-integrator", List.of(400, 403, 404, 409, 422, 503)), status, body);
 	}
 
 	@Test

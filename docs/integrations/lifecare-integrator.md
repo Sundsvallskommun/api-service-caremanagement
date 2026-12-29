@@ -137,16 +137,14 @@ one of careM's Lifecare accesses, and careM does not read it, see
 - **Two ways of failing.** The person-based FamilyCare reads and writes turn any failure into a 502 naming the action
   and the upstream status. The other calls pass the integrator's 400, 403, 404, 409 and 422 on, so a caseworker sees
   Lifecare's reason, and make anything else a 502. A typed call answered without a body is empty.
-- **One error decoder.** `LifecareIntegratorErrorDecoder` (with `LifecareIntegratorErrors`) keeps the integrator's
-  status for 400, 403, 404, 409 and 422 and its `detail`, which carries Lifecare's sentence when there is one. A
-  problem without a detail gets `lifecare-integrator answered <status>`. It keeps 503 as well, which the integrator
-  answers when it refused without trying. Anything else, a timeout, an integrator that cannot be reached or an open
-  circuit is a 502. A 401 whose `WWW-Authenticate` says `invalid_token` is retryable, so dept44's OAuth2 retryer drops
-  the token and tries once more with a new one.
-- **One breaker for every call.** `LifecareIntegratorCircuitBreakerFailures` does not count 400, 403, 404, 409 or 422
-  against the `lifecare-integrator` breaker, so refused writes do not open it. Other failures, such as Lifecare's
-  session being down, open it for every call: the protected identity check of a new errand and the nightly message
-  archive then fail fast with the rest.
+- **dept44's error decoder.** `ProblemErrorDecoder` keeps the integrator's status for 400, 403, 404, 409, 422 and
+  503, the last when it refused without trying, and wraps its `detail`, which carries Lifecare's sentence when there is
+  one, in dept44's `lifecare-integrator error: {detail=…, status=…, title=…}`. Anything else, a timeout, an integrator
+  that cannot be reached or an open circuit is a 502. A 401 whose `WWW-Authenticate` says `invalid_token` is retryable,
+  so dept44's OAuth2 retryer drops the token and tries once more with a new one.
+- **One breaker for every call.** The `lifecare-integrator` breaker ignores `ClientProblem`, so the 4xx answers and
+  refused writes do not open it. Other failures, such as Lifecare's session being down, open it for every call: the
+  protected identity check of a new errand and the nightly message archive then fail fast with the rest.
 - **An unknown person is empty only for the right 404.** `getPerson` answers empty when the integrator says
   `No person found for partyId`. Its other 404, when Party cannot resolve the partyId, stays a failure.
 - **The read timeout is 90 s.** An attachment upload onto an actualisation took 41.5 s against the live API on

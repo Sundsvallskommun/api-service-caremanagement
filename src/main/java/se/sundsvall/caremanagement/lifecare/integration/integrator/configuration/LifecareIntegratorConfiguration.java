@@ -1,14 +1,22 @@
 package se.sundsvall.caremanagement.lifecare.integration.integrator.configuration;
 
 import feign.Logger;
+import java.util.List;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.openfeign.FeignBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
-import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorErrorDecoder;
 import se.sundsvall.dept44.configuration.feign.FeignConfiguration;
 import se.sundsvall.dept44.configuration.feign.FeignMultiCustomizer;
+import se.sundsvall.dept44.configuration.feign.decoder.ProblemErrorDecoder;
+
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CONFLICT;
+import static org.springframework.http.HttpStatus.FORBIDDEN;
+import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
+import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 
 /**
  * Builds the customizer for the lifecare-integrator client, which authenticates with OAuth2 client credentials.
@@ -31,7 +39,8 @@ public class LifecareIntegratorConfiguration {
 		final ClientRegistrationRepository clientRegistrationRepository) {
 
 		return FeignMultiCustomizer.create()
-			.withErrorDecoder(new LifecareIntegratorErrorDecoder())
+			.withErrorDecoder(new ProblemErrorDecoder(CLIENT_ID, List.of(BAD_REQUEST.value(), FORBIDDEN.value(), NOT_FOUND.value(), CONFLICT.value(),
+				UNPROCESSABLE_CONTENT.value(), SERVICE_UNAVAILABLE.value())))
 			.withCustomizer(builder -> builder.logLevel(Logger.Level.NONE))
 			.withRequestTimeoutsInSeconds(properties.connectTimeout(), properties.readTimeout())
 			.withRetryableOAuth2InterceptorForClientRegistration(clientRegistrationRepository.findByRegistrationId(CLIENT_ID))

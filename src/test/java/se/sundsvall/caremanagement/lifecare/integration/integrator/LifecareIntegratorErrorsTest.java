@@ -43,7 +43,6 @@ class LifecareIntegratorErrorsTest {
 	@Test
 	void aRefusalWithoutTryingSentNothing() {
 		assertThat(LifecareIntegratorErrors.isNothingSent(Problem.valueOf(SERVICE_UNAVAILABLE, "x"))).isTrue();
-		assertThat(LifecareIntegratorErrors.isNothingSent(LifecareIntegratorErrors.fromIntegrator(503, new byte[0]))).isTrue();
 	}
 
 	@Test
