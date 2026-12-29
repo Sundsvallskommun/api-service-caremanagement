@@ -1,5 +1,6 @@
 package apptest;
 
+import java.io.FileNotFoundException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,9 +13,11 @@ import se.sundsvall.dept44.test.annotation.wiremock.WireMockAppTestSuite;
 import static net.javacrumbs.jsonunit.core.Option.IGNORING_EXTRA_FIELDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 import static org.springframework.http.HttpStatus.NO_CONTENT;
 import static org.springframework.http.HttpStatus.OK;
+import static org.springframework.http.MediaType.MULTIPART_FORM_DATA;
 
 @WireMockAppTestSuite(files = "classpath:/FinancialAssistanceActualisationIT/", classes = Application.class)
 @Sql({
@@ -59,5 +62,16 @@ class FinancialAssistanceActualisationIT extends AbstractAppTest {
 
 		assertThat(financialAssistanceRepository.findByErrandId(ERRAND_ID))
 			.hasValueSatisfying(application -> assertThat(application.getLifecareServiceId()).isEqualTo(7700));
+	}
+
+	@Test
+	void test02_aDocumentIsArchivedToTheApplicantsActualisation() throws FileNotFoundException {
+		setupCall()
+			.withServicePath("/2281/MY_NAMESPACE/errands/financial-assistance/actualisations/5012/archive?partyId=aaaaaaaa-0000-4000-8000-000000000001")
+			.withHttpMethod(POST)
+			.withContentType(MULTIPART_FORM_DATA)
+			.withRequestFile("file", "tillagg.pdf")
+			.withExpectedResponseStatus(NO_CONTENT)
+			.sendRequestAndVerifyResponse();
 	}
 }

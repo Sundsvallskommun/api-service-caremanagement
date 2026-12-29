@@ -94,10 +94,10 @@ class ActualisationServiceTest {
 			1, 2, 3
 		};
 
-		service.uploadAttachment(MUNICIPALITY_ID, ERRAND_ID, 5012,
+		service.uploadAttachment(MUNICIPALITY_ID, ERRAND_ID, "party-1", 5012,
 			new AttachmentUpload("MEDDELANDEHISTORIK", "MYNDIGHET", "Meddelandehistorik", "Sundsvalls kommun", "EB-26060001_meddelandehistorik.pdf", content));
 
-		verify(lifecareFamilyCareIntegrationMock).postActualisationAttachment(MUNICIPALITY_ID, ERRAND_ID, 5012,
+		verify(lifecareFamilyCareIntegrationMock).postActualisationAttachment(MUNICIPALITY_ID, ERRAND_ID, "party-1", 5012,
 			new AttachmentUpload("MEDDELANDEHISTORIK", "MYNDIGHET", "Meddelandehistorik", "Sundsvalls kommun", "EB-26060001_meddelandehistorik.pdf", content));
 	}
 }

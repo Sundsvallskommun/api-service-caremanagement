@@ -195,7 +195,7 @@ public class FinancialAssistanceActualisationService {
 		final var documentSenderType = ofNullable(meta.getDocumentSenderType()).filter(StringUtils::hasText).orElse(DEFAULT_ARCHIVE_DOCUMENT_SENDER_TYPE);
 		final var senderName = ofNullable(meta.getSenderName()).filter(StringUtils::hasText).orElse(DEFAULT_ARCHIVE_SENDER_NAME);
 
-		actualisationService.uploadAttachment(municipalityId, meta.getErrandId(), actualisationId,
+		actualisationService.uploadAttachment(municipalityId, meta.getErrandId(), partyId, actualisationId,
 			new AttachmentUpload(documentType, documentSenderType, title, senderName, fileName, readBytes(file)));
 
 		ofNullable(meta.getErrandId()).filter(StringUtils::hasText)

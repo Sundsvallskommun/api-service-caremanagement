@@ -110,15 +110,13 @@ id.
 Done when every environment runs an integrator with the family-care journal notes and documents before this version
 is deployed there.
 
-## careM must send partyId before lifecare-integrator checks ownership
+## Deploy careM before lifecare-integrator's ownership checks
 
 lifecare-integrator's ownership checks make `GET /{municipalityId}/documents/{documentId}/content` require
 `?partyId=` and `POST /{municipalityId}/actualisations/{actualisationId}/attachments` require a `partyId` part. careM
-sends neither yet: `LifecareCaseHistoryService.documentContent` and `ActualisationService.uploadAttachment` call
-them without one.
+sends the applicant's partyId on both from this version on. An integrator without the checks ignores it.
 
-Done when careM sends the applicant's partyId on both and runs in every environment before the integrator's
-ownership checks are deployed there.
+Done when every environment runs this careM version before the integrator's ownership checks are deployed there.
 
 ## careM calls Operaton's engine-rest before api-operaton drops its facade
 

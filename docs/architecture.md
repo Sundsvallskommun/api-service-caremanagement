@@ -169,9 +169,11 @@ Once pw-drakel has created the errand's actualisation in Lifecare, it records it
 ### A closed errand's conversation is archived
 
 `MessageArchiveScheduler` runs nightly. For each closed financial assistance errand that has waited long enough, it
-renders the conversation and its attachments into one PDF, uploads it to the errand's Lifecare actualisation, and
-then stores it on the errand as a `MESSAGE_HISTORY` attachment. That attachment marks the errand as done, so a failed
-upload is tried again the next night. See `types/financialassistance/archive/MessageArchiveService.java`.
+renders the conversation and its attachments into one PDF, stores it on the errand as a `MESSAGE_HISTORY` attachment,
+and then uploads it to the errand's Lifecare actualisation with the applicant's partyId. The attachment marks the
+errand as done and is written first, because the upload is not idempotent: a failed upload is not tried again, so it
+never leaves a duplicate in Lifecare, and a failed attachment write uploads nothing and is tried again the next night.
+An errand without an applicant is skipped. See `types/financialassistance/archive/MessageArchiveService.java`.
 
 ### Scheduled jobs
 

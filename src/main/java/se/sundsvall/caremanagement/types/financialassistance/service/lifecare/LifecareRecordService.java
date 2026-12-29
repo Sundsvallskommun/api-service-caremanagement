@@ -243,6 +243,6 @@ public class LifecareRecordService {
 		if (matches.size() > 1) {
 			throw Problem.valueOf(CONFLICT, AMBIGUOUS_PDF);
 		}
-		return caseHistoryService.documentContent(municipalityId, errand.errandId(), matches.getFirst());
+		return caseHistoryService.documentContent(municipalityId, errand.errandId(), partyId, matches.getFirst());
 	}
 }

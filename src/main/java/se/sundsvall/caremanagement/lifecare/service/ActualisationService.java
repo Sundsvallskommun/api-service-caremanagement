@@ -75,10 +75,11 @@ public class ActualisationService {
 	 * Upload a generated PDF and bind it to an existing Lifecare actualisation (the document write-back used by the
 	 * conversation-archiving job). The file is sent as {@code application/pdf}.
 	 *
+	 * @param partyId         the person the actualisation is about; the integrator refuses an actualisation not theirs
 	 * @param actualisationId the Lifecare actualisation the document is bound to
 	 * @param attachment      the document's type codes, title, sender and PDF content
 	 */
-	public void uploadAttachment(final String municipalityId, final String errandId, final Integer actualisationId, final AttachmentUpload attachment) {
-		lifecareFamilyCareIntegration.postActualisationAttachment(municipalityId, errandId, actualisationId, attachment);
+	public void uploadAttachment(final String municipalityId, final String errandId, final String partyId, final Integer actualisationId, final AttachmentUpload attachment) {
+		lifecareFamilyCareIntegration.postActualisationAttachment(municipalityId, errandId, partyId, actualisationId, attachment);
 	}
 }

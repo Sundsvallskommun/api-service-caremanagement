@@ -116,7 +116,7 @@ public interface LifecareIntegratorClient {
 
 	@GetMapping(path = "/{municipalityId}/documents/{documentId}/content", produces = APPLICATION_PDF_VALUE)
 	byte[] getDocumentContent(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
-		@PathVariable final String documentId);
+		@PathVariable final String documentId, @RequestParam final String partyId);
 
 	@GetMapping(path = "/{municipalityId}/actualisations/proposal", produces = APPLICATION_JSON_VALUE)
 	ActualisationProposal getActualisationProposal(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME,
@@ -139,6 +139,7 @@ public interface LifecareIntegratorClient {
 	void addActualisationAttachment(
 		@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestHeader(name = Identifier.HEADER_NAME, required = false) final String sentBy,
 		@PathVariable final Integer actualisationId,
+		@RequestPart("partyId") final String partyId,
 		@RequestPart("documentType") final String documentType,
 		@RequestPart("senderType") final String senderType,
 		@RequestPart(value = "title", required = false) final String title,

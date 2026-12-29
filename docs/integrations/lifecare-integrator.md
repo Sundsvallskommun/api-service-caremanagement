@@ -32,7 +32,7 @@ FamilyCare, all under `/{municipalityId}`:
 |---------------------------------------------------------------------------------|--------------------------------------|
 | `GET /person`                                                                   | `Persons`                            |
 | `GET /actualisations`, `/calculations`, `/decisions`, `/payments`, `/documents` | The period reads                     |
-| `GET /documents/{documentId}/content`                                           | `DocumentContent`                    |
+| `GET /documents/{documentId}/content?partyId=`                                  | `DocumentContent`                    |
 | `GET /actualisations/proposal`, `GET /calculations/proposal`                    | The two proposals                    |
 | `POST /calculations`                                                            | The create, answering the created id |
 | `POST /actualisations/{actualisationId}/attachments`                            | The attachment upload                |
@@ -118,7 +118,9 @@ one of careM's Lifecare accesses, and careM does not read it, see
 ## Behaviour worth knowing
 
 - **The integrator takes partyIds.** Arguments pass straight through, and its answers carry partyIds. careM never
-  passes it a personnummer. A print is Lifecare's own PDF and carries Lifecare's personnummer.
+  passes it a personnummer. A document's content and an attachment upload name the applicant's partyId too, and the
+  integrator refuses with 404 a document or actualisation that is not that person's. The nightly message archive skips
+  an errand without an applicant. A print is Lifecare's own PDF and carries Lifecare's personnummer.
 - **Responses are mapped back to FamilyCare's types.** The `Integrator*Mapper` classes turn the integrator's model
   into the generated FamilyCare DTOs. Amounts lose `BigDecimal` precision on the way, and an id that is not a number
   becomes `null` rather than failing the page. See `IntegratorValues`.

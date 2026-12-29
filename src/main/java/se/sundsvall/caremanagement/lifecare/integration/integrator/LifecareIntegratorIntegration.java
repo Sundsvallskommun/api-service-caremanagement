@@ -127,8 +127,8 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 	}
 
 	@Override
-	public byte[] getDocumentContent(final String municipalityId, final String errandId, final String id) {
-		return call("fetching document content", () -> lifecareIntegratorClient.getDocumentContent(municipalityId, errandId, resolveSenderWhenNoCaller(), id));
+	public byte[] getDocumentContent(final String municipalityId, final String errandId, final String partyId, final String id) {
+		return call("fetching document content", () -> lifecareIntegratorClient.getDocumentContent(municipalityId, errandId, resolveSenderWhenNoCaller(), id, partyId));
 	}
 
 	/**
@@ -193,10 +193,10 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 	 * name. The content is wrapped as an in-memory PDF part.
 	 */
 	@Override
-	public void postActualisationAttachment(final String municipalityId, final String errandId, final Integer actualisationId, final AttachmentUpload attachment) {
+	public void postActualisationAttachment(final String municipalityId, final String errandId, final String partyId, final Integer actualisationId, final AttachmentUpload attachment) {
 		final var file = new ByteArrayMultipartFile("file", attachment.fileName(), APPLICATION_PDF_VALUE, attachment.content());
 		call("uploading an actualisation attachment", () -> {
-			lifecareIntegratorClient.addActualisationAttachment(municipalityId, errandId, resolveSenderWhenNoCaller(), actualisationId, attachment.documentType(), attachment.documentSenderType(), attachment.title(),
+			lifecareIntegratorClient.addActualisationAttachment(municipalityId, errandId, resolveSenderWhenNoCaller(), actualisationId, partyId, attachment.documentType(), attachment.documentSenderType(), attachment.title(),
 				attachment.senderName(), file);
 			return null;
 		});

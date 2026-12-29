@@ -121,13 +121,15 @@ public class LifecareCaseHistoryService {
 	}
 
 	/**
-	 * Fetch a single document's content (the generated PDF) by its document id.
+	 * Fetch a single document's content (the generated PDF) by its document id. The integrator refuses a document that
+	 * is not the person's.
 	 *
-	 * @param  id the document id ({@code DocumentView.id})
-	 * @return    the raw document bytes (PDF)
+	 * @param  partyId the person the document belongs to
+	 * @param  id      the document id ({@code DocumentView.id})
+	 * @return         the raw document bytes (PDF)
 	 */
-	public byte[] documentContent(final String municipalityId, final String errandId, final String id) {
-		return lifecareFamilyCareIntegration.getDocumentContent(municipalityId, errandId, id);
+	public byte[] documentContent(final String municipalityId, final String errandId, final String partyId, final String id) {
+		return lifecareFamilyCareIntegration.getDocumentContent(municipalityId, errandId, partyId, id);
 	}
 
 	private static CalculationView toCalculation(final PersonBasedCalculationDTO dto) {

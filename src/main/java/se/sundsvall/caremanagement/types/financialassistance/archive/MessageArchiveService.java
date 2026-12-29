@@ -20,6 +20,7 @@ import se.sundsvall.caremanagement.decisions.service.DecisionService;
 import se.sundsvall.caremanagement.lifecare.service.ActualisationService;
 import se.sundsvall.caremanagement.lifecare.service.AttachmentUpload;
 import se.sundsvall.caremanagement.shared.SourceFile;
+import se.sundsvall.caremanagement.types.financialassistance.service.HouseholdPartyService;
 
 import static java.time.OffsetDateTime.now;
 import static java.time.ZoneId.systemDefault;
@@ -58,16 +59,18 @@ public class MessageArchiveService {
 	private final DecisionService decisionService;
 	private final AttachmentService attachmentService;
 	private final ActualisationService actualisationService;
+	private final HouseholdPartyService householdPartyService;
 	private final MessageArchiveProperties properties;
 
 	MessageArchiveService(final ErrandService errandService, final ConversationThreadQueryService conversationThreadQueryService,
 		final DecisionService decisionService, final AttachmentService attachmentService, final ActualisationService actualisationService,
-		final MessageArchiveProperties properties) {
+		final HouseholdPartyService householdPartyService, final MessageArchiveProperties properties) {
 		this.errandService = errandService;
 		this.conversationThreadQueryService = conversationThreadQueryService;
 		this.decisionService = decisionService;
 		this.attachmentService = attachmentService;
 		this.actualisationService = actualisationService;
+		this.householdPartyService = householdPartyService;
 		this.properties = properties;
 	}
 
@@ -106,6 +109,13 @@ public class MessageArchiveService {
 				return;
 			}
 
+			final var applicantPartyId = householdPartyService.household(errand.getMunicipalityId(), errand.getNamespace(), errand.getId()).applicantPartyId()
+				.filter(StringUtils::hasText);
+			if (applicantPartyId.isEmpty()) {
+				LOG.warn("Skipping errand {} - no applicant partyId, cannot upload the message history", errand.getErrandNumber());
+				return;
+			}
+
 			final var pdf = assemble(errand.getErrandNumber(), thread);
 			final var fileName = fileName(errand.getErrandNumber(), thread);
 			final var title = fileName.substring(0, fileName.length() - PDF_EXTENSION.length());
@@ -117,7 +127,7 @@ public class MessageArchiveService {
 			// throws, so a "Failed to archive" log can no longer coincide with a document actually created in Lifecare.
 			attachmentService.createMessageHistoryAttachment(errand.getMunicipalityId(), errand.getNamespace(), errand.getId(), fileName, pdf);
 
-			actualisationService.uploadAttachment(municipalityId, errand.getId(), actualisationId.get(),
+			actualisationService.uploadAttachment(municipalityId, errand.getId(), applicantPartyId.get(), actualisationId.get(),
 				new AttachmentUpload(properties.lifecareDocumentType(), properties.lifecareDocumentSenderType(), title, properties.lifecareSenderName(), fileName, pdf));
 
 			LOG.info("Archived message history for errand {} ({} message(s)) to Lifecare actualisation {}", errand.getErrandNumber(), thread.size(), actualisationId.get());

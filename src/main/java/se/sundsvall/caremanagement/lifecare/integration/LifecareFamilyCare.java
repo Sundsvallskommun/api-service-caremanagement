@@ -43,7 +43,7 @@ public interface LifecareFamilyCare {
 
 	ApiPaginationCompositePersonBasedDocumentDTO getDocuments(String municipalityId, String errandId, String partyId, LocalDate startDate, LocalDate endDate);
 
-	byte[] getDocumentContent(String municipalityId, String errandId, String id);
+	byte[] getDocumentContent(String municipalityId, String errandId, String partyId, String id);
 
 	// ---- Write-back (calculation, attachment) and the proposals that drive it --------------------------------------
 
@@ -57,5 +57,5 @@ public interface LifecareFamilyCare {
 	 */
 	Integer createCalculation(String municipalityId, String errandId, PostCalculationBodyRequest body);
 
-	void postActualisationAttachment(String municipalityId, String errandId, Integer actualisationId, AttachmentUpload attachment);
+	void postActualisationAttachment(String municipalityId, String errandId, String partyId, Integer actualisationId, AttachmentUpload attachment);
 }

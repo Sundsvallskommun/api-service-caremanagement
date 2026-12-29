@@ -194,7 +194,7 @@ class LifecareRecordServiceTest {
 		final var pdf = "%PDF-1.7".getBytes();
 		givenDocuments(new RecordSummary().id(4).title("Fil").dateTime("2026-09-23T10:00").documentKind("Pdf"));
 		givenFcDocuments(fcDocument("fc-1", "Fil", "2026-09-23T00:00:00"), fcDocument("fc-2", "Annat", "2026-09-23T00:00:00"));
-		when(caseHistoryService.documentContent(MUNICIPALITY_ID, ERRAND_ID, "fc-1")).thenReturn(pdf);
+		when(caseHistoryService.documentContent(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, "fc-1")).thenReturn(pdf);
 
 		assertThat(service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 4)).isEqualTo(pdf);
 	}
@@ -234,7 +234,7 @@ class LifecareRecordServiceTest {
 		givenFcDocuments(fcDocument("fc-1", "Fil", "2026-09-22T00:00:00"));
 
 		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 4), NOT_FOUND, LifecareRecordService.NO_PDF);
-		verify(caseHistoryService, never()).documentContent(anyString(), any(), anyString());
+		verify(caseHistoryService, never()).documentContent(anyString(), any(), any(), anyString());
 	}
 
 	@Test
@@ -243,7 +243,7 @@ class LifecareRecordServiceTest {
 		givenFcDocuments(fcDocument("fc-1", "Fil", "2026-09-23T00:00:00"), fcDocument("fc-2", "Fil", "2026-09-23T08:00:00"));
 
 		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 4), CONFLICT, LifecareRecordService.AMBIGUOUS_PDF);
-		verify(caseHistoryService, never()).documentContent(anyString(), any(), anyString());
+		verify(caseHistoryService, never()).documentContent(anyString(), any(), any(), anyString());
 	}
 
 	@Test

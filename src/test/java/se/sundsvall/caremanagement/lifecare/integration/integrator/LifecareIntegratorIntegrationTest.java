@@ -320,13 +320,12 @@ class LifecareIntegratorIntegrationTest {
 		verify(lifecareIntegratorClientMock).getDocuments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, PARTY_ID, START, END);
 	}
 
-	/** Document content is fetched by document id, so there is no person to resolve. */
 	@Test
-	void getDocumentContentNeedsNoPartyId() {
+	void getDocumentContentNamesThePerson() {
 		final var content = "%PDF-1.7".getBytes(UTF_8);
-		when(lifecareIntegratorClientMock.getDocumentContent(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, "doc-1")).thenReturn(content);
+		when(lifecareIntegratorClientMock.getDocumentContent(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, "doc-1", PARTY_ID)).thenReturn(content);
 
-		assertThat(lifecareIntegratorIntegration.getDocumentContent(MUNICIPALITY_ID, ERRAND_ID, "doc-1")).isEqualTo(content);
+		assertThat(lifecareIntegratorIntegration.getDocumentContent(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, "doc-1")).isEqualTo(content);
 	}
 
 	@Test
@@ -447,17 +446,17 @@ class LifecareIntegratorIntegrationTest {
 	}
 
 	/**
-	 * The attachment is bound by actualisation id, so there is no person to resolve. FamilyCare's
+	 * The attachment names the person its actualisation is about. FamilyCare's
 	 * {@code documentSenderType} becomes the integrator's {@code senderType}, and the bytes are sent as a PDF part.
 	 */
 	@Test
-	void postActualisationAttachmentUploadsThePdfWithoutResolvingAPerson() {
+	void postActualisationAttachmentUploadsThePdfForThePerson() {
 		final var content = "%PDF-1.7".getBytes(UTF_8);
 
-		lifecareIntegratorIntegration.postActualisationAttachment(MUNICIPALITY_ID, ERRAND_ID, 88, new AttachmentUpload("Hyresavi", "Den enskilde", "Hyra juni", "Berit Berg", "hyra.pdf", content));
+		lifecareIntegratorIntegration.postActualisationAttachment(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, 88, new AttachmentUpload("Hyresavi", "Den enskilde", "Hyra juni", "Berit Berg", "hyra.pdf", content));
 
 		final var file = ArgumentCaptor.forClass(MultipartFile.class);
-		verify(lifecareIntegratorClientMock).addActualisationAttachment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(SYSTEM_SENDER), eq(88), eq("Hyresavi"), eq("Den enskilde"),
+		verify(lifecareIntegratorClientMock).addActualisationAttachment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(SYSTEM_SENDER), eq(88), eq(PARTY_ID), eq("Hyresavi"), eq("Den enskilde"),
 			eq("Hyra juni"), eq("Berit Berg"), file.capture());
 		assertThat(file.getValue().getName()).isEqualTo("file");
 		assertThat(file.getValue().getOriginalFilename()).isEqualTo("hyra.pdf");

@@ -138,7 +138,7 @@ class FinancialAssistanceActualisationServiceTest {
 
 		service.archiveToActualisation(MUNICIPALITY_ID, NAMESPACE, APPLICANT_PARTY_ID, 5012, file, null);
 
-		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, null, 5012, new AttachmentUpload("1", "1", "tillaggsansokan.pdf", "Draken", "tillaggsansokan.pdf", new byte[] {
+		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, null, APPLICANT_PARTY_ID, 5012, new AttachmentUpload("1", "1", "tillaggsansokan.pdf", "Draken", "tillaggsansokan.pdf", new byte[] {
 			1, 2, 3
 		}));
 		// No errandId → nothing recorded on an errand.
@@ -159,7 +159,7 @@ class FinancialAssistanceActualisationServiceTest {
 
 		service.archiveToActualisation(MUNICIPALITY_ID, NAMESPACE, APPLICANT_PARTY_ID, 5012, file, request);
 
-		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, null, 5012, new AttachmentUpload("KOMPLETTERING", "MYNDIGHET", "Tilläggsansökan juni", "Sundsvalls kommun", "tillaggsansokan.pdf", new byte[] {
+		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, null, APPLICANT_PARTY_ID, 5012, new AttachmentUpload("KOMPLETTERING", "MYNDIGHET", "Tilläggsansökan juni", "Sundsvalls kommun", "tillaggsansokan.pdf", new byte[] {
 			9
 		}));
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
@@ -175,7 +175,7 @@ class FinancialAssistanceActualisationServiceTest {
 
 		service.archiveToActualisation(MUNICIPALITY_ID, NAMESPACE, APPLICANT_PARTY_ID, 5012, file, request);
 
-		verify(actualisationServiceMock).uploadAttachment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(5012),
+		verify(actualisationServiceMock).uploadAttachment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), eq(5012),
 			argThat(attachment -> "tillaggsansokan.pdf".equals(attachment.fileName()) && "1".equals(attachment.documentType()) && "1".equals(attachment.documentSenderType())
 				&& "tillaggsansokan.pdf".equals(attachment.title()) && "Draken".equals(attachment.senderName())));
 
@@ -200,7 +200,7 @@ class FinancialAssistanceActualisationServiceTest {
 			.hasFieldOrPropertyWithValue("status", BAD_REQUEST)
 			.hasMessage("Bad Request: Could not read the uploaded file: stream closed");
 
-		verify(actualisationServiceMock, never()).uploadAttachment(eq(MUNICIPALITY_ID), any(), any(), any());
+		verify(actualisationServiceMock, never()).uploadAttachment(eq(MUNICIPALITY_ID), any(), any(), any(), any());
 	}
 
 	@Test
@@ -215,7 +215,7 @@ class FinancialAssistanceActualisationServiceTest {
 			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
 			.hasMessage("Not Found: No Lifecare actualisation '9999' found for the given applicant");
 
-		verify(actualisationServiceMock, never()).uploadAttachment(eq(MUNICIPALITY_ID), any(), any(), any());
+		verify(actualisationServiceMock, never()).uploadAttachment(eq(MUNICIPALITY_ID), any(), any(), any(), any());
 	}
 
 	private static RecordActualisationRequest writeBackRequest() {

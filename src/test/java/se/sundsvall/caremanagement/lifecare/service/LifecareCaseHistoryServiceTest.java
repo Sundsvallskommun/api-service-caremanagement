@@ -142,9 +142,9 @@ class LifecareCaseHistoryServiceTest {
 
 	@Test
 	void documentContentForwards() {
-		when(lifecareFamilyCareIntegrationMock.getDocumentContent(MUNICIPALITY_ID, ERRAND_ID, "doc-1")).thenReturn("%PDF-1.4".getBytes());
+		when(lifecareFamilyCareIntegrationMock.getDocumentContent(MUNICIPALITY_ID, ERRAND_ID, "party-1", "doc-1")).thenReturn("%PDF-1.4".getBytes());
 
-		assertThat(service.documentContent(MUNICIPALITY_ID, ERRAND_ID, "doc-1")).isEqualTo("%PDF-1.4".getBytes());
-		verify(lifecareFamilyCareIntegrationMock).getDocumentContent(MUNICIPALITY_ID, ERRAND_ID, "doc-1");
+		assertThat(service.documentContent(MUNICIPALITY_ID, ERRAND_ID, "party-1", "doc-1")).isEqualTo("%PDF-1.4".getBytes());
+		verify(lifecareFamilyCareIntegrationMock).getDocumentContent(MUNICIPALITY_ID, ERRAND_ID, "party-1", "doc-1");
 	}
 }
