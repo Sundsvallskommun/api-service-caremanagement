@@ -6,6 +6,7 @@ Every change to the service, newest date first. One short line per change.
 
 - Register and read Lifecare payments through lifecare-integrator's typed family-care endpoints, with betalsätt and payee given by code and id, over one lifecare-integrator client.
 - Call Lifecare through LifecareIntegratorIntegration alone, folding the separate ProfessionalWeb facade into it.
+- Fix a Lifecare answer without a body or month failing with 500, send the errand's municipality on payment calls, and tell the caseworker when a payment was never sent.
 
 ## 2026-12-28
 

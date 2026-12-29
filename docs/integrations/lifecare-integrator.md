@@ -31,7 +31,7 @@ FamilyCare, all under `/{municipalityId}`:
 | `POST /calculations`                                                            | The create, answering the created id |
 | `POST /actualisations/{actualisationId}/attachments`                            | The attachment upload                |
 
-Family care, typed, under `/2281/family-care/services/{serviceId}`:
+Family care, typed, under `/{municipalityId}/family-care/services/{serviceId}`:
 
 |          Call           |                                             What it does                                              |
 |-------------------------|-------------------------------------------------------------------------------------------------------|
@@ -64,15 +64,15 @@ one of careM's Lifecare accesses, and careM does not read it, see
   listeners and scheduled jobs have no caller, so careM passes `caremanagement; type=custom`. Without it the protected
   identity check of a new errand and the nightly message archive would fail.
 - `X-Reference`: the errand id, which the integrator stores on each log row so the rows can be found per errand.
-  careM sends it on every call made for an errand, as a parameter on each method of both clients. Calls with no
+  careM sends it on every call made for an errand, as a parameter on each method of the client. Calls with no
   errand send no header. On FamilyCare those are the eligibility check, the renewal prefill, the actualisation
   listing, an actualisation archived without an errand id, and the payment status check without one. On
   ProfessionalWeb it is only the decision reasons catalogue, which belongs to a decision type and not to an errand.
 
 ## Code and configuration
 
-- FamilyCare: `src/main/java/se/sundsvall/caremanagement/lifecare/integration/integrator/`.
-- The client, error decoder and circuit breaker predicate: `src/main/java/se/sundsvall/caremanagement/lifecare/integration/integrator/`.
+- `src/main/java/se/sundsvall/caremanagement/lifecare/integration/integrator/`: the client, its error decoder and
+  circuit breaker predicate, and `LifecareIntegratorIntegration`, which the other modules call.
 - Configuration: `integration.lifecare-integrator` in `application.yml`, plus the `lifecare-integrator` registration
   under `spring.security.oauth2.client`.
 
@@ -91,22 +91,28 @@ one of careM's Lifecare accesses, and careM does not read it, see
   403, 404, 409 and 422, see [lifecare-professionalweb.md](lifecare-professionalweb.md#behaviour-worth-knowing).
 - **Two ways of failing.** The `LifecareFamilyCare` reads and writes turn any failure into a 502 naming the action.
   The other calls pass the integrator's 400, 403, 404, 409 and 422 on, so a caseworker sees Lifecare's reason, and
-  make anything else a 502. A JSON call answered without a body returns `null`.
+  make anything else a 502. A JSON call answered without a body returns a missing node, and payment options without a
+  body are empty.
 - **One error decoder.** `LifecareIntegratorErrorDecoder` keeps the integrator's status for 400, 403, 404, 409 and
-  422 and its `detail`, and makes anything else a 502. `LifecareIntegratorCircuitBreakerFailures` does not count those
+  422 and its `detail`. It keeps 503 as well, which the integrator answers when it refused without trying. Anything
+  else is a 502. `LifecareIntegratorCircuitBreakerFailures` does not count those
   answers against the `lifecare-integrator` breaker. See
   [lifecare-professionalweb.md](lifecare-professionalweb.md#behaviour-worth-knowing).
+- **One breaker for every call.** Failing ProfessionalWeb calls, such as Lifecare's session being down, can open the
+  breaker for the FamilyCare reads too: the protected identity check of a new errand and the nightly message archive
+  then fail fast with the rest.
 - **An unknown person is `null` only for the right 404.** `getPerson` answers `null` when the integrator says
   `No person found for partyId`. Its other 404, when Party cannot resolve the partyId, stays a failure.
 - **The read timeout is 90 s.** An attachment upload onto an actualisation took 41.5 s against the live API on
   2026-09-23, and the integrator's own read timeout to FamilyCare was raised to 90 s to match. The two are equal, so a
   FamilyCare call that runs the full 90 s may be cut in careM first. The timeout skips the error decoder, so that
   failure arrives without Lifecare's explanation. Raise careM's timeout above the integrator's if it happens.
-- **The ProfessionalWeb calls always name municipality 2281.** It is hard-coded in `LifecareIntegratorIntegration`. careM
+- **The ProfessionalWeb calls always name municipality 2281.** The typed payment calls pass the errand's. It is hard-coded in `LifecareIntegratorIntegration`. careM
   holds no Lifecare session and registers no health indicator for Lifecare or the integrator.
 - **The payment register is checked by the integrator.** It refuses with 422 what Lifecare does not offer on the
   insats or a person without hushåll on the payment date, and with 409 a payment Lifecare already holds. careM holds
   the errand's row lock over the call, so a double click waits and is then refused by that check. Its 502 means the
-  payment may have been registered, and careM tells the caseworker to check Lifecare. The create is never retried.
+  payment may have been registered, and careM tells the caseworker to check Lifecare. Its 503, and careM's own open
+  breaker, mean nothing was sent, and careM says so. The create is never retried.
 - **Nothing is logged.** Feign logging is pinned to `NONE`.
 

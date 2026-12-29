@@ -1,0 +1,57 @@
+{
+	"paymentMethods": [
+		{
+			"code": 14,
+			"name": "Bankkonto",
+			"localNumberEnabled": false,
+			"localNumberMandatory": false
+		}
+	],
+	"payees": [
+		{
+			"id": 2,
+			"label": "Sökande",
+			"name": "Anna Andersson",
+			"paymentMethodCode": 14,
+			"paymentMethod": "Bankkonto",
+			"clearing": "8327",
+			"accountNumber": "1234567",
+			"streetAddress": "",
+			"careOfAddress": "",
+			"postalCode": "",
+			"postalAddress": "",
+			"toRegisteredAddress": false
+		},
+		{
+			"id": 2147483646,
+			"label": "Till adress",
+			"name": "",
+			"paymentMethod": "",
+			"clearing": "",
+			"accountNumber": "",
+			"streetAddress": "",
+			"careOfAddress": "",
+			"postalCode": "",
+			"postalAddress": "",
+			"toRegisteredAddress": true
+		}
+	],
+	"postings": [],
+	"balances": [],
+	"concernMonths": [
+		{
+			"month": "2026-08",
+			"label": "augusti 2026"
+		},
+		{
+			"month": "2026-09",
+			"label": "september 2026"
+		}
+	],
+	"proposal": {
+		"paymentDate": "2026-09-21",
+		"concernedMonth": "2026-08",
+		"amount": 4200,
+		"payeeId": 2
+	}
+}

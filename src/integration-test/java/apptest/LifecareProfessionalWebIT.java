@@ -116,4 +116,26 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 		wiremock.verify(1, getRequestedFor(urlPathEqualTo(APPLICANT_DOCUMENTS)));
 		wiremock.verify(0, anyRequestedFor(urlPathMatching("/api-citizen/.*")));
 	}
+
+	@Test
+	void test06_paymentOptionsAreReadThroughTheIntegrator() {
+		setupCall()
+			.withServicePath(PATH + "/" + ERRAND_ID + "/lifecare/payment-options")
+			.withHttpMethod(GET)
+			.withHeader(SENT_BY, CASEWORKER)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequest();
+	}
+
+	@Test
+	void test07_registeredPaymentsAreReadThroughTheIntegrator() {
+		setupCall()
+			.withServicePath(PATH + "/" + ERRAND_ID + "/lifecare/payments")
+			.withHttpMethod(GET)
+			.withHeader(SENT_BY, CASEWORKER)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequest();
+	}
 }

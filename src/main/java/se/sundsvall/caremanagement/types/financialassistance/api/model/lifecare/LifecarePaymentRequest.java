@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -17,7 +18,7 @@ import java.util.List;
 @Schema(description = "An utbetalning to register on the errand's insats in Lifecare")
 public record LifecarePaymentRequest(
 
-	@Schema(description = "Utbetalningsdatum, yyyy-MM-dd; Lifecare's proposed date when left out", examples = "2026-09-21") @Pattern(regexp = DATE, message = "must be a date as yyyy-MM-dd") String paymentDate,
+	@Schema(description = "Utbetalningsdatum; Lifecare's proposed date when left out", examples = "2026-09-21") LocalDate paymentDate,
 
 	@Schema(description = "The amount; must be above 0", examples = "3000", requiredMode = Schema.RequiredMode.REQUIRED) @NotNull @Positive BigDecimal amount,
 
@@ -37,6 +38,5 @@ public record LifecarePaymentRequest(
 
 	@ArraySchema(arraySchema = @Schema(description = "Message rows, at most seven"), schema = @Schema(maxLength = 255)) @Size(max = 7) List<@Size(max = 255) String> messageLines) {
 
-	static final String DATE = "^\\d{4}-\\d{2}-\\d{2}$";
 	static final String MONTH = "^\\d{4}-(0[1-9]|1[0-2])$";
 }

@@ -25,13 +25,14 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
  * The create is not idempotent and moves money, so every step leans towards not paying. The integrator refuses what
  * Lifecare does not offer on the insats (422) and a payment Lifecare already holds (409), which is also what makes a
  * retry after an unanswered call safe; both are passed on in its words. A call that got no answer is reported as such,
- * since whether it paid is then unknown. It is never retried. Once made, the utbetalning is linked to the errand in the
- * same request.
+ * since whether it paid is then unknown; one that never reached Lifecare is said to be safe to try again. It is never
+ * retried. Once made, the utbetalning is linked to the errand in the same request.
  * </p>
  */
 @Service
 public class LifecarePaymentRegistrationService {
 
+	static final String NOTHING_SENT = "Lifecare kunde inte nås just nu och utbetalningen skickades inte. Försök igen om en stund.";
 	static final String NO_ANSWER = "Lifecare svarade inte. Kontrollera utbetalningarna i Lifecare innan du försöker igen — en som ändå kom fram känns igen och skapas inte två gånger.";
 
 	private static final Logger LOG = LoggerFactory.getLogger(LifecarePaymentRegistrationService.class);
@@ -66,19 +67,22 @@ public class LifecarePaymentRegistrationService {
 		// fails cannot roll back the answer for a payment already made.
 		final var lifecareId = transactionTemplate.execute(_ -> {
 			errandService.lock(errand);
-			return create(errand.errandId(), serviceId, body);
+			return create(municipalityId, errand.errandId(), serviceId, body);
 		});
 		final var linked = link(errand, lifecareId);
 		return new LifecarePaymentCreated(lifecareId, linked);
 	}
 
-	private String create(final String errandId, final int serviceId, final RegisterPaymentRequest body) {
+	private String create(final String municipalityId, final String errandId, final int serviceId, final RegisterPaymentRequest body) {
 		final CreateResponse created;
 		try {
-			created = lifecareIntegratorIntegration.registerPayment(errandId, serviceId, body);
+			created = lifecareIntegratorIntegration.registerPayment(municipalityId, errandId, serviceId, body);
 		} catch (final RuntimeException e) {
 			if (LifecareIntegratorErrors.isPassedOn(e)) {
 				throw e;
+			}
+			if (LifecareIntegratorErrors.isNothingSent(e)) {
+				throw Problem.valueOf(BAD_GATEWAY, NOTHING_SENT);
 			}
 			throw Problem.valueOf(BAD_GATEWAY, NO_ANSWER);
 		}

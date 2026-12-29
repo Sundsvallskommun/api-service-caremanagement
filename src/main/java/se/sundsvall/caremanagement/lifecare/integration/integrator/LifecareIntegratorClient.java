@@ -40,8 +40,8 @@ import static se.sundsvall.caremanagement.lifecare.integration.integrator.config
 /**
  * Everything careM reads and writes in Lifecare, through {@code api-service-lifecare-integrator}: one client, so one
  * circuit breaker and one way of reading the integrator's errors. The FamilyCare reads are keyed on {@code partyId},
- * since the
- * integrator refuses to take or return a personal identity number, and their periods are plain {@link LocalDate}s.
+ * since the integrator refuses to take or return a personal identity number, and their periods are plain
+ * {@link LocalDate}s.
  */
 @FeignClient(name = CLIENT_ID, url = "${integration.lifecare-integrator.url}", configuration = se.sundsvall.caremanagement.lifecare.integration.integrator.configuration.LifecareIntegratorConfiguration.class)
 @CircuitBreaker(name = CLIENT_ID)

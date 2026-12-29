@@ -35,13 +35,21 @@ class LifecareIntegratorErrorDecoderTest {
 
 	@ParameterizedTest
 	@ValueSource(ints = {
-		401, 500, 502, 503, 504
+		401, 500, 502, 504
 	})
 	void anyOtherStatusIsABadGatewayWithTheIntegratorsDetail(final int status) {
 		final var problem = decode(status, "{\"title\":\"Bad Gateway\",\"status\":%d,\"detail\":\"Lifecare svarade inte\"}".formatted(status));
 
 		assertThat(problem.getStatus().value()).isEqualTo(502);
 		assertThat(problem.getDetail()).isEqualTo("Lifecare svarade inte");
+	}
+
+	@Test
+	void aRefusalWithoutTryingKeepsItsServiceUnavailable() {
+		final var problem = decode(503, "{\"title\":\"Service Unavailable\",\"status\":503,\"detail\":\"Nothing is sent\"}");
+
+		assertThat(problem.getStatus().value()).isEqualTo(503);
+		assertThat(problem.getDetail()).isEqualTo("Nothing is sent");
 	}
 
 	@ParameterizedTest

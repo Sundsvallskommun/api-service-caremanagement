@@ -48,8 +48,9 @@ the session, and does the session escalation. careM authenticates only to the in
 
 ## Code and configuration
 
-- Code: `src/main/java/se/sundsvall/caremanagement/lifecare/professionalweb/`, and the Feign client, its error
-  decoder and its circuit breaker rule in the `integrator/` subpackage.
+- Code: the calls are in `src/main/java/se/sundsvall/caremanagement/lifecare/integration/integrator/`, see
+  [lifecare-integrator.md](lifecare-integrator.md#code-and-configuration). `src/main/java/se/sundsvall/caremanagement/lifecare/professionalweb/`
+  holds only its properties.
 - Callers: `src/main/java/se/sundsvall/caremanagement/types/financialassistance/service/lifecare/`.
 - Configuration: `integration.lifecare-professionalweb` in `application.yml` holds the test decision maker. How Lifecare
   is reached is configured under `integration.lifecare-integrator`. The print templates are configured in the

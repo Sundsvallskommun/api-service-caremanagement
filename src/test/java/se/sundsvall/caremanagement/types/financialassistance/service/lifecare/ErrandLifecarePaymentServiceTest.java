@@ -46,7 +46,7 @@ class ErrandLifecarePaymentServiceTest {
 	@Test
 	void paymentOptions() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(lifecareIntegratorIntegrationMock.readPaymentOptions(ERRAND_ID, 1)).thenReturn(options());
+		when(lifecareIntegratorIntegrationMock.readPaymentOptions(MUNICIPALITY_ID, ERRAND_ID, 1)).thenReturn(options());
 
 		final var options = service.paymentOptions(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -58,7 +58,7 @@ class ErrandLifecarePaymentServiceTest {
 	@Test
 	void paymentStatus() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(REGISTERED);
+		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, 1)).thenReturn(REGISTERED);
 
 		final var status = service.paymentStatus(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
@@ -69,7 +69,7 @@ class ErrandLifecarePaymentServiceTest {
 	void paymentStatusCountsTheLinkedUtbetalningFiledUnderAnotherMonth() {
 		final var october = new LifecareErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1, null, null, List.of("4"), 2026, 10);
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(october);
-		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(REGISTERED);
+		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, 1)).thenReturn(REGISTERED);
 
 		assertThat(service.paymentStatus(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.isEqualTo(new LifecarePaymentStatus("2026-10", true, "2026-09-21", BigDecimal.ONE, "Utbetald", false));
@@ -88,7 +88,7 @@ class ErrandLifecarePaymentServiceTest {
 	@Test
 	void paymentStatusUnavailableWhenLifecareCannotBeRead() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(ERRAND_ID, 1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare could not be reached"));
+		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, 1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare could not be reached"));
 
 		assertThat(service.paymentStatus(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecarePaymentStatus("2026-09", false, null, null, null, true));
 	}
@@ -104,7 +104,7 @@ class ErrandLifecarePaymentServiceTest {
 	@Test
 	void registeredPayments() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
-		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(REGISTERED);
+		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, 1)).thenReturn(REGISTERED);
 
 		assertThat(service.registeredPayments(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).hasSize(2);
 	}

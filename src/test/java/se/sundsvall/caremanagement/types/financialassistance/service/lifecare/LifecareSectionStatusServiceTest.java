@@ -54,7 +54,7 @@ class LifecareSectionStatusServiceTest {
 	void checksEachSectionByItsStateInLifecare() {
 		errand(1, 31, 98, 2026, 9);
 		when(lifecareIntegratorIntegrationMock.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(CALCULATIONS));
-		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(PAYMENTS);
+		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, 1)).thenReturn(PAYMENTS);
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareSectionStatus(true, true, true));
 	}
@@ -63,7 +63,7 @@ class LifecareSectionStatusServiceTest {
 	void leavesABerakningStillBeingWorkedOnABeslutNotYetSavedAndAnotherMonthUnchecked() {
 		errand(1, 29, null, 2026, 10);
 		when(lifecareIntegratorIntegrationMock.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(CALCULATIONS));
-		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(PAYMENTS);
+		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, 1)).thenReturn(PAYMENTS);
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareSectionStatus(false, false, false));
 	}
@@ -71,7 +71,7 @@ class LifecareSectionStatusServiceTest {
 	@Test
 	void doesNotCountAMakuleradUtbetalningOrOneForAnotherMonth() {
 		errand(1, null, null, 2026, 9);
-		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(List.of(registered(1, "2026-09-25", "2026-09", true), new RegisteredPayment().id(3).payDate("2026-09-25")));
+		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, 1)).thenReturn(List.of(registered(1, "2026-09-25", "2026-09", true), new RegisteredPayment().id(3).payDate("2026-09-25")));
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).paymentRegistered()).isFalse();
 	}
@@ -79,7 +79,7 @@ class LifecareSectionStatusServiceTest {
 	@Test
 	void countsAnUtbetalningWithoutACancelledFlagAsStanding() {
 		errand(1, null, null, 2026, 9);
-		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(List.of(new RegisteredPayment().id(4).payDate("2026-09-25").concernedMonth("2026-09")));
+		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, 1)).thenReturn(List.of(new RegisteredPayment().id(4).payDate("2026-09-25").concernedMonth("2026-09")));
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID).paymentRegistered()).isTrue();
 	}
@@ -88,7 +88,7 @@ class LifecareSectionStatusServiceTest {
 	void leavesACheckOffWhenLifecareCannotBeReadWithoutFailingTheOthers() {
 		errand(1, 31, 98, 2026, 9);
 		when(lifecareIntegratorIntegrationMock.listLatestCalculations(ERRAND_ID, 1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
-		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(ERRAND_ID, 1)).thenReturn(PAYMENTS);
+		when(lifecareIntegratorIntegrationMock.readRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, 1)).thenReturn(PAYMENTS);
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEqualTo(new LifecareSectionStatus(false, true, true));
 	}

@@ -70,7 +70,7 @@ public class LifecareSectionStatusService {
 		}
 		final var month = "%04d-%02d".formatted(errand.periodYear(), errand.periodMonth());
 		try {
-			return lifecareIntegratorIntegration.readRegisteredPayments(errand.errandId(), errand.serviceId()).stream()
+			return lifecareIntegratorIntegration.readRegisteredPayments(errand.municipalityId(), errand.errandId(), errand.serviceId()).stream()
 				.filter(payment -> month.equals(payment.getConcernedMonth()))
 				.anyMatch(payment -> !LifecarePaymentMapper.isCancelled(payment));
 		} catch (final RuntimeException e) {

@@ -1,6 +1,7 @@
 package se.sundsvall.caremanagement.types.financialassistance.api;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -116,7 +117,7 @@ class FinancialAssistanceLifecarePaymentResourceTest {
 
 	@Test
 	void registerPayment() {
-		final var request = new LifecarePaymentRequest("2026-09-21", BigDecimal.ONE, "2026-09", 14, 2147483646, 1,
+		final var request = new LifecarePaymentRequest(LocalDate.of(2026, 9, 21), BigDecimal.ONE, "2026-09", 14, 2147483646, 1,
 			new LifecarePaymentRecipient("Kontoinnehavare A", null, "Storgatan 1", "85230", "Sundsvall"), null, "123", List.of("Hyra september"));
 		when(registrationServiceMock.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request)).thenReturn(new LifecarePaymentCreated("4", true));
 

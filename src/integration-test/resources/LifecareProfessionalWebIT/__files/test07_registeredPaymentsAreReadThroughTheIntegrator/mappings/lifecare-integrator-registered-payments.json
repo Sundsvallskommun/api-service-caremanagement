@@ -1,0 +1,39 @@
+{
+	"request": {
+		"method": "GET",
+		"urlPath": "/api-lifecare-integrator/2281/family-care/services/7700/payments",
+		"headers": {
+			"X-Reference": {
+				"equalTo": "77777777-7777-7777-7777-777777777777"
+			}
+		}
+	},
+	"response": {
+		"headers": {
+			"Content-Type": "application/json"
+		},
+		"jsonBody": [
+			{
+				"id": 90210,
+				"payDate": "2026-08-21",
+				"concernedMonth": "2026-08",
+				"amount": 4100,
+				"paymentMethod": "Bankkonto",
+				"recipient": "Anna Andersson",
+				"status": "Utbetald",
+				"cancelled": false
+			},
+			{
+				"id": 90211,
+				"payDate": "2026-09-21",
+				"concernedMonth": "2026-09",
+				"amount": 4200,
+				"paymentMethod": "Bankkonto",
+				"recipient": "Anna Andersson",
+				"status": "Makulerad",
+				"cancelled": true
+			}
+		],
+		"status": 200
+	}
+}

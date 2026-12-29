@@ -83,6 +83,7 @@ class LifecarePaymentMapperTest {
 		assertThat(toPaymentProposal(null, months, "2026-11").concernedMonth()).isEqualTo("2026-09");
 		assertThat(toPaymentProposal(null, months, null).concernedMonth()).isEqualTo("2026-09");
 		assertThat(toPaymentProposal(null, List.of(), "2026-09").concernedMonth()).isNull();
+		assertThat(toPaymentProposal(null, List.of(new PaymentConcernMonth(), months.get(1)), "2026-09").concernedMonth()).isEqualTo("2026-10");
 	}
 
 	@Test
@@ -124,7 +125,7 @@ class LifecarePaymentMapperTest {
 	@Test
 	void sendsTheFormsValuesToTheIntegrator() {
 		final var recipient = new LifecarePaymentRecipient("Kontoinnehavare B", "c/o C", "Storgatan 1", "85230", "Sundsvall");
-		final var request = new LifecarePaymentRequest("2026-09-21", BigDecimal.ONE, "2026-09", 14, 2147483646, 1, recipient, "4711", "123", List.of("Rad 1"));
+		final var request = new LifecarePaymentRequest(LocalDate.of(2026, 9, 21), BigDecimal.ONE, "2026-09", 14, 2147483646, 1, recipient, "4711", "123", List.of("Rad 1"));
 
 		final var body = toRegisterPaymentRequest(request);
 

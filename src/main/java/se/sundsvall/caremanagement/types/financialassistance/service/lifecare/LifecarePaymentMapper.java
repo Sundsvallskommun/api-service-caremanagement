@@ -10,7 +10,6 @@ import generated.se.sundsvall.lifecareintegrator.PaymentProposal;
 import generated.se.sundsvall.lifecareintegrator.PaymentRecipient;
 import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
-import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -124,7 +123,7 @@ final class LifecarePaymentMapper {
 	static LifecarePaymentProposal toPaymentProposal(final PaymentProposal proposal, final List<PaymentConcernMonth> concernMonths, final String applicationMonth) {
 		// Lifecare lists its open months oldest first, so the first one is usually the month before the one applied for -
 		// a payment filed there is not found as the errand's (EB-26090047).
-		final var offered = concernMonths.stream().map(PaymentConcernMonth::getMonth).toList();
+		final var offered = concernMonths.stream().map(PaymentConcernMonth::getMonth).filter(Objects::nonNull).toList();
 		final var concernedMonth = offered.stream()
 			.filter(month -> month.equals(applicationMonth))
 			.findFirst()
@@ -142,7 +141,7 @@ final class LifecarePaymentMapper {
 		return new RegisterPaymentRequest()
 			.amount(request.amount())
 			.applicationMonth(request.applicationMonth())
-			.paymentDate(Optional.ofNullable(request.paymentDate()).map(LocalDate::parse).orElse(null))
+			.paymentDate(request.paymentDate())
 			.paymentMethodCode(request.paymentMethodCode())
 			.payeeId(request.payeeId())
 			.purpose(request.purpose())

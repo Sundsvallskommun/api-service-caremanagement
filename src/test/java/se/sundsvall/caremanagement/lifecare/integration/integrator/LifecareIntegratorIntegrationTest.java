@@ -50,6 +50,7 @@ import se.sundsvall.dept44.problem.ThrowableProblem;
 import se.sundsvall.dept44.support.Identifier;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.MissingNode;
 
 import static generated.se.sundsvall.lifecareintegrator.Decision.SourceEnum.FAMILY_CARE;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -77,6 +78,7 @@ import static se.sundsvall.caremanagement.lifecare.integration.integrator.Integr
 class LifecareIntegratorIntegrationTest {
 
 	private static final String MUNICIPALITY_ID = "2281";
+	private static final String OTHER_MUNICIPALITY_ID = "2262";
 	private static final String ERRAND_ID = "b82bd8ac-1507-4d9a-958d-369261eecc15";
 
 	private static final String PARTY_ID = "6a5c3d18-1f2b-4e77-9c0a-2b3d4e5f6a7b";
@@ -621,33 +623,49 @@ class LifecareIntegratorIntegrationTest {
 	@Test
 	void readPaymentOptionsReadsTheInsatsOptions() {
 		final var answer = new PaymentOptions();
-		when(lifecareIntegratorClientMock.getPaymentOptions(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
+		when(lifecareIntegratorClientMock.getPaymentOptions(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
 
-		assertThat(lifecareIntegratorIntegration.readPaymentOptions(ERRAND_ID, 24)).isSameAs(answer);
+		assertThat(lifecareIntegratorIntegration.readPaymentOptions(OTHER_MUNICIPALITY_ID, ERRAND_ID, 24)).isSameAs(answer);
 	}
 
 	@Test
 	void readRegisteredPaymentsReadsTheInsatsPayments() {
 		final var answer = List.of(new RegisteredPayment().id(4));
-		when(lifecareIntegratorClientMock.getRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
+		when(lifecareIntegratorClientMock.getRegisteredPayments(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
 
-		assertThat(lifecareIntegratorIntegration.readRegisteredPayments(ERRAND_ID, 24)).isEqualTo(answer);
+		assertThat(lifecareIntegratorIntegration.readRegisteredPayments(OTHER_MUNICIPALITY_ID, ERRAND_ID, 24)).isEqualTo(answer);
 	}
 
 	@Test
 	void readRegisteredPaymentsIsEmptyWithoutAnAnswer() {
-		when(lifecareIntegratorClientMock.getRegisteredPayments(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(null);
+		when(lifecareIntegratorClientMock.getRegisteredPayments(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(null);
 
-		assertThat(lifecareIntegratorIntegration.readRegisteredPayments(ERRAND_ID, 24)).isEmpty();
+		assertThat(lifecareIntegratorIntegration.readRegisteredPayments(OTHER_MUNICIPALITY_ID, ERRAND_ID, 24)).isEmpty();
 	}
 
 	@Test
 	void registerPaymentPostsTheRequestOnTheInsats() {
 		final var body = new RegisterPaymentRequest().amount(BigDecimal.ONE);
 		final var answer = new CreateResponse().id(4);
-		when(lifecareIntegratorClientMock.registerPayment(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24, body)).thenReturn(answer);
+		when(lifecareIntegratorClientMock.registerPayment(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24, body)).thenReturn(answer);
 
-		assertThat(lifecareIntegratorIntegration.registerPayment(ERRAND_ID, 24, body)).isSameAs(answer);
+		assertThat(lifecareIntegratorIntegration.registerPayment(OTHER_MUNICIPALITY_ID, ERRAND_ID, 24, body)).isSameAs(answer);
+	}
+
+	@Test
+	void readPaymentOptionsIsEmptyWithoutAnAnswer() {
+		when(lifecareIntegratorClientMock.getPaymentOptions(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(null);
+
+		assertThat(lifecareIntegratorIntegration.readPaymentOptions(OTHER_MUNICIPALITY_ID, ERRAND_ID, 24)).isEqualTo(new PaymentOptions());
+	}
+
+	@Test
+	void registerPaymentLeavesItsFailureToTheCaller() {
+		final var body = new RegisterPaymentRequest().amount(BigDecimal.ONE);
+		final var open = CallNotPermittedException.createCallNotPermittedException(CircuitBreaker.ofDefaults("x"));
+		when(lifecareIntegratorClientMock.registerPayment(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24, body)).thenThrow(open);
+
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.registerPayment(OTHER_MUNICIPALITY_ID, ERRAND_ID, 24, body)).isSameAs(open);
 	}
 
 	// Calculations
@@ -878,5 +896,12 @@ class LifecareIntegratorIntegrationTest {
 
 		assertThatThrownBy(() -> lifecareIntegratorIntegration.listReminders(ERRAND_ID, 53))
 			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getDetail()).isEqualTo("The call to lifecare-integrator failed (CallNotPermittedException)"));
+	}
+
+	@Test
+	void anAnswerWithoutABodyIsAMissingNode() {
+		when(lifecareIntegratorClientMock.listReminders(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 53)).thenReturn(null);
+
+		assertThat(lifecareIntegratorIntegration.listReminders(ERRAND_ID, 53)).isSameAs(MissingNode.getInstance());
 	}
 }

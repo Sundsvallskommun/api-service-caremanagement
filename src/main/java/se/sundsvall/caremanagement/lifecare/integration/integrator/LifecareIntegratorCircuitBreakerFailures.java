@@ -4,8 +4,7 @@ import java.util.function.Predicate;
 
 /**
  * What counts against the lifecare-integrator client's circuit breaker: everything but an answer from Lifecare that
- * careM
- * passes on (400, 403, 404, 409, 422). A caseworker's refused write is not a failing integrator.
+ * careM passes on (400, 403, 404, 409, 422). A caseworker's refused write is not a failing integrator.
  */
 public class LifecareIntegratorCircuitBreakerFailures implements Predicate<Throwable> {
 

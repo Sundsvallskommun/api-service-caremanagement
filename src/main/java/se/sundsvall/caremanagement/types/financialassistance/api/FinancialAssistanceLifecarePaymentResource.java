@@ -117,7 +117,8 @@ class FinancialAssistanceLifecarePaymentResource {
 			reason (422) when it cannot be made: a betalsätt, month, ändamål or payee Lifecare does not offer on the insats, \
 			a saldo that does not cover the amount, a blocking maximum amount, or no hushåll on the payment date. 409 when an \
 			identical standing utbetalning (amount, month, date and account) is already registered. 502 when Lifecare did not \
-			answer: whether it paid is then unknown, so the caseworker checks Lifecare before trying again. Never retried.""",
+			answer: whether it paid is then unknown, so the caseworker checks Lifecare before trying again. Also 502, with a \
+			detail saying nothing was sent, when the call never reached Lifecare. Never retried.""",
 		responses = {
 			@ApiResponse(responseCode = "201", description = "Created", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "409", description = "Conflict", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),

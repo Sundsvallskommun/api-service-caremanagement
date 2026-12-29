@@ -2,6 +2,8 @@ package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
 import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +35,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
+import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentFixtures.payment;
 
 @ExtendWith(MockitoExtension.class)
@@ -70,12 +73,12 @@ class LifecarePaymentRegistrationServiceTest {
 
 	@Test
 	void registersTheUtbetalningInLifecareLinksItAndAnswersWithItsId() {
-		when(lifecareIntegratorIntegrationMock.registerPayment(eq(ERRAND_ID), eq(1), any())).thenReturn(new CreateResponse().id(4));
+		when(lifecareIntegratorIntegrationMock.registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenReturn(new CreateResponse().id(4));
 
 		final var created = service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment());
 
 		assertThat(created).isEqualTo(new LifecarePaymentCreated("4", true));
-		verify(lifecareIntegratorIntegrationMock).registerPayment(eq(ERRAND_ID), eq(1), bodyCaptor.capture());
+		verify(lifecareIntegratorIntegrationMock).registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), bodyCaptor.capture());
 		assertThat(bodyCaptor.getValue().getAmount()).isEqualByComparingTo(BigDecimal.ONE);
 		assertThat(bodyCaptor.getValue().getApplicationMonth()).isEqualTo("2026-09");
 		assertThat(bodyCaptor.getValue().getPayeeId()).isEqualTo(2);
@@ -83,7 +86,7 @@ class LifecarePaymentRegistrationServiceTest {
 		final var order = inOrder(transactionManager, errandService, lifecareIntegratorIntegrationMock);
 		order.verify(transactionManager).getTransaction(any());
 		order.verify(errandService).lock(ERRAND);
-		order.verify(lifecareIntegratorIntegrationMock).registerPayment(eq(ERRAND_ID), eq(1), any());
+		order.verify(lifecareIntegratorIntegrationMock).registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any());
 		order.verify(transactionManager).commit(any());
 		order.verify(errandService).linkPayment(ERRAND, "4");
 	}
@@ -94,7 +97,7 @@ class LifecarePaymentRegistrationServiceTest {
 	})
 	void passesTheIntegratorsAnswerToTheCreateOnWithItsStatusAndDetail(final int status) {
 		final var answer = Problem.valueOf(HttpStatus.valueOf(status), "Lifecare godtog inte uppgifterna.");
-		when(lifecareIntegratorIntegrationMock.registerPayment(eq(ERRAND_ID), eq(1), any())).thenThrow(answer);
+		when(lifecareIntegratorIntegrationMock.registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenThrow(answer);
 
 		assertThatThrownBy(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())).isSameAs(answer);
 		verify(errandService).lock(ERRAND);
@@ -104,22 +107,22 @@ class LifecarePaymentRegistrationServiceTest {
 
 	@Test
 	void saysToCheckLifecareWhenItDidNotAnswerAndNeverRetries() {
-		when(lifecareIntegratorIntegrationMock.registerPayment(eq(ERRAND_ID), eq(1), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare could not be reached (HttpTimeoutException)"));
+		when(lifecareIntegratorIntegrationMock.registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare could not be reached (HttpTimeoutException)"));
 
 		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())), BAD_GATEWAY, "Kontrollera");
-		verify(lifecareIntegratorIntegrationMock, times(1)).registerPayment(eq(ERRAND_ID), eq(1), any());
+		verify(lifecareIntegratorIntegrationMock, times(1)).registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any());
 	}
 
 	@Test
 	void saysToCheckLifecareOnAnyOtherFailureOfTheCreate() {
-		when(lifecareIntegratorIntegrationMock.registerPayment(eq(ERRAND_ID), eq(1), any())).thenThrow(new IllegalStateException("boom"));
+		when(lifecareIntegratorIntegrationMock.registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenThrow(new IllegalStateException("boom"));
 
 		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())), BAD_GATEWAY, "Kontrollera");
 	}
 
 	@Test
 	void saysToCheckLifecareWhenItsAnswerCarriesNoId() {
-		when(lifecareIntegratorIntegrationMock.registerPayment(eq(ERRAND_ID), eq(1), any())).thenReturn(new CreateResponse());
+		when(lifecareIntegratorIntegrationMock.registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenReturn(new CreateResponse());
 
 		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())), BAD_GATEWAY, "Kontrollera");
 		verify(errandService, never()).linkPayment(any(), anyString());
@@ -127,17 +130,33 @@ class LifecarePaymentRegistrationServiceTest {
 
 	@Test
 	void saysToCheckLifecareWhenItAnsweredWithoutABody() {
-		when(lifecareIntegratorIntegrationMock.registerPayment(eq(ERRAND_ID), eq(1), any())).thenReturn(null);
+		when(lifecareIntegratorIntegrationMock.registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenReturn(null);
 
 		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())), BAD_GATEWAY, "Kontrollera");
 	}
 
 	@Test
 	void keepsTheRegistrationAndSaysSoWhenTheErrandCannotBeLinked() {
-		when(lifecareIntegratorIntegrationMock.registerPayment(eq(ERRAND_ID), eq(1), any())).thenReturn(new CreateResponse().id(4));
+		when(lifecareIntegratorIntegrationMock.registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenReturn(new CreateResponse().id(4));
 		doThrow(new IllegalStateException("db down")).when(errandService).linkPayment(ERRAND, "4");
 
 		assertThat(service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())).isEqualTo(new LifecarePaymentCreated("4", false));
 		verify(errandService, times(1)).linkPayment(ERRAND, "4");
+	}
+
+	@Test
+	void saysNothingWasSentWhenTheIntegratorRefusedAtOnce() {
+		when(lifecareIntegratorIntegrationMock.registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenThrow(Problem.valueOf(SERVICE_UNAVAILABLE, "Nothing is sent"));
+
+		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())), BAD_GATEWAY, "skickades inte");
+		verify(errandService, never()).linkPayment(any(), anyString());
+	}
+
+	@Test
+	void saysNothingWasSentWhenTheCircuitIsOpen() {
+		when(lifecareIntegratorIntegrationMock.registerPayment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any()))
+			.thenThrow(CallNotPermittedException.createCallNotPermittedException(CircuitBreaker.ofDefaults("x")));
+
+		assertProblem(catchThrowable(() -> service.register(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, payment())), BAD_GATEWAY, "skickades inte");
 	}
 }

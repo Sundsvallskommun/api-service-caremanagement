@@ -48,6 +48,16 @@ integrator: careM no longer reads `INTEGRATION_LIFECARE_PROFESSIONALWEB_DECISION
 Done when every environment runs an integrator with the resources and its print templates before this version is
 deployed there, and the three unused variables are removed from careM's configuration.
 
+## lifecare-integrator's family-care payments and drakel's new payment form go out with this version
+
+careM reads and registers payments through the integrator's `/{municipalityId}/family-care/services/{serviceId}/payments`
+and `/payments/options`. An integrator without them answers 404, which careM passes on to the caseworker. The body of
+`POST …/lifecare/payments` changed as well: betalsätt and payee are given by code and id, and the recipient as an
+object, so drakel's payment form must change with it.
+
+Done when every environment runs an integrator with the family-care payments before this version is deployed there,
+and drakel's new payment form is deployed together with it.
+
 ## Deploy careM before lifecare-integrator's access log
 
 lifecare-integrator's access log version answers 400 to a call without `X-Sent-By`. careM sends it from event

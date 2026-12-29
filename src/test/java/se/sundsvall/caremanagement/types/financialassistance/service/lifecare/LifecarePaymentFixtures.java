@@ -9,6 +9,7 @@ import generated.se.sundsvall.lifecareintegrator.PaymentPosting;
 import generated.se.sundsvall.lifecareintegrator.PaymentProposal;
 import generated.se.sundsvall.lifecareintegrator.RegisteredPayment;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePaymentRequest;
 import tools.jackson.databind.JsonNode;
@@ -52,6 +53,6 @@ final class LifecarePaymentFixtures {
 
 	/** The caseworker's utbetalning to account 2. */
 	static LifecarePaymentRequest payment() {
-		return new LifecarePaymentRequest("2026-09-21", BigDecimal.ONE, "2026-09", 14, 2, 1, null, null, "123", List.of("Ekonomiskt bistånd september"));
+		return new LifecarePaymentRequest(LocalDate.of(2026, 9, 21), BigDecimal.ONE, "2026-09", 14, 2, 1, null, null, "123", List.of("Ekonomiskt bistånd september"));
 	}
 }

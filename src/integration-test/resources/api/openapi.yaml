@@ -3195,7 +3195,8 @@ paths:
         \ or no hushåll on the payment date. 409 when an identical standing utbetalning\
         \ (amount, month, date and account) is already registered. 502 when Lifecare\
         \ did not answer: whether it paid is then unknown, so the caseworker checks\
-        \ Lifecare before trying again. Never retried."
+        \ Lifecare before trying again. Also 502, with a detail saying nothing was\
+        \ sent, when the call never reached Lifecare. Never retried."
       operationId: registerPayment
       parameters:
       - name: municipalityId
@@ -11996,11 +11997,10 @@ components:
       properties:
         paymentDate:
           type: string
-          description: "Utbetalningsdatum, yyyy-MM-dd; Lifecare's proposed date when\
-            \ left out"
+          format: date
+          description: Utbetalningsdatum; Lifecare's proposed date when left out
           examples:
           - 2026-09-21
-          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
         amount:
           type: number
           description: The amount; must be above 0
