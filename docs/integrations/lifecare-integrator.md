@@ -13,7 +13,7 @@ family-care operations and the few pass-through calls left, with `integration.li
   |           Service            |                                         Calls                                          |                                 Used for                                 |
   |------------------------------|----------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
   | `LifecareCaseService`        | `getPerson`, `getActualisations`, `getDecisions`, `getCalculations`                    | Eligibility, the protected-identity gate, renewal prefill, the household |
-  | `LifecareCaseHistoryService` | `getCalculations`, `getDecisions`, `getPayments`, `getDocuments`, `getDocumentContent` | Decision proposal, proposal basis, Lifecare records, calculation sync    |
+  | `LifecareCaseHistoryService` | `getCalculations`, `getDecisions`, `getDocuments`, `getDocumentContent`                | Decision proposal, proposal basis, Lifecare records, calculation sync    |
   | `ActualisationService`       | `getActualisationProposal`, `getActualisations`, `postActualisationAttachment`         | The EB insats lookup, the actualisations list and the archive uploads    |
   | `CalculationService`         | `getCalculationProposal`, `createCalculation`                                          | Writing the calculation (normberäkning) back                             |
   | `PaymentStatusService`       | `getPayments`                                                                          | Payment status of an errand                                              |
@@ -99,7 +99,7 @@ and the session, and does the session escalation. careM authenticates only to th
 ## Headers
 
 The integrator logs who read or changed which Lifecare object, and refuses a call without `X-Sent-By` with 400. A read
-it cannot log is refused with 503, which careM passes on as 502 like any other integrator failure. This log is the only
+it cannot log is refused with 503, which careM passes on as 503, except on the FamilyCare reads, which make it a 502. This log is the only
 one of careM's Lifecare accesses, and careM does not read it, see
 [adr/0002](../adr/0002-lifecare-access-logged-by-integrator.md).
 
@@ -143,8 +143,8 @@ one of careM's Lifecare accesses, and careM does not read it, see
   answers when it refused without trying. Anything else, a timeout, an integrator that cannot be reached or an open
   circuit is a 502. A 401 whose `WWW-Authenticate` says `invalid_token` is retryable, so dept44's OAuth2 retryer drops
   the token and tries once more with a new one.
-- **One breaker for every call.** `LifecareIntegratorCircuitBreakerFailures` does not count 400, 403, 404, 409, 422 or
-  503 against the `lifecare-integrator` breaker, so refused writes do not open it. Other failures, such as Lifecare's
+- **One breaker for every call.** `LifecareIntegratorCircuitBreakerFailures` does not count 400, 403, 404, 409 or 422
+  against the `lifecare-integrator` breaker, so refused writes do not open it. Other failures, such as Lifecare's
   session being down, open it for every call: the protected identity check of a new errand and the nightly message
   archive then fail fast with the rest.
 - **An unknown person is empty only for the right 404.** `getPerson` answers empty when the integrator says

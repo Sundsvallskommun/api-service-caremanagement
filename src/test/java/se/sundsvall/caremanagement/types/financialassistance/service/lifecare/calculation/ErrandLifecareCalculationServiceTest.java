@@ -106,7 +106,6 @@ class ErrandLifecareCalculationServiceTest {
 
 		verify(lifecareIntegratorIntegrationMock, org.mockito.Mockito.times(2)).createNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), createCaptor.capture());
 		assertThat(createCaptor.getAllValues()).extracting(CreateNormCalculationRequest::getNormName).containsOnlyNulls();
-		verify(lifecareIntegratorIntegrationMock).readNormCalculationCatalogue(MUNICIPALITY_ID, ERRAND_ID, 1);
 	}
 
 	@Test

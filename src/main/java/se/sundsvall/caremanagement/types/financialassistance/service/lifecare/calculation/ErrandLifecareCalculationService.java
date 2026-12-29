@@ -2,6 +2,7 @@ package se.sundsvall.caremanagement.types.financialassistance.service.lifecare.c
 
 import generated.se.sundsvall.lifecareintegrator.CreateNormCalculationRequest;
 import generated.se.sundsvall.lifecareintegrator.NormCalculation;
+import generated.se.sundsvall.lifecareintegrator.NormCalculationCatalogue;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationCatalogueEntry;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationMember;
 import java.time.LocalDate;
@@ -114,7 +115,10 @@ public class ErrandLifecareCalculationService {
 		}
 		final var serviceId = errand.requireServiceId();
 		final var draft = draftReader.read(errand);
-		final var created = createInLifecare(errand, serviceId, toCreateRequest(draft, normNameOf(errand, serviceId, draft.getNormId())));
+		final var catalogue = Optional.ofNullable(lifecareIntegratorIntegration.readNormCalculationCatalogue(errand.municipalityId(), errand.errandId(), serviceId))
+			.orElseGet(NormCalculationCatalogue::new);
+		final var created = createInLifecare(errand, serviceId,
+			toCreateRequest(draft, normNameOf(catalogue, draft.getNormId()), Optional.ofNullable(catalogue.getIncomeTypes()).orElse(List.of())));
 		final var calculationId = Optional.ofNullable(created.getCalculationId())
 			.filter(id -> id > 0)
 			.orElseThrow(() -> Problem.valueOf(BAD_GATEWAY, ERROR_NO_ID));
@@ -173,11 +177,11 @@ public class ErrandLifecareCalculationService {
 	}
 
 	/** The name of the draft's norm in Lifecare's catalogue for the insats; null keeps Lifecare's proposed norm. */
-	private String normNameOf(final LifecareErrand errand, final int serviceId, final Integer normId) {
+	private static String normNameOf(final NormCalculationCatalogue catalogue, final Integer normId) {
 		if (normId == null) {
 			return null;
 		}
-		return Optional.ofNullable(lifecareIntegratorIntegration.readNormCalculationCatalogue(errand.municipalityId(), errand.errandId(), serviceId).getNorms()).orElse(List.of()).stream()
+		return Optional.ofNullable(catalogue.getNorms()).orElse(List.of()).stream()
 			.filter(norm -> normId.equals(norm.getId()))
 			.map(NormCalculationCatalogueEntry::getName)
 			.findFirst()

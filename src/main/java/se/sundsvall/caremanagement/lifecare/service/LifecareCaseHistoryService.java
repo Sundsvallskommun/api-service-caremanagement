@@ -24,7 +24,7 @@ import static java.util.Optional.ofNullable;
 import static se.sundsvall.caremanagement.lifecare.service.mapper.MapperUtil.toText;
 
 /**
- * Reads a person's Lifecare FamilyCare case history — calculations, decisions, documents and payments — for the
+ * Reads a person's Lifecare FamilyCare case history — calculations, decisions and documents — for the
  * caseworker-facing case view, and fetches a single document's content. Reduces the integrator's types to the display
  * projections in {@code lifecare.service.model}, so those types never leave this module.
  *

@@ -9,6 +9,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
@@ -314,9 +316,12 @@ class FinancialAssistanceActualisationServiceTest {
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
 	}
 
-	@Test
-	void writeBackActualisationFromAnotherSenderIsForbidden() {
-		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"joe01doe; type=adAccount", "pw-drakel; type=adAccount", "pw-alkt; type=processEngine"
+	})
+	void writeBackActualisationFromAnotherSenderIsForbidden(final String sender) {
+		Identifier.set(Identifier.parse(sender));
 
 		assertThatThrownBy(() -> service.writeBackActualisation(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, writeBackRequest()))
 			.isInstanceOf(ThrowableProblem.class)

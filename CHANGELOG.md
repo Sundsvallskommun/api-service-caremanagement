@@ -23,6 +23,7 @@ Every change to the service, newest date first. One short line per change.
 - Make the errand type registry, the stakeholder role registry and the financial aid access log plain classes instead of interfaces with one implementation.
 - Remove the recently-closed guard, with the eligibility reason `RECENTLY_CLOSED` and its `reopenableErrandId` and `closedAt` fields.
 - Fix comments and documentation left behind by the Lifecare configuration and municipality changes.
+- Name a normberäkning income by its Lifecare type id when its name is not in the catalogue, and correct what the docs say about 503 and the circuit breaker.
 
 ## 2026-12-28
 

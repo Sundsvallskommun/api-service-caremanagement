@@ -1,6 +1,7 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation;
 
 import generated.se.sundsvall.lifecareintegrator.CreateNormCalculationRequest;
+import generated.se.sundsvall.lifecareintegrator.NormCalculationCatalogueEntry;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationChange;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationExpenseChange;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationExpenseRequest;
@@ -45,11 +46,12 @@ final class NormCalculationRequestMapper {
 	 * careM's draft as a new beräkning, not saved as final. A person without a partyId, a removed row and a row without
 	 * an amount are left out.
 	 *
-	 * @param  draft    the draft
-	 * @param  normName the norm's name in Lifecare's catalogue, null for Lifecare's proposed norm
-	 * @return          the request
+	 * @param  draft       the draft
+	 * @param  normName    the norm's name in Lifecare's catalogue, null for Lifecare's proposed norm
+	 * @param  incomeTypes Lifecare's income types, naming an income whose own name is not in the catalogue by its type id
+	 * @return             the request
 	 */
-	static CreateNormCalculationRequest toCreateRequest(final CalculationDraft draft, final String normName) {
+	static CreateNormCalculationRequest toCreateRequest(final CalculationDraft draft, final String normName, final List<NormCalculationCatalogueEntry> incomeTypes) {
 		if (draft.getCalculationFromDate() == null || draft.getCalculationToDate() == null) {
 			throw Problem.valueOf(UNPROCESSABLE_CONTENT, "Normberäkningen saknar period. Fyll i Från och Till.");
 		}
@@ -66,7 +68,7 @@ final class NormCalculationRequestMapper {
 				.toList())
 			.incomes(listOf(draft.getIncomes()).stream()
 				.filter(income -> !income.isDeleted() && (isNotZero(income.getApplicantEffectiveAmount()) || isNotZero(income.getCoapplicantEffectiveAmount())))
-				.map(NormCalculationRequestMapper::toIncomeRequest)
+				.map(income -> toIncomeRequest(income, resolveIncomeTypeName(income, incomeTypes)))
 				.toList())
 			.expenses(toExpenseRequests(expenses.stream().filter(expense -> !BUCKET_SPECIAL_EXPENSE.equals(expense.getBucket()))))
 			.specialExpenses(toExpenseRequests(Stream.concat(expenses.stream().filter(expense -> BUCKET_SPECIAL_EXPENSE.equals(expense.getBucket())),
@@ -87,9 +89,23 @@ final class NormCalculationRequestMapper {
 		return member;
 	}
 
-	private static NormCalculationIncomeRequest toIncomeRequest(final NormIncomeRow income) {
+	// careM's own income type codes do not always equal Lifecare's, so a name the catalogue lacks falls back to the type
+	// id.
+	private static String resolveIncomeTypeName(final NormIncomeRow income, final List<NormCalculationCatalogueEntry> incomeTypes) {
+		final var name = income.getTypeName();
+		if ((name != null) && incomeTypes.stream().anyMatch(type -> name.trim().equalsIgnoreCase(Optional.ofNullable(type.getName()).map(String::trim).orElse(null)))) {
+			return name;
+		}
+		return incomeTypes.stream()
+			.filter(type -> (income.getTypeId() != null) && income.getTypeId().equals(type.getId()))
+			.map(NormCalculationCatalogueEntry::getName)
+			.findFirst()
+			.orElse(name);
+	}
+
+	private static NormCalculationIncomeRequest toIncomeRequest(final NormIncomeRow income, final String typeName) {
 		return new NormCalculationIncomeRequest()
-			.typeName(income.getTypeName())
+			.typeName(typeName)
 			.amountApplicant(income.getApplicantEffectiveAmount())
 			.amountCoApplicant(income.getCoapplicantEffectiveAmount())
 			.applicantDate(Optional.ofNullable(income.getApplicantAmountDate()).map(OffsetDateTime::toLocalDate).orElse(null))

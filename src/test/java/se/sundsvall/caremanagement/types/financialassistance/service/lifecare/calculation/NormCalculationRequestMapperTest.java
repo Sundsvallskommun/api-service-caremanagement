@@ -1,5 +1,6 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation;
 
+import generated.se.sundsvall.lifecareintegrator.NormCalculationCatalogueEntry;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationExpenseRequest;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationIncomeRequest;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationMemberRequest;
@@ -26,7 +27,7 @@ class NormCalculationRequestMapperTest {
 
 	@Test
 	void sendsTheDraftAsANewBeräkningNotYetFinal() {
-		final var request = NormCalculationRequestMapper.toCreateRequest(draft(), "Riksnorm 2026");
+		final var request = NormCalculationRequestMapper.toCreateRequest(draft(), "Riksnorm 2026", List.of());
 
 		assertThat(request.getNormName()).isEqualTo("Riksnorm 2026");
 		assertThat(request.getFromDate()).isEqualTo(LocalDate.of(2026, SEPTEMBER, 1));
@@ -46,12 +47,23 @@ class NormCalculationRequestMapperTest {
 	}
 
 	@Test
+	void namesAnIncomeTheCatalogueLacksByItsTypeId() {
+		final var draft = draft();
+		draft.getIncomes().getFirst().withTypeName("Efterlevandepension").withTypeId(7);
+		final var incomeTypes = List.of(new NormCalculationCatalogueEntry().id(3).name("Lön efter skatt"), new NormCalculationCatalogueEntry().id(7).name("Efterlevandestöd"));
+
+		final var request = NormCalculationRequestMapper.toCreateRequest(draft, null, incomeTypes);
+
+		assertThat(request.getIncomes()).extracting(NormCalculationIncomeRequest::getTypeName).containsExactly("Efterlevandestöd");
+	}
+
+	@Test
 	void sendsTheHouseholdsOwnSizeAndTheCaseworkersDays() {
 		final var draft = draft().withHasCustomHouseholdSize(true).withHouseholdSize(3);
 		draft.getPersons().getFirst().withCaseworkerDays(12);
 		draft.getPersons().getLast().withCaseworkerDays(0);
 
-		final var request = NormCalculationRequestMapper.toCreateRequest(draft, null);
+		final var request = NormCalculationRequestMapper.toCreateRequest(draft, null, List.of());
 
 		assertThat(request.getNormName()).isNull();
 		assertThat(request.getCustomHouseholdSize()).isTrue();
@@ -76,7 +88,7 @@ class NormCalculationRequestMapperTest {
 				NormExpenseRow.create().withBucket("EXPENSE").withCostTypeDisplayName("Bort").withEffectiveAmount(BigDecimal.ONE).withDeleted(true)))
 			.withSpecialExpenses(null);
 
-		final var request = NormCalculationRequestMapper.toCreateRequest(draft, null);
+		final var request = NormCalculationRequestMapper.toCreateRequest(draft, null, List.of());
 
 		assertThat(request.getMembers()).extracting(NormCalculationMemberRequest::getPartyId).containsExactly("p1");
 		assertThat(request.getIncomes()).extracting(NormCalculationIncomeRequest::getTypeName, NormCalculationIncomeRequest::getAmountCoApplicant,
@@ -89,7 +101,7 @@ class NormCalculationRequestMapperTest {
 
 	@Test
 	void sendsAnEmptyDraftWithoutRows() {
-		final var request = NormCalculationRequestMapper.toCreateRequest(draft().withPersons(null).withIncomes(null).withExpenses(null).withSpecialExpenses(null), null);
+		final var request = NormCalculationRequestMapper.toCreateRequest(draft().withPersons(null).withIncomes(null).withExpenses(null).withSpecialExpenses(null), null, List.of());
 
 		assertThat(request.getMembers()).isEmpty();
 		assertThat(request.getIncomes()).isEmpty();
@@ -99,10 +111,10 @@ class NormCalculationRequestMapperTest {
 
 	@Test
 	void refusesADraftWithoutAPeriod() {
-		assertThatThrownBy(() -> NormCalculationRequestMapper.toCreateRequest(draft().withCalculationFromDate(null), null))
+		assertThatThrownBy(() -> NormCalculationRequestMapper.toCreateRequest(draft().withCalculationFromDate(null), null, List.of()))
 			.hasFieldOrPropertyWithValue("status", UNPROCESSABLE_CONTENT)
 			.hasMessageContaining("saknar period");
-		assertThatThrownBy(() -> NormCalculationRequestMapper.toCreateRequest(draft().withCalculationToDate(null), null))
+		assertThatThrownBy(() -> NormCalculationRequestMapper.toCreateRequest(draft().withCalculationToDate(null), null, List.of()))
 			.hasFieldOrPropertyWithValue("status", UNPROCESSABLE_CONTENT);
 	}
 
