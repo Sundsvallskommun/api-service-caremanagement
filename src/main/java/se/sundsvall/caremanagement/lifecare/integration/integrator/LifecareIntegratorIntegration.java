@@ -9,12 +9,17 @@ import generated.se.sundsvall.lifecarefamilycare.PersonBasedAktualiseringProposa
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationProposalDTO;
 import generated.se.sundsvall.lifecarefamilycare.PersonBasedPersonDTO;
 import generated.se.sundsvall.lifecarefamilycare.PostCalculationBodyRequest;
+import generated.se.sundsvall.lifecareintegrator.Calculation;
+import generated.se.sundsvall.lifecareintegrator.CreateNormCalculationRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionReason;
 import generated.se.sundsvall.lifecareintegrator.DecisionReasonsResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionRequest;
 import generated.se.sundsvall.lifecareintegrator.DecisionType;
 import generated.se.sundsvall.lifecareintegrator.DecisionTypesResponse;
+import generated.se.sundsvall.lifecareintegrator.NormCalculation;
+import generated.se.sundsvall.lifecareintegrator.NormCalculationCatalogue;
+import generated.se.sundsvall.lifecareintegrator.NormCalculationChange;
 import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
 import generated.se.sundsvall.lifecareintegrator.Person;
 import generated.se.sundsvall.lifecareintegrator.RegisterPaymentRequest;
@@ -275,52 +280,39 @@ public class LifecareIntegratorIntegration implements LifecareFamilyCare {
 		return lifecareIntegratorClient.registerPayment(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId, body);
 	}
 
-	public JsonNode readCalculationProposal(final String errandId, final int serviceId) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.readCalculationProposal(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId)));
+	/** The norms and types Lifecare offers for a new beräkning on the insats. */
+	public NormCalculationCatalogue readNormCalculationCatalogue(final String municipalityId, final String errandId, final int serviceId) {
+		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.getNormCalculationCatalogue(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId)))
+			.orElseGet(NormCalculationCatalogue::new);
+	}
+
+	/**
+	 * Creates a beräkning on an insats. Not idempotent: a failure reaches the caller as it came, since only the caller can
+	 * tell the caseworker whether the beräkning may have been saved.
+	 */
+	public NormCalculation createNormCalculation(final String municipalityId, final String errandId, final int serviceId, final CreateNormCalculationRequest body) {
+		return lifecareIntegratorClient.createNormCalculation(municipalityId, errandId, resolveSenderWhenNoCaller(), serviceId, body);
+	}
+
+	public NormCalculation readNormCalculation(final String municipalityId, final String errandId, final int calculationId) {
+		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.getNormCalculation(municipalityId, errandId, resolveSenderWhenNoCaller(), calculationId)))
+			.orElseGet(NormCalculation::new);
+	}
+
+	/** Makes the change, has Lifecare count the beräkning again and saves it; Lifecare answers with it recounted. */
+	public NormCalculation changeNormCalculation(final String municipalityId, final String errandId, final int calculationId, final NormCalculationChange change) {
+		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.changeNormCalculation(municipalityId, errandId, resolveSenderWhenNoCaller(), calculationId, change)))
+			.orElseGet(NormCalculation::new);
+	}
+
+	/** The person's beräkning with the latest period before the month (yyyy-MM), empty when there is none. */
+	public Optional<Calculation> readPreviousCalculation(final String municipalityId, final String errandId, final String partyId, final String before) {
+		return Optional.ofNullable(callPassingOn(() -> lifecareIntegratorClient.getPreviousCalculation(municipalityId, errandId, resolveSenderWhenNoCaller(), partyId, before)));
 	}
 
 	/** Every beräkning on an insats, without rows, as an array. */
 	public JsonNode listLatestCalculations(final String errandId, final int serviceId) {
 		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.listLatestCalculations(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId)));
-	}
-
-	public JsonNode readCalculation(final String errandId, final int calculationId) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.readCalculation(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), calculationId)));
-	}
-
-	/** A saved beräkning whole, what an update takes back, with the catalogues. */
-	public JsonNode readCalculationForEdit(final String errandId, final int calculationId) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.readCalculationForEdit(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), calculationId)));
-	}
-
-	/** Places the members on the norm's rows. Changes nothing in Lifecare. */
-	public JsonNode placePersons(final String errandId, final JsonNode body) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.placePersons(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), body)));
-	}
-
-	/** A member's amount for a period. Changes nothing in Lifecare. */
-	public JsonNode readAmount(final String errandId, final JsonNode body) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.readAmount(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), body)));
-	}
-
-	/** The gemensamma kostnader for a period, a bare number. Changes nothing in Lifecare. */
-	public JsonNode readSharedCost(final String errandId, final JsonNode body) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.readSharedCost(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), body)));
-	}
-
-	/** Marks which members have jobbstimulans during a beräkning's period. Changes nothing in Lifecare. */
-	public JsonNode readJobStimuliForCalculation(final String errandId, final JsonNode body) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.readJobStimuliForCalculation(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), body)));
-	}
-
-	/** Creates a beräkning on an insats. Not idempotent. */
-	public JsonNode createServiceCalculation(final String errandId, final int serviceId, final JsonNode body) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.createServiceCalculation(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), serviceId, body)));
-	}
-
-	/** Saves a changed beräkning; Lifecare answers with it recounted. */
-	public JsonNode updateCalculation(final String errandId, final int calculationId, final JsonNode body) {
-		return defaultToMissing(callPassingOn(() -> lifecareIntegratorClient.updateCalculation(MUNICIPALITY_ID, errandId, resolveSenderWhenNoCaller(), calculationId, body)));
 	}
 
 	public void deleteCalculation(final String errandId, final int calculationId) {

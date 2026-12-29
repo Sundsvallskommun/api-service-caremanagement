@@ -12,14 +12,17 @@ import se.sundsvall.dept44.test.annotation.wiremock.WireMockAppTestSuite;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.PATCH;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 import static org.springframework.http.HttpStatus.CREATED;
+import static org.springframework.http.HttpStatus.NO_CONTENT;
 import static org.springframework.http.HttpStatus.OK;
 
 @WireMockAppTestSuite(files = "classpath:/LifecareProfessionalWebIT/", classes = Application.class)
@@ -33,6 +36,7 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 
 	private static final String ERRAND_ID = "77777777-7777-7777-7777-777777777777";
 	private static final String ERRAND_WITHOUT_DECISION_ID = "88888888-8888-8888-8888-888888888888";
+	private static final String ERRAND_WITH_CALCULATION_ID = "99999999-9999-9999-9999-999999999999";
 	private static final String PATH = "/2281/MY_NAMESPACE/errands/financial-assistance";
 	private static final String SENT_BY = "X-Sent-By";
 	private static final String CASEWORKER = "joe01doe; type=adAccount";
@@ -137,5 +141,38 @@ class LifecareProfessionalWebIT extends AbstractAppTest {
 			.withExpectedResponseStatus(OK)
 			.withExpectedResponse(RESPONSE_FILE)
 			.sendRequest();
+	}
+
+	@Test
+	void test08_aNormberakningIsCreatedThroughTheIntegrator() {
+		// The create stub matches careM's draft as the integrator takes it.
+		setupCall()
+			.withServicePath(PATH + "/" + ERRAND_WITHOUT_DECISION_ID + "/lifecare/calculation")
+			.withHttpMethod(POST)
+			.withHeader(SENT_BY, CASEWORKER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(OK)
+			.withExpectedResponse(RESPONSE_FILE)
+			.sendRequest();
+
+		wiremock.verify(1, postRequestedFor(urlPathEqualTo("/api-lifecare-integrator/2281/family-care/services/8800/norm-calculations")));
+		verifyStubs();
+
+		assertThat(financialAssistanceRepository.findByErrandId(ERRAND_WITHOUT_DECISION_ID))
+			.hasValueSatisfying(entity -> assertThat(entity.getLifecareCalculationId()).isEqualTo(9930));
+	}
+
+	@Test
+	void test09_aNormberakningRowIsChangedThroughTheIntegrator() {
+		setupCall()
+			.withServicePath(PATH + "/" + ERRAND_WITH_CALCULATION_ID + "/lifecare/normberakning/incomes/1")
+			.withHttpMethod(PATCH)
+			.withHeader(SENT_BY, CASEWORKER)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(NO_CONTENT)
+			.sendRequest();
+
+		wiremock.verify(1, patchRequestedFor(urlPathEqualTo("/api-lifecare-integrator/2281/family-care/norm-calculations/9930")));
+		verifyStubs();
 	}
 }

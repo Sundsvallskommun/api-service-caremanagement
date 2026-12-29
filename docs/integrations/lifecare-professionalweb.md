@@ -2,7 +2,7 @@
 
 The internal api2 endpoints Lifecare's own web client calls, in the module `WESE.FC.ProfessionalWeb`, reached through
 lifecare-integrator's resources. The service uses them for what the public FamilyCare API lacks: editing a
-normberäkning, reminders, journal notes and documents, job stimulus periods, and
+reminders, journal notes and documents, job stimulus periods, the normberäkning's removal and section status, and
 Lifecare's PDF prints. The API is undocumented and unversioned on Lifecare's side, so all of it stays behind
 `LifecareIntegratorIntegration`.
 
@@ -11,15 +11,14 @@ Lifecare's PDF prints. The API is undocumented and unversioned on Lifecare's sid
 The financial assistance resources under `/{municipalityId}/{namespace}/errands/financial-assistance`, mostly below
 `/{errandId}/lifecare`, and the finalize flow. See [architecture.md](../architecture.md).
 
-|                                        Caller in `types/financialassistance/service/lifecare/`                                         |                                                                   Resource it backs                                                                   |
-|----------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `calculation/ErrandLifecareCalculationService`, `calculation/ErrandNormberakningService`, `calculation/LifecareCalculationEditService` | `FinancialAssistanceLifecareCalculationResource` (`/calculation`, `/normberakning`). `LifecareCalculationClient` builds the bodies of the norm counts |
-| `calculation/SurplusCalculationRemover`                                                                                                | The removal of a beräkning careM created twice                                                                                                        |
-| `LifecareDecisionService`                                                                                                              | The beslut PDF of `FinancialAssistanceLifecareDecisionResource`                                                                                       |
-| `ErrandLifecareJobStimulusService`                                                                                                     | `FinancialAssistanceLifecareJobStimulusResource`                                                                                                      |
-| `LifecareRecordService`                                                                                                                | `FinancialAssistanceLifecareRecordResource` (journal notes and documents)                                                                             |
-| `LifecareReminderService`                                                                                                              | `FinancialAssistanceLifecareReminderResource`                                                                                                         |
-| `LifecareSectionStatusService`                                                                                                         | `FinancialAssistanceLifecareSectionStatusResource`                                                                                                    |
+| Caller in `types/financialassistance/service/lifecare/` |                             Resource it backs                             |
+|---------------------------------------------------------|---------------------------------------------------------------------------|
+| `calculation/SurplusCalculationRemover`                 | The removal of a beräkning careM created twice                            |
+| `LifecareDecisionService`                               | The beslut PDF of `FinancialAssistanceLifecareDecisionResource`           |
+| `ErrandLifecareJobStimulusService`                      | `FinancialAssistanceLifecareJobStimulusResource`                          |
+| `LifecareRecordService`                                 | `FinancialAssistanceLifecareRecordResource` (journal notes and documents) |
+| `LifecareReminderService`                               | `FinancialAssistanceLifecareReminderResource`                             |
+| `LifecareSectionStatusService`                          | `FinancialAssistanceLifecareSectionStatusResource`                        |
 
 ## Calls
 
@@ -27,13 +26,13 @@ Each call goes to one of api-service-lifecare-integrator's resources under `/228
 [lifecare-integrator.md](lifecare-integrator.md). The integrator makes the matching api2 or print call in Lifecare and
 returns Lifecare's JSON untouched. `LifecareIntegratorIntegration` has one method per resource.
 
-|            Area             |                                                                                                                                          Resources                                                                                                                                          |
-|-----------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Calculation                 | `GET services/{serviceId}/calculations/proposal`, `/calculations/latest`; `GET calculations/{calculationId}`, `/edit`; `POST calculations/place-persons`, `/amount`, `/shared-cost`, `/job-stimuli`; `POST services/{serviceId}/calculations`; `PUT`, `DELETE calculations/{calculationId}` |
-| Job stimulus                | `GET services/{serviceId}/job-stimulus`, `GET job-stimulus/end-date?fromDate=`, `POST job-stimulus`                                                                                                                                                                                         |
-| Journal notes and documents | `GET persons/{partyId}/documents`; `GET journal-notes/{id}`, `/edit`; `GET documents/{id}`, `/edit`; `GET services/{serviceId}/journal-notes/proposal`, `/documents/proposal`; `POST journal-notes`, `POST documents`; `PUT journal-notes/{id}`, `PUT documents/{id}`                       |
-| Reminders                   | `GET services/{serviceId}/reminders`, `/reminders/proposal`; `POST reminders`; `GET`, `PUT`, `DELETE reminders/{reminderId}`                                                                                                                                                                |
-| Prints                      | `GET calculations/{calculationId}/pdf`, `GET decisions/{decisionId}/pdf`, `GET documents/{id}/pdf`, with `Accept: application/pdf`                                                                                                                                                          |
+|            Area             |                                                                                                                               Resources                                                                                                                               |
+|-----------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Calculation                 | `GET services/{serviceId}/calculations/latest`; `DELETE calculations/{calculationId}`                                                                                                                                                                                 |
+| Job stimulus                | `GET services/{serviceId}/job-stimulus`, `GET job-stimulus/end-date?fromDate=`, `POST job-stimulus`                                                                                                                                                                   |
+| Journal notes and documents | `GET persons/{partyId}/documents`; `GET journal-notes/{id}`, `/edit`; `GET documents/{id}`, `/edit`; `GET services/{serviceId}/journal-notes/proposal`, `/documents/proposal`; `POST journal-notes`, `POST documents`; `PUT journal-notes/{id}`, `PUT documents/{id}` |
+| Reminders                   | `GET services/{serviceId}/reminders`, `/reminders/proposal`; `POST reminders`; `GET`, `PUT`, `DELETE reminders/{reminderId}`                                                                                                                                          |
+| Prints                      | `GET calculations/{calculationId}/pdf`, `GET decisions/{decisionId}/pdf`, `GET documents/{id}/pdf`, with `Accept: application/pdf`                                                                                                                                    |
 
 A write sends back the object Lifecare handed out, a proposal or the current record, with a few fields changed. The
 client works on JSON trees for that reason, so fields the service does not know about survive the round trip.
@@ -60,10 +59,6 @@ the session, and does the session escalation. careM authenticates only to the in
   <status>`. A timeout, an integrator that cannot be reached or an open circuit is a 502. A 401 whose
   `WWW-Authenticate` says `invalid_token` is retryable, so dept44's OAuth2 retryer drops the token and tries once more
   with a new one.
-- **On Create, only no answer is uncertain.** On Create of a calculation, the integrator's 400,
-  403, 404, 409 and 422 pass on with its status and detail. Any other failure (502, a timeout, an open circuit, an
-  integrator that cannot be reached) answers that it is not known whether Lifecare saved it, so the caseworker checks
-  before saving again.
 - **A print that is not a PDF is a 502.** The integrator answers the parameter questions some templates ask, such as
   "Beslut" for a decision with a medsökande, so careM only checks that the answer starts with `%PDF`.
 - **The document list is read by partyId.** careM sends the applicant's partyId and no personnummer. When the

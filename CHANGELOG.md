@@ -9,6 +9,7 @@ Every change to the service, newest date first. One short line per change.
 - Fix a Lifecare answer without a body or month failing with 500, send the errand's municipality on payment calls, and tell the caseworker when a payment was never sent.
 - Read the registered Lifecare payments from lifecare-integrator's wrapped list answer.
 - Read, register and change Lifecare beslut through lifecare-integrator's typed family-care endpoints, which now set the test decision maker.
+- Create, read and change the Lifecare normberäkning through lifecare-integrator's typed family-care endpoints, which now place and count it.
 
 ## 2026-12-28
 

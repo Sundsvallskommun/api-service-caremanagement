@@ -95,7 +95,7 @@ class FinancialAssistanceLifecareCalculationResource {
 
 	@PostMapping(path = "/calculation", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Save the errand's normberäkning in Lifecare",
-		description = "The first save creates the beräkning in Lifecare from careM's draft (Calculation/Create) and links it to the errand; after that it saves Lifecare's own beräkning (Calculation/Update). finalize saves it as slutlig, after which Lifecare allows no change. 422 when the draft cannot be sent as it stands (no period, an included co-applicant, no one included, a type Lifecare does not know) or when Lifecare refuses. A create Lifecare did not answer is never retried: 502 then tells the caseworker to check Lifecare before saving again.",
+		description = "The first save creates the beräkning in Lifecare from careM's draft through lifecare-integrator and links it to the errand; after that Lifecare counts and saves its own beräkning again. finalize saves it as slutlig, after which Lifecare allows no change. 422 when the draft has no period, or when lifecare-integrator or Lifecare refuses it, in their words. A create that got no answer is never retried: 502 then tells the caseworker to check Lifecare before saving again.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "409", description = "Conflict", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
@@ -126,7 +126,7 @@ class FinancialAssistanceLifecareCalculationResource {
 
 	@GetMapping(path = "/normberakning/previous", produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Read the beräkning preceding the errand's own period from Lifecare",
-		description = "Picked from the insats's beräkningar in Lifecare: the latest period before the errand's own (its saved beräkning's, or the draft's), a slutlig one first. Read-only; members go without personnummer. 204 when there is none.",
+		description = "The sökande's beräkning in Lifecare with the latest period before the errand's own month (its saved beräkning's, or the draft's), a slutlig one first. Read-only; members go without personnummer. 204 when there is none.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "204", description = "No previous beräkning")
@@ -184,7 +184,7 @@ class FinancialAssistanceLifecareCalculationResource {
 
 	@PostMapping(path = "/normberakning/{section}", consumes = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Add a caseworker row to a normberäkning section",
-		description = "In careM's draft any section. In Lifecare an income (a type already on the beräkning is refused) or an utgift / levnadskostnad i övrigt by Lifecare code; persons are added in Lifecare itself (422).",
+		description = "In careM's draft any section. In Lifecare an income by its type name (a type already on the beräkning is refused) or an utgift / levnadskostnad i övrigt by Lifecare code; persons are added in Lifecare itself (422).",
 		responses = {
 			@ApiResponse(responseCode = "204", description = "Successful Operation"),
 			@ApiResponse(responseCode = "422", description = "Unprocessable Content", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
@@ -204,7 +204,7 @@ class FinancialAssistanceLifecareCalculationResource {
 
 	@PatchMapping(path = "/normberakning/{section}/{rowId}", consumes = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Set the caseworker's values on a normberäkning row",
-		description = "rowId is careM's row id in the draft, and in Lifecare the income code, the expense id (E-3, S-7, E-3-2) or the member's personKey. A member's days and normintervall make Lifecare count its amount again.",
+		description = "rowId is careM's row id in the draft, and in Lifecare the row id Lifecare gives: the income type id, the expense id (E-3, S-7, E-3-2) or the member's key. A member's days and normintervall make Lifecare count its amount again.",
 		responses = {
 			@ApiResponse(responseCode = "204", description = "Successful Operation"),
 			@ApiResponse(responseCode = "422", description = "Unprocessable Content", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))

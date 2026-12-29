@@ -15,6 +15,7 @@ import generated.se.sundsvall.lifecareintegrator.CalculationIncome;
 import generated.se.sundsvall.lifecareintegrator.CalculationPerson;
 import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
 import generated.se.sundsvall.lifecareintegrator.CreateCalculationRequest;
+import generated.se.sundsvall.lifecareintegrator.CreateNormCalculationRequest;
 import generated.se.sundsvall.lifecareintegrator.CreateResponse;
 import generated.se.sundsvall.lifecareintegrator.Decision;
 import generated.se.sundsvall.lifecareintegrator.DecisionReason;
@@ -24,6 +25,10 @@ import generated.se.sundsvall.lifecareintegrator.DecisionType;
 import generated.se.sundsvall.lifecareintegrator.DecisionTypesResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionsResponse;
 import generated.se.sundsvall.lifecareintegrator.DocumentMetadata;
+import generated.se.sundsvall.lifecareintegrator.NormCalculation;
+import generated.se.sundsvall.lifecareintegrator.NormCalculationCatalogue;
+import generated.se.sundsvall.lifecareintegrator.NormCalculationCatalogueEntry;
+import generated.se.sundsvall.lifecareintegrator.NormCalculationChange;
 import generated.se.sundsvall.lifecareintegrator.Organization;
 import generated.se.sundsvall.lifecareintegrator.PagedActualisationResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedCalculationResponse;
@@ -708,11 +713,66 @@ class LifecareIntegratorIntegrationTest {
 	// Calculations
 
 	@Test
-	void readCalculationProposalReadsTheInsatsUnderlag() {
-		final var answer = json("{\"calculation\":{}}");
-		when(lifecareIntegratorClientMock.readCalculationProposal(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
+	void readNormCalculationCatalogueReadsTheInsatsCatalogue() {
+		final var answer = new NormCalculationCatalogue().norms(List.of(new NormCalculationCatalogueEntry().id(1)));
+		when(lifecareIntegratorClientMock.getNormCalculationCatalogue(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
 
-		assertThat(lifecareIntegratorIntegration.readCalculationProposal(ERRAND_ID, 24)).isEqualTo(answer);
+		assertThat(lifecareIntegratorIntegration.readNormCalculationCatalogue(OTHER_MUNICIPALITY_ID, ERRAND_ID, 24)).isSameAs(answer);
+	}
+
+	@Test
+	void readNormCalculationCatalogueIsEmptyWithoutAnAnswer() {
+		assertThat(lifecareIntegratorIntegration.readNormCalculationCatalogue(OTHER_MUNICIPALITY_ID, ERRAND_ID, 24).getNorms()).isEmpty();
+	}
+
+	@Test
+	void createNormCalculationLeavesItsFailureToTheCaller() {
+		final var body = new CreateNormCalculationRequest().normName("Riksnorm 2026");
+		final var answer = new NormCalculation().calculationId(31);
+		when(lifecareIntegratorClientMock.createNormCalculation(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24, body)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.createNormCalculation(OTHER_MUNICIPALITY_ID, ERRAND_ID, 24, body)).isSameAs(answer);
+
+		final var open = CallNotPermittedException.createCallNotPermittedException(CircuitBreaker.ofDefaults("x"));
+		when(lifecareIntegratorClientMock.createNormCalculation(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24, body)).thenThrow(open);
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.createNormCalculation(OTHER_MUNICIPALITY_ID, ERRAND_ID, 24, body)).isSameAs(open);
+	}
+
+	@Test
+	void readNormCalculationReadsTheCalculation() {
+		final var answer = new NormCalculation().calculationId(31);
+		when(lifecareIntegratorClientMock.getNormCalculation(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 31)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.readNormCalculation(OTHER_MUNICIPALITY_ID, ERRAND_ID, 31)).isSameAs(answer);
+		assertThat(lifecareIntegratorIntegration.readNormCalculation(OTHER_MUNICIPALITY_ID, ERRAND_ID, 32).getCalculationId()).isNull();
+	}
+
+	@Test
+	void changeNormCalculationSendsTheChange() {
+		final var change = new NormCalculationChange().finalize(true);
+		final var answer = new NormCalculation().calculationId(31);
+		when(lifecareIntegratorClientMock.changeNormCalculation(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 31, change)).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.changeNormCalculation(OTHER_MUNICIPALITY_ID, ERRAND_ID, 31, change)).isSameAs(answer);
+		assertThat(lifecareIntegratorIntegration.changeNormCalculation(OTHER_MUNICIPALITY_ID, ERRAND_ID, 32, change).getCalculationId()).isNull();
+	}
+
+	@Test
+	void changeNormCalculationTurnsAFailedCallInto502() {
+		final var change = new NormCalculationChange();
+		when(lifecareIntegratorClientMock.changeNormCalculation(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 31, change)).thenThrow(new IllegalStateException("broken pipe"));
+
+		assertThatThrownBy(() -> lifecareIntegratorIntegration.changeNormCalculation(OTHER_MUNICIPALITY_ID, ERRAND_ID, 31, change))
+			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY);
+	}
+
+	@Test
+	void readPreviousCalculationReadsThePersonsCalculationBeforeTheMonth() {
+		final var answer = new Calculation().id(12);
+		when(lifecareIntegratorClientMock.getPreviousCalculation(OTHER_MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, "party-1", "2026-09")).thenReturn(answer);
+
+		assertThat(lifecareIntegratorIntegration.readPreviousCalculation(OTHER_MUNICIPALITY_ID, ERRAND_ID, "party-1", "2026-09")).containsSame(answer);
+		assertThat(lifecareIntegratorIntegration.readPreviousCalculation(OTHER_MUNICIPALITY_ID, ERRAND_ID, "party-1", "2026-08")).isEmpty();
 	}
 
 	@Test
@@ -721,54 +781,6 @@ class LifecareIntegratorIntegrationTest {
 		when(lifecareIntegratorClientMock.listLatestCalculations(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24)).thenReturn(answer);
 
 		assertThat(lifecareIntegratorIntegration.listLatestCalculations(ERRAND_ID, 24)).isEqualTo(answer);
-	}
-
-	@Test
-	void readCalculationReadsTheCalculation() {
-		final var answer = json("{\"calculationId\":31}");
-		when(lifecareIntegratorClientMock.readCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 31)).thenReturn(answer);
-
-		assertThat(lifecareIntegratorIntegration.readCalculation(ERRAND_ID, 31)).isEqualTo(answer);
-	}
-
-	@Test
-	void readCalculationForEditReadsTheCalculationForEdit() {
-		final var answer = json("{\"calculation\":{\"calculationId\":31}}");
-		when(lifecareIntegratorClientMock.readCalculationForEdit(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 31)).thenReturn(answer);
-
-		assertThat(lifecareIntegratorIntegration.readCalculationForEdit(ERRAND_ID, 31)).isEqualTo(answer);
-	}
-
-	@Test
-	void theComputationsPostTheirBodiesAsTheyAre() {
-		final var body = json("{\"normId\":1}");
-		when(lifecareIntegratorClientMock.placePersons(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(json("{\"placed\":1}"));
-		when(lifecareIntegratorClientMock.readAmount(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(json("{\"amount\":1300}"));
-		when(lifecareIntegratorClientMock.readSharedCost(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(json("2030"));
-		when(lifecareIntegratorClientMock.readJobStimuliForCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, body)).thenReturn(json("{\"marked\":1}"));
-
-		assertThat(lifecareIntegratorIntegration.placePersons(ERRAND_ID, body)).isEqualTo(json("{\"placed\":1}"));
-		assertThat(lifecareIntegratorIntegration.readAmount(ERRAND_ID, body)).isEqualTo(json("{\"amount\":1300}"));
-		assertThat(lifecareIntegratorIntegration.readSharedCost(ERRAND_ID, body)).isEqualTo(json("2030"));
-		assertThat(lifecareIntegratorIntegration.readJobStimuliForCalculation(ERRAND_ID, body)).isEqualTo(json("{\"marked\":1}"));
-	}
-
-	@Test
-	void createServiceCalculationPostsTheBodyOnTheInsats() {
-		final var body = json("{\"calculation\":{}}");
-		final var answer = json("{\"calculationId\":31}");
-		when(lifecareIntegratorClientMock.createServiceCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 24, body)).thenReturn(answer);
-
-		assertThat(lifecareIntegratorIntegration.createServiceCalculation(ERRAND_ID, 24, body)).isEqualTo(answer);
-	}
-
-	@Test
-	void updateCalculationPutsTheBodyOnTheCalculation() {
-		final var body = json("{\"calculation\":{}}");
-		final var answer = json("{\"calculationId\":31}");
-		when(lifecareIntegratorClientMock.updateCalculation(MUNICIPALITY_ID, ERRAND_ID, SYSTEM_SENDER, 31, body)).thenReturn(answer);
-
-		assertThat(lifecareIntegratorIntegration.updateCalculation(ERRAND_ID, 31, body)).isEqualTo(answer);
 	}
 
 	@Test

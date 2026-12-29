@@ -69,6 +69,15 @@ Done when every environment runs an integrator with the family-care decisions be
 every test environment sets its decision maker in the integrator, and the unused variable is removed from careM's
 configuration.
 
+## lifecare-integrator's family-care normberäkningar
+
+careM creates, reads and changes a normberäkning, and reads the previous one, through the integrator's
+`/{municipalityId}/family-care/` norm-calculation resources, and an integrator without them answers 404.
+`NormberakningPreviousPerson` no longer carries `deviationDays` or `relationType`, which drakel does not show.
+
+Done when every environment runs an integrator with the family-care normberäkningar before this version is deployed
+there.
+
 ## Deploy careM before lifecare-integrator's access log
 
 lifecare-integrator's access log version answers 400 to a call without `X-Sent-By`. careM sends it from event

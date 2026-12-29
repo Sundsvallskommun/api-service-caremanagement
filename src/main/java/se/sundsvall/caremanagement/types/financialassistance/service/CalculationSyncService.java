@@ -42,8 +42,7 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
 /**
  * Keeps the normberäkning saved in Lifecare in step with SSBTEK after it has been created. The daily prepare reaches
- * Lifecare through FamilyCare (the lifecare-integrator), which can create a calculation but not change one; a change
- * goes through ProfessionalWeb ({@code LifecareCalculationEditService}), on the caseworker's action in Draken. So careM
+ * Lifecare through the lifecare-integrator, and a change is made on the caseworker's action in Draken. So careM
  * works out what differs, and the change is written through the errand's /lifecare calculation route:
  *
  * <ul>

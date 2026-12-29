@@ -1,0 +1,35 @@
+{
+	"request": {
+		"method": "PATCH",
+		"urlPath": "/api-lifecare-integrator/2281/family-care/norm-calculations/9930",
+		"headers": {
+			"X-Reference": {
+				"equalTo": "99999999-9999-9999-9999-999999999999"
+			},
+			"X-Sent-By": {
+				"equalTo": "joe01doe; type=adAccount"
+			}
+		},
+		"bodyPatterns": [
+			{
+				"equalToJson": {
+					"income": {
+						"action": "change",
+						"rowId": "1",
+						"amountApplicant": 6000
+					}
+				},
+				"ignoreExtraElements": true
+			}
+		]
+	},
+	"response": {
+		"headers": {
+			"Content-Type": "application/json"
+		},
+		"jsonBody": {
+			"calculationId": 9930
+		},
+		"status": 200
+	}
+}

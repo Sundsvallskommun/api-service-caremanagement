@@ -226,7 +226,7 @@ module's own tables.
 | `…/fa/{errandId}/household-identifiers`                                                      | `HouseholdIdentifiersResource.java`                                                       | Citizen                                                                                                |
 | `…/fa/{errandId}/warnings/**`                                                                | `FinancialAssistanceWarningResource.java`                                                 | Database                                                                                               |
 | `…/fa/{errandId}/finalize`                                                                   | `FinancialAssistanceFinalizeResource.java`                                                | [lifecare-integrator](integrations/lifecare-integrator.md) decision, then pw-drakel through the outbox |
-| `…/fa/{errandId}/lifecare/calculation/**`, `…/lifecare/normberakning/**`                     | `FinancialAssistanceLifecareCalculationResource.java`                                     | ProfessionalWeb calculations                                                                           |
+| `…/fa/{errandId}/lifecare/calculation/**`, `…/lifecare/normberakning/**`                     | `FinancialAssistanceLifecareCalculationResource.java`                                     | lifecare-integrator family-care normberäkningar; the PDF through ProfessionalWeb                       |
 | `…/fa/{errandId}/lifecare/decision/**`, `…/fa/lifecare/decision-types/**`                    | `FinancialAssistanceLifecareDecisionResource.java`                                        | lifecare-integrator family-care decisions; the PDF through ProfessionalWeb                             |
 | `…/fa/{errandId}/lifecare/job-stimulus-periods/**`                                           | `FinancialAssistanceLifecareJobStimulusResource.java`                                     | ProfessionalWeb job stimulus                                                                           |
 | `…/fa/{errandId}/lifecare/payment-options`, `…/payment-status`, `…/payments`                 | `FinancialAssistanceLifecarePaymentResource.java`                                         | lifecare-integrator family-care payments                                                               |
@@ -236,6 +236,6 @@ module's own tables.
 
 The financial assistance resources are in `types/financialassistance/api/`. Every `…/fa/{errandId}/lifecare/…`
 endpoint takes its Lifecare keys from the errand through `LifecareErrandService`, never from the caller. Citizen is
-asked for personnummer in two places: `NormberakningDraftReader` resolves those of the draft's persons for
-`…/lifecare/calculation/**` and `…/lifecare/normberakning/**`, which match Lifecare's household members on them, and
+asked for personnummer in two places: `NormberakningDraftReader` resolves those of the draft's persons, and of the
+members of a beräkning saved in Lifecare, for the Normberäkning tab of `…/lifecare/normberakning/**`, and
 a new reminder resolves the applicant's, which Lifecare wants in the reminder's body.

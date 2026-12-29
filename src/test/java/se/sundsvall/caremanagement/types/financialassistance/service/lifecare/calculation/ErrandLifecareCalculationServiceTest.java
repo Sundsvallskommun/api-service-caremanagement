@@ -1,6 +1,11 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation;
 
-import java.util.Map;
+import generated.se.sundsvall.lifecareintegrator.Calculation;
+import generated.se.sundsvall.lifecareintegrator.CreateNormCalculationRequest;
+import generated.se.sundsvall.lifecareintegrator.NormCalculation;
+import generated.se.sundsvall.lifecareintegrator.NormCalculationChange;
+import generated.se.sundsvall.lifecareintegrator.NormCalculationMember;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,15 +22,13 @@ import org.springframework.http.HttpStatus;
 import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrandService;
-import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.NormberakningDraftReader.DraftWithNumbers;
 import se.sundsvall.dept44.problem.Problem;
-import se.sundsvall.dept44.problem.ThrowableProblem;
-import tools.jackson.databind.node.ObjectNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -35,12 +38,9 @@ import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
-import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.CalculationFixtures.applicantPerson;
+import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.CalculationFixtures.catalogue;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.CalculationFixtures.draft;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.CalculationFixtures.json;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.CalculationFixtures.tree;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.CalculationJson.objects;
+import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.CalculationFixtures.savedCalculation;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -50,7 +50,7 @@ class ErrandLifecareCalculationServiceTest {
 	private static final String NAMESPACE = "FINANCIAL_ASSISTANCE";
 	private static final String ERRAND_ID = "e1";
 	private static final LifecareErrand UNLINKED = new LifecareErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1, null, null, null, 2026, 9);
-	private static final LifecareErrand LINKED = new LifecareErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1, 31, null, null, 2026, 9);
+	private static final LifecareErrand LINKED = new LifecareErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1, 30, null, null, 2026, 9);
 
 	@Mock
 	private SurplusCalculationRemover surplusRemover;
@@ -59,52 +59,21 @@ class ErrandLifecareCalculationServiceTest {
 	@Mock
 	private LifecareIntegratorIntegration lifecareIntegratorIntegrationMock;
 	@Mock
-	private LifecareCalculationClient calculationClient;
-	@Mock
 	private NormberakningDraftReader draftReader;
 
 	@Captor
-	private ArgumentCaptor<ObjectNode> bodyCaptor;
+	private ArgumentCaptor<CreateNormCalculationRequest> createCaptor;
+	@Captor
+	private ArgumentCaptor<NormCalculationChange> changeCaptor;
 
 	private ErrandLifecareCalculationService service;
 
-	/** Calculation/Create's answer (capture 2026-09-24): beräkning 31 with Lifecare's summering. */
-	private static ObjectNode saved() {
-		return json("""
-			{"calculationId":31,"normId":1,"normText":"Riksnorm 2026","date":"2026-09-24","startDate":"2026-09-01","endDate":"2026-09-30",
-			 "calculationPersons":[%s],"calculationIncomes":[],"calculationExpenses":[],"calculationSpecialExpenses":[],
-			 "hasCustomHouseholdSize":false,"isFinalized":false,"updateTimestamp":"2026-09-24",
-			 "calculationSummary":{"income":0,"jobStimulus":0,"jobStimulusDeduction":0,"norm":-5220,"expences":0,"sum":-5220,"specialPurpose":0,
-			   "balance":-5220,"deficitSum":5220,"commonHouseholdCost":1280,"familyCost":3940}}""".formatted(applicantPerson(true, 2, 3940)));
-	}
-
-	private static ObjectNode proposal() {
-		return json("""
-			{"calculation":{"calculationId":0,"aktualiseringId":0,"normId":1,"normText":null,"date":"2026-09-24","startDate":"","endDate":"",
-			   "calculationSummary":null,"calculationPersons":[%s],"calculationIncomes":[],"calculationExpenses":[],"calculationSpecialExpenses":[],
-			   "householdSize":0,"numberOfFamilyMembers":0,"hasCustomHouseholdSize":false,"isFinalized":false,"updateTimestamp":""},
-			 "norms":[{"normId":1,"name":"Riksnorm 2026"}],"incomeTypes":[{"id":27,"text":"Efterlevandestöd","isActive":true}],
-			 "expenseTypes":[{"id":8,"text":"A-kasseavgift","isActive":true},{"id":3,"text":"Boendekostnad","isActive":true}],
-			 "specialExpenseTypes":[{"id":7,"text":"Tandvård","isActive":true}]}""".formatted(applicantPerson(false, 0, 0)));
-	}
-
-	private static ObjectNode forEdit(final ObjectNode calculation) {
-		final var forEdit = proposal();
-		forEdit.set("calculation", calculation);
-		return forEdit;
-	}
-
 	@BeforeEach
 	void setUp() {
-		service = new ErrandLifecareCalculationService(errandService, lifecareIntegratorIntegrationMock, new LifecareCalculationEditService(calculationClient, lifecareIntegratorIntegrationMock), draftReader, surplusRemover);
-		final var draft = draft();
-		when(draftReader.read(any())).thenReturn(new DraftWithNumbers(draft, Map.of("p1", "880209-T050")));
-		when(lifecareIntegratorIntegrationMock.readCalculationProposal(ERRAND_ID, 1)).thenReturn(proposal());
-		when(lifecareIntegratorIntegrationMock.readJobStimulus(ERRAND_ID, 1)).thenReturn(json("{\"applicant\":null,\"coApplicant\":null,\"hasCoApplicant\":false}"));
-		when(lifecareIntegratorIntegrationMock.placePersons(eq(ERRAND_ID), any())).thenReturn(json("{\"calculationPersons\":[" + applicantPerson(true, 2, 3940) + "]}"));
-		when(calculationClient.withJobStimuli(eq(ERRAND_ID), any(), any())).thenReturn(json("{\"hasApplicantJobStimuli\":true}"));
-		// No beräkning on the insats before this one unless a test says so.
-		when(lifecareIntegratorIntegrationMock.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree("[]"));
+		service = new ErrandLifecareCalculationService(errandService, lifecareIntegratorIntegrationMock, draftReader, surplusRemover);
+		when(draftReader.read(any())).thenReturn(draft());
+		when(lifecareIntegratorIntegrationMock.readNormCalculationCatalogue(MUNICIPALITY_ID, ERRAND_ID, 1)).thenReturn(catalogue());
+		when(lifecareIntegratorIntegrationMock.createNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenReturn(savedCalculation());
 	}
 
 	private void errandIs(final LifecareErrand errand) {
@@ -112,191 +81,170 @@ class ErrandLifecareCalculationServiceTest {
 	}
 
 	@Test
-	void createsTheBeräkningTheFirstTimePlacedOnTheNormAndLinksTheErrand() {
+	void createsTheBeräkningFromTheDraftTheFirstTimeAndLinksTheErrand() {
 		errandIs(UNLINKED);
-		when(lifecareIntegratorIntegrationMock.createServiceCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(saved());
 
 		final var view = service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false);
 
-		verify(lifecareIntegratorIntegrationMock).createServiceCalculation(eq(ERRAND_ID), eq(1), bodyCaptor.capture());
-		final var body = bodyCaptor.getValue();
-		assertThat(objects(body, "calculationPersons").getFirst().path("normRowId").intValue()).isEqualTo(2);
-		assertThat(objects(body, "calculationPersons").getFirst().path("amount").intValue()).isEqualTo(3940);
-		assertThat(body.path("hasApplicantJobStimuli").booleanValue()).isTrue();
-		assertThat(body.path("startDate").stringValue()).isEqualTo("2026-09-01");
-		assertThat(objects(body, "calculationIncomes")).extracting(row -> row.path("incomeCode").intValue()).containsExactly(27);
-		assertThat(body.path("HouseholdSize").intValue()).isEqualTo(1);
-		assertThat(body.has("aktualiseringId")).isFalse();
-		verify(errandService).linkCalculation(UNLINKED, 31);
-		verify(lifecareIntegratorIntegrationMock, never()).updateCalculation(eq(ERRAND_ID), anyInt(), any());
-		// Lifecare's summering, signed the way the caseworker reads it.
-		assertThat(view.getId()).isEqualTo(31);
-		assertThat(view.getSummary().getNorm()).isEqualByComparingTo("5220");
-		assertThat(view.getSummary().getFamilyCost()).isEqualByComparingTo("3940");
-		assertThat(view.getSummary().getCommonHouseholdCost()).isEqualByComparingTo("1280");
-		assertThat(view.getSummary().getResult()).isEqualByComparingTo("-5220");
+		assertThat(view.getId()).isEqualTo(30);
+		verify(lifecareIntegratorIntegrationMock).createNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), createCaptor.capture());
+		assertThat(createCaptor.getValue().getNormName()).isEqualTo("Riksnorm 2026");
+		assertThat(createCaptor.getValue().getFinalize()).isFalse();
+		verify(errandService).linkCalculation(UNLINKED, 30);
+		verify(lifecareIntegratorIntegrationMock, never()).changeNormCalculation(anyString(), anyString(), anyInt(), any());
 	}
 
 	@Test
-	void changesTheSameBeräkningEveryTimeAfterNeverMakingASecondOne() {
-		errandIs(LINKED);
-		when(lifecareIntegratorIntegrationMock.readCalculationForEdit(ERRAND_ID, 31)).thenReturn(forEdit(saved()));
-		when(lifecareIntegratorIntegrationMock.updateCalculation(eq(ERRAND_ID), eq(31), any())).thenReturn(saved());
+	void keepsLifecaresProposedNormWhenTheDraftsIsNotInTheCatalogueOrHasNone() {
+		errandIs(UNLINKED);
+		when(draftReader.read(any())).thenReturn(draft().withNormId(99));
 
 		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false);
 
-		verify(lifecareIntegratorIntegrationMock, never()).createServiceCalculation(eq(ERRAND_ID), anyInt(), any());
-		verify(lifecareIntegratorIntegrationMock).updateCalculation(eq(ERRAND_ID), eq(31), bodyCaptor.capture());
-		assertThat(bodyCaptor.getValue().path("calculationId").intValue()).isEqualTo(31);
-		assertThat(bodyCaptor.getValue().path("HouseholdSize").intValue()).isEqualTo(1);
+		when(draftReader.read(any())).thenReturn(draft().withNormId(null));
+		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false);
+
+		verify(lifecareIntegratorIntegrationMock, org.mockito.Mockito.times(2)).createNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), createCaptor.capture());
+		assertThat(createCaptor.getAllValues()).extracting(CreateNormCalculationRequest::getNormName).containsOnlyNulls();
+		verify(lifecareIntegratorIntegrationMock).readNormCalculationCatalogue(MUNICIPALITY_ID, ERRAND_ID, 1);
+	}
+
+	@Test
+	void savesTheSameBeräkningAgainOnceLinkedNeverMakingASecondOne() {
+		errandIs(LINKED);
+		when(lifecareIntegratorIntegrationMock.changeNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(30), any())).thenReturn(savedCalculation());
+
+		final var view = service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false);
+
+		assertThat(view.getId()).isEqualTo(30);
+		verify(lifecareIntegratorIntegrationMock).changeNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(30), changeCaptor.capture());
+		assertThat(changeCaptor.getValue().getFinalize()).isFalse();
+		verify(lifecareIntegratorIntegrationMock, never()).createNormCalculation(anyString(), anyString(), anyInt(), any());
 		verifyNoInteractions(draftReader);
 	}
 
 	@Test
-	void savesAsSlutligWithIsFinalizedOnTheSameBeräkning() {
+	void savesALinkedBeräkningAsSlutlig() {
 		errandIs(LINKED);
-		when(lifecareIntegratorIntegrationMock.readCalculationForEdit(ERRAND_ID, 31)).thenReturn(forEdit(saved()));
-		when(lifecareIntegratorIntegrationMock.updateCalculation(eq(ERRAND_ID), eq(31), any())).thenReturn(saved().put("isFinalized", true));
+		when(lifecareIntegratorIntegrationMock.changeNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(30), any())).thenReturn(savedCalculation().finalized(true));
 
-		final var view = service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, true);
-
-		verify(lifecareIntegratorIntegrationMock).updateCalculation(eq(ERRAND_ID), eq(31), bodyCaptor.capture());
-		assertThat(bodyCaptor.getValue().path("isFinalized").booleanValue()).isTrue();
-		assertThat(view.getFinalized()).isTrue();
+		assertThat(service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, true).getFinalized()).isTrue();
+		verify(lifecareIntegratorIntegrationMock).changeNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(30), changeCaptor.capture());
+		assertThat(changeCaptor.getValue().getFinalize()).isTrue();
 	}
 
 	@Test
-	void createsTheBeräkningFirstWhenSavingAsSlutligBeforeItExists() {
+	void createsAndLinksTheBeräkningBeforeSavingItAsSlutlig() {
 		errandIs(UNLINKED);
-		when(lifecareIntegratorIntegrationMock.createServiceCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(saved());
-		when(lifecareIntegratorIntegrationMock.readCalculationForEdit(ERRAND_ID, 31)).thenReturn(forEdit(saved()));
-		when(lifecareIntegratorIntegrationMock.updateCalculation(eq(ERRAND_ID), eq(31), any())).thenReturn(saved().put("isFinalized", true));
+		when(lifecareIntegratorIntegrationMock.changeNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(30), any())).thenReturn(savedCalculation().finalized(true));
 
-		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, true);
-
-		verify(lifecareIntegratorIntegrationMock).updateCalculation(eq(ERRAND_ID), eq(31), bodyCaptor.capture());
-		assertThat(bodyCaptor.getValue().path("isFinalized").booleanValue()).isTrue();
-	}
-
-	@Test
-	void refusesToChangeABeräkningSavedAsSlutlig() {
-		errandIs(LINKED);
-		when(lifecareIntegratorIntegrationMock.readCalculationForEdit(ERRAND_ID, 31)).thenReturn(forEdit(saved().put("isFinalized", true)));
-
-		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false)).hasFieldOrPropertyWithValue("status", UNPROCESSABLE_CONTENT);
-		verify(lifecareIntegratorIntegrationMock, never()).updateCalculation(eq(ERRAND_ID), anyInt(), any());
-	}
-
-	@Test
-	void refusesADraftLifecareCannotTakeBeforeCreatingAnything() {
-		errandIs(UNLINKED);
-		when(draftReader.read(any())).thenReturn(new DraftWithNumbers(draft().withCalculationFromDate(null), Map.of()));
-
-		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false)).hasFieldOrPropertyWithValue("status", UNPROCESSABLE_CONTENT);
-		verify(lifecareIntegratorIntegrationMock, never()).createServiceCalculation(eq(ERRAND_ID), anyInt(), any());
+		assertThat(service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, true).getFinalized()).isTrue();
+		final var order = org.mockito.Mockito.inOrder(lifecareIntegratorIntegrationMock, errandService);
+		order.verify(lifecareIntegratorIntegrationMock).createNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), createCaptor.capture());
+		order.verify(errandService).linkCalculation(UNLINKED, 30);
+		order.verify(lifecareIntegratorIntegrationMock).changeNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(30), changeCaptor.capture());
+		assertThat(createCaptor.getValue().getFinalize()).isFalse();
+		assertThat(changeCaptor.getValue().getFinalize()).isTrue();
 	}
 
 	@Test
 	void refusesToCreateWithoutAnInsats() {
-		errandIs(new LifecareErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, null, null, null, null, null, null));
+		errandIs(new LifecareErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, null, null, null, null, 2026, 9));
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false)).hasFieldOrPropertyWithValue("status", CONFLICT);
-		verifyNoInteractions(lifecareIntegratorIntegrationMock, calculationClient);
+		verify(lifecareIntegratorIntegrationMock, never()).createNormCalculation(anyString(), anyString(), anyInt(), any());
 	}
 
 	@Test
 	void tellsTheCaseworkerToCheckLifecareWhenACreateGotNoAnswer() {
 		errandIs(UNLINKED);
-		when(lifecareIntegratorIntegrationMock.createServiceCalculation(eq(ERRAND_ID), eq(1), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare could not be reached"));
+		when(lifecareIntegratorIntegrationMock.createNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "timeout"));
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY)
-			.hasMessageContaining("Kontrollera i Lifecare om den finns innan du sparar igen");
-		verify(lifecareIntegratorIntegrationMock).createServiceCalculation(eq(ERRAND_ID), eq(1), any());
+			.hasMessageContaining("Kontrollera i Lifecare");
 		verify(errandService, never()).linkCalculation(any(), anyInt());
 	}
 
 	@Test
 	void treatsAnythingButARefusalOnCreateAsNoAnswer() {
 		errandIs(UNLINKED);
-		when(lifecareIntegratorIntegrationMock.createServiceCalculation(eq(ERRAND_ID), eq(1), any())).thenThrow(new IllegalStateException("socket closed"));
+		when(lifecareIntegratorIntegrationMock.createNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenThrow(new IllegalStateException("broken pipe"));
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY)
-			.hasMessageContaining("Lifecare svarade inte");
+			.hasFieldOrPropertyWithValue("detail", ErrandLifecareCalculationService.ERROR_CREATE_UNCERTAIN);
 	}
 
 	@ParameterizedTest
 	@ValueSource(ints = {
 		400, 403, 404, 422
 	})
-	void passesOnLifecaresAnswerToACreateWithItsStatusAndDetail(final int status) {
+	void passesOnLifecareIntegratorsAnswerToACreateWithItsStatusAndDetail(final int status) {
 		errandIs(UNLINKED);
-		final var answer = Problem.valueOf(HttpStatus.valueOf(status), "Datum saknas");
-		when(lifecareIntegratorIntegrationMock.createServiceCalculation(eq(ERRAND_ID), eq(1), any())).thenThrow(answer);
+		final var answer = Problem.valueOf(HttpStatus.valueOf(status), "No member is included");
+		when(lifecareIntegratorIntegrationMock.createNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenThrow(answer);
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false)).isSameAs(answer);
 		verify(errandService, never()).linkCalculation(any(), anyInt());
 	}
 
 	@Test
-	void saysTheBeräkningIsSurplusWhenAnotherWasLinkedFirst() {
-		// The daily prepare linked its calculation first: saving again is safe, and this one is surplus in Lifecare.
+	void failsWhenLifecareCreatesWithoutAnswerAnId() {
 		errandIs(UNLINKED);
-		when(lifecareIntegratorIntegrationMock.createServiceCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(saved());
-		doThrow(Problem.valueOf(CONFLICT, "Another calculation is linked")).when(errandService).linkCalculation(UNLINKED, 31);
+		when(lifecareIntegratorIntegrationMock.createNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenReturn(new NormCalculation().calculationId(0));
+
+		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
+			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY)
+			.hasFieldOrPropertyWithValue("detail", ErrandLifecareCalculationService.ERROR_NO_ID);
+
+		when(lifecareIntegratorIntegrationMock.createNormCalculation(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(1), any())).thenReturn(null);
+		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false)).hasFieldOrPropertyWithValue("detail", ErrandLifecareCalculationService.ERROR_NO_ID);
+		verify(errandService, never()).linkCalculation(any(), anyInt());
+	}
+
+	@Test
+	void saysTheBeräkningIsSurplusWhenAnotherWasLinkedFirst() {
+		errandIs(UNLINKED);
+		doThrow(Problem.valueOf(CONFLICT, "Another calculation is linked")).when(errandService).linkCalculation(UNLINKED, 30);
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
 			.hasFieldOrPropertyWithValue("status", CONFLICT)
-			.hasMessageContaining("Beräkning 31")
-			.hasMessageContaining("överflödig")
-			.hasMessageContaining("ta bort den i Lifecare");
-		// Lifecare refused the removal (the mock answers false): nothing is logged as removed.
-		verify(surplusRemover).remove(ERRAND_ID, 31);
+			.hasFieldOrPropertyWithValue("detail", ErrandLifecareCalculationService.ERROR_ALREADY_LINKED.formatted(30));
+		verify(surplusRemover).remove(ERRAND_ID, 30);
 	}
 
 	@Test
 	void removesTheSurplusBeräkningWhenAnotherWasLinkedFirst() {
 		errandIs(UNLINKED);
-		when(lifecareIntegratorIntegrationMock.createServiceCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(saved());
-		doThrow(Problem.valueOf(CONFLICT, "Another calculation is linked")).when(errandService).linkCalculation(UNLINKED, 31);
-		when(surplusRemover.remove(ERRAND_ID, 31)).thenReturn(true);
+		doThrow(Problem.valueOf(CONFLICT, "Another calculation is linked")).when(errandService).linkCalculation(UNLINKED, 30);
+		when(surplusRemover.remove(ERRAND_ID, 30)).thenReturn(true);
 
-		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
+		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, true))
 			.hasFieldOrPropertyWithValue("status", CONFLICT)
-			.hasMessageContaining("Beräkning 31")
-			.hasMessageContaining("är borttagen");
+			.hasFieldOrPropertyWithValue("detail", ErrandLifecareCalculationService.ERROR_ALREADY_LINKED_REMOVED.formatted(30));
+		verify(lifecareIntegratorIntegrationMock, never()).changeNormCalculation(anyString(), anyString(), anyInt(), any());
 	}
 
 	@Test
 	void saysTheBeräkningExistsWhenTheErrandCannotBeLinkedToIt() {
 		errandIs(UNLINKED);
-		when(lifecareIntegratorIntegrationMock.createServiceCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(saved());
-		doThrow(new IllegalStateException("db down")).when(errandService).linkCalculation(UNLINKED, 31);
+		doThrow(new IllegalStateException("db down")).when(errandService).linkCalculation(UNLINKED, 30);
 
 		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
 			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY)
-			.hasMessageContaining("beräkning 31")
+			.hasMessageContaining("beräkning 30")
 			.hasMessageContaining("Spara inte igen");
-	}
-
-	@Test
-	void failsWhenLifecareCreatesWithoutAnswerAnId() {
-		errandIs(UNLINKED);
-		when(lifecareIntegratorIntegrationMock.createServiceCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(json("{}"));
-
-		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
-			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY)
-			.hasMessageContaining("utan dess id");
-		verify(errandService, never()).linkCalculation(any(), anyInt());
 	}
 
 	@Test
 	void givesTheBeräkningAsLifecarePrintsIt() {
 		errandIs(LINKED);
-		when(lifecareIntegratorIntegrationMock.printCalculation(ERRAND_ID, 31)).thenReturn("%PDF-1.7".getBytes());
+		when(lifecareIntegratorIntegrationMock.printCalculation(ERRAND_ID, 30)).thenReturn(new byte[] {
+			1
+		});
 
-		assertThat(service.pdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).asString().isEqualTo("%PDF-1.7");
+		assertThat(service.pdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).containsExactly(1);
 	}
 
 	@Test
@@ -304,15 +252,14 @@ class ErrandLifecareCalculationServiceTest {
 		errandIs(UNLINKED);
 
 		assertThatThrownBy(() -> service.pdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).hasFieldOrPropertyWithValue("status", NOT_FOUND);
-		verifyNoInteractions(lifecareIntegratorIntegrationMock, calculationClient);
 	}
 
 	@Test
 	void readsTheBeräkningAsItStandsInLifecare() {
 		errandIs(LINKED);
-		when(lifecareIntegratorIntegrationMock.readCalculationForEdit(ERRAND_ID, 31)).thenReturn(forEdit(saved()));
+		when(lifecareIntegratorIntegrationMock.readNormCalculation(MUNICIPALITY_ID, ERRAND_ID, 30)).thenReturn(savedCalculation());
 
-		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).get().satisfies(view -> assertThat(view.getId()).isEqualTo(31));
+		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).get().extracting("id", "normName").containsExactly(30, "Riksnorm 2026");
 	}
 
 	@Test
@@ -320,118 +267,59 @@ class ErrandLifecareCalculationServiceTest {
 		errandIs(UNLINKED);
 
 		assertThat(service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEmpty();
-		verifyNoInteractions(lifecareIntegratorIntegrationMock, calculationClient);
+		verifyNoInteractions(lifecareIntegratorIntegrationMock);
 	}
 
-	// ---- the previous beräkning ------------------------------------------------------------------------------------
-
-	private static final String LISTED = """
-		[{"calculationId":31,"date":"2026-09-23","startDate":"2026-09-01","endDate":"","isFinalized":true},
-		 {"calculationId":1,"date":"2026-09-23","startDate":"2026-01-01","endDate":"","isFinalized":true}]""";
-
 	@Test
-	void findsThePreviousBeräkningInTheInsatssListInLifecare() {
+	void readsTheSökandesBeräkningBeforeTheSavedBeräkningsPeriod() {
 		errandIs(LINKED);
-		when(lifecareIntegratorIntegrationMock.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(LISTED));
-		when(lifecareIntegratorIntegrationMock.readCalculation(ERRAND_ID, 1)).thenReturn(json("{\"calculationId\":1,\"normText\":\"Riksnorm 2026\",\"startDate\":\"2026-01-01\"}"));
+		when(lifecareIntegratorIntegrationMock.readNormCalculation(MUNICIPALITY_ID, ERRAND_ID, 30)).thenReturn(savedCalculation());
+		when(lifecareIntegratorIntegrationMock.readPreviousCalculation(MUNICIPALITY_ID, ERRAND_ID, "p1", "2026-09")).thenReturn(Optional.of(new Calculation().id(12)));
 
-		final var previous = service.readPrevious(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-
-		assertThat(previous).get().satisfies(calculation -> {
-			assertThat(calculation.getId()).isEqualTo(1);
-			assertThat(calculation.getNorm()).isEqualTo("Riksnorm 2026");
-		});
+		assertThat(service.readPrevious(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).get().extracting("id").isEqualTo(12);
 		verifyNoInteractions(draftReader);
 	}
 
 	@Test
-	void takesTheErrandsPeriodFromCaremsDraftBeforeTheBeräkningIsSavedInLifecare() {
+	void takesThePeriodAndSökandeFromCaremsDraftBeforeTheBeräkningIsSaved() {
 		errandIs(UNLINKED);
-		when(lifecareIntegratorIntegrationMock.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(LISTED));
-		when(draftReader.periodStart(UNLINKED)).thenReturn(Optional.of("2026-10-01"));
-		when(lifecareIntegratorIntegrationMock.readCalculation(ERRAND_ID, 31)).thenReturn(json("{\"calculationId\":31}"));
+		when(draftReader.find(UNLINKED)).thenReturn(Optional.of(draft()));
+		when(lifecareIntegratorIntegrationMock.readPreviousCalculation(MUNICIPALITY_ID, ERRAND_ID, "p1", "2026-09")).thenReturn(Optional.of(new Calculation().id(12)));
 
-		assertThat(service.readPrevious(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).get().satisfies(calculation -> assertThat(calculation.getId()).isEqualTo(31));
-		verify(lifecareIntegratorIntegrationMock).readCalculation(ERRAND_ID, 31);
+		assertThat(service.readPrevious(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).get().extracting("id").isEqualTo(12);
 	}
 
 	@Test
-	void hasNothingToShowWhenTheInsatsHasNoBeräkningBeforeThePeriod() {
+	void hasNothingToShowWhenThereIsNoBeräkningBeforeThePeriod() {
 		errandIs(UNLINKED);
-		when(lifecareIntegratorIntegrationMock.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(LISTED));
-		when(draftReader.periodStart(UNLINKED)).thenReturn(Optional.of("2026-01-01"));
+		when(draftReader.find(UNLINKED)).thenReturn(Optional.of(draft()));
+		when(lifecareIntegratorIntegrationMock.readPreviousCalculation(MUNICIPALITY_ID, ERRAND_ID, "p1", "2026-09")).thenReturn(Optional.empty());
 
 		assertThat(service.readPrevious(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEmpty();
-		verify(lifecareIntegratorIntegrationMock, never()).readCalculation(eq(ERRAND_ID), anyInt());
+	}
+
+	@Test
+	void hasNothingToShowWithoutAPeriodOrASökande() {
+		errandIs(UNLINKED);
+		when(draftReader.find(UNLINKED)).thenReturn(Optional.empty());
+		assertThat(service.readPrevious(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEmpty();
+
+		when(draftReader.find(UNLINKED)).thenReturn(Optional.of(draft().withPersons(null)));
+		assertThat(service.readPrevious(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEmpty();
+
+		errandIs(LINKED);
+		when(lifecareIntegratorIntegrationMock.readNormCalculation(MUNICIPALITY_ID, ERRAND_ID, 30))
+			.thenReturn(savedCalculation().members(List.of(new NormCalculationMember().role("applicant"), new NormCalculationMember().role("child").partyId("p2"))));
+		assertThat(service.readPrevious(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEmpty();
+
+		verify(lifecareIntegratorIntegrationMock, never()).readPreviousCalculation(anyString(), anyString(), anyString(), anyString());
 	}
 
 	@Test
 	void hasNothingToShowWithoutAnInsats() {
-		errandIs(new LifecareErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, null, null, null, null, null, null));
+		errandIs(new LifecareErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, null, null, null, null, 2026, 9));
 
 		assertThat(service.readPrevious(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEmpty();
-		verifyNoInteractions(lifecareIntegratorIntegrationMock, calculationClient);
-	}
-
-	// ---- days carried over into a new beräkning (b15) ---------------------------------------------------------------
-
-	private static final String PREVIOUS_WITH_DAYS = """
-		{"calculationId":1,"startDate":"2026-08-01","endDate":"2026-08-31","calculationPersons":[
-		  {"personId":"19880209T050","included":true,"deviationDays":20,"relationType":2}]}""";
-
-	@Test
-	void carriesTheDaysOfThePreviousBeräkningIntoTheNewOne() {
-		errandIs(UNLINKED);
-		when(lifecareIntegratorIntegrationMock.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(LISTED));
-		when(lifecareIntegratorIntegrationMock.readCalculation(ERRAND_ID, 1)).thenReturn(json(PREVIOUS_WITH_DAYS));
-		when(lifecareIntegratorIntegrationMock.createServiceCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(saved());
-
-		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false);
-
-		verify(lifecareIntegratorIntegrationMock).createServiceCalculation(eq(ERRAND_ID), eq(1), bodyCaptor.capture());
-		final var applicant = objects(bodyCaptor.getValue(), "calculationPersons").getFirst();
-		assertThat(applicant.path("deviationDays").stringValue()).isEqualTo("20");
-		assertThat(applicant.path("daySubscription").path("da").stringValue()).isEqualTo("20");
-		// The role is today's household's, not the previous beräkning's.
-		assertThat(applicant.path("relationType").intValue()).isZero();
-	}
-
-	@Test
-	void letsTheCaseworkersDaysOnTheDraftWinOverThePreviousBeräknings() {
-		errandIs(UNLINKED);
-		final var draft = draft();
-		draft.getPersons().getFirst().setCaseworkerDays(12);
-		when(draftReader.read(any())).thenReturn(new DraftWithNumbers(draft, Map.of("p1", "880209-T050")));
-		when(lifecareIntegratorIntegrationMock.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(LISTED));
-		when(lifecareIntegratorIntegrationMock.readCalculation(ERRAND_ID, 1)).thenReturn(json(PREVIOUS_WITH_DAYS));
-		when(lifecareIntegratorIntegrationMock.createServiceCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(saved());
-
-		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false);
-
-		verify(lifecareIntegratorIntegrationMock).createServiceCalculation(eq(ERRAND_ID), eq(1), bodyCaptor.capture());
-		assertThat(objects(bodyCaptor.getValue(), "calculationPersons").getFirst().path("deviationDays").stringValue()).isEqualTo("12");
-	}
-
-	@Test
-	void createsTheBeräkningForTheWholePeriodWhenTheInsatsHasNoneBefore() {
-		errandIs(UNLINKED);
-		when(lifecareIntegratorIntegrationMock.createServiceCalculation(eq(ERRAND_ID), eq(1), any())).thenReturn(saved());
-
-		service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false);
-
-		verify(lifecareIntegratorIntegrationMock).createServiceCalculation(eq(ERRAND_ID), eq(1), bodyCaptor.capture());
-		assertThat(objects(bodyCaptor.getValue(), "calculationPersons").getFirst().path("deviationDays").isNull()).isTrue();
-		verify(lifecareIntegratorIntegrationMock, never()).readCalculation(eq(ERRAND_ID), anyInt());
-	}
-
-	@Test
-	void createsNothingWhenThePreviousBeräkningCannotBeRead() {
-		errandIs(UNLINKED);
-		when(lifecareIntegratorIntegrationMock.listLatestCalculations(ERRAND_ID, 1)).thenReturn(tree(LISTED));
-		when(lifecareIntegratorIntegrationMock.readCalculation(ERRAND_ID, 1)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
-
-		assertThatThrownBy(() -> service.save(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, false))
-			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(BAD_GATEWAY));
-		verify(lifecareIntegratorIntegrationMock, never()).createServiceCalculation(eq(ERRAND_ID), anyInt(), any());
+		verifyNoInteractions(lifecareIntegratorIntegrationMock, draftReader);
 	}
 }

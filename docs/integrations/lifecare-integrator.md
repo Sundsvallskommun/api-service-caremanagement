@@ -33,16 +33,21 @@ FamilyCare, all under `/{municipalityId}`:
 
 Family care, typed, under `/{municipalityId}/family-care`:
 
-|                     Call                     |                                             What it does                                              |
-|----------------------------------------------|-------------------------------------------------------------------------------------------------------|
-| `GET /services/{serviceId}/payments/options` | What a payment can be registered with: betalsätt, payees, konteringsrader, saldon, months, a proposal |
-| `GET /services/{serviceId}/payments`         | The payments registered on the insats                                                                 |
-| `POST /services/{serviceId}/payments`        | Registers a payment, answering its id                                                                 |
-| `GET /services/{serviceId}/decision-types`   | The beslutstyper active on the insats, each with Lifecare's category                                  |
-| `GET /decision-types/{code}/reasons`         | The orsaker a beslut of the beslutstyp can give                                                       |
-| `GET /decisions/{decisionId}`                | A saved beslut, without personnummer                                                                  |
-| `POST /services/{serviceId}/decisions`       | Registers a beslut, read with the normberäkning given as `calculationId`, answering its id            |
-| `PUT /decisions/{decisionId}`                | Changes a saved beslut                                                                                |
+|                          Call                           |                                             What it does                                              |
+|---------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| `GET /services/{serviceId}/payments/options`            | What a payment can be registered with: betalsätt, payees, konteringsrader, saldon, months, a proposal |
+| `GET /services/{serviceId}/payments`                    | The payments registered on the insats                                                                 |
+| `POST /services/{serviceId}/payments`                   | Registers a payment, answering its id                                                                 |
+| `GET /services/{serviceId}/decision-types`              | The beslutstyper active on the insats, each with Lifecare's category                                  |
+| `GET /decision-types/{code}/reasons`                    | The orsaker a beslut of the beslutstyp can give                                                       |
+| `GET /decisions/{decisionId}`                           | A saved beslut, without personnummer                                                                  |
+| `POST /services/{serviceId}/decisions`                  | Registers a beslut, read with the normberäkning given as `calculationId`, answering its id            |
+| `PUT /decisions/{decisionId}`                           | Changes a saved beslut                                                                                |
+| `GET /services/{serviceId}/norm-calculations/catalogue` | The norms and types a new normberäkning on the insats can name                                        |
+| `POST /services/{serviceId}/norm-calculations`          | Creates a normberäkning from careM's draft, answering it as Lifecare counted it                       |
+| `GET /norm-calculations/{calculationId}`                | A saved normberäkning with its rows, summering and catalogue                                          |
+| `PATCH /norm-calculations/{calculationId}`              | Makes one change to a normberäkning, or saves it again or as slutlig, answering it recounted          |
+| `GET /persons/{partyId}/calculations/previous?before=`  | The person's normberäkning with the latest period before the month                                    |
 
 ProfessionalWeb: one resource per operation under `/2281/professional-web/`, listed in
 [lifecare-professionalweb.md](lifecare-professionalweb.md#calls). The integrator answers with Lifecare's JSON untouched, or
@@ -125,5 +130,11 @@ one of careM's Lifecare accesses, and careM does not read it, see
   own only a beslutstyp whose category it does not register, after reading the insats's beslutstyper. A test
   environment's beslutsfattare is set in the integrator. The create is never retried; its 502 means the beslut may
   have been saved, and careM tells the caseworker to check Lifecare.
+- **The normberäkning is placed and counted by the integrator.** careM sends its draft by catalogue names and
+  partyIds, leaving out a person without a partyId, and each change in the tab as one change. The integrator places
+  the members, carries their days over from the insats's previous beräkning, counts the amounts, the shared costs and
+  jobbstimulans, and refuses with 422, in English, what Lifecare's catalogue or household does not have. careM creates
+  the beräkning before it is final, links it to the errand, and only then saves it as slutlig, so a failed finalize
+  leaves a linked beräkning. The create is never retried; a failure other than a refusal means it may have been saved.
 - **Nothing is logged.** Feign logging is pinned to `NONE`.
 
