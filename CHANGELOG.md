@@ -5,6 +5,7 @@ Every change to the service, newest date first. One short line per change.
 ## 2026-12-30
 
 - Route an eligibility check normally when a protected-identity or Lifecare lookup fails with a transport error, not only with a problem answer.
+- Log only the exception type when the saved Lifecare calculation cannot be read for the decision proposal.
 
 ## 2026-12-29
 

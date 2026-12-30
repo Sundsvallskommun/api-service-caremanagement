@@ -108,8 +108,8 @@ public class ProposalBasisService {
 			}
 			return match;
 		} catch (final RuntimeException e) {
-			LOG.warn("Could not read the saved Lifecare calculation {} for errand {} — the proposal amount is estimated", calculationId.get(),
-				sanitizeForLogging(errandId), e);
+			LOG.warn("Could not read the saved Lifecare calculation {} for errand {} — the proposal amount is estimated ({})", calculationId.get(),
+				sanitizeForLogging(errandId), e.getClass().getSimpleName());
 			return Optional.empty();
 		}
 	}
