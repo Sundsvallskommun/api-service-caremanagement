@@ -42,7 +42,7 @@ class ErrandRepositoryTest {
 			errand(MUNICIPALITY_ID, OTHER_NAMESPACE, "OPEN", "financial-assistance-new", "ERRAND-3"),
 			errand(OTHER_MUNICIPALITY_ID, NAMESPACE, "OPEN", "financial-assistance-new", "ERRAND-4")));
 
-		// AuditableListener@PrePersist stamps created=now during save(); override to fixed dates before flush INSERTs.
+		// The auditing listener stamps created on insert, so the fixed dates are set again before the flush.
 		errands.get(0).setCreated(MAY);
 		errands.get(1).setCreated(JUNE);
 		errands.get(2).setCreated(JULY);
@@ -116,7 +116,6 @@ class ErrandRepositoryTest {
 		final var now = OffsetDateTime.now();
 		save(errand("MATCH-NEW", "RECEIVED", "financial-assistance-new", now.minusHours(1)),
 			errand("MATCH-RENEWAL", "RECEIVED", "financial-assistance-renewal", now.minusHours(2)),
-			// the other side of every condition, one at a time
 			errand("STARTED", "RECEIVED", "financial-assistance-new", now.minusHours(1)).withProcessInstanceId("instance-1"),
 			errand("FROZEN", "NEEDS_MANUAL_REVIEW", "financial-assistance-new", now.minusHours(1)),
 			errand("UNDER-REVIEW", "UNDER_REVIEW", "financial-assistance-new", now.minusHours(1)),
@@ -129,7 +128,6 @@ class ErrandRepositoryTest {
 		final var result = repository.findWithoutProcessInstance(MUNICIPALITY_ID, NAMESPACE,
 			List.of("financial-assistance-new", "financial-assistance-renewal"), "RECEIVED", now.minusDays(7), now.minusMinutes(10));
 
-		// oldest first
 		assertThat(result).extracting(ErrandEntity::getErrandNumber).containsExactly("MATCH-RENEWAL", "MATCH-NEW");
 	}
 
@@ -152,10 +150,6 @@ class ErrandRepositoryTest {
 		assertThat(repository.findWithoutProcessInstance(MUNICIPALITY_ID, NAMESPACE, List.of(), "RECEIVED", OffsetDateTime.now().minusDays(7), OffsetDateTime.now())).isEmpty();
 	}
 
-	/**
-	 * Saves the errands with the {@code created} each was given: the auditing listener stamps now on insert, so it is put
-	 * back before the flush.
-	 */
 	private void save(final ErrandEntity... errands) {
 		final var created = new ArrayList<OffsetDateTime>();
 		for (final var errand : errands) {

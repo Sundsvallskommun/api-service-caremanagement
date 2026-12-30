@@ -6,7 +6,7 @@ import java.util.Objects;
 @Schema(description = "A document type a caseworker can pick for a new document.")
 public class LifecareDocumentType {
 
-	@Schema(description = "Lifecare's documentTypeCode", examples = "1")
+	@Schema(description = "Lifecare's document type code", examples = "1")
 	private Integer code;
 
 	@Schema(description = "The document type's name", examples = "EK Brev")
@@ -15,7 +15,7 @@ public class LifecareDocumentType {
 	@Schema(description = "Whether the documented date may differ from the one Lifecare proposes (today)", examples = "true")
 	private Boolean canChangeOccurenceDate;
 
-	@Schema(description = "Whether a new document of this type is saved skrivskyddad unless the caseworker says otherwise", examples = "false")
+	@Schema(description = "Whether a new document of this type is saved write-protected unless the caseworker says otherwise", examples = "false")
 	private Boolean protectedByDefault;
 
 	public static LifecareDocumentType create() {

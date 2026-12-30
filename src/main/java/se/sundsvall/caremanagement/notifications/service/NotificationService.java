@@ -56,12 +56,6 @@ public class NotificationService {
 			.toList();
 	}
 
-	/**
-	 * Notifications visible to {@code ownerId} — direct owner OR co-caseworker on the errand (see the
-	 * {@code cocaseworkers} module). A notification is one row with one shared {@code handled}/{@code acknowledged}
-	 * state: marking it handled from either recipient marks it handled for both, since this only widens who can see
-	 * the same row, never duplicates it.
-	 */
 	@Transactional(readOnly = true)
 	public List<Notification> readAllByOwner(final String municipalityId, final String namespace, final String ownerId, final Sort sort) {
 		return notificationRepository.findAllVisibleToUser(namespace, municipalityId, ownerId, sort).stream()
@@ -85,20 +79,11 @@ public class NotificationService {
 		return notificationRepository.acknowledgeAllByErrand(namespace, municipalityId, errandId);
 	}
 
-	/**
-	 * Marks every notification on the errand handled - the caseworker has dealt with what they say, not merely seen
-	 * them. Acknowledgement follows along, since handled implies read.
-	 */
 	public int handleAll(final String municipalityId, final String namespace, final String errandId) {
 		errandGuard.verifyExistingErrand(municipalityId, namespace, errandId);
 		return notificationRepository.handleAllByErrand(namespace, municipalityId, errandId);
 	}
 
-	/**
-	 * Claims every ownerless notification on the errand for {@code ownerId} — used when a caseworker is assigned, so the
-	 * messages that arrived while the errand was unassigned land in the new owner's unread list. Acknowledgement state is
-	 * left untouched (the rows stay unread). A blank {@code ownerId} is a no-op.
-	 */
 	public int assignUnownedNotifications(final String municipalityId, final String namespace, final String errandId, final String ownerId) {
 		if (!hasText(ownerId)) {
 			return 0;

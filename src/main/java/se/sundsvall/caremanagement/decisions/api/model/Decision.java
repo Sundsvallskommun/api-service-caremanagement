@@ -16,14 +16,14 @@ import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE;
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME;
 
 @Schema(
-	description = "Decision recorded against an errand. Both system-generated decisions (e.g. a DMN-evaluated recommendation produced by a BPMN process) and human decisions (e.g. a caseworker approving a payment) are stored here, distinguished by `decisionType`. The list on the errand grows over time and is the audit trail of every decision made on the case.")
+	description = "A decision recorded on an errand, either system-generated (such as a recommendation) or made by a caseworker, told apart by `decisionType`. The errand's decisions form its audit trail.")
 public class Decision {
 
 	@Schema(description = "Unique identifier", examples = "cb20c51f-fcf3-42c0-b613-de563634a8ec", accessMode = READ_ONLY)
 	@Null(groups = OnCreate.class)
 	private String id;
 
-	@Schema(description = "Decision category. Free-form string; conventionally `RECOMMENDATION` for DMN-produced suggestions and `PAYMENT` for caseworker APPROVE/REJECT decisions, but namespaces are encouraged to define their own.", examples = "PAYMENT")
+	@Schema(description = "Decision category, free-form. By convention `RECOMMENDATION` for automated suggestions and `PAYMENT` for a caseworker's payment decision; namespaces may define their own.", examples = "PAYMENT")
 	@NotBlank(groups = OnCreate.class)
 	@Size(max = 32)
 	private String decisionType;
@@ -37,7 +37,7 @@ public class Decision {
 	@Size(max = 4096)
 	private String description;
 
-	@Schema(description = "The co-applicant's orsak, when the household has a co-applicant and the decision carries one; description carries the applicant's.",
+	@Schema(description = "The co-applicant's reason, when the household has a co-applicant; `description` holds the applicant's.",
 		examples = "Beviljad")
 	@Size(max = 255)
 	private String coApplicantReason;
@@ -67,8 +67,8 @@ public class Decision {
 	private String createdBy;
 
 	@Schema(description = """
-		Where the decision stands in Lifecare: SYNCED once it is receipted against the beslut careM saved there. Null for \
-		a decision that is never written to Lifecare.""",
+		Where the decision stands in Lifecare: PENDING until it is matched to the decision saved there, then SYNCED. Null \
+		for a decision that is never written to Lifecare.""",
 		examples = "SYNCED",
 		accessMode = READ_ONLY,
 		allowableValues = {

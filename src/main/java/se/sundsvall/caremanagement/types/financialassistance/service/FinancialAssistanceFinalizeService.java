@@ -33,44 +33,6 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.mapp
 import static se.sundsvall.caremanagement.types.financialassistance.service.mapper.FinalizeMapper.updateEntity;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
-/**
- * Besluta och utbetala — the caseworker's decision step on a financial assistance (återansökan) errand. Once the
- * errand waits for a decision and the Lifecare artefacts the decision rests on are linked to it, one call does, in
- * order:
- *
- * <ol>
- * <li>records the finalize choices on the errand (communication channels, household-size flag);</li>
- * <li>records the decision as a {@code PAYMENT} {@code Decision} row — the audit trail — and receipts it against the
- * errand's beslut in Lifecare ({@code lifecareDecisionId}): the row is marked {@code SYNCED} with Lifecare's id. The
- * beslut is already in Lifecare (careM saved it there through the errand's /lifecare/decision route before
- * finalizing), so this is only the link between the two, made in the same transaction;</li>
- * <li>purges careM's normberäkning draft when the errand is linked to a normberäkning saved in Lifecare
- * ({@code lifecareCalculationId}): the draft was only a proposal, frozen since that id was set, and the decided
- * calculation is Lifecare's. Keeping it would store the household's incomes and expenses twice. Without the id (an
- * avslag decided without a saved calculation) the draft is the only trace of the proposal and stays for the errand's
- * own disposal.</li>
- * <li>writes the decision to the process event outbox for the waiting process, which then sets the status and, for a
- * bifall, checks the linked Lifecare payments until they are paid out. pw-drakel hears of it once the transaction has
- * committed.</li>
- * </ol>
- *
- * <p>
- * The preconditions are the real ones, not caseworker check-offs: the beslut is saved in Lifecare and linked as
- * {@code lifecareDecisionId} (every outcome); for a granting outcome (BIFALL/DELAVSLAG) the normberäkning is saved and
- * linked as {@code lifecareCalculationId} too, and the payments registered in Lifecare — all through the errand's
- * /lifecare routes, which link what they create, before this call. finalize refuses an errand that lacks a required
- * reference, and an avslag linked to payments. These are references: careM does not claim that the calculation is
- * final, the beslut locked or a payment paid out because an id is there — those statuses are Lifecare's, read from
- * Lifecare (payment-status for the process; the rest through the errand's /lifecare routes). This call creates no
- * payments.
- *
- * <p>
- * The decision and its outbox row are written in one transaction, so a saved decision never leaves its process
- * without the event. The Lifecare writes — decision, utbetalningar, bevakningar, journal, documents — are careM's,
- * made through ProfessionalWeb by the errand's /lifecare routes on the caseworker's action in Draken, never by this
- * call. Sending the decision to the applicant (step 6 of the verksamhet's flow) is Draken's job; this service only
- * records and echoes the chosen channels.
- */
 @Service
 @Transactional
 public class FinancialAssistanceFinalizeService {
@@ -81,6 +43,7 @@ public class FinancialAssistanceFinalizeService {
 	private static final String ERROR_NO_DECIDER = "a decision can only be recorded by an identified user - the X-Sent-By header is required";
 	private static final String ERROR_NO_DECISION = "the finalize request carries no decision";
 	private static final String REGISTRATION_REGISTERED = "REGISTERED";
+	// SUPPLEMENT_REQUESTED too: the daily prepare can move an errand back overnight, and the caseworker decides anyway.
 	private static final List<String> DECIDABLE_STATUSES = List.of(STATUS_AWAITING_DECISION, STATUS_SUPPLEMENT_REQUESTED);
 	private static final String ERROR_WRONG_STATUS = "errand must be in status %s to be finalized, but is in status '%s'";
 	private static final String ERROR_ALREADY_FINALIZED = "errand '%s' already carries a %s decision - it has been finalized";
@@ -103,22 +66,11 @@ public class FinancialAssistanceFinalizeService {
 		this.calculationDraftRepository = calculationDraftRepository;
 	}
 
-	/**
-	 * Finalize the errand — see the class description for the steps. Scoped: {@code 404} when the errand is missing in
-	 * this namespace/municipality; {@code 400} without an identified caller; {@code 409} when the errand is not
-	 * {@code AWAITING_DECISION}, when a {@code PAYMENT} decision already exists, when the errand lacks a Lifecare
-	 * reference the outcome needs, or when an avslag is linked to payments.
-	 *
-	 * @param  decidedBy the authenticated caseworker (X-Sent-By) — becomes the decision's {@code createdBy}
-	 * @return           the receipt: decision id, the channels, the Lifecare registration
-	 */
 	public FinalizeResponse finalizeErrand(final String municipalityId, final String namespace, final String errandId, final FinalizeRequest request, final String decidedBy) {
-		// The lock is the transaction's first read. A concurrent finalizeErrand() blocks here, and every read below is taken
-		// after the lock is held, so requireNotFinalized() sees the PAYMENT decision a finalize that went first committed.
-		// Reading anything before it would fix this transaction's snapshot too early to see that decision.
+		// The lock is the first read, so requireNotFinalized() sees the decision of a concurrent finalize that went first.
 		final var entity = financialAssistanceRepository.findByErrandIdForUpdate(errandId)
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, ERROR_NO_TYPED_ERRAND.formatted(errandId)));
-		final var errand = errandService.readErrand(municipalityId, namespace, errandId); // scope check (404 when missing)
+		final var errand = errandService.readErrand(municipalityId, namespace, errandId);
 		requireDecider(decidedBy);
 		requireDecision(request);
 		requireStatus(errand.getStatus());
@@ -126,20 +78,15 @@ public class FinancialAssistanceFinalizeService {
 		final var outcome = request.getDecision().getOutcome();
 		requireLifecareReferences(entity, errandId, outcome);
 
-		// 1. The audit fields first (communication channels, household-size flag), so they are on the errand before the
-		// process hears of the decision in step 4.
 		financialAssistanceRepository.save(updateEntity(entity, request));
 
-		// 2. The decision row, receipted against the beslut already in Lifecare.
 		final var decisionId = decisionService.create(municipalityId, namespace, errandId,
 			toPaymentDecision(request, decidedBy, LocalDate.now(ZoneId.systemDefault())));
 		final var lifecareId = String.valueOf(entity.getLifecareDecisionId());
 		decisionService.markSyncedInLifecare(municipalityId, namespace, errandId, decisionId, lifecareId);
 
-		// 3. The decided normberäkning is Lifecare's; careM's frozen proposal is disposed of.
 		purgeCalculationDraft(entity, errandId);
 
-		// 4. Tell the process.
 		publishPaymentDecision(municipalityId, namespace, errandId, outcome);
 
 		LOG.info("Finalized errand {} with outcome {} (decision {})", sanitizeForLogging(errandId), sanitizeForLogging(outcome), sanitizeForLogging(decisionId));
@@ -150,40 +97,24 @@ public class FinancialAssistanceFinalizeService {
 			.withLifecareDecision(new LifecareDecisionRegistration(decisionId, REGISTRATION_REGISTERED, lifecareId, null));
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// Guards
-	// ------------------------------------------------------------------------------------------------------------------
-
-	/** The decision is an audit record of who decided, so an unidentified request is rejected up front. */
 	private static void requireDecider(final String decidedBy) {
 		if (!hasText(decidedBy)) {
 			throw Problem.valueOf(BAD_REQUEST, ERROR_NO_DECIDER);
 		}
 	}
 
-	/**
-	 * A request without a decision is completed from Lifecare before it gets here; one that is not has nothing to record.
-	 */
 	private static void requireDecision(final FinalizeRequest request) {
 		if (request == null || request.getDecision() == null) {
 			throw Problem.valueOf(BAD_REQUEST, ERROR_NO_DECISION);
 		}
 	}
 
-	/**
-	 * {@code AWAITING_DECISION} and {@code SUPPLEMENT_REQUESTED} can be finalized: both are the process waiting in its
-	 * daily loop for the handläggare's decision. The daily prepare moves an errand between them as the SSBTEK picture
-	 * turns complete or incomplete, so an errand the handläggare was about to decide could fall back to
-	 * SUPPLEMENT_REQUESTED overnight and refuse the decision (kvarlistan A3). An incomplete picture is shown as warnings;
-	 * the handläggare decides with them, as they decide everything else.
-	 */
 	private static void requireStatus(final String status) {
 		if (!DECIDABLE_STATUSES.contains(status)) {
 			throw Problem.valueOf(CONFLICT, ERROR_WRONG_STATUS.formatted(String.join(" or ", DECIDABLE_STATUSES), status));
 		}
 	}
 
-	/** A second finalize would record a second decision and send the process a decision it has already had. */
 	private void requireNotFinalized(final String municipalityId, final String namespace, final String errandId) {
 		final var alreadyDecided = decisionService.readAll(municipalityId, namespace, errandId).stream()
 			.anyMatch(decision -> DECISION_TYPE_PAYMENT.equals(decision.getDecisionType()));
@@ -192,17 +123,6 @@ public class FinancialAssistanceFinalizeService {
 		}
 	}
 
-	/**
-	 * The Lifecare artefacts the decision rests on must be linked to the errand. Every outcome is a beslut saved in
-	 * Lifecare first, so {@code lifecareDecisionId} is always required. A granting outcome (BIFALL/DELAVSLAG) is paid
-	 * against the normberäkning in Lifecare, so it also needs {@code lifecareCalculationId}. Its payments are not a
-	 * precondition here: careM links the ones it registers, but one registered in Lifecare some other way carries no
-	 * link. Either way the process does not move the errand to PAID until payment-status has found them paid in
-	 * Lifecare, by their linked ids or on the errand's own insats — a bifall whose payment is missing waits and is
-	 * escalated to the caseworker, it never closes. An avslag pays nothing: it needs no calculation, and a linked
-	 * payment means money was registered in Lifecare for a decision that grants none, so it is refused rather than
-	 * recorded.
-	 */
 	private static void requireLifecareReferences(final FinancialAssistanceEntity entity, final String errandId, final String outcome) {
 		if (entity.getLifecareDecisionId() == null) {
 			throw Problem.valueOf(CONFLICT, ERROR_NO_LIFECARE_DECISION.formatted(errandId));
@@ -214,6 +134,8 @@ public class FinancialAssistanceFinalizeService {
 			}
 			return;
 		}
+		// Payments are no precondition: one registered in Lifecare some other way carries no link, and the process waits
+		// for payment-status before the errand is paid.
 		if (entity.getLifecareCalculationId() == null) {
 			throw Problem.valueOf(CONFLICT, ERROR_NO_LIFECARE_CALCULATION.formatted(outcome, errandId));
 		}
@@ -223,15 +145,7 @@ public class FinancialAssistanceFinalizeService {
 		return ofNullable(entity.getLifecarePaymentIds()).orElseGet(List::of);
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// Disposal
-	// ------------------------------------------------------------------------------------------------------------------
-
-	/**
-	 * Delete careM's normberäkning draft once the decision rests on a normberäkning saved in Lifecare. The row cascades to
-	 * the draft's norm types, persons, incomes and expenses. The daily prepare never rebuilds it: it leaves the draft
-	 * alone while {@code lifecareCalculationId} is set, and a decided errand is not prepared again.
-	 */
+	// Without a saved calculation (a rejection) the draft is the only trace of the proposal and stays.
 	private void purgeCalculationDraft(final FinancialAssistanceEntity entity, final String errandId) {
 		if (entity.getLifecareCalculationId() == null || !calculationDraftRepository.existsById(errandId)) {
 			return;
@@ -240,16 +154,7 @@ public class FinancialAssistanceFinalizeService {
 		LOG.info("Purged the normberäkning draft of errand {}: the decided calculation is Lifecare's", sanitizeForLogging(errandId));
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// Process
-	// ------------------------------------------------------------------------------------------------------------------
-
-	/**
-	 * Tell the process waiting at the decision gateway: {@code APPROVED} for a granting outcome (the process sets GRANTED
-	 * and checks the payments in Lifecare), {@code REJECTED} otherwise. The status is the process's to set, never this
-	 * service's. Written to the process event outbox in this transaction, so a saved decision cannot leave its process
-	 * waiting; if the write fails, so does finalize, and nothing is saved.
-	 */
+	// Through the outbox in this transaction, so a saved decision never leaves its process waiting.
 	private void publishPaymentDecision(final String municipalityId, final String namespace, final String errandId, final String outcome) {
 		if (outcomeCarriesAmount(outcome)) {
 			processEventPublisher.publishDecision(municipalityId, namespace, errandId, DECISION_APPROVED);

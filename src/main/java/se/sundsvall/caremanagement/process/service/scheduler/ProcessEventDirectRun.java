@@ -11,7 +11,6 @@ import se.sundsvall.dept44.requestid.RequestId;
 import static se.sundsvall.caremanagement.process.service.scheduler.ProcessEventDirectRunConfiguration.PROCESS_EVENT_EXECUTOR;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
-/** Delivers an errand's rows right after the commit that wrote them, instead of waiting for the scheduled run. */
 @Component
 public class ProcessEventDirectRun {
 
@@ -27,7 +26,6 @@ public class ProcessEventDirectRun {
 		this.properties = properties;
 	}
 
-	/** Hands the delivery of the errand's waiting rows to the thread pool. Call it once the rows are committed. */
 	public void relayAfterCommit(final String errandId) {
 		if (properties.enabled()) {
 			executor.execute(() -> relayErrand(errandId));

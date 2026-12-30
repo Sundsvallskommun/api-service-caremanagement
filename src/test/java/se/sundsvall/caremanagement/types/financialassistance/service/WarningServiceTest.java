@@ -50,7 +50,6 @@ class WarningServiceTest {
 	@InjectMocks
 	private WarningService service;
 
-	/** The warnings the reconcile raised, rebuilt from its {@code insertIgnore} calls in call order. */
 	private List<FaWarningEntity> inserted() {
 		return mockingDetails(repositoryMock).getInvocations().stream()
 			.filter(invocation -> "insertIgnore".equals(invocation.getMethod().getName()))
@@ -72,13 +71,13 @@ class WarningServiceTest {
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(open, closed));
 
 		service.reconcileCalculationWarnings(ERRAND_ID,
-			List.of("Bostadstillägg (NOT_ON_WHITELIST)"), // matches the OPEN one → update
-			List.of("Bostadsbidrag: -23%"), // matches the CLOSED one → must NOT re-open
+			List.of("Bostadstillägg (NOT_ON_WHITELIST)"),
+			List.of("Bostadsbidrag: -23%"),
 			List.of(),
 			null, null);
 
 		final var captor = ArgumentCaptor.forClass(FaWarningEntity.class);
-		verify(repositoryMock).save(captor.capture()); // exactly one save — the open one
+		verify(repositoryMock).save(captor.capture());
 		assertThat(captor.getValue().getType()).isEqualTo("UNHANDLED_INCOME");
 		assertThat(captor.getValue().getStatus()).isEqualTo("OPEN");
 	}
@@ -90,11 +89,10 @@ class WarningServiceTest {
 		final var alreadyClosed = warning("INCOME_CHANGE", "Bostadsbidrag", "CLOSED");
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(open, acknowledged, alreadyClosed));
 
-		// nothing computed this round → all causes resolved
 		service.reconcileCalculationWarnings(ERRAND_ID, List.of(), List.of(), List.of(), null, null);
 
 		final var captor = ArgumentCaptor.forClass(FaWarningEntity.class);
-		verify(repositoryMock, times(2)).save(captor.capture()); // open + acknowledged auto-close; closed untouched
+		verify(repositoryMock, times(2)).save(captor.capture());
 		assertThat(captor.getAllValues()).allMatch(w -> "CLOSED".equals(w.getStatus()) && w.isAutoResolved());
 		assertThat(captor.getAllValues()).extracting(FaWarningEntity::getType)
 			.containsExactlyInAnyOrder("MISSING_SSBTEK", "UNHANDLED_INCOME");
@@ -152,11 +150,6 @@ class WarningServiceTest {
 		verify(repositoryMock, never()).findByIdAndErrandId(any(), any());
 	}
 
-	/**
-	 * Every {@code TYPE_*} constant must carry a Swedish display name and be exposed on {@code Warning.type}, or the
-	 * frontend gets a warning it cannot label or a value the contract does not admit. The återansökan rule types come
-	 * straight from the DMN's {@code varningskod} column, which makes this the guard that keeps the three in step.
-	 */
 	@Test
 	void everyWarningTypeConstantHasADisplayNameAndIsOnTheApiContract() throws Exception {
 		final var allowableValues = List.of(Warning.class.getDeclaredField("type").getAnnotation(Schema.class).allowableValues());
@@ -194,8 +187,6 @@ class WarningServiceTest {
 				new WarningService.WarningInput(WarningService.TYPE_HOUSING_COST_CHANGE, "housing-cost", "Housing cost changed +32%"),
 				new WarningService.WarningInput(WarningService.TYPE_EXPENSE_REVIEW, "OTHER", "OTHER: skälighet bedöms manuellt")));
 
-		// 3 income/change/missing + NEW_INCOME + NEW_EXPENSE + NEW_PERSON + INCOME_DROPPED (draft) + 3 section warnings
-		// (HOUSEHOLD_CHANGE + HOUSING_COST_CHANGE + EXPENSE_REVIEW) = 10, all new
 		assertThat(inserted()).extracting(FaWarningEntity::getType)
 			.containsExactlyInAnyOrder("UNHANDLED_INCOME", "INCOME_CHANGE", "MISSING_SSBTEK",
 				"NEW_INCOME", "NEW_EXPENSE", "NEW_PERSON", "INCOME_DROPPED",
@@ -209,7 +200,7 @@ class WarningServiceTest {
 
 		service.reconcileCalculationWarnings(ERRAND_ID, List.of("X (Y)"), List.of(), List.of(), null, null);
 
-		assertThat(inserted()).extracting(FaWarningEntity::getType).containsExactly("UNHANDLED_INCOME"); // the single unhandled-income warning
+		assertThat(inserted()).extracting(FaWarningEntity::getType).containsExactly("UNHANDLED_INCOME");
 	}
 
 	@Test
@@ -220,7 +211,7 @@ class WarningServiceTest {
 
 		final var result = service.list(ERRAND_ID);
 
-		assertThat(result).extracting("type").containsExactly("UNHANDLED_INCOME", "MISSING_SSBTEK"); // sorted by created asc
+		assertThat(result).extracting("type").containsExactly("UNHANDLED_INCOME", "MISSING_SSBTEK");
 	}
 
 	private static String readConstant(final Field field) {
@@ -247,20 +238,19 @@ class WarningServiceTest {
 		service.reconcileCalculationWarnings(ERRAND_ID, List.of(), List.of(), List.of(), null, null);
 
 		final var captor = ArgumentCaptor.forClass(FaWarningEntity.class);
-		verify(repositoryMock).save(captor.capture()); // only the calculation one auto-closes
+		verify(repositoryMock).save(captor.capture());
 		assertThat(captor.getValue().getType()).isEqualTo("MISSING_SSBTEK");
 		assertThat(proposalWarning.getStatus()).isEqualTo("OPEN");
 	}
 
 	@Test
 	void reconcileRuleWarningsLeavesTheDraftWarningsAsTheyWere() {
-		// The normberäkning is saved in Lifecare: the draft warnings are neither refreshed nor auto-closed.
 		final var draftWarnings = WarningService.DRAFT_REFRESH_TYPES.stream()
 			.map(type -> warning(type, "draft-" + type, "OPEN"))
 			.toList();
-		final var staleRule = warning("PENDING_BENEFIT", "pending-benefit", "OPEN"); // no longer computed → auto-close
-		final var staleSsbtek = warning("MISSING_SSBTEK", "Dagersättning", "ACKNOWLEDGED"); // no longer computed → auto-close
-		final var proposalWarning = warning("EXPENSE_PARTIALLY_REJECTED", "RENT", "OPEN"); // another section → untouched
+		final var staleRule = warning("PENDING_BENEFIT", "pending-benefit", "OPEN");
+		final var staleSsbtek = warning("MISSING_SSBTEK", "Dagersättning", "ACKNOWLEDGED");
+		final var proposalWarning = warning("EXPENSE_PARTIALLY_REJECTED", "RENT", "OPEN");
 		final var existing = new ArrayList<>(draftWarnings);
 		existing.addAll(List.of(staleRule, staleSsbtek, proposalWarning));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(existing);
@@ -274,7 +264,7 @@ class WarningServiceTest {
 				tuple("UNHANDLED_INCOME", "OPEN"),
 				tuple("STAY_OUTSIDE_MUNICIPALITY", "OPEN"));
 		final var captor = ArgumentCaptor.forClass(FaWarningEntity.class);
-		verify(repositoryMock, times(2)).save(captor.capture()); // the two auto-closes
+		verify(repositoryMock, times(2)).save(captor.capture());
 		assertThat(captor.getAllValues())
 			.extracting(FaWarningEntity::getType, FaWarningEntity::getStatus)
 			.containsExactlyInAnyOrder(
@@ -296,8 +286,8 @@ class WarningServiceTest {
 
 	@Test
 	void reconcileRuleWarningsLeavesTheUnverifiedTypesAsTheyWere() {
-		final var incomeChange = warning("INCOME_CHANGE", "Bostadsbidrag", "OPEN"); // the previous normberäkning could not be read → stays
-		final var missing = warning("MISSING_SSBTEK", "Dagersättning", "OPEN"); // verified and gone → auto-close
+		final var incomeChange = warning("INCOME_CHANGE", "Bostadsbidrag", "OPEN");
+		final var missing = warning("MISSING_SSBTEK", "Dagersättning", "OPEN");
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(incomeChange, missing));
 
 		service.reconcileRuleWarnings(ERRAND_ID, List.of(), List.of(), List.of(), List.of(), Set.of(WarningService.TYPE_INCOME_CHANGE));
@@ -321,7 +311,6 @@ class WarningServiceTest {
 
 	@Test
 	void bothCalculationReconcilesCloseTheRetiredPreviousPeriodWarning() {
-		// INCOME_MISSING_PREVIOUS_PERIOD is no longer raised; the rows already stored must not be left open forever.
 		final var withDraft = warning(WarningService.TYPE_INCOME_MISSING_PREVIOUS_PERIOD, "bostadsbidrag", "OPEN");
 		final var keepingDraft = warning(WarningService.TYPE_INCOME_MISSING_PREVIOUS_PERIOD, "underhållsstöd", "ACKNOWLEDGED");
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(withDraft)).thenReturn(List.of(keepingDraft));
@@ -366,11 +355,11 @@ class WarningServiceTest {
 
 	@Test
 	void reconcileByTypesTouchesOnlyTheOwnedTypes() {
-		final var stale = warning("EXPENSE_PARTIALLY_REJECTED", "INTERNET", "ACKNOWLEDGED"); // no longer computed → auto-close
-		final var open = warning("EXPENSE_PARTIALLY_REJECTED", "RENT", "OPEN"); // still computed → refresh
-		final var closed = warning("PREVIOUS_DECISION_ADVANCE_ON_BENEFIT", "previous-decision", "CLOSED"); // computed again → never re-opened
-		final var paymentWarning = warning("CO_APPLICANT_SPLIT_PAYMENT", "co-applicant", "OPEN"); // another section → untouched
-		final var calculationWarning = warning("MISSING_SSBTEK", "Dagersättning", "OPEN"); // untouched
+		final var stale = warning("EXPENSE_PARTIALLY_REJECTED", "INTERNET", "ACKNOWLEDGED");
+		final var open = warning("EXPENSE_PARTIALLY_REJECTED", "RENT", "OPEN");
+		final var closed = warning("PREVIOUS_DECISION_ADVANCE_ON_BENEFIT", "previous-decision", "CLOSED");
+		final var paymentWarning = warning("CO_APPLICANT_SPLIT_PAYMENT", "co-applicant", "OPEN");
+		final var calculationWarning = warning("MISSING_SSBTEK", "Dagersättning", "OPEN");
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(stale, open, closed, paymentWarning, calculationWarning));
 		when(repositoryMock.save(any(FaWarningEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -378,7 +367,7 @@ class WarningServiceTest {
 			new WarningService.WarningInput("EXPENSE_PARTIALLY_REJECTED", "RENT", "new text"),
 			new WarningService.WarningInput("PREVIOUS_DECISION_ADVANCE_ON_BENEFIT", "previous-decision", "förskott")));
 
-		verify(repositoryMock, times(2)).save(any(FaWarningEntity.class)); // refresh + auto-close
+		verify(repositoryMock, times(2)).save(any(FaWarningEntity.class));
 		assertThat(open.getMessage()).isEqualTo("new text");
 		assertThat(stale.getStatus()).isEqualTo("CLOSED");
 		assertThat(stale.isAutoResolved()).isTrue();
@@ -441,7 +430,6 @@ class WarningServiceTest {
 		assertThat(raised.getType()).isEqualTo("SSBTEK_READ_FAILED");
 		assertThat(raised.getSourceKey()).isEqualTo("SSBTEK");
 		assertThat(raised.getStatus()).isEqualTo("OPEN");
-		// The text carries the time of the attempt, so it is matched on its two fixed halves rather than verbatim.
 		assertThat(raised.getMessage())
 			.startsWith(WarningService.MESSAGE_SSBTEK_READ_FAILED_PREFIX)
 			.endsWith(WarningService.MESSAGE_SSBTEK_READ_FAILED_SUFFIX)
@@ -450,7 +438,6 @@ class WarningServiceTest {
 
 	@Test
 	void theReadFailureMessageCarriesTheAttemptTimeInSwedishWallClockTime() {
-		// The services run on UTC containers; a handläggare reading the warning must see 14:53, not 12:53.
 		final var failedAt = OffsetDateTime.parse("2026-09-21T12:53:38Z");
 
 		assertThat(WarningService.ssbtekReadFailureMessage(failedAt))
@@ -458,16 +445,7 @@ class WarningServiceTest {
 	}
 
 	@Test
-	void theReadFailureMessageKeepsSwedishTimeAcrossTheWinterOffset() {
-		// Same instant in January is +01:00, not +02:00 — the zone is honoured, not a fixed offset.
-		final var failedAt = OffsetDateTime.parse("2026-01-15T12:53:38Z");
-
-		assertThat(WarningService.ssbtekReadFailureMessage(failedAt)).contains("2026-01-15 13:53");
-	}
-
-	@Test
 	void reconcileSsbtekReadFailureClosesItselfOnARunThatSucceeded() {
-		// The whole point of the type: the handläggare never has to dismiss it, the next readable day removes it.
 		final var readFailure = warning("SSBTEK_READ_FAILED", "SSBTEK", "OPEN");
 		final var unrelated = warning("MISSING_SSBTEK", "Dagersättning", "OPEN");
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(readFailure, unrelated));
@@ -483,8 +461,6 @@ class WarningServiceTest {
 
 	@Test
 	void calculationReconcileLeavesTheReadFailureWarningAlone() {
-		// A failed day runs no calculation reconcile at all; a later successful one must not close a warning that is
-		// still true, nor re-raise one that the read-failure reconcile has already closed.
 		final var readFailure = warning("SSBTEK_READ_FAILED", "SSBTEK", "OPEN");
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(readFailure));
 
@@ -524,7 +500,6 @@ class WarningServiceTest {
 			.returns("OPEN", FaWarningEntity::getStatus)
 			.returns("Återkrav i Lifecare kunde inte läsas – eventuella återkrav visas inte, kontrollera dem i Lifecare. Nytt försök görs vid nästa uppdatering",
 				FaWarningEntity::getMessage);
-		// Another read's failure is not this reconcile's to close.
 		assertThat(otherRead.getStatus()).isEqualTo("OPEN");
 	}
 
@@ -552,8 +527,8 @@ class WarningServiceTest {
 
 	@Test
 	void reconcileByTypesLeavesTheUnverifiedTypesAsTheyWereButReturnsThem() {
-		final var claim = warning("RECOVERY_CLAIM", "recovery-claim:41", "OPEN"); // its read failed → must stay open
-		final var stale = warning("EXPENSE_PARTIALLY_REJECTED", "INTERNET", "OPEN"); // verified and gone → auto-close
+		final var claim = warning("RECOVERY_CLAIM", "recovery-claim:41", "OPEN");
+		final var stale = warning("EXPENSE_PARTIALLY_REJECTED", "INTERNET", "OPEN");
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(claim, stale));
 		when(repositoryMock.save(any(FaWarningEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -577,9 +552,9 @@ class WarningServiceTest {
 
 	@Test
 	void calculationReconcileLeavesTheUnverifiedTypesAndTheLifecareReadFailureAlone() {
-		final var family = warning("FAMILY_DIFFERS_FROM_APPLICATION", "not-in-previous:p-2", "OPEN"); // its read failed → stays
-		final var readFailure = warning("LIFECARE_READ_FAILED", "lifecare-read:previous-family", "OPEN"); // reconciled separately
-		final var missing = warning("MISSING_SSBTEK", "Dagersättning", "OPEN"); // verified and gone → auto-close
+		final var family = warning("FAMILY_DIFFERS_FROM_APPLICATION", "not-in-previous:p-2", "OPEN");
+		final var readFailure = warning("LIFECARE_READ_FAILED", "lifecare-read:previous-family", "OPEN");
+		final var missing = warning("MISSING_SSBTEK", "Dagersättning", "OPEN");
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(family, readFailure, missing));
 
 		service.reconcileCalculationWarnings(ERRAND_ID, List.of(), List.of(), List.of(), null, List.of(), WarningService.PREVIOUS_FAMILY_TYPES);
@@ -607,7 +582,6 @@ class WarningServiceTest {
 		final var added = warning(WarningService.TYPE_NEW_INCOME, "Barnbidrag", WarningService.STATUS_OPEN);
 		final var acknowledged = warning(WarningService.TYPE_NEW_INCOME, "Bostadsbidrag", WarningService.STATUS_ACKNOWLEDGED);
 		final var stillMissing = warning(WarningService.TYPE_NEW_INCOME, "Underhållsstöd", WarningService.STATUS_OPEN);
-		// Not a draft warning: the SSBTEK rules own it, whatever the calculation holds.
 		final var ssbtek = warning(WarningService.TYPE_INCOME_CHANGE, "Barnbidrag", WarningService.STATUS_OPEN);
 		final var closed = warning(WarningService.TYPE_INCOME_DROPPED, "Lön", WarningService.STATUS_CLOSED);
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(added, acknowledged, stillMissing, ssbtek, closed));
@@ -621,5 +595,12 @@ class WarningServiceTest {
 		verify(repositoryMock, times(2)).save(captor.capture());
 		assertThat(captor.getAllValues()).extracting(FaWarningEntity::getSourceKey, FaWarningEntity::getStatus, FaWarningEntity::isAutoResolved)
 			.containsExactly(tuple("Barnbidrag", "CLOSED", true), tuple("Bostadsbidrag", "CLOSED", true));
+	}
+
+	@Test
+	void theReadFailureMessageKeepsSwedishTimeAcrossTheWinterOffset() {
+		final var failedAt = OffsetDateTime.parse("2026-01-15T12:53:38Z");
+
+		assertThat(WarningService.ssbtekReadFailureMessage(failedAt)).contains("2026-01-15 13:53");
 	}
 }

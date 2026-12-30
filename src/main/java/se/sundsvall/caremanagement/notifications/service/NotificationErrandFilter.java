@@ -15,20 +15,6 @@ import se.sundsvall.caremanagement.notifications.integration.db.model.Notificati
 
 import static org.springframework.util.StringUtils.hasText;
 
-/**
- * Builds the {@code EXISTS} subqueries against the notification table for {@link ErrandNotificationFilter}. Each
- * subquery correlates a notification's {@code errandId} to the errand row and keeps only the rows still false on the
- * flag asked about - {@code acknowledged} (unread) or {@code handled} (not yet dealt with) - in the same namespace and
- * municipality, optionally narrowed to one recipient. The indexes
- * {@code idx_notification_mid_ns_owner_id_acknowledged} and {@code idx_notification_mid_ns_owner_id_handled} carry the
- * respective lookups.
- *
- * <p>
- * When narrowed to a recipient, the recipient match also widens to co-caseworker: an errand shows up for a
- * medhandläggare's "errands with unread/unhandled notifications" filter the same way it does for the errand's
- * direct owner (see {@code cocaseworkers.integration.db.model.CoCaseworkerEntity}), since the underlying
- * notification is the same shared row either recipient would see.
- */
 @Component
 class NotificationErrandFilter implements ErrandNotificationFilter {
 
@@ -69,12 +55,7 @@ class NotificationErrandFilter implements ErrandNotificationFilter {
 		};
 	}
 
-	/**
-	 * Correlated {@code EXISTS} matching a co-caseworker row for {@code ownerId} on the same errand as the enclosing
-	 * notification subquery — nested under it (rather than the outer query) so the correlation to
-	 * {@code notification.errandId} is well-formed. This is the join that lets a medhandläggare's errand-level
-	 * notification filters see what the errand's direct owner sees.
-	 */
+	/** Nested under the notification subquery so it can correlate on notification.errandId. */
 	private static Subquery<String> coCaseworkerExists(final AbstractQuery<?> enclosing, final CriteriaBuilder cb,
 		final Path<?> notification, final String municipalityId, final String namespace, final String ownerId) {
 

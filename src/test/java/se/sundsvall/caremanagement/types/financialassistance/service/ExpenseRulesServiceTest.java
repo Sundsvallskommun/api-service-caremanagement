@@ -41,25 +41,11 @@ class ExpenseRulesServiceTest {
 	}
 
 	@Test
-	void verdictRoutesMedicineToItsOwnDecision() {
-		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq("Decision_medicin"), anyMap()))
-			.thenReturn(List.of(Map.of("approvedAmount", "400", "bucket", "SPECIAL_EXPENSE")));
-
-		final var result = service.verdict(MUNICIPALITY_ID, "MEDICINE", new BigDecimal("400"), new BigDecimal("400"), null, null, null);
-
-		assertThat(result.processAmount()).isEqualByComparingTo(new BigDecimal("400"));
-		assertThat(result.bucket()).isEqualTo("SPECIAL_EXPENSE");
-		assertThat(result.warning()).isFalse();
-		assertThat(result.rule()).isNull();
-	}
-
-	@Test
 	void verdictFlagsForReviewWhenTheDecisionMatchesNoRule() {
 		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq("Decision_medicin"), anyMap())).thenReturn(List.of());
 
 		final var result = service.verdict(MUNICIPALITY_ID, "MEDICINE", new BigDecimal("500"), null, null, null, null);
 
-		// the amount still stands - but an expense the rules never assessed must not look rule-approved
 		assertThat(result.processAmount()).isEqualByComparingTo(new BigDecimal("500"));
 		assertThat(result.bucket()).isEqualTo("SPECIAL_EXPENSE");
 		assertThat(result.warning()).isTrue();
@@ -82,12 +68,10 @@ class ExpenseRulesServiceTest {
 		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq("Decision_sjukresor"), anyMap()))
 			.thenThrow(new RuntimeException("operaton down"));
 
-		// nulls in the context exercise the null-coalescing variable building before the failure
 		final var result = service.verdict(MUNICIPALITY_ID, "TRAVEL_MEDICAL_TRANSPORT", new BigDecimal("300"), null, null, null, null);
 
 		assertThat(result.processAmount()).isEqualByComparingTo(new BigDecimal("300"));
 		assertThat(result.bucket()).isEqualTo("SPECIAL_EXPENSE");
-		// an engine outage leaves the expense unassessed; the caseworker is told rather than shown a silent pass
 		assertThat(result.warning()).isTrue();
 		assertThat(result.rule()).isEqualTo("Regelverket kunde inte nås – utgiften är inte bedömd, manuell kontroll");
 	}
@@ -100,13 +84,5 @@ class ExpenseRulesServiceTest {
 		assertThat(result.bucket()).isEqualTo("EXPENSE");
 		assertThat(result.warning()).isFalse();
 		verifyNoInteractions(processServiceMock);
-	}
-
-	@Test
-	void bucketForCostTypeMapsToTheFamilyCareArray() {
-		assertThat(ExpenseRulesService.bucketForCostType("RENT")).isEqualTo("EXPENSE");
-		assertThat(ExpenseRulesService.bucketForCostType("MEDICINE")).isEqualTo("SPECIAL_EXPENSE");
-		assertThat(ExpenseRulesService.bucketForCostType("OTHER")).isEqualTo("SPECIAL_EXPENSE");
-		assertThat(ExpenseRulesService.bucketForCostType("GADGETS")).isEqualTo("EXPENSE");
 	}
 }

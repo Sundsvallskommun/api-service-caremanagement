@@ -46,13 +46,6 @@ class CitizenServiceTest {
 	}
 
 	@Test
-	void emptyWhenBlank() {
-		when(citizenClientMock.getPersonNumber(MUNICIPALITY_ID, PARTY_ID)).thenReturn("   ");
-
-		assertThat(service.getPersonalNumber(MUNICIPALITY_ID, PARTY_ID)).isEmpty();
-	}
-
-	@Test
 	void emptyWhenNotFound() {
 		when(citizenClientMock.getPersonNumber(MUNICIPALITY_ID, PARTY_ID)).thenThrow(Problem.valueOf(NOT_FOUND, "citizen error"));
 

@@ -29,10 +29,6 @@ class FinancialAssistanceEntityTest {
 		registerValueGenerator(() -> OffsetDateTime.now().plusDays(new Random().nextInt()), OffsetDateTime.class);
 	}
 
-	// The exclusion lists mirror the entity's deliberate design, they are not padding: equals/hashCode omit the six LONG32
-	// free-text description fields (see FinancialAssistanceEntity#equals), and toString prints only a compact 11-field
-	// summary
-	// of the 37 fields, so every other field must be excluded here.
 	@Test
 	void testBean() {
 		MatcherAssert.assertThat(FinancialAssistanceEntity.class, allOf(

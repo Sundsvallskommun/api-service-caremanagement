@@ -13,14 +13,7 @@ public interface AttachmentRepository extends JpaRepository<AttachmentEntity, St
 
 	Optional<AttachmentEntity> findByNamespaceAndMunicipalityIdAndErrandIdAndId(String namespace, String municipalityId, String errandId, String id);
 
-	/**
-	 * Finds an existing generated attachment by its (errand, file name, documentType) so a rebuild can overwrite it in
-	 * place
-	 * instead of creating a duplicate — e.g. the consolidated client-attachment PDF that is regenerated as messages
-	 * arrive.
-	 */
 	Optional<AttachmentEntity> findFirstByErrandIdAndFileNameAndDocumentType(String errandId, String fileName, String documentType);
 
-	/** Guards the at-most-one-per-errand rule for the case-data attachment. */
 	boolean existsByErrandIdAndDocumentType(String errandId, String documentType);
 }

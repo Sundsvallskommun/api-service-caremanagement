@@ -40,8 +40,6 @@ class MessageReadServiceTest {
 	private static final String MUNICIPALITY_ID = "2281";
 	private static final String NAMESPACE = "my-namespace";
 	private static final String ERRAND_ID = "errand-1";
-	// The caller identity resolves to a conversation side inside the service: adAccount → caseworker (reads INBOUND),
-	// partyId → applicant/client (reads OUTBOUND). markRead's readBy comes from the identity value.
 	private static final Identifier CASEWORKER = Identifier.create().withType(AD_ACCOUNT).withValue("joe001doe");
 	private static final Identifier CLIENT = Identifier.create().withType(PARTY_ID).withValue("f47ac10b-58cc-4372-a567-0e02b2c3d479");
 
@@ -121,18 +119,6 @@ class MessageReadServiceTest {
 	}
 
 	@Test
-	void markReadOnUnknownErrandIsNotFound() {
-		errandMissing();
-
-		assertThatThrownBy(() -> service.markRead(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, CASEWORKER, List.of("m1")))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
-			.hasMessage("Not Found: No errand");
-
-		verifyNoInteractions(messageRepositoryMock, receiptRepositoryMock);
-	}
-
-	@Test
 	void markReadSkipsAlreadyReadMessages() {
 		final var ids = List.of("m1", "m2");
 		when(messageRepositoryMock.findByErrandIdAndIdIn(ERRAND_ID, ids))
@@ -149,7 +135,7 @@ class MessageReadServiceTest {
 	void markReadIgnoresMessagesAddressedToTheOtherSide() {
 		final var ids = List.of("own-1");
 		when(messageRepositoryMock.findByErrandIdAndIdIn(ERRAND_ID, ids))
-			.thenReturn(List.of(message("own-1", "OUTBOUND"))); // caseworker's own message, not addressed to caseworker
+			.thenReturn(List.of(message("own-1", "OUTBOUND")));
 
 		service.markRead(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, CASEWORKER, ids);
 

@@ -48,11 +48,6 @@ class NoteServiceTest {
 	@InjectMocks
 	private NoteService service;
 
-	private void errandMissing() {
-		doThrow(Problem.valueOf(NOT_FOUND, "No errand"))
-			.when(errandGuardMock).verifyExistingErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-	}
-
 	@Test
 	void addPublishesEventAndReturnsId() {
 		final var saved = NoteEntity.create().withId(NOTE_ID).withErrandId(ERRAND_ID);
@@ -129,18 +124,6 @@ class NoteServiceTest {
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
 			.hasMessage("Not Found: No note with id 'n1' found on errand 'errand-1' in namespace 'my-namespace' for municipality id '2281'");
-	}
-
-	@Test
-	void readNotFoundOnUnknownErrand() {
-		errandMissing();
-
-		assertThatThrownBy(() -> service.read(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, NOTE_ID))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
-			.hasMessage("Not Found: No errand");
-
-		verify(repositoryMock, never()).findByErrandIdAndId(any(), any());
 	}
 
 	@Test

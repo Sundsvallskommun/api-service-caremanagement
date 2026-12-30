@@ -7,10 +7,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * One per errand type. Declares slug, display name, allowed statuses (each with a human-readable display name, in
- * lifecycle order) and permitted status transitions. Type modules expose one of these as a Spring bean.
- */
 public final class ErrandTypeContribution {
 
 	private final String typeSlug;
@@ -37,7 +33,6 @@ public final class ErrandTypeContribution {
 		return displayName;
 	}
 
-	/** Allowed statuses, code → display name, in lifecycle (insertion) order. Display name may be {@code null}. */
 	public Map<String, String> statusDisplayNames() {
 		return statusDisplayNames;
 	}
@@ -46,11 +41,6 @@ public final class ErrandTypeContribution {
 		return allowedStatuses;
 	}
 
-	/**
-	 * Whether errands of this type may only be created through the type module's own dedicated endpoint (which seeds the
-	 * type-specific data and starts its process), never via the generic {@code POST /errands}. The generic create rejects
-	 * such slugs so they can't produce a half-formed, process-less errand.
-	 */
 	public boolean typedCreateOnly() {
 		return typedCreateOnly;
 	}
@@ -59,7 +49,6 @@ public final class ErrandTypeContribution {
 		return allowedStatuses.contains(status);
 	}
 
-	/** Whether the type declares which status changes it allows. A type without a table allows any. */
 	public boolean hasTransitionTable() {
 		return !allowedTransitions.isEmpty();
 	}
@@ -90,19 +79,16 @@ public final class ErrandTypeContribution {
 			return this;
 		}
 
-		/** Mark this type as creatable only via its module's dedicated endpoint, not the generic POST /errands. */
 		public Builder typedCreateOnly(final boolean typedCreateOnly) {
 			this.typedCreateOnly = typedCreateOnly;
 			return this;
 		}
 
-		/** Declare an allowed status together with its human-readable display name; preserves declaration order. */
 		public Builder status(final String code, final String displayName) {
 			statusDisplayNames.put(code, displayName);
 			return this;
 		}
 
-		/** Declare allowed statuses without display names (label falls back to {@code null}). */
 		public Builder allowedStatuses(final String... statuses) {
 			for (final String status : statuses) {
 				statusDisplayNames.putIfAbsent(status, null);

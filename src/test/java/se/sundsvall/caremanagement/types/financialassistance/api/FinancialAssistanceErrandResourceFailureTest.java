@@ -110,8 +110,6 @@ class FinancialAssistanceErrandResourceFailureTest {
 
 	@Test
 	void createErrandRequestPartWithoutJsonContentType() {
-		// The 'request' part must declare its content type — a client that appends the JSON without
-		// 'Content-Type: application/json' gives Spring no converter to bind with, and is rejected.
 		final var builder = new MultipartBodyBuilder();
 		builder.part("request", "{\"title\":\"Utan content-type\",\"data\":{}}", TEXT_PLAIN);
 

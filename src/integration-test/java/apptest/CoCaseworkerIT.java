@@ -52,7 +52,6 @@ class CoCaseworkerIT extends AbstractAppTest {
 
 	@Test
 	void test02_readCoCaseworkers() {
-		// coworker1 is seeded on this errand (testdata-it.sql) alongside its assignee1 owner.
 		setupCall()
 			.withServicePath(PATH.formatted(ERRAND_ID))
 			.withHttpMethod(GET)

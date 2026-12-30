@@ -57,7 +57,6 @@ class MessageHistoryPdfRendererTest {
 			new ConversationMessageView("OUTBOUND", "Beslut bifogas.", "anna.lindqvist", OffsetDateTime.parse("2026-06-03T09:00:00+02:00"), List.of(attachment("beslut.pdf"))));
 
 		final var attachments = ThreadAttachments.flatten(thread);
-		// Only the applicant's attachment is numbered / appended.
 		assertThat(attachments).hasSize(1);
 
 		final var text = textOf(MessageHistoryPdfRenderer.renderMessages(ERRAND_NUMBER, thread, attachments));

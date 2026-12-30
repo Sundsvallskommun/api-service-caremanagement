@@ -33,9 +33,7 @@ class ProcessEventRollbackTest {
 		final boolean rollbackOnly = transactionTemplate.execute(status -> {
 			try {
 				publisher.publishWithdrawal("2281", "FINANCIAL_ASSISTANCE", "f0882f1d-06bc-47fd-b017-1d8307f5ce95");
-			} catch (final IllegalStateException _) {
-				// The caller sees the failure; what matters here is the state the transaction is left in.
-			}
+			} catch (final IllegalStateException _) {}
 			final var marked = status.isRollbackOnly();
 			status.setRollbackOnly();
 			return marked;

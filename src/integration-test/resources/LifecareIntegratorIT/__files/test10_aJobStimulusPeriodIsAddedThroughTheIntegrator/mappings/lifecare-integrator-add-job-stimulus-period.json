@@ -1,0 +1,42 @@
+{
+	"request": {
+		"method": "POST",
+		"urlPath": "/api-lifecare-integrator/2281/family-care/services/7700/job-stimulus-periods",
+		"headers": {
+			"X-Reference": {
+				"equalTo": "77777777-7777-7777-7777-777777777777"
+			},
+			"X-Sent-By": {
+				"equalTo": "joe01doe; type=adAccount"
+			}
+		},
+		"bodyPatterns": [
+			{
+				"equalToJson": {
+					"fromDate": "2028-01-15"
+				}
+			}
+		]
+	},
+	"response": {
+		"headers": {
+			"Content-Type": "application/json"
+		},
+		"jsonBody": {
+			"periods": [
+				{
+					"id": 110,
+					"role": "APPLICANT",
+					"fromDate": "2028-01-15",
+					"toDate": "2030-01-14"
+				},
+				{
+					"id": 201,
+					"role": "CO_APPLICANT",
+					"fromDate": "2026-03-01"
+				}
+			]
+		},
+		"status": 201
+	}
+}

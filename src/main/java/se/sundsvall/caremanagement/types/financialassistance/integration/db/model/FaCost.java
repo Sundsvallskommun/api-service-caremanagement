@@ -94,8 +94,7 @@ public class FaCost {
 		return this;
 	}
 
-	// 'specification' and 'recipientOrPeriod' (LONG32 columns) are deliberately excluded from equals/hashCode/toString —
-	// they can be large and are not part of the entity's identity.
+	// The LONG32 free-text columns stay out of equals/hashCode/toString: they can be large and are not identity.
 	@Override
 	public boolean equals(final Object o) {
 		if (o == null || getClass() != o.getClass())

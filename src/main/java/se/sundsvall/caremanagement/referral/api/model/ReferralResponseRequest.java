@@ -4,10 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-/**
- * Body when registering a response on a referral — just the free-text response. The referral status flips to RESPONDED
- * in the service.
- */
 @Schema(description = "Response to a referral.")
 public record ReferralResponseRequest(
 

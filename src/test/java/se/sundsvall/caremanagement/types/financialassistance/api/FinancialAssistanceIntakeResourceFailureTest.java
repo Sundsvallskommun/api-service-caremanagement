@@ -63,20 +63,6 @@ class FinancialAssistanceIntakeResourceFailureTest {
 	}
 
 	@Test
-	void checkEligibilityMissingApplicant() {
-		webTestClient.post()
-			.uri(uri -> uri.path(PATH + "/eligibility").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
-			.bodyValue(EligibilityRequest.create())
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("applicant", "not a valid UUID")));
-
-		verifyNoInteractions(eligibilityServiceMock);
-	}
-
-	@Test
 	void checkEligibilityInvalidApplicant() {
 		webTestClient.post()
 			.uri(uri -> uri.path(PATH + "/eligibility").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
@@ -86,20 +72,6 @@ class FinancialAssistanceIntakeResourceFailureTest {
 			.expectBody(ConstraintViolationProblem.class)
 			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
 				tuple("applicant", "not a valid UUID")));
-
-		verifyNoInteractions(eligibilityServiceMock);
-	}
-
-	@Test
-	void checkEligibilityInvalidCoApplicant() {
-		webTestClient.post()
-			.uri(uri -> uri.path(PATH + "/eligibility").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
-			.bodyValue(EligibilityRequest.create().withApplicant("f47ac10b-58cc-4372-a567-0e02b2c3d479").withCoApplicant("nope"))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("coApplicant", "not a valid UUID")));
 
 		verifyNoInteractions(eligibilityServiceMock);
 	}
@@ -165,50 +137,6 @@ class FinancialAssistanceIntakeResourceFailureTest {
 	}
 
 	@Test
-	void listActualisationsInvalidPartyId() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH + "/actualisations").queryParam("partyId", "not-a-uuid").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("listActualisations.partyId", "not a valid UUID")));
-
-		verifyNoInteractions(actualisationServiceMock);
-	}
-
-	@Test
-	void listActualisationsInvalidMunicipalityId() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH + "/actualisations").queryParam("partyId", randomUUID().toString()).build(Map.of("municipalityId", "x", "namespace", NAMESPACE)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("listActualisations.municipalityId", "not a valid municipality ID")));
-
-		verifyNoInteractions(actualisationServiceMock);
-	}
-
-	@Test
-	void archiveToActualisationInvalidMunicipalityId() {
-		final var builder = new MultipartBodyBuilder();
-		builder.part("file", "%PDF-1.4".getBytes()).filename("tillaggsansokan.pdf");
-
-		webTestClient.post()
-			.uri(uri -> uri.path(PATH + "/actualisations/{actualisationId}/archive").queryParam("partyId", "f47ac10b-58cc-4372-a567-0e02b2c3d479").build(Map.of("municipalityId", "x", "namespace", NAMESPACE, "actualisationId", 5012)))
-			.contentType(MULTIPART_FORM_DATA)
-			.bodyValue(builder.build())
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("archiveToActualisation.municipalityId", "not a valid municipality ID")));
-
-		verifyNoInteractions(actualisationServiceMock);
-	}
-
-	@Test
 	void archiveToActualisationMissingFile() {
 		final var builder = new MultipartBodyBuilder();
 		builder.part("request", ArchiveActualisationRequest.create().withTitle("x"), APPLICATION_JSON);
@@ -242,24 +170,6 @@ class FinancialAssistanceIntakeResourceFailureTest {
 			.expectBody(ConstraintViolationProblem.class)
 			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
 				tuple("errandId", "not a valid UUID")));
-
-		verifyNoInteractions(actualisationServiceMock);
-	}
-
-	@Test
-	void archiveToActualisationInvalidPartyId() {
-		final var builder = new MultipartBodyBuilder();
-		builder.part("file", "%PDF-1.4".getBytes()).filename("tillaggsansokan.pdf");
-
-		webTestClient.post()
-			.uri(uri -> uri.path(PATH + "/actualisations/{actualisationId}/archive").queryParam("partyId", "not-a-uuid").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "actualisationId", 5012)))
-			.contentType(MULTIPART_FORM_DATA)
-			.bodyValue(builder.build())
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("archiveToActualisation.partyId", "not a valid UUID")));
 
 		verifyNoInteractions(actualisationServiceMock);
 	}

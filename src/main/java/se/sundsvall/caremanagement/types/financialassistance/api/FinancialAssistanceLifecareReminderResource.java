@@ -50,7 +50,8 @@ import static se.sundsvall.caremanagement.Constants.NAMESPACE_VALIDATION_MESSAGE
 		Problem.class, ConstraintViolationProblem.class
 	}))),
 	@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
-	@ApiResponse(responseCode = "409", description = "Conflict - the errand has no Lifecare insats yet", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
+	@ApiResponse(responseCode = "409", description = "Conflict - the errand has no Lifecare service yet", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
+	@ApiResponse(responseCode = "422", description = "Unprocessable Content", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
 	@ApiResponse(responseCode = "500", description = "Internal server error", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
 	@ApiResponse(responseCode = "502", description = "Bad Gateway", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
 })
@@ -63,8 +64,9 @@ class FinancialAssistanceLifecareReminderResource {
 	}
 
 	@GetMapping(produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "List the bevakningar on the errand's insats",
-		description = "The bevakningar on the errand's Lifecare insats (and on the beslut and aktualiseringar under it), read live from Lifecare, soonest first. The personnummer on the Lifecare rows is left out.",
+	@Operation(summary = "List the reminders on the errand's Lifecare service",
+		description = "The reminders on the errand's Lifecare service and on the decisions and actualisations under it, read live, "
+			+ "soonest first. Personal numbers are left out.",
 		responses = @ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true))
 	ResponseEntity<List<LifecareReminder>> listReminders(
 		@ValidMunicipalityId @PathVariable final String municipalityId,
@@ -75,8 +77,9 @@ class FinancialAssistanceLifecareReminderResource {
 	}
 
 	@GetMapping(path = "/options", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "The priorities and statuses a bevakning can have",
-		description = "Lifecare's own priority and status lists for a bevakning on the errand's insats, and the ones Lifecare proposes for a new one.",
+	@Operation(summary = "The priorities and statuses a reminder can have",
+		description = "Lifecare's priority and status lists for a reminder on the errand's service, and the values Lifecare proposes "
+			+ "for a new one.",
 		responses = @ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true))
 	ResponseEntity<LifecareReminderOptions> readReminderOptions(
 		@ValidMunicipalityId @PathVariable final String municipalityId,
@@ -87,8 +90,10 @@ class FinancialAssistanceLifecareReminderResource {
 	}
 
 	@PostMapping(consumes = APPLICATION_JSON_VALUE, produces = ALL_VALUE)
-	@Operation(summary = "Add a bevakning on the errand's insats",
-		description = "Creates a manual bevakning on the errand's Lifecare insats, for the applicant, bevakad av the insats's caseworker. The date may not be in the past (Swedish time). Not idempotent. 400 when Lifecare offers no manual insats bevakning, the insats has no caseworker, or the priority or status is not one of Lifecare's.",
+	@Operation(summary = "Add a reminder on the errand's Lifecare service",
+		description = "Creates a manual reminder for the applicant, watched by the service's caseworker. Not idempotent. 422 with "
+			+ "Lifecare's reason when the date is in the past, Lifecare offers no manual reminder on the service, the service "
+			+ "has no caseworker, or the priority or status is unknown to Lifecare.",
 		responses = @ApiResponse(responseCode = "201", description = "Created", useReturnTypeSchema = true))
 	ResponseEntity<Void> createReminder(
 		@ValidMunicipalityId @PathVariable final String municipalityId,
@@ -101,8 +106,10 @@ class FinancialAssistanceLifecareReminderResource {
 	}
 
 	@PutMapping(path = "/{reminderId}", consumes = APPLICATION_JSON_VALUE, produces = ALL_VALUE)
-	@Operation(summary = "Change a bevakning on the errand's insats",
-		description = "Changes the date, text, priority or status of a bevakning (also how it is marked done). A changed date may not be in the past; an unchanged one may. 404 when Lifecare does not list the bevakning on this errand's insats.",
+	@Operation(summary = "Change a reminder on the errand's Lifecare service",
+		description = "Changes the date, text, priority or status of a reminder (also how it is marked done). A changed date may not "
+			+ "be in the past; an unchanged one may. 422 for a past date or an unknown priority or status; 404 when the "
+			+ "reminder is not on this errand's service.",
 		responses = @ApiResponse(responseCode = "204", description = "Successful Operation", useReturnTypeSchema = true))
 	ResponseEntity<Void> updateReminder(
 		@ValidMunicipalityId @PathVariable final String municipalityId,
@@ -116,8 +123,8 @@ class FinancialAssistanceLifecareReminderResource {
 	}
 
 	@DeleteMapping(path = "/{reminderId}", produces = ALL_VALUE)
-	@Operation(summary = "Remove a bevakning from the errand's insats",
-		description = "Removes a bevakning in Lifecare. 404 when Lifecare does not list the bevakning on this errand's insats.",
+	@Operation(summary = "Remove a reminder from the errand's Lifecare service",
+		description = "Removes the reminder in Lifecare. 404 when it is not on this errand's service.",
 		responses = @ApiResponse(responseCode = "204", description = "Successful Operation", useReturnTypeSchema = true))
 	ResponseEntity<Void> removeReminder(
 		@ValidMunicipalityId @PathVariable final String municipalityId,

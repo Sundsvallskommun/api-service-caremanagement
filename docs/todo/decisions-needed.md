@@ -1,26 +1,10 @@
 # Decisions needed
 
-## Keep or remove the messaging and templating clients
-
-`messaging/integration/MessagingClient.java` and `templating/integration/TemplatingIntegration.java` have no callers in
-`src/main`. The application still needs their `INTEGRATION_MESSAGING_*` and `INTEGRATION_TEMPLATING_*` environment
-variables to start. See [messaging](../integrations/messaging.md) and [templating](../integrations/templating.md).
-
-Done when they are either used by a flow or removed together with their configuration.
-
-## Municipality id fixed in code for the integrator's ProfessionalWeb route
-
-`lifecare/professionalweb/ProfessionalWebClient.java` always calls the integrator with
-municipality `2281`. That holds while there is one Lifecare, but it is the only municipality id in the integration
-code that is not configuration.
-
-Done when it is configuration, or an ADR records why it stays in code.
-
 ## Circuit breaker settings for the Lifecare clients
 
-`application.yml` configures the `lifecare-integrator-professionalweb` breaker only with which failures count, on
+`application.yml` configures the `lifecare-integrator` breaker only with which failures count, on
 `base-config: default`, and the `operaton` breaker with `base-config: default` and client problems ignored. Their
-thresholds, and all of the `lifecare-integrator` breaker, are whatever dept44 gives them by default. Not checked what that is.
+thresholds are whatever dept44 gives them by default. Not checked what that is.
 
 Done when the defaults are known and either accepted in [the integration files](../integrations/) or overridden in
 `application.yml`.
@@ -49,21 +33,21 @@ because `ErrandEntity` has no `@Version`. A report from a work step that read a 
 Done when errands get optimistic locking and a report with a stale version is answered `412`, or when it is decided
 never to check it.
 
-## The recently-closed guard counts the wrong errands
-
-`financial-assistance.eligibility.recently-closed-enabled` is off. The guard counts careM errands in status `CLOSED`,
-but a careM errand is one month's application and ends `PAID` → `CLOSED`, so next month's ordinary renewal would be
-frozen as `NEEDS_MANUAL_REVIEW` and routed as recently closed. It is meant for an EB insats that ended in Lifecare
-(kvarlistan v07). The window, `recently-closed-window-days` (30), is a policy value not yet confirmed with a jurist.
-See `types/financialassistance/service/RecentlyClosedErrandService.java`.
-
-Done when the guard reads an ended Lifecare insats and its window is confirmed, or the guard is removed.
-
 ## Which FamilyCare statuses mean an open case
 
-`integration.lifecare-familycare.open-actualisation-statuses` holds `Aktuell`, a guess not checked against production
+`lifecare.case.open-actualisation-statuses` holds `Aktuell`, a guess not checked against production
 Lifecare. `financial-assistance.eligibility.require-open-case` stays off until it is, so the eligibility check counts
 any Lifecare footprint as an existing case.
 
 Done when the status values are confirmed against production and `require-open-case` is switched on, or it is
 decided that a footprint is enough.
+
+## Reading one user's actions in the event log
+
+`GET /{municipalityId}/{namespace}/events` (`src/main/java/se/sundsvall/caremanagement/eventlog/api/ActorEventResource.java`)
+returns everything one user has done across errands. The read is not itself recorded in the event log, because
+`eventlog/web/ErrandEventWebConfiguration.java` logs only paths under `/errands/**`, and anyone with a valid
+`X-Sent-By` may call it.
+
+Done when the business has decided who may follow up a user this way and whether the follow-up is logged, and the
+code enforces that.

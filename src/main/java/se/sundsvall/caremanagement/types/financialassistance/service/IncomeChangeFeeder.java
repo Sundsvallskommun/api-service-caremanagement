@@ -15,42 +15,17 @@ import se.sundsvall.caremanagement.operaton.service.ProcessService;
 
 import static java.util.Optional.ofNullable;
 
-/**
- * Warns for the income types whose amount this month differs from the previous normberäkning — the
- * {@link WarningService#TYPE_INCOME_CHANGE} warnings.
- *
- * <p>
- * Verksamheten decided (G4) that <em>föregående månad</em> means the previous normberäkning in Lifecare — what the
- * handläggare actually counted last month — not the previous SSBTEK month. The comparison is therefore made per
- * Lifecare income type, the only unit the normberäkning knows: this month's side is what the transfer puts on the type
- * ({@code CalculationService.incomeTypeTotals}), the previous side the type's amount on the previous normberäkning.
- * Until 2026-09-25 the engine made this comparison between the SSBTEK comparison and control periods and sent the
- * result along; that list is no longer read.
- * </p>
- *
- * <p>
- * How much of a change is worth a warning is verksamhetens {@code Decision_inkomstTroskel}, asked with the SSBTEK
- * benefit that fed the type: {@code 0} compares the amounts exactly, {@code -1} does not compare at all, anything else
- * is a tolerance in percent of the previous amount. A type the previous normberäkning did not have, or had at zero, is
- * a new income rather
- * than a difference. A type only the previous normberäkning had is not this warning's business —
- * {@link WarningService#TYPE_MISSING_SSBTEK} already says it is missing.
- * </p>
- *
- * <p>
- * Every text starts with the type name and a colon, which is what {@code WarningService} keys the warning on, so a type
- * keeps one warning whether it is new or changed, refreshed while the difference lasts and auto-closed once it is gone.
- * </p>
- */
 @Service
 public class IncomeChangeFeeder {
 
 	static final String DECISION_KEY = "Decision_inkomstTroskel";
+	// Both texts start with the type name and a colon: the warning is keyed on it, so a type keeps one warning whether
+	// it is new or changed.
 	static final String NEW_INCOME_TEMPLATE = "%s: ny inkomst sedan föregående normberäkning, %s kr – kontrollera summan";
 	static final String CHANGED_TEMPLATE = "%s: %s kr i föregående normberäkning → %s kr nu";
 	static final String RULE_SEPARATOR = " – ";
 
-	/** The threshold the table's own default row carries, used when the table cannot be asked. */
+	// The table's own default row, used when the table cannot be asked.
 	static final int DEFAULT_THRESHOLD_PERCENT = 12;
 	private static final int EXACT = 0;
 
@@ -67,12 +42,7 @@ public class IncomeChangeFeeder {
 		this.processService = processService;
 	}
 
-	/**
-	 * The threshold for one income type.
-	 *
-	 * @param percent the tolerance in percent of the previous amount — {@code 0} exact, negative no comparison
-	 * @param rule    verksamhetens text for the warning, {@code null} when the table gave none
-	 */
+	// 0 compares the amounts exactly, a negative value not at all, anything else is a tolerance in percent.
 	record Threshold(int percent, String rule) {
 
 		static Threshold defaults() {
@@ -80,23 +50,10 @@ public class IncomeChangeFeeder {
 		}
 	}
 
-	/**
-	 * The income-change warnings for this month's transfer against the previous normberäkning.
-	 *
-	 * @param  municipalityId the municipality whose decision table is asked
-	 * @param  current        this month's total per income type
-	 * @param  previous       the previous normberäkning's amount per normalised income-type name; empty when there is
-	 *                        no previous normberäkning (a nyansökan), which leaves nothing to compare with
-	 * @return                the warning texts, in the order of {@code current}
-	 */
 	public List<String> incomeChangeWarnings(final String municipalityId, final List<IncomeTypeTotal> current, final Optional<Map<String, BigDecimal>> previous) {
 		return changeWarnings(current, previous, total -> threshold(municipalityId, total.benefits()));
 	}
 
-	/**
-	 * The comparison itself, with the thresholds supplied — kept free of the engine so it can be reasoned about on its
-	 * own. A threshold is only asked for a type that is new or has changed.
-	 */
 	static List<String> changeWarnings(final List<IncomeTypeTotal> current, final Optional<Map<String, BigDecimal>> previous,
 		final Function<IncomeTypeTotal, Threshold> thresholds) {
 		return ofNullable(previous).flatMap(Function.identity())
@@ -126,7 +83,6 @@ public class IncomeChangeFeeder {
 		return Optional.of(ofNullable(threshold.rule()).map(rule -> text + RULE_SEPARATOR + rule).orElse(text));
 	}
 
-	/** A type the previous normberäkning did not have, or had at zero: new, unless the table says not to compare it. */
 	private static Optional<String> newIncome(final IncomeTypeTotal total, final BigDecimal currentAmount, final Function<IncomeTypeTotal, Threshold> thresholds) {
 		if ((currentAmount.signum() <= 0) || (thresholds.apply(total).percent() < EXACT)) {
 			return Optional.empty();
@@ -134,11 +90,6 @@ public class IncomeChangeFeeder {
 		return Optional.of(NEW_INCOME_TEMPLATE.formatted(total.typeName(), plain(currentAmount)));
 	}
 
-	/**
-	 * Whether a change from a non-zero previous amount is worth a warning. The exact threshold compares the amounts
-	 * themselves, never a rounded percent — 1250 to 1255 kr is 0,4 % and must still warn. The percent threshold is
-	 * checked without division, as {@code |change| * 100 > |previous| * threshold}.
-	 */
 	private static boolean exceeds(final BigDecimal previous, final BigDecimal current, final Threshold threshold) {
 		if (threshold.percent() < EXACT) {
 			return false;
@@ -146,14 +97,11 @@ public class IncomeChangeFeeder {
 		if (threshold.percent() == EXACT) {
 			return current.compareTo(previous) != 0;
 		}
+		// Without division, so no rounded percent can hide a change.
 		final var change = current.subtract(previous).abs().multiply(HUNDRED);
 		return change.compareTo(previous.abs().multiply(BigDecimal.valueOf(threshold.percent()))) > 0;
 	}
 
-	/**
-	 * The threshold for the benefits that fed a type, asked with the first of them in sorted order. Best-effort: a
-	 * table that cannot be asked, or that answers nothing, gives its own default row's 12 % and no text.
-	 */
 	private Threshold threshold(final String municipalityId, final List<String> benefits) {
 		final var benefit = ofNullable(benefits).orElseGet(List::of).stream()
 			.filter(StringUtils::hasText)

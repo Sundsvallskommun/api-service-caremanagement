@@ -1,13 +1,44 @@
 package se.sundsvall.caremanagement.stakeholders.service;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Component;
 import se.sundsvall.caremanagement.stakeholders.api.model.RoleDefinition;
 
-public interface StakeholderRoleRegistry {
+@Component
+public class StakeholderRoleRegistry {
 
-	Set<RoleDefinition> rolesFor(String typeSlug);
+	private final Map<String, Set<RoleDefinition>> rolesByType;
+	private final Map<String, Set<String>> codesByType;
 
-	boolean isValidRole(String typeSlug, String role);
+	StakeholderRoleRegistry(final List<StakeholderRoleContribution> contributions) {
+		this.rolesByType = contributions.stream()
+			.collect(Collectors.toUnmodifiableMap(
+				StakeholderRoleContribution::typeSlug,
+				StakeholderRoleContribution::roles));
+		this.codesByType = rolesByType.entrySet().stream()
+			.collect(Collectors.toUnmodifiableMap(
+				Map.Entry::getKey,
+				e -> e.getValue().stream()
+					.map(RoleDefinition::code)
+					.collect(Collectors.toUnmodifiableSet())));
+	}
 
-	Set<String> knownTypes();
+	public Set<RoleDefinition> rolesFor(final String typeSlug) {
+		return Optional.ofNullable(rolesByType.get(typeSlug)).orElse(Set.of());
+	}
+
+	public boolean isValidRole(final String typeSlug, final String role) {
+		// The codes are an immutable Set, whose contains(null) throws.
+		return (role != null) && Optional.ofNullable(codesByType.get(typeSlug))
+			.map(codes -> codes.contains(role))
+			.orElse(false);
+	}
+
+	public Set<String> knownTypes() {
+		return rolesByType.keySet();
+	}
 }

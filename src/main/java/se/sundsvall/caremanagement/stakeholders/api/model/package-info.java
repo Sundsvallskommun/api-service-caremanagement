@@ -1,6 +1,5 @@
 /**
- * Exposed so type modules can reference {@link RoleDefinition} when declaring their
- * stakeholder roles, and the {@link Stakeholder} / {@link ContactChannel} DTOs.
+ * Exposed so type modules can declare stakeholder roles and use the stakeholder models.
  */
 @NamedInterface("api")
 package se.sundsvall.caremanagement.stakeholders.api.model;

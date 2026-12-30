@@ -14,7 +14,8 @@ public class RecordActualisationRequest {
 	@Positive
 	private Integer actualisationId;
 
-	@Schema(description = "The Lifecare insats the actualisation was linked to. Replaces the errand's lifecareServiceId; when null, the errand's is left as it is", examples = "7700")
+	@Schema(description = "The Lifecare service the actualisation was linked to. Replaces the errand's lifecareServiceId; when null, it "
+		+ "is left as it is", examples = "7700")
 	private Integer serviceId;
 
 	@Schema(description = "User id of the caseworker the actualisation was assigned to in Lifecare. When set, the errand is assigned to them", examples = "jane02doe")

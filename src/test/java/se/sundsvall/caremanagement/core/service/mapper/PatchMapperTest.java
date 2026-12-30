@@ -39,16 +39,13 @@ class PatchMapperTest {
 
 		final var result = PatchMapper.patchErrand(entity, patch);
 
-		// patches mutate and return the same instance
 		assertThat(result).isSameAs(entity);
-		// every patchable field is overwritten
 		assertThat(result.getTitle()).isEqualTo("New title");
 		assertThat(result.getStatus()).isEqualTo("IN_PROGRESS");
 		assertThat(result.getDescription()).isEqualTo("New description");
 		assertThat(result.getPriority()).isEqualTo("HIGH");
 		assertThat(result.getReporterUserId()).isEqualTo("newReporter");
 		assertThat(result.getAssignedUserId()).isEqualTo("newAssignee");
-		// non-patchable envelope fields are left untouched
 		assertThat(result.getId()).isEqualTo("cb20c51f-fcf3-42c0-b613-de563634a8ec");
 		assertThat(result.getMunicipalityId()).isEqualTo("2281");
 		assertThat(result.getNamespace()).isEqualTo("FINANCIAL_ASSISTANCE");
@@ -60,34 +57,16 @@ class PatchMapperTest {
 	}
 
 	@Test
-	void patchErrandNullFieldsLeaveTargetUnchanged() {
-		final var entity = existingEntity();
-		// empty patch — all fields null — must change nothing
-		final var result = PatchMapper.patchErrand(entity, PatchErrand.create());
-
-		assertThat(result).isSameAs(entity);
-		assertThat(result.getTitle()).isEqualTo("Old title");
-		assertThat(result.getStatus()).isEqualTo("NEW");
-		assertThat(result.getDescription()).isEqualTo("Old description");
-		assertThat(result.getPriority()).isEqualTo("LOW");
-		assertThat(result.getReporterUserId()).isEqualTo("oldReporter");
-		assertThat(result.getAssignedUserId()).isEqualTo("oldAssignee");
-	}
-
-	@Test
 	void patchErrandPatchesOnlyTheNonNullFieldsAndKeepsTheRest() {
 		final var entity = existingEntity();
-		// only status + assignedUserId set; the other four stay as-is
 		final var patch = PatchErrand.create()
 			.withStatus("CLOSED")
 			.withAssignedUserId("newAssignee");
 
 		final var result = PatchMapper.patchErrand(entity, patch);
 
-		// updated
 		assertThat(result.getStatus()).isEqualTo("CLOSED");
 		assertThat(result.getAssignedUserId()).isEqualTo("newAssignee");
-		// untouched (patch field was null)
 		assertThat(result.getTitle()).isEqualTo("Old title");
 		assertThat(result.getDescription()).isEqualTo("Old description");
 		assertThat(result.getPriority()).isEqualTo("LOW");

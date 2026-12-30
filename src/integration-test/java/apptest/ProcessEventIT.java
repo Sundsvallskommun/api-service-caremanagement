@@ -33,10 +33,6 @@ import static org.springframework.http.HttpStatus.CREATED;
 import static org.springframework.http.HttpStatus.NO_CONTENT;
 import static org.springframework.http.HttpStatus.OK;
 
-/**
- * The process events careM hands pw-drakel through the outbox, and the process reports pw-drakel sends back. The relay
- * is run directly, since its cron is off in the it profile.
- */
 @WireMockAppTestSuite(files = "classpath:/ProcessEventIT/", classes = Application.class)
 @Sql({
 	"/db/scripts/truncate.sql",
@@ -267,7 +263,7 @@ class ProcessEventIT extends AbstractAppTest {
 		});
 	}
 
-	/** The relay leaves rows younger than its transaction buffer alone, so the rows are made older first. */
+	// The relay skips rows younger than its transaction buffer, so the rows are backdated first.
 	private void relayWaitingRows() {
 		outboxRepository.findAll().forEach(row -> outboxRepository.save(row.withCreated(OffsetDateTime.now().minusMinutes(1))));
 		relay.relay();

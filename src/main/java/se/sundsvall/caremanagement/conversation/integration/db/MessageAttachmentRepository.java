@@ -17,10 +17,6 @@ public interface MessageAttachmentRepository extends JpaRepository<MessageAttach
 
 	Optional<MessageAttachmentEntity> findByMessageIdAndId(String messageId, String id);
 
-	/**
-	 * Every attachment on the errand's conversation, oldest first. {@code message_attachment} has no errand column, so
-	 * this joins through {@code errand_message} on the (unmapped) {@code messageId}.
-	 */
 	@Query("""
 		select a from MessageAttachmentEntity a
 		join MessageEntity m on m.id = a.messageId

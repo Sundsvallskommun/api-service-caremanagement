@@ -89,8 +89,6 @@ class CoCaseworkerServiceTest {
 
 	@Test
 	void addRacingConcurrentAddConflicts() {
-		// Two concurrent adds of the same user can both pass the exists-check; the unique constraint then rejects the
-		// loser's insert with a DataIntegrityViolationException, which must surface as the same CONFLICT the check gives.
 		when(repositoryMock.existsByNamespaceAndMunicipalityIdAndErrandIdAndUserId(NAMESPACE, MUNICIPALITY_ID, ERRAND_ID, USER_ID)).thenReturn(false);
 		when(repositoryMock.saveAndFlush(any(CoCaseworkerEntity.class)))
 			.thenThrow(new org.springframework.dao.DataIntegrityViolationException("uc_co_caseworker_errand_id_user_id"));

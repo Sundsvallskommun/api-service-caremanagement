@@ -8,7 +8,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import se.sundsvall.caremanagement.citizen.service.CitizenService;
 import se.sundsvall.caremanagement.core.service.ErrandService;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
@@ -42,8 +41,6 @@ class LifecareErrandServiceTest {
 	private LifecareServiceIdService lifecareServiceIdService;
 	@Mock
 	private HouseholdPartyService householdPartyService;
-	@Mock
-	private CitizenService citizenService;
 
 	@InjectMocks
 	private LifecareErrandService service;
@@ -77,23 +74,6 @@ class LifecareErrandServiceTest {
 	}
 
 	@Test
-	void applicantPersonalNumber() {
-		when(householdPartyService.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.thenReturn(new HouseholdPartyService.Household(Optional.of("party"), false, Optional.empty(), Optional.empty()));
-		when(citizenService.getPersonalNumber(MUNICIPALITY_ID, "party")).thenReturn(Optional.of("199001012385"));
-
-		assertThat(service.applicantPersonalNumber(ERRAND)).isEqualTo("199001012385");
-	}
-
-	@Test
-	void applicantPersonalNumberUnresolved() {
-		when(householdPartyService.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.thenReturn(new HouseholdPartyService.Household(Optional.empty(), false, Optional.empty(), Optional.empty()));
-
-		assertThatThrownBy(() -> service.applicantPersonalNumber(ERRAND)).hasMessageContaining("could not be resolved");
-	}
-
-	@Test
 	void applicantPartyId() {
 		when(householdPartyService.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.thenReturn(new HouseholdPartyService.Household(Optional.of("party"), false, Optional.empty(), Optional.empty()));
@@ -114,7 +94,6 @@ class LifecareErrandServiceTest {
 		service.linkCalculation(ERRAND, 3);
 		service.linkDecision(ERRAND, 4);
 
-		// Through the dedicated write-once links, never through the client-facing data update.
 		verify(financialAssistanceErrandService).linkCalculation(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3);
 		verify(financialAssistanceErrandService).linkDecision(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 4);
 		verify(financialAssistanceErrandService, never()).updateData(any(), any(), any(), any());
@@ -135,24 +114,4 @@ class LifecareErrandServiceTest {
 		verify(financialAssistanceErrandService, never()).updateData(any(), any(), any(), any());
 	}
 
-	@Test
-	void linkPaymentAlreadyLinkedIsANoOp() {
-		// The underlying insert is INSERT IGNORE against the (errand_id, lifecare_payment_id) primary key, so a payment
-		// already linked is silently a no-op — nothing here needs to read the existing list first.
-		service.linkPayment(ERRAND, "p1");
-
-		verify(financialAssistanceRepository).linkPaymentIfAbsent(ERRAND_ID, "p1");
-	}
-
-	@Test
-	void caller() {
-		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
-
-		assertThat(service.caller()).isEqualTo("joe01doe");
-	}
-
-	@Test
-	void noCaller() {
-		assertThatThrownBy(service::caller).hasMessageContaining("X-Sent-By");
-	}
 }

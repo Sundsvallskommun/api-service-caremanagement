@@ -5,7 +5,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Objects;
 
-@Schema(description = "The priorities and statuses a bevakning can have, as Lifecare lists them, and what Lifecare proposes for a new one.")
+@Schema(description = "The priorities and statuses a reminder can have, as Lifecare lists them, and what Lifecare proposes for a new "
+	+ "one.")
 public class LifecareReminderOptions {
 
 	@ArraySchema(schema = @Schema(implementation = LifecareReminderChoice.class), arraySchema = @Schema(description = "The active priorities"))
@@ -14,10 +15,10 @@ public class LifecareReminderOptions {
 	@ArraySchema(schema = @Schema(implementation = LifecareReminderChoice.class), arraySchema = @Schema(description = "The active statuses"))
 	private List<LifecareReminderChoice> statuses;
 
-	@Schema(description = "The priority Lifecare proposes for a new bevakning", examples = "2")
+	@Schema(description = "The priority Lifecare proposes for a new reminder", examples = "2")
 	private Integer defaultPriority;
 
-	@Schema(description = "The status Lifecare proposes for a new bevakning", examples = "3")
+	@Schema(description = "The status Lifecare proposes for a new reminder", examples = "3")
 	private Integer defaultStatus;
 
 	public static LifecareReminderOptions create() {

@@ -16,12 +16,6 @@ import org.hibernate.annotations.UuidGenerator;
 import static org.hibernate.Length.LONG32;
 import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
 
-/**
- * A single financial assistance income warning on an errand — an acknowledgeable object the caseworker reviews in
- * Draken. The daily
- * prepare step reconciles these against the current SSBTEK picture (creating new ones, auto-closing resolved ones);
- * dedup is on {@code (errandId, type, sourceKey)}, which the database keeps unique.
- */
 @Entity
 @Table(name = "errand_financial_assistance_warning", uniqueConstraints = {
 	@UniqueConstraint(name = "uq_fa_warning_dedup", columnNames = {
@@ -194,8 +188,7 @@ public class FaWarningEntity {
 		return this;
 	}
 
-	// 'message' (a LONG32 column) is deliberately excluded from equals/hashCode/toString — it can be large and is not part
-	// of the entity's identity.
+	// The LONG32 free-text columns stay out of equals/hashCode/toString: they can be large and are not identity.
 	@Override
 	public boolean equals(final Object o) {
 		if (o == null || getClass() != o.getClass())

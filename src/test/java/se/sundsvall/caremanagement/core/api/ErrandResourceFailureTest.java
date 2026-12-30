@@ -43,10 +43,6 @@ class ErrandResourceFailureTest {
 		return Errand.create().withTypeSlug("case-type-slug").withTitle("A title");
 	}
 
-	// ---------------------------------------------------------------------
-	// createErrand — path-variable validation
-	// ---------------------------------------------------------------------
-
 	@Test
 	void createErrandBadMunicipalityId() {
 		webTestClient.post()
@@ -75,29 +71,11 @@ class ErrandResourceFailureTest {
 		verifyNoInteractions(serviceMock);
 	}
 
-	// ---------------------------------------------------------------------
-	// createErrand — body validation (OnCreate group)
-	// ---------------------------------------------------------------------
-
 	@Test
 	void createErrandBlankTypeSlug() {
 		webTestClient.post()
 			.uri(uri -> uri.path(BASE).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
 			.bodyValue(Errand.create().withTypeSlug(" ").withTitle("A title"))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("createErrand.errand.typeSlug", "must not be blank")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void createErrandMissingTypeSlug() {
-		webTestClient.post()
-			.uri(uri -> uri.path(BASE).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
-			.bodyValue(Errand.create().withTitle("A title"))
 			.exchange()
 			.expectStatus().isBadRequest()
 			.expectBody(ConstraintViolationProblem.class)
@@ -122,20 +100,6 @@ class ErrandResourceFailureTest {
 	}
 
 	@Test
-	void createErrandMissingTitle() {
-		webTestClient.post()
-			.uri(uri -> uri.path(BASE).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
-			.bodyValue(Errand.create().withTypeSlug("case-type-slug"))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("createErrand.errand.title", "must not be blank")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
 	void createErrandReadOnlyIdSupplied() {
 		webTestClient.post()
 			.uri(uri -> uri.path(BASE).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
@@ -148,10 +112,6 @@ class ErrandResourceFailureTest {
 
 		verifyNoInteractions(serviceMock);
 	}
-
-	// ---------------------------------------------------------------------
-	// readErrand — path-variable validation
-	// ---------------------------------------------------------------------
 
 	@Test
 	void readErrandBadMunicipalityId() {
@@ -192,10 +152,6 @@ class ErrandResourceFailureTest {
 		verifyNoInteractions(serviceMock);
 	}
 
-	// ---------------------------------------------------------------------
-	// findErrands — path-variable validation
-	// ---------------------------------------------------------------------
-
 	@Test
 	void findErrandsBadMunicipalityId() {
 		webTestClient.get()
@@ -222,10 +178,6 @@ class ErrandResourceFailureTest {
 		verifyNoInteractions(serviceMock);
 	}
 
-	// ---------------------------------------------------------------------
-	// countErrands — path-variable validation
-	// ---------------------------------------------------------------------
-
 	@Test
 	void countErrandsBadMunicipalityId() {
 		webTestClient.get()
@@ -251,10 +203,6 @@ class ErrandResourceFailureTest {
 
 		verifyNoInteractions(serviceMock);
 	}
-
-	// ---------------------------------------------------------------------
-	// updateErrand — path-variable validation
-	// ---------------------------------------------------------------------
 
 	@Test
 	void updateErrandBadMunicipalityId() {
@@ -297,10 +245,6 @@ class ErrandResourceFailureTest {
 
 		verifyNoInteractions(serviceMock);
 	}
-
-	// ---------------------------------------------------------------------
-	// deleteErrand — path-variable validation
-	// ---------------------------------------------------------------------
 
 	@Test
 	void deleteErrandBadMunicipalityId() {

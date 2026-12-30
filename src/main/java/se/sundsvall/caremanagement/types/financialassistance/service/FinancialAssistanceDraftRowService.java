@@ -10,13 +10,6 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.NormIncom
 import se.sundsvall.caremanagement.types.financialassistance.api.model.NormPersonInput;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.NormPersonRow;
 
-/**
- * The errand-scoped facade for the per-row caseworker edits on the draft calculation (income / expense / person rows):
- * every call first scope-checks the errand (throws {@code 404} when it is missing in this namespace/municipality)
- * before
- * delegating to {@link DraftService}. Each edit touches only the caseworker value / note / soft-delete; the process
- * columns are owned by the daily prepare. Split out of the former FinancialAssistanceService god-service.
- */
 @Service
 @Transactional
 public class FinancialAssistanceDraftRowService {
@@ -30,7 +23,7 @@ public class FinancialAssistanceDraftRowService {
 	}
 
 	public NormIncomeRow addDraftIncome(final String municipalityId, final String namespace, final String errandId, final NormIncomeInput input) {
-		errandService.readErrand(municipalityId, namespace, errandId); // scope check (404 when missing)
+		errandService.readErrand(municipalityId, namespace, errandId);
 		return draftService.addIncome(errandId, input);
 	}
 

@@ -13,10 +13,6 @@ import org.springframework.format.annotation.DateTimeFormat;
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE;
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME;
 
-/**
- * The full draft calculation for an errand — header (month + selected norm), the three sections (persons, incomes,
- * expenses) and the section sums. persons give the norm base, incomes are subtracted, expenses added.
- */
 @Schema(description = "The full draft calculation — header, the three sections (persons, incomes, expenses) and the section sums.")
 public class CalculationDraft {
 
@@ -29,7 +25,7 @@ public class CalculationDraft {
 	@Schema(description = "The selected norm id")
 	private Integer normId;
 
-	@ArraySchema(arraySchema = @Schema(description = "The selected norm types (machine codes; use normTypeDisplayNames for the labels)"),
+	@ArraySchema(arraySchema = @Schema(description = "The selected norm types (codes; normTypeDisplayNames has the labels)"),
 		schema = @Schema(examples = "NATIONAL_NORM", allowableValues = {
 			"NATIONAL_NORM", "OTHER_NORM"
 		}))

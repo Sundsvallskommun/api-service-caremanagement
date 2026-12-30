@@ -30,11 +30,9 @@ class ErrandEventWebConfigurationTest {
 	void businessApiPatternMatchesOnlyNumericMunicipalityPaths() {
 		final var pattern = new PathPatternParser().parse(ErrandEventWebConfiguration.BUSINESS_API_PATTERN);
 
-		// real municipality-scoped business paths are gated
 		assertThat(pattern.matches(PathContainer.parsePath("/2281/FINANCIAL_ASSISTANCE/errands/abc"))).isTrue();
 		assertThat(pattern.matches(PathContainer.parsePath("/2281/FINANCIAL_ASSISTANCE/metadata"))).isTrue();
 
-		// infra / non-numeric first segments must NOT be gated (so api docs + swagger keep working)
 		assertThat(pattern.matches(PathContainer.parsePath("/api-docs"))).isFalse();
 		assertThat(pattern.matches(PathContainer.parsePath("/api-docs/swagger-config"))).isFalse();
 		assertThat(pattern.matches(PathContainer.parsePath("/swagger-ui/index.html"))).isFalse();

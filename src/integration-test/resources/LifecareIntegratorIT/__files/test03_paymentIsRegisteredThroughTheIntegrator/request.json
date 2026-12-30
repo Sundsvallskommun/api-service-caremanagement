@@ -1,0 +1,12 @@
+{
+	"paymentDate": "2026-09-21",
+	"amount": 1,
+	"applicationMonth": "2026-09",
+	"paymentMethodCode": 14,
+	"payeeId": 2,
+	"purpose": 1,
+	"invoiceNumber": "123",
+	"messageLines": [
+		"Ekonomiskt bistånd september"
+	]
+}

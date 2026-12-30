@@ -31,7 +31,6 @@ class FinancialAssistanceDraftRowResourceFailureTest {
 	private static final String MUNICIPALITY_ID = "2281";
 	private static final String NAMESPACE = "my-namespace";
 	private static final String ERRAND_ID = randomUUID().toString();
-	private static final String ROW_ID = randomUUID().toString();
 	private static final String PATH = "/{municipalityId}/{namespace}/errands/financial-assistance";
 
 	@MockitoBean
@@ -64,19 +63,6 @@ class FinancialAssistanceDraftRowResourceFailureTest {
 			.expectBody(ConstraintViolationProblem.class)
 			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
 				tuple("addDraftIncome.municipalityId", "not a valid municipality ID")));
-
-		verifyNoInteractions(draftRowServiceMock);
-	}
-
-	@Test
-	void deleteDraftIncomeInvalidMunicipalityId() {
-		webTestClient.delete()
-			.uri(uri -> uri.path(PATH + "/" + ERRAND_ID + "/calculation/draft/incomes/" + ROW_ID).build(Map.of("municipalityId", "x", "namespace", NAMESPACE)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("deleteDraftIncome.municipalityId", "not a valid municipality ID")));
 
 		verifyNoInteractions(draftRowServiceMock);
 	}

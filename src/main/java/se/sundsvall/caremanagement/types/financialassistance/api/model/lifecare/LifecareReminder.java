@@ -3,7 +3,7 @@ package se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
-@Schema(description = "A bevakning on the errand's insats in Lifecare, as the sidebar shows it. The personnummer on the Lifecare row is left out.")
+@Schema(description = "A reminder on the errand's Lifecare service. Personal numbers are left out.")
 public class LifecareReminder {
 
 	@Schema(description = "The Lifecare reminder id", examples = "40")
@@ -24,16 +24,16 @@ public class LifecareReminder {
 	@Schema(description = "Lifecare's priority code", examples = "2")
 	private Integer priorityCode;
 
-	@Schema(description = "The kind of bevakning", examples = "Manuell bevakning insats")
+	@Schema(description = "The kind of reminder", examples = "Manuell bevakning insats")
 	private String type;
 
-	@Schema(description = "What the bevakning hangs on", examples = "IFO.Insats")
+	@Schema(description = "What the reminder is attached to", examples = "IFO.Insats")
 	private String objectType;
 
-	@Schema(description = "The bevakning text", examples = "Kontrollera hyran")
+	@Schema(description = "The reminder text", examples = "Kontrollera hyran")
 	private String text;
 
-	@Schema(description = "The caseworker it is bevakad av, by name (the id when Lifecare gives no name)", examples = "Test Handläggare")
+	@Schema(description = "The caseworker watching it, by name (the id when Lifecare gives no name)", examples = "Test Handläggare")
 	private String caseworker;
 
 	@Schema(description = "The caseworker's Lifecare id", examples = "TEST")

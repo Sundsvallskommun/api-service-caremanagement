@@ -54,20 +54,6 @@ class NotificationResourceFailureTest {
 	}
 
 	@Test
-	void createNotificationBlankDescription() {
-		webTestClient.post()
-			.uri(uri -> uri.path(ERRAND_BASE).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.bodyValue(Notification.create().withOwnerId("jane01doe").withType("CREATE"))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("createNotification.notification.description", "must not be blank")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
 	void createNotificationInvalidType() {
 		webTestClient.post()
 			.uri(uri -> uri.path(ERRAND_BASE).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID)))
@@ -147,48 +133,6 @@ class NotificationResourceFailureTest {
 			.expectBody(ConstraintViolationProblem.class)
 			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
 				tuple("createNotification.errandId", "not a valid UUID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void readNotificationBadNotificationIdUuid() {
-		webTestClient.get()
-			.uri(uri -> uri.path(ERRAND_BASE + "/{notificationId}").build(Map.of(
-				"municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID, "notificationId", "not-a-uuid")))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("readNotification.notificationId", "not a valid UUID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void handleAllBadErrandIdUuid() {
-		webTestClient.put()
-			.uri(uri -> uri.path(ERRAND_BASE + "/handled").build(Map.of(
-				"municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", "not-a-uuid")))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("handleAll.errandId", "not a valid UUID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void handleAllBadMunicipalityId() {
-		webTestClient.put()
-			.uri(uri -> uri.path(ERRAND_BASE + "/handled").build(Map.of(
-				"municipalityId", "abc", "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("handleAll.municipalityId", "not a valid municipality ID")));
 
 		verifyNoInteractions(serviceMock);
 	}

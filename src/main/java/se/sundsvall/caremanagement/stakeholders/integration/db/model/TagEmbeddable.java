@@ -4,15 +4,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import java.util.Objects;
 
-/**
- * Generic key/value tag — used for {@link StakeholderEntity#getContactChannels() contact channels
- * on stakeholders}. The errand-level {@code externalTags} usage was killed in Phase 2a (D3 in
- * docs/architecture/proposal-modulith.md).
- *
- * The columns are the quoted reserved words {@code "key"} and {@code "value"}, fixed on the embeddable
- * itself — there is a single use-site (the contact-channel element collection) and no
- * {@code @AttributeOverride}.
- */
 @Embeddable
 public class TagEmbeddable {
 

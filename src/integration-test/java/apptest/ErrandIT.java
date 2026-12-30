@@ -155,7 +155,7 @@ class ErrandIT extends AbstractAppTest {
 			.withExpectedResponseBodyIsNull()
 			.sendRequestAndVerifyResponse();
 
-		// The schema's ON DELETE CASCADE removes the errand's child rows, and the draft's rows with the draft.
+		// The schema's ON DELETE CASCADE removes the child rows.
 		assertThat(repository.existsById(ERRAND_WITH_CHILDREN_ID)).isFalse();
 		assertThat(messageRepository.existsById(MESSAGE_ID)).isFalse();
 		assertThat(messageAttachmentRepository.existsById(MESSAGE_ATTACHMENT_ID)).isFalse();

@@ -45,16 +45,6 @@ spring:
           operaton:
             authorization-grant-type: client_credentials
             provider: operaton
-          messaging:
-            client-id: ${INTEGRATION_MESSAGING_CLIENT_ID}
-            client-secret: ${INTEGRATION_MESSAGING_CLIENT_SECRET}
-            authorization-grant-type: client_credentials
-            provider: messaging
-          templating:
-            client-id: ${INTEGRATION_TEMPLATING_CLIENT_ID}
-            client-secret: ${INTEGRATION_TEMPLATING_CLIENT_SECRET}
-            authorization-grant-type: client_credentials
-            provider: templating
           citizen:
             client-id: ${INTEGRATION_CITIZEN_CLIENT_ID}
             client-secret: ${INTEGRATION_CITIZEN_CLIENT_SECRET}
@@ -76,10 +66,6 @@ spring:
             authorization-grant-type: client_credentials
             provider: pw-drakel
         provider:
-          messaging:
-            token-uri: ${INTEGRATION_MESSAGING_TOKEN_URI}
-          templating:
-            token-uri: ${INTEGRATION_TEMPLATING_TOKEN_URI}
           citizen:
             token-uri: ${INTEGRATION_CITIZEN_TOKEN_URI}
           financial-aid:
@@ -95,10 +81,10 @@ resilience4j:
         base-config: default
         # A rule table that is not deployed answers 404 for itself alone and must not open the breaker for every table.
         ignore-exceptions: se.sundsvall.dept44.exception.ClientProblem
-      lifecare-integrator-professionalweb:
+      lifecare-integrator:
         base-config: default
-        # Lifecare's own answers (400, 403, 404, 422) do not mean the integrator is failing.
-        record-failure-predicate: se.sundsvall.caremanagement.lifecare.professionalweb.integrator.ProfessionalWebCircuitBreakerFailures
+        # Lifecare's own answers (400, 403, 404, 409, 422) do not mean the integrator is failing.
+        ignore-exceptions: se.sundsvall.dept44.exception.ClientProblem
       pw-drakel:
         base-config: default
         # Any answer, a 5xx included, concerns one event; only a timeout, a failed connection or a missing token count.
@@ -113,6 +99,8 @@ integration:
   operaton:
     connect-timeout: 5
     read-timeout: 30
+    # The tenant the rule tables are deployed under in Operaton; empty when they have none.
+    tenant-id: ${INTEGRATION_OPERATON_TENANT_ID:}
   pw-drakel:
     url: ${INTEGRATION_PW_DRAKEL_URL}
     connect-timeout: 5
@@ -122,30 +110,14 @@ integration:
     connect-timeout: 5
     # Equal to the integrator's own read timeout to FamilyCare; an attachment upload can take over 40 s.
     read-timeout: 90
-  lifecare-professionalweb:
-    # Test environments only: the decision maker put on every decision. Unset means the caller (X-Sent-By).
-    test-decision-maker: ${INTEGRATION_LIFECARE_PROFESSIONALWEB_TEST_DECISION_MAKER:}
   financial-aid:
     url: ${INTEGRATION_FINANCIAL_AID_URL}
-    connect-timeout: 5
-    read-timeout: 30
-  messaging:
-    url: ${INTEGRATION_MESSAGING_URL}
-    connect-timeout: 5
-    read-timeout: 30
-  templating:
-    url: ${INTEGRATION_TEMPLATING_URL}
     connect-timeout: 5
     read-timeout: 30
   citizen:
     url: ${INTEGRATION_CITIZEN_URL}
     connect-timeout: 5
     read-timeout: 30
-  lifecare-familycare:
-    # Months back from the reference date that the eligibility check reads actualisations, decisions and calculations.
-    lookback-months: 13
-    # FamilyCare actualisation statuses that count as an open case, matched case-insensitively.
-    open-actualisation-statuses: Aktuell
 notification:
   ttl: P30D
 scheduler:
@@ -205,9 +177,14 @@ archive:
     lifecare-document-sender-type: ${ARCHIVE_MESSAGE_LIFECARE_SENDER_TYPE:1}
     document-label: Meddelanden och bilagor från Draken
     lifecare-sender-name: Sundsvalls kommun
-# The Lifecare actualisation type whose accepted service types identify the person's open EB insats, matched on name,
-# case- and space-insensitively.
 lifecare:
+  case:
+    # Months back from the reference date that the eligibility check reads actualisations, decisions and calculations.
+    lookback-months: 13
+    # FamilyCare actualisation statuses that count as an open case, matched case-insensitively.
+    open-actualisation-statuses: Aktuell
+  # The Lifecare actualisation type whose accepted service types identify the person's open EB insats, matched on name,
+  # case- and space-insensitively.
   actualisation:
     type: ${LIFECARE_ACTUALISATION_TYPE:Ek Återansökan Digital Ekonomiskt bistånd}
 financial-assistance:
@@ -216,9 +193,6 @@ financial-assistance:
     duplicate-window-days: 90
     # Counts only an open Lifecare case (see open-actualisation-statuses) as an existing case, not any Lifecare footprint.
     require-open-case: ${FINANCIAL_ASSISTANCE_REQUIRE_OPEN_CASE:false}
-    # Days after an errand is closed during which a new application is routed as recently closed.
-    recently-closed-window-days: 30
-    recently-closed-enabled: ${FINANCIAL_ASSISTANCE_RECENTLY_CLOSED_ENABLED:false}
     # TEST ONLY: offers all three application types and skips every routing gate, protected identity included.
     return-all-types: ${FINANCIAL_ASSISTANCE_RETURN_ALL_TYPES:false}
   lifecare:
@@ -238,7 +212,7 @@ financial-assistance:
     # Months back from the application month that recovery claims (återkrav) are looked for in Lifecare.
     recovery-claim-lookback-months: ${FINANCIAL_ASSISTANCE_RECOVERY_CLAIM_LOOKBACK_MONTHS:36}
 
-# ProfessionalWeb bodies carry personnummer, so they are never logged.
+# Bodies on lifecare-integrator's /family-care/ operations carry personnummer, so they are never logged.
 logbook:
   excluded:
-    paths: /**/professional-web/**
+    paths: /**/family-care/**

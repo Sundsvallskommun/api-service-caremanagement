@@ -23,9 +23,8 @@ class NormPersonRowTest {
 
 	@BeforeAll
 	static void setup() {
+		// BeanMatchers generators are global state: register our own so the test does not depend on run order.
 		BeanMatchers.registerValueGenerator(() -> now().plusDays(new Random().nextInt()), OffsetDateTime.class);
-		// BeanMatchers' generators are global static state, so relying on a sibling test class to have registered the
-		// LocalDate one makes this class pass only when it runs after them. Register our own.
 		BeanMatchers.registerValueGenerator(() -> LocalDate.now().plusDays(new Random().nextInt(1_000_000)), LocalDate.class);
 	}
 

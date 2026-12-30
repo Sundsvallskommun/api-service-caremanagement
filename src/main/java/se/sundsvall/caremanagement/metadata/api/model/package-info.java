@@ -1,5 +1,5 @@
 /**
- * Exposed so consuming modules can read the {@link Lookup} values returned by {@code MetadataService}.
+ * Exposed so other modules can read lookup values.
  */
 @NamedInterface("model")
 package se.sundsvall.caremanagement.metadata.api.model;

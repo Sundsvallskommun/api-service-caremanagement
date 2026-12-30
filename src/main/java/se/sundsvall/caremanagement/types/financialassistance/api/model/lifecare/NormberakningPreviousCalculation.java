@@ -6,11 +6,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * The beräkning preceding the errand's own period, read from Lifecare. Read-only; the sums are Lifecare's own and
- * positive, only balance keeps its sign.
- */
-@Schema(description = "The beräkning preceding the errand's own period, read from Lifecare.")
+@Schema(description = "The calculation preceding the errand's own period, read from Lifecare.")
 public class NormberakningPreviousCalculation {
 
 	@Schema(description = "Lifecare's calculation id", examples = "1")
@@ -31,25 +27,25 @@ public class NormberakningPreviousCalculation {
 	@Schema(description = "The sum of the utgifter")
 	private BigDecimal expenseSum;
 
-	@Schema(description = "The sum of the levnadskostnader i övrigt")
+	@Schema(description = "The sum of the other living costs")
 	private BigDecimal specialExpenseSum;
 
 	@Schema(description = "The sum of the norm")
 	private BigDecimal normSum;
 
-	@Schema(description = "The gemensamma kostnader")
+	@Schema(description = "The common costs")
 	private BigDecimal commonHouseholdCost;
 
 	@Schema(description = "The norm part for the members")
 	private BigDecimal familyCost;
 
-	@Schema(description = "The result, an underskott negative")
+	@Schema(description = "The result; a deficit is negative")
 	private BigDecimal balance;
 
 	@Schema(description = "The total sum")
 	private BigDecimal totalSum;
 
-	@Schema(description = "Whether the beräkning is slutlig")
+	@Schema(description = "Whether the calculation is final")
 	private Boolean isFinal;
 
 	@ArraySchema(schema = @Schema(description = "The members included"))
@@ -61,7 +57,7 @@ public class NormberakningPreviousCalculation {
 	@ArraySchema(schema = @Schema(description = "The utgifter"))
 	private List<NormberakningPreviousExpense> expenses;
 
-	@ArraySchema(schema = @Schema(description = "The levnadskostnader i övrigt"))
+	@ArraySchema(schema = @Schema(description = "The other living costs"))
 	private List<NormberakningPreviousExpense> specialExpenses;
 
 	public static NormberakningPreviousCalculation create() {

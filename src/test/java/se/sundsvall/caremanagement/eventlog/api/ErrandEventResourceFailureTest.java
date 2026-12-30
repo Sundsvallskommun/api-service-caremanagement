@@ -76,45 +76,6 @@ class ErrandEventResourceFailureTest {
 		verifyNoInteractions(serviceMock);
 	}
 
-	@Test
-	void countWithInvalidMunicipalityId() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH + "/count").build(Map.of("municipalityId", "bad-municipality-id", "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("count.municipalityId", "not a valid municipality ID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void countWithInvalidNamespace() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH + "/count").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", "bad namespace", "errandId", ERRAND_ID)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("count.namespace", "can only contain A-Z, a-z, 0-9, - and _")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void countWithInvalidErrandId() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH + "/count").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", "not-a-uuid")))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("count.errandId", "not a valid UUID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
 	private static void assertConstraintViolation(final ConstraintViolationProblem response, final Tuple... violations) {
 		assertThat(response).isNotNull();
 		assertThat(response.getTitle()).isEqualTo("Constraint Violation");

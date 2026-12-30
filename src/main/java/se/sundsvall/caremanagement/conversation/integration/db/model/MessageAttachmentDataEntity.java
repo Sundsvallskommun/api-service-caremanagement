@@ -11,13 +11,6 @@ import java.util.Objects;
 
 import static jakarta.persistence.GenerationType.IDENTITY;
 
-/**
- * Binary content of a single {@link MessageAttachmentEntity}, kept in its own table and keyed by the attachment id (a
- * plain {@code message_attachment_id} column, no JPA back-reference) so the (potentially large) blob is only read when
- * the file is actually streamed. The DB-level FK to {@code message_attachment} carries {@code ON DELETE CASCADE}, so
- * the
- * blob row is removed atomically when its attachment — and transitively its message and errand — is deleted.
- */
 @Entity
 @Table(name = "message_attachment_data")
 public class MessageAttachmentDataEntity {
@@ -86,8 +79,7 @@ public class MessageAttachmentDataEntity {
 			return false;
 		}
 		final MessageAttachmentDataEntity that = (MessageAttachmentDataEntity) o;
-		// The blob is intentionally excluded — comparing it would read the whole longblob (same reason it is left out
-		// of toString).
+		// The blob is left out: comparing it would read the whole longblob.
 		return id == that.id && Objects.equals(messageAttachmentId, that.messageAttachmentId);
 	}
 
@@ -98,7 +90,6 @@ public class MessageAttachmentDataEntity {
 
 	@Override
 	public String toString() {
-		// The LOB itself is intentionally omitted from toString (debug noise / lazy proxy).
 		return "MessageAttachmentDataEntity{id='" + id + "', messageAttachmentId='" + messageAttachmentId + "'}";
 	}
 }

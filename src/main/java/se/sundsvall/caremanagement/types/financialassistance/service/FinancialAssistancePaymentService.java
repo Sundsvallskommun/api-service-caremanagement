@@ -28,14 +28,6 @@ import static org.springframework.util.StringUtils.hasText;
 import static se.sundsvall.caremanagement.types.financialassistance.service.NonRedDayCalendar.plusWorkingDays;
 import static se.sundsvall.caremanagement.types.financialassistance.service.mapper.FinalizeMapper.DECISION_TYPE_PAYMENT;
 
-/**
- * Reads whether the Lifecare payments of a bifall have been effectuated. This service makes no payment and stores no
- * payment data — careM registers the payments in Lifecare through the errand's /lifecare/payments route
- * ({@code LifecarePaymentRegistrationService}); the process polls this to detect when Lifecare has paid them, and
- * escalates to the caseworker once the answer is {@code overdue}. Lifecare is the authority: careM keeps at most the
- * Lifecare ids of the errand's payments as references ({@code lifecarePaymentIds}), and a payment counts as
- * effectuated only when Lifecare itself reports a PayDate for it.
- */
 @Service
 @Transactional
 public class FinancialAssistancePaymentService {
@@ -45,16 +37,12 @@ public class FinancialAssistancePaymentService {
 	static final String DETAIL_ON_INSATS_NOT_PAID = "%d av %d utbetalningar på ärendets insats är inte utbetalda i Lifecare ännu";
 	static final String DETAIL_LINKED_NOT_PAID = "%d av %d kopplade utbetalningar är inte utbetalda i Lifecare ännu";
 
-	/** How long a bifall may wait for its payments before the process tells the caseworker (decided 2026-09-23). */
 	static final int DEADLINE_WORKING_DAYS = 3;
 
-	/**
-	 * How far past today the Lifecare read of the errand's payments reaches: a payment registered for a coming pay day is
-	 * dated ahead of the day the process asks.
-	 */
+	// A payment registered for a coming pay day is dated after the day the process asks.
 	static final int WINDOW_MONTHS_AHEAD = 1;
 
-	/** Working days are Swedish ones; the containers run on UTC. */
+	// Working days are Swedish ones; the containers run on UTC.
 	private static final ZoneId SWEDISH_TIME = ZoneId.of("Europe/Stockholm");
 
 	private final PaymentStatusService paymentStatusService;
@@ -74,33 +62,6 @@ public class FinancialAssistancePaymentService {
 		this.clock = clock;
 	}
 
-	/**
-	 * Read whether the Lifecare payments of a bifall have been effectuated.
-	 *
-	 * <p>
-	 * With an {@code errandId}, the check is always errand-specific, in the first way that applies:
-	 * </p>
-	 * <ol>
-	 * <li>the errand carries {@code lifecarePaymentIds}: exactly those ids must be reported paid by Lifecare
-	 * ({@link #checkLinkedPayments});</li>
-	 * <li>otherwise — a payment registered in Lifecare other than through careM, or one whose link did not get through —
-	 * the payments are found in Lifecare on the errand's own insats for the application month, leaving out every id
-	 * another errand references ({@link #checkPaymentsOnTheInsats}). Once they are all paid they are linked to the
-	 * errand, so from then on they are this decision's and can never close another errand.</li>
-	 * </ol>
-	 *
-	 * <p>
-	 * A not-effectuated answer also says whether it is {@code overdue}: the deadline is {@value #DEADLINE_WORKING_DAYS}
-	 * working days after the day of the decision, and it is overdue from the day after. Nothing is overdue before that — a
-	 * bifall whose payments careM has not seen yet is given the same days as any other. The status is never closed on a
-	 * deadline; {@code overdue} only tells the process to raise it with a person.
-	 * </p>
-	 *
-	 * <p>
-	 * Without an {@code errandId} the answer is the old person-and-month read, for a caller that predates the field. It
-	 * has no deadline.
-	 * </p>
-	 */
 	public PaymentStatusResponse checkPaymentStatus(final String municipalityId, final String namespace, final PaymentStatusRequest request) {
 		final var applicationMonth = YearMonth.parse(request.getApplicationMonth());
 		if (!hasText(request.getErrandId())) {
@@ -112,7 +73,7 @@ public class FinancialAssistancePaymentService {
 		}
 
 		final var errandId = request.getErrandId();
-		errandService.readErrand(municipalityId, namespace, errandId); // scope check (404 when missing)
+		errandService.readErrand(municipalityId, namespace, errandId);
 		final var entity = financialAssistanceRepository.findByErrandId(errandId).orElse(null);
 		final var linked = ofNullable(entity).map(FinancialAssistanceEntity::getLifecarePaymentIds).orElseGet(List::of);
 		if (!linked.isEmpty()) {
@@ -121,14 +82,6 @@ public class FinancialAssistancePaymentService {
 		return checkPaymentsOnTheInsats(municipalityId, namespace, request, applicationMonth, entity);
 	}
 
-	/**
-	 * The payments registered in Lifecare without a link to the errand: the applicant's Lifecare payments on the
-	 * errand's insats that concern the application month, less every id another errand references (its
-	 * {@code lifecarePaymentIds}). Effectuated when there is at
-	 * least one and Lifecare reports a PayDate for each; they are then linked to the errand, which turns every later
-	 * check into {@link #checkLinkedPayments} and keeps them from ever counting for another errand. The deadline counts
-	 * from the day of the errand's {@code PAYMENT} decision.
-	 */
 	private PaymentStatusResponse checkPaymentsOnTheInsats(final String municipalityId, final String namespace, final PaymentStatusRequest request,
 		final YearMonth applicationMonth, final FinancialAssistanceEntity entity) {
 
@@ -168,13 +121,12 @@ public class FinancialAssistancePaymentService {
 			return notEffectuated(DETAIL_ON_INSATS_NOT_PAID.formatted(unpaid, own.size())).withDeadline(deadline.toString()).withOverdue(overdue);
 		}
 
-		// Linked one id at a time, atomically, rather than by saving the whole list: a payment the caseworker registers
-		// while this check reads Lifecare is linked in the meantime, and replacing the list would drop that link.
 		final var ownIds = own.stream().map(LifecarePayment::id).distinct().toList();
+		// One id at a time, atomically: replacing the list would drop a payment the caseworker linked while this ran.
 		ownIds.forEach(id -> financialAssistanceRepository.linkPaymentIfAbsent(errandId, id));
 		final var linked = financialAssistanceRepository.findLinkedPaymentIdsForUpdate(errandId);
+		// A payment was linked meanwhile: the errand is paid only when that one is too.
 		if (!ownIds.containsAll(linked)) {
-			// A payment was linked while this ran: the errand is paid only when that one is too.
 			return checkLinkedPayments(municipalityId, namespace, request, applicationMonth, linked);
 		}
 
@@ -188,10 +140,6 @@ public class FinancialAssistancePaymentService {
 				.orElse(null));
 	}
 
-	/**
-	 * The payments registered in Lifecare and linked to the errand, verified by their Lifecare ids. The deadline
-	 * counts from the day of the errand's {@code PAYMENT} decision.
-	 */
 	private PaymentStatusResponse checkLinkedPayments(final String municipalityId, final String namespace, final PaymentStatusRequest request,
 		final YearMonth applicationMonth, final List<String> linked) {
 
@@ -219,16 +167,13 @@ public class FinancialAssistancePaymentService {
 				.orElse(null));
 	}
 
-	/**
-	 * The day the errand was decided: its {@code PAYMENT} decision's date, else the day that decision was recorded, else
-	 * today — so a missing date can only postpone, never trigger, an escalation.
-	 */
 	private LocalDate decisionDay(final String municipalityId, final String namespace, final String errandId) {
 		return decisionService.readAll(municipalityId, namespace, errandId).stream()
 			.filter(decision -> DECISION_TYPE_PAYMENT.equals(decision.getDecisionType()))
 			.map(FinancialAssistancePaymentService::dayOf)
 			.filter(Objects::nonNull)
 			.min(naturalOrder())
+			// Today when undated, so a missing date can only postpone an escalation, never trigger one.
 			.orElseGet(() -> LocalDate.now(clock));
 	}
 

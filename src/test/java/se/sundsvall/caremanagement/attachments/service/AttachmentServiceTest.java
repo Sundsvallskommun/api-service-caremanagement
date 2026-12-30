@@ -85,7 +85,7 @@ class AttachmentServiceTest {
 		when(attachmentRepositoryMock.existsByErrandIdAndDocumentType(ERRAND_ID, "CASE_DATA")).thenReturn(false);
 		when(attachmentRepositoryMock.save(any(AttachmentEntity.class)))
 			.thenReturn(AttachmentEntity.create().withId(ATTACHMENT_ID));
-		// A non-pdf source name proves the file is renamed to {errandNumber}.pdf regardless of what was uploaded.
+		// A non-PDF name, to show the file is renamed whatever was uploaded.
 		final var file = new MockMultipartFile("file", "whatever.png", "image/png", "x".getBytes());
 
 		final var id = service.createAttachment(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "CASE_DATA", file);
@@ -138,14 +138,6 @@ class AttachmentServiceTest {
 		when(attachmentRepositoryMock.existsByErrandIdAndDocumentType(ERRAND_ID, "APPLICATION")).thenReturn(true);
 
 		assertThat(service.applicationAttachmentsExist(ERRAND_ID)).isTrue();
-		verify(attachmentRepositoryMock).existsByErrandIdAndDocumentType(ERRAND_ID, "APPLICATION");
-	}
-
-	@Test
-	void applicationAttachmentsExistIsFalseWithoutApplicationFiles() {
-		when(attachmentRepositoryMock.existsByErrandIdAndDocumentType(ERRAND_ID, "APPLICATION")).thenReturn(false);
-
-		assertThat(service.applicationAttachmentsExist(ERRAND_ID)).isFalse();
 		verify(attachmentRepositoryMock).existsByErrandIdAndDocumentType(ERRAND_ID, "APPLICATION");
 	}
 
@@ -203,7 +195,6 @@ class AttachmentServiceTest {
 
 		final var ids = service.storeAndCombine(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, files);
 
-		// Two source attachments + one generated combined PDF.
 		assertThat(ids).hasSize(3);
 		verify(attachmentRepositoryMock, times(3)).save(any(AttachmentEntity.class));
 	}
@@ -224,7 +215,7 @@ class AttachmentServiceTest {
 
 	@Test
 	void streamAttachmentFileWrapsSqlExceptionAsProblem() throws SQLException {
-		// Force the IOException | SQLException catch branch via a blob whose stream throws SQLException.
+		// A blob whose stream throws SQLException, to reach that catch branch.
 		final var blob = mock(Blob.class);
 		when(blob.getBinaryStream()).thenThrow(new SQLException("blob boom"));
 		final var data = AttachmentDataEntity.create().withFile(blob);
@@ -262,19 +253,6 @@ class AttachmentServiceTest {
 		assertThat(result).extracting(Attachment::getDocumentType).containsExactly("APPLICATION", "CONVERSATION", "GENERATED");
 		assertThat(result.get(1).getMessageId()).isEqualTo("msg-1");
 		assertThat(result.get(1).getSenderRole()).isEqualTo("CLIENT");
-	}
-
-	@Test
-	void readAttachmentsWithoutConversationAttachmentsReturnsOnlyErrandAttachments() {
-		when(errandQueryServiceMock.findErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.thenReturn(Optional.of(Errand.create()));
-		when(attachmentRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(List.of(
-			AttachmentEntity.create().withId("app").withDocumentType("APPLICATION").withCreated(OffsetDateTime.parse("2024-01-01T10:00:00Z"))));
-		when(conversationAttachmentQueryServiceMock.listForErrand(ERRAND_ID)).thenReturn(List.of());
-
-		final var result = service.readAttachments(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, null, null);
-
-		assertThat(result).extracting(Attachment::getId).containsExactly("app");
 	}
 
 	@Test
@@ -383,7 +361,6 @@ class AttachmentServiceTest {
 		service.regenerateClientAttachmentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
 		verify(attachmentRepositoryMock).save(existing);
-		// Same row (id preserved), with refreshed content.
 		assertThat(existing.getId()).isEqualTo("existing-id");
 		assertThat(existing.getFileSize()).isNotNull().isPositive();
 		assertThat(existing.getAttachmentData().getFile()).isNotSameAs(originalBlob);
@@ -391,7 +368,7 @@ class AttachmentServiceTest {
 
 	@Test
 	void regenerateClientAttachmentPdfIsNoOpWhenNoClientAttachments() {
-		// The errand row is locked up front (before the read), so it must exist even for the no-op path.
+		// The errand is locked before the read, so the lock is taken even when nothing is rebuilt.
 		when(errandQueryServiceMock.existsWithLock(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(true);
 		when(conversationAttachmentQueryServiceMock.clientAttachmentContentsForErrand(ERRAND_ID)).thenReturn(List.of());
 

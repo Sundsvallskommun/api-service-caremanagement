@@ -9,6 +9,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
@@ -72,7 +74,7 @@ class FinancialAssistanceActualisationServiceTest {
 	@InjectMocks
 	private FinancialAssistanceActualisationService service;
 
-	/** The errand's arrival stamp — "datum för inskickandet" — 17 June, deliberately not the 1st. */
+	// The errand's arrival stamp, deliberately not the 1st of the month.
 	private static final OffsetDateTime SUBMITTED_AT = OffsetDateTime.of(2026, 6, 17, 9, 15, 0, 0, ZoneOffset.ofHours(2));
 
 	private static FinancialAssistanceEntity submittedErrand() {
@@ -138,10 +140,9 @@ class FinancialAssistanceActualisationServiceTest {
 
 		service.archiveToActualisation(MUNICIPALITY_ID, NAMESPACE, APPLICANT_PARTY_ID, 5012, file, null);
 
-		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, null, 5012, new AttachmentUpload("1", "1", "tillaggsansokan.pdf", "Draken", "tillaggsansokan.pdf", new byte[] {
+		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, null, APPLICANT_PARTY_ID, 5012, new AttachmentUpload("1", "1", "tillaggsansokan.pdf", "Draken", "tillaggsansokan.pdf", new byte[] {
 			1, 2, 3
 		}));
-		// No errandId → nothing recorded on an errand.
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
 	}
 
@@ -159,7 +160,7 @@ class FinancialAssistanceActualisationServiceTest {
 
 		service.archiveToActualisation(MUNICIPALITY_ID, NAMESPACE, APPLICANT_PARTY_ID, 5012, file, request);
 
-		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, null, 5012, new AttachmentUpload("KOMPLETTERING", "MYNDIGHET", "Tilläggsansökan juni", "Sundsvalls kommun", "tillaggsansokan.pdf", new byte[] {
+		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, null, APPLICANT_PARTY_ID, 5012, new AttachmentUpload("KOMPLETTERING", "MYNDIGHET", "Tilläggsansökan juni", "Sundsvalls kommun", "tillaggsansokan.pdf", new byte[] {
 			9
 		}));
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
@@ -175,7 +176,7 @@ class FinancialAssistanceActualisationServiceTest {
 
 		service.archiveToActualisation(MUNICIPALITY_ID, NAMESPACE, APPLICANT_PARTY_ID, 5012, file, request);
 
-		verify(actualisationServiceMock).uploadAttachment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(5012),
+		verify(actualisationServiceMock).uploadAttachment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), eq(5012),
 			argThat(attachment -> "tillaggsansokan.pdf".equals(attachment.fileName()) && "1".equals(attachment.documentType()) && "1".equals(attachment.documentSenderType())
 				&& "tillaggsansokan.pdf".equals(attachment.title()) && "Draken".equals(attachment.senderName())));
 
@@ -200,7 +201,7 @@ class FinancialAssistanceActualisationServiceTest {
 			.hasFieldOrPropertyWithValue("status", BAD_REQUEST)
 			.hasMessage("Bad Request: Could not read the uploaded file: stream closed");
 
-		verify(actualisationServiceMock, never()).uploadAttachment(eq(MUNICIPALITY_ID), any(), any(), any());
+		verify(actualisationServiceMock, never()).uploadAttachment(eq(MUNICIPALITY_ID), any(), any(), any(), any());
 	}
 
 	@Test
@@ -215,7 +216,7 @@ class FinancialAssistanceActualisationServiceTest {
 			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
 			.hasMessage("Not Found: No Lifecare actualisation '9999' found for the given applicant");
 
-		verify(actualisationServiceMock, never()).uploadAttachment(eq(MUNICIPALITY_ID), any(), any(), any());
+		verify(actualisationServiceMock, never()).uploadAttachment(eq(MUNICIPALITY_ID), any(), any(), any(), any());
 	}
 
 	private static RecordActualisationRequest writeBackRequest() {
@@ -314,9 +315,12 @@ class FinancialAssistanceActualisationServiceTest {
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
 	}
 
-	@Test
-	void writeBackActualisationFromAnotherSenderIsForbidden() {
-		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"joe01doe; type=adAccount", "pw-drakel; type=adAccount", "pw-alkt; type=processEngine"
+	})
+	void writeBackActualisationFromAnotherSenderIsForbidden(final String sender) {
+		Identifier.set(Identifier.parse(sender));
 
 		assertThatThrownBy(() -> service.writeBackActualisation(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, writeBackRequest()))
 			.isInstanceOf(ThrowableProblem.class)

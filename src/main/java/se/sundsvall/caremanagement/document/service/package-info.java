@@ -1,6 +1,5 @@
 /**
- * Document service layer: the document type catalogue, exposed as a named interface so other modules can read it
- * without reaching into the module's API layer.
+ * Exposed so other modules can read the document type catalogue.
  */
 @NamedInterface("service")
 package se.sundsvall.caremanagement.document.service;

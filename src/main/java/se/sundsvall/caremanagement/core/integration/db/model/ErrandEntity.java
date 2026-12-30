@@ -23,10 +23,6 @@ import static java.util.Optional.ofNullable;
 import static org.hibernate.Length.LONG32;
 import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
 
-/**
- * Pure envelope. NO JPA relations to sibling modules — stakeholders, decisions, attachments, notes and status history
- * each own their own table with a plain {@code errand_id} FK and are queried by that id via their module's repository.
- */
 @Entity
 @Table(name = "errand",
 	indexes = {
@@ -81,12 +77,6 @@ public class ErrandEntity implements Auditable {
 	@Column(name = "assigned_user_id")
 	private String assignedUserId;
 
-	/**
-	 * Denormalized display name of the errand's applicant, maintained from the APPLICANT stakeholder by the owning type
-	 * module (see the financial-assistance {@code ApplicantNameSyncListener}). Present purely so the errand list can be
-	 * sorted/searched by applicant without a cross-module join — the envelope keeps no JPA relation to stakeholders. Null
-	 * for errand types that declare no applicant.
-	 */
 	@Column(name = "applicant_name")
 	private String applicantName;
 
@@ -343,8 +333,7 @@ public class ErrandEntity implements Auditable {
 		return this;
 	}
 
-	// 'description' (a LONG32 column) is deliberately excluded from equals/hashCode/toString — it can be large and is not
-	// part of the entity's identity.
+	// description (LONG32) is left out of equals, hashCode and toString: it can be large.
 	@Override
 	public boolean equals(final Object o) {
 		if (this == o)

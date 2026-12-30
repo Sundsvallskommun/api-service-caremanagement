@@ -76,7 +76,8 @@ class FinancialAssistanceIntakeResource {
 
 	@PostMapping(path = "/financial-assistance/eligibility", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Check application eligibility (common entry point)",
-		description = "Given an applicant (and an optional co-applicant) suggests which application — new application / renewal / supplementary application — to offer, checking this system and Lifecare (best-effort).",
+		description = "Suggests which application (new, renewal or supplementary) to offer an applicant and optional co-applicant, "
+			+ "checking this service and Lifecare.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true)
 		})
@@ -90,7 +91,9 @@ class FinancialAssistanceIntakeResource {
 
 	@PutMapping(path = "/financial-assistance/{errandId}/actualisation", consumes = APPLICATION_JSON_VALUE, produces = ALL_VALUE)
 	@Operation(summary = "Record the Lifecare actualisation pw-drakel created",
-		description = "Called by pw-drakel (X-Sent-By) after it created the errand's actualisation in Lifecare. Records it on the errand as a Decision(ACTUALISATION), replaces the errand's lifecareServiceId when serviceId is set and assigns the errand when assignedUserId is set, all in one transaction. A repeat with the id already recorded changes nothing.",
+		description = "Called by the process after it created the errand's actualisation in Lifecare. Records it as an ACTUALISATION "
+			+ "decision, replaces lifecareServiceId when serviceId is set and assigns the errand when assignedUserId is set, "
+			+ "in one transaction. Repeating the call with the same id changes nothing.",
 		responses = {
 			@ApiResponse(responseCode = "204", description = "Successful operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "403", description = "Forbidden - the sender is not pw-drakel", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
@@ -111,7 +114,8 @@ class FinancialAssistanceIntakeResource {
 
 	@GetMapping(path = "/financial-assistance/actualisations", produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "List the applicant's Lifecare actualisations",
-		description = "The Lifecare actualisations (case intakes) registered on the applicant — what the frontend lists so a caseworker can pick which actualisation to archive a supplementary application to. The applicant is identified by partyId. The period defaults to the last 24 months up to today when from/to are omitted.",
+		description = "The Lifecare actualisations registered on the applicant (partyId), for choosing which one to archive a "
+			+ "supplementary application to. The period defaults to the last 24 months when from and to are omitted.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
@@ -129,7 +133,10 @@ class FinancialAssistanceIntakeResource {
 
 	@PostMapping(path = "/financial-assistance/actualisations/{actualisationId}/archive", consumes = MULTIPART_FORM_DATA_VALUE, produces = ALL_VALUE)
 	@Operation(summary = "Archive a document to a Lifecare actualisation",
-		description = "Binds an uploaded document (e.g. a supplementary application) as an attachment to a specific Lifecare actualisation. The target actualisation must belong to the given applicant (partyId) — a foreign actualisation id yields 404 before anything is uploaded. Multipart request: the 'file' part carries the document; the optional 'request' part carries the metadata (errandId, title, documentType, documentSenderType, senderName) — title/documentType/documentSenderType/senderName each fall back to a server default, and the title defaults to the uploaded file name. caremanagement only forwards the bytes to Lifecare. When 'request.errandId' is set, the target actualisation id is recorded on that errand as a Decision(ACTUALISATION), setting the errand's Lifecare actualisation to the one archived to.",
+		description = "Archives an uploaded document to a Lifecare actualisation of the applicant (partyId); an actualisation of "
+			+ "someone else answers 404 before anything is uploaded. Multipart request: the 'file' part carries the document, "
+			+ "the optional 'request' part its metadata. Omitted metadata falls back to server defaults, and the title to the "
+			+ "file name. With request.errandId the actualisation is recorded on that errand as an ACTUALISATION decision.",
 		responses = {
 			@ApiResponse(responseCode = "204", description = "Successful operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "502", description = "Bad Gateway", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
@@ -148,7 +155,11 @@ class FinancialAssistanceIntakeResource {
 
 	@GetMapping(path = "/financial-assistance/metadata", produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Read financial assistance type metadata (income / cost dropdowns)",
-		description = "The complete income and cost type catalogue the frontend feeds its financial assistance dropdowns from. Each type carries a code, the citizen Mina-sidor label (externalDisplayName), the matching Lifecare caseworker dropdown label (internalDisplayName), the Mina-sidor form group as a stable code (HOUSING / WORK_AND_STUDIES / HEALTH / OTHER — null for income) and citizenReportable. citizenReportable=true types are the Mina-sidor form (code = the Income.incomeType / Cost.costType value, externalDisplayName set); citizenReportable=false types are caseworker-only Lifecare dropdowns (internalDisplayName only, externalDisplayName null, their codes are NOT citizen payload values). Static; a label/grouping layer that never changes the payload codes.",
+		description = "The income and cost type catalogue for the financial assistance dropdowns. Each type has a code, the Mina "
+			+ "sidor label (externalDisplayName), the Lifecare label (internalDisplayName), the Mina sidor form group "
+			+ "(HOUSING, WORK_AND_STUDIES, HEALTH or OTHER; null for income) and citizenReportable. Only citizenReportable "
+			+ "types are valid Income.incomeType and Cost.costType values on the citizen payload; the others are "
+			+ "caseworker-only Lifecare types.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true)
 		})
@@ -161,7 +172,9 @@ class FinancialAssistanceIntakeResource {
 
 	@GetMapping(path = "/financial-assistance/prefill", produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Renewal pre-fill from Lifecare",
-		description = "Returns the household children from the applicant's most recent Lifecare calculation to pre-fill a financial assistance renewal. The applicant is identified by partyId. Only children are pre-filled — the applicant is the logged-in citizen and the co-applicant comes from the portal. Best-effort — degrades to an empty result (lifecareChecked=false) when the partyId cannot be resolved or Lifecare is unreachable.",
+		description = "The household children from the applicant's (partyId) most recent Lifecare calculation, to pre-fill a renewal. "
+			+ "Only children are returned. Answers an empty result with lifecareChecked=false when the partyId cannot be "
+			+ "resolved or Lifecare is unreachable.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true)
 		})

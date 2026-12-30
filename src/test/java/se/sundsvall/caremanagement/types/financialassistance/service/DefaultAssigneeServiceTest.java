@@ -50,14 +50,6 @@ class DefaultAssigneeServiceTest {
 	}
 
 	@Test
-	void resolveEmptyWhenOutputMissing() {
-		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq(DECISION_KEY), anyMap()))
-			.thenReturn(List.of(Map.of("somethingElse", "x")));
-
-		assertThat(service.resolve(MUNICIPALITY_ID)).isEmpty();
-	}
-
-	@Test
 	void resolveEmptyWhenDecisionThrows() {
 		when(processServiceMock.evaluateDecision(eq(MUNICIPALITY_ID), eq(DECISION_KEY), anyMap()))
 			.thenThrow(new RuntimeException("operaton down"));

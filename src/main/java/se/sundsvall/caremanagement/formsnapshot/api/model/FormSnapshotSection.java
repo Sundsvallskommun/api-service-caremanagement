@@ -5,10 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * A section (step / group) of the form as it was rendered, carrying its own heading and any section-level description,
- * plus the fields it contained in render order.
- */
 @Schema(description = "A section of the form as it was rendered.")
 public class FormSnapshotSection {
 

@@ -8,13 +8,6 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME;
 
-/**
- * One expense row of the calculation draft, as returned to Draken — a single applied cost. {@code appliedAmount} is
- * what the citizen asked for and {@code processAmount} what the rules allowed; the applied amount, the caseworker's
- * override ({@code caseworkerAmount}) and the note are editable, the process amount is read-only.
- * {@code effectiveAmount} is what is posted to Lifecare = the caseworker amount when set, otherwise the process amount.
- * Added to the norm.
- */
 @Schema(description = "One expense row of the calculation draft (applied cost, process vs caseworker amount).")
 public class NormExpenseRow {
 
@@ -34,7 +27,7 @@ public class NormExpenseRow {
 	}, accessMode = Schema.AccessMode.READ_ONLY)
 	private String bucket;
 
-	@Schema(description = "The cost type (machine code; use costTypeDisplayName for the label)", examples = "RENT", accessMode = Schema.AccessMode.READ_ONLY)
+	@Schema(description = "The cost type (code; costTypeDisplayName has the label)", examples = "RENT", accessMode = Schema.AccessMode.READ_ONLY)
 	private String costType;
 
 	@Schema(description = "Swedish display name for the cost type — the Lifecare label from the type catalogue", examples = "Boendekostnad", accessMode = Schema.AccessMode.READ_ONLY)
@@ -46,7 +39,7 @@ public class NormExpenseRow {
 	@Schema(description = "The cost specification", accessMode = Schema.AccessMode.READ_ONLY)
 	private String specification;
 
-	@Schema(description = "The amount the citizen applied for (ansökt); editable by a caseworker", examples = "1200.00")
+	@Schema(description = "The amount the citizen applied for; editable by a caseworker", examples = "1200.00")
 	private BigDecimal appliedAmount;
 
 	@Schema(description = "The amount the rules allowed (the process amount)", examples = "1000.00", accessMode = Schema.AccessMode.READ_ONLY)

@@ -1,16 +1,16 @@
 # Citizen
 
-api-service-citizen v3. Translates the partyId the API uses into the personnummer that Lifecare and SSBTEK
-need, and tells whether a person has a protected identity.
+api-service-citizen v3. Translates the partyId the API uses into the personnummer that SSBTEK needs and the
+Normberäkning tab shows, and tells whether a person has a protected identity.
 
 ## Used by
 
 Other modules call it through `CitizenService`. See [architecture.md](../architecture.md).
 
-|                    Method                    |                                                                             Callers                                                                             |
-|----------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `getPersonalNumber` (partyId → personnummer) | `FinancialAssistanceCalculationService`, `FinancialAssistanceSsbtekService`, `HouseholdIdentifiersService`, `LifecareErrandService`, `NormberakningDraftReader` |
-| `hasProtectedIdentity`                       | `EligibilityService`, `ProtectedIdentityGate`                                                                                                                   |
+|                    Method                    |                                                                Callers                                                                 |
+|----------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
+| `getPersonalNumber` (partyId → personnummer) | `FinancialAssistanceCalculationService`, `FinancialAssistanceSsbtekService`, `HouseholdIdentifiersService`, `NormberakningDraftReader` |
+| `hasProtectedIdentity`                       | `EligibilityService`, `ProtectedIdentityGate`                                                                                          |
 
 ## Calls
 

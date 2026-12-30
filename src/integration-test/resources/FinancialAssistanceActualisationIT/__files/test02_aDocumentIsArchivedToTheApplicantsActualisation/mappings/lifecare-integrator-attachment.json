@@ -1,0 +1,24 @@
+{
+	"request": {
+		"method": "POST",
+		"urlPath": "/api-lifecare-integrator/2281/actualisations/5012/attachments",
+		"multipartPatterns": [
+			{
+				"matchingType": "ANY",
+				"headers": {
+					"Content-Disposition": {
+						"contains": "name=\"partyId\""
+					}
+				},
+				"bodyPatterns": [
+					{
+						"equalTo": "aaaaaaaa-0000-4000-8000-000000000001"
+					}
+				]
+			}
+		]
+	},
+	"response": {
+		"status": 201
+	}
+}

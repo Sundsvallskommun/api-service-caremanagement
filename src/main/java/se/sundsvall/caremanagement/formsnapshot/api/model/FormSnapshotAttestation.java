@@ -3,10 +3,6 @@ package se.sundsvall.caremanagement.formsnapshot.api.model;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
-/**
- * The attestation (intygande) the applicant accepted at submission — the exact declaration text shown and the answer
- * given. Captured separately from the sections because it is the legally load-bearing consent.
- */
 @Schema(description = "The attestation the applicant accepted at submission.")
 public class FormSnapshotAttestation {
 

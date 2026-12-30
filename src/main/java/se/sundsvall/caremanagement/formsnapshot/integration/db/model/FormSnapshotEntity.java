@@ -13,13 +13,6 @@ import org.hibernate.annotations.UuidGenerator;
 import static org.hibernate.Length.LONG32;
 import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
 
-/**
- * The immutable form snapshot of a single errand — the citizen-facing application form as it was rendered and answered,
- * stored verbatim in {@code payload} (the self-describing JSON envelope) with a SHA-256 {@code contentHash} over the
- * exact received bytes. Write-once: created with the errand and never updated; the unique constraint on
- * {@code errandId} enforces one snapshot per errand. {@code payload} is sensitive personal data and is deliberately
- * left out of {@code toString}.
- */
 @Entity
 @Table(name = "errand_form_snapshot",
 	uniqueConstraints = @UniqueConstraint(name = "uq_form_snapshot_errand", columnNames = "errand_id"))
@@ -225,8 +218,7 @@ public class FormSnapshotEntity {
 		return this;
 	}
 
-	// 'payload' (a LONG32 column) is deliberately excluded from equals/hashCode — it can be large, and 'contentHash'
-	// (a hash of the payload) already stands in for it as an identity/equality proxy, so hashing it too is wasteful.
+	// payload is left out: it can be large, and contentHash stands in for it.
 	@Override
 	public boolean equals(final Object obj) {
 		if (this == obj)
@@ -247,9 +239,7 @@ public class FormSnapshotEntity {
 			locale, contentHash, capturedAt, created);
 	}
 
-	/**
-	 * Intentionally omits {@code payload} — it is sensitive personal data and must never reach logs.
-	 */
+	/** payload is personal data and must never reach logs. */
 	@Override
 	public String toString() {
 		return "FormSnapshotEntity{id='" + id + "', errandId='" + errandId + "', municipalityId='" + municipalityId

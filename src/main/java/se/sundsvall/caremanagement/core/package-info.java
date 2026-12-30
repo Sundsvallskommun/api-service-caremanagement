@@ -1,7 +1,5 @@
 /**
- * Core module — errand envelope, lifecycle, type registry, events.
- *
- * Public API: {@code core.api.*}.
+ * The errand envelope: lifecycle, errand numbers, type registry and envelope events.
  */
 @ApplicationModule(displayName = "Core")
 package se.sundsvall.caremanagement.core;

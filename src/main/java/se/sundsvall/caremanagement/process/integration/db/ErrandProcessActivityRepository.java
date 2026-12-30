@@ -17,7 +17,6 @@ public interface ErrandProcessActivityRepository extends JpaRepository<ErrandPro
 
 	Page<ErrandProcessActivityEntity> findByErrandIdAndErrandProcessId(String errandId, String errandProcessId, Pageable pageable);
 
-	/** What an external task already logged for an instance, read so a replayed report adds nothing. */
 	List<ErrandProcessActivityEntity> findByErrandProcessIdAndExternalTaskId(String errandProcessId, String externalTaskId);
 
 	boolean existsByErrandProcessIdAndActivityType(String errandProcessId, String activityType);

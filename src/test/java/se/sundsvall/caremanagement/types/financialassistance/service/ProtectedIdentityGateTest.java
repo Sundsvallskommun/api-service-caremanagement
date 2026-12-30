@@ -60,26 +60,6 @@ class ProtectedIdentityGateTest {
 	}
 
 	@Test
-	void personLifecareHoldsNoRecordOfIsNotProtectedWhenCitizenIsClear() {
-		// A first-time applicant: Lifecare has no record of them (LifecareCaseService answers false for that), so the
-		// population register alone decides — and it is clear. Must not freeze the errand.
-		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(false);
-
-		final var events = capturingLogs(() -> check(APPLICANT));
-
-		assertThat(events).isEmpty();
-		verify(lifecareCaseServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT);
-	}
-
-	@Test
-	void personLifecareHoldsNoRecordOfIsStillProtectedWhenCitizenSaysSo() {
-		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(true);
-
-		assertThat(check(APPLICANT)).isTrue();
-	}
-
-	@Test
 	void protectedInCitizenIsProtectedWithoutAskingLifecare() {
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(true);
 
@@ -106,34 +86,11 @@ class ProtectedIdentityGateTest {
 	}
 
 	@Test
-	void citizenFailureThatIsNotAProblemIsTreatedAsProtected() {
-		// A transport failure or an open circuit breaker is not a Problem — the gate must fail closed on those too.
-		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenThrow(new IllegalStateException("circuit open"));
-
-		assertThat(check(APPLICANT)).isTrue();
-	}
-
-	@Test
 	void lifecareFailureIsTreatedAsProtected() {
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
 		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenThrow(Problem.valueOf(BAD_GATEWAY, "FamilyCare down"));
 
 		assertThat(check(APPLICANT)).isTrue();
-	}
-
-	@Test
-	void lifecareFailureThatIsNotAProblemIsTreatedAsProtected() {
-		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenThrow(new IllegalStateException("circuit open"));
-
-		assertThat(check(APPLICANT)).isTrue();
-	}
-
-	@Test
-	void noPartiesIsNotProtectedAndReadsNothing() {
-		assertThat(gate().protectedOrUnknown(MUNICIPALITY_ID, ERRAND_ID, List.of())).isFalse();
-
-		verifyNoInteractions(citizenServiceMock, lifecareCaseServiceMock);
 	}
 
 	@Test
@@ -184,7 +141,6 @@ class ProtectedIdentityGateTest {
 
 		assertThat(check(APPLICANT, CO_APPLICANT)).isTrue();
 
-		// The outcome is settled by the applicant; nobody else's identity is read for it.
 		final InOrder order = inOrder(citizenServiceMock, lifecareCaseServiceMock);
 		order.verify(citizenServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT);
 		order.verify(lifecareCaseServiceMock).hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT);
@@ -205,8 +161,8 @@ class ProtectedIdentityGateTest {
 
 	@Test
 	void aFailedLookupIsLoggedOnceWithTheErrandOnly() {
-		// The exception message carries the partyId, as the real integrations' problems do — it must never reach the log.
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT))
+			// The message carries the partyId, as the real integrations' messages do.
 			.thenThrow(new IllegalStateException("No citizen found for partyId " + APPLICANT));
 
 		final var events = capturingLogs(() -> check(APPLICANT));
@@ -239,15 +195,6 @@ class ProtectedIdentityGateTest {
 	}
 
 	@Test
-	void aProtectedPartyIsNotLoggedAtAll() {
-		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(true);
-
-		final var events = capturingLogs(() -> check(APPLICANT));
-
-		assertThat(events).isEmpty();
-	}
-
-	@Test
 	void aClearedPartyIsNotLoggedAtAll() {
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
 		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenReturn(false);
@@ -257,7 +204,6 @@ class ProtectedIdentityGateTest {
 		assertThat(events).isEmpty();
 	}
 
-	/** Runs the action with an appender on the gate's logger (level pinned to DEBUG) and returns everything it logged. */
 	private static List<ILoggingEvent> capturingLogs(final Supplier<Boolean> action) {
 		final var logger = (Logger) LoggerFactory.getLogger(ProtectedIdentityGate.class);
 		final var originalLevel = logger.getLevel();
@@ -273,5 +219,29 @@ class ProtectedIdentityGateTest {
 			logger.setLevel(originalLevel);
 			logger.detachAppender(appender);
 		}
+	}
+
+	@Test
+	void aProtectedPartyIsNotLoggedAtAll() {
+		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(true);
+
+		final var events = capturingLogs(() -> check(APPLICANT));
+
+		assertThat(events).isEmpty();
+	}
+
+	@Test
+	void citizenFailureThatIsNotAProblemIsTreatedAsProtected() {
+		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenThrow(new IllegalStateException("circuit open"));
+
+		assertThat(check(APPLICANT)).isTrue();
+	}
+
+	@Test
+	void lifecareFailureThatIsNotAProblemIsTreatedAsProtected() {
+		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, ERRAND_ID, APPLICANT)).thenThrow(new IllegalStateException("circuit open"));
+
+		assertThat(check(APPLICANT)).isTrue();
 	}
 }

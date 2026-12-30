@@ -1,448 +1,228 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
+import generated.se.sundsvall.lifecareintegrator.ChangeRecordRequest;
+import generated.se.sundsvall.lifecareintegrator.CreateDocumentRequest;
+import generated.se.sundsvall.lifecareintegrator.CreateJournalNoteRequest;
+import generated.se.sundsvall.lifecareintegrator.DocumentType;
+import generated.se.sundsvall.lifecareintegrator.JournalNoteType;
+import generated.se.sundsvall.lifecareintegrator.RecordBody;
+import generated.se.sundsvall.lifecareintegrator.RecordContent;
+import generated.se.sundsvall.lifecareintegrator.RecordSummary;
+import generated.se.sundsvall.lifecareintegrator.RecordsResponse;
 import java.time.LocalDate;
 import java.time.Month;
 import java.util.List;
-import java.util.Set;
+import java.util.Optional;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
-import se.sundsvall.caremanagement.lifecare.professionalweb.ProfessionalWebClient;
+import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
 import se.sundsvall.caremanagement.lifecare.service.LifecareCaseHistoryService;
 import se.sundsvall.caremanagement.lifecare.service.model.DocumentView;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.CreateLifecareDocumentRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.CreateLifecareJournalNoteRequest;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDocumentType;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareNoteType;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareRecord;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareRecordBody;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.UpdateLifecareRecordRequest;
-import se.sundsvall.caremanagement.types.financialassistance.service.LifecareRecordFilter;
-import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ObjectNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.springframework.http.HttpStatus.BAD_GATEWAY;
-import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareRecordService.PATH_READ_NOTE_FOR_EDIT;
 
 @ExtendWith(MockitoExtension.class)
 class LifecareRecordServiceTest {
 
-	private static final JsonMapper JSON = JsonMapper.builder().build();
 	private static final String MUNICIPALITY_ID = "2281";
 	private static final String NAMESPACE = "FINANCIAL_ASSISTANCE";
 	private static final String ERRAND_ID = "cb20c51f-fcf3-42c0-b613-de563634a8ec";
 	private static final String PARTY_ID = "party-1";
+	private static final List<String> AREAS = List.of("EK");
 	private static final LifecareErrand ERRAND = new LifecareErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 2, null, null, null, 2026, 9);
 
-	// Rows 1-5 are the applicant's ekonomiskt bistånd records; 6-8 are written under another unit's akt or under no
-	// named owner, and must never be listed, read, changed or printed from an EB errand.
-	private static final String LIST = """
-		{ "documentModels": [
-		  { "id": 1, "title": "Anteckning", "date": "2026-09-23", "time": "10:00", "type": "Journalanteckning", "updateSignature": "RPA_031DEV",
-		    "updateDate": "2026-09-23", "protected": false, "locked": false, "documentType_Name": "JournalNote", "typeCode": 3,
-		    "ownerTypeText": "EK Ekonomiskt bistånd" },
-		  { "id": 2, "title": "Anteckning", "date": "2026-09-23", "documentType_Name": "JournalNote", "typeCode": 3, "ownerTypeText": "EK Ekonomiskt bistånd" },
-		  { "id": 3, "title": "Brev", "date": "2026-09-23", "documentType_Name": "Regular", "typeCode": 13, "ownerTypeText": "EK Ekonomiskt bistånd" },
-		  { "id": 4, "title": "Fil", "date": "2026-09-23", "documentType_Name": "Pdf", "typeCode": 1,
-		    "ownerTypeText": "EK Återansökan Digital Ekonomiskt bistånd" },
-		  { "id": 5, "title": "Blankett", "date": "2026-09-23", "documentType_Name": "Form", "typeCode": 1, "ownerTypeText": "EK Ekonomiskt bistånd" },
-		  { "id": 6, "title": "Anteckning", "date": "2026-09-22", "documentType_Name": "JournalNote", "typeCode": 1, "ownerTypeText": "Vux LVM-utredning § 7" },
-		  { "id": 7, "title": "Brev", "date": "2026-09-22", "documentType_Name": "Regular", "typeCode": 13, "ownerTypeText": "BoU Avgift föräldrar" },
-		  { "id": 8, "title": "Anteckning", "date": "2026-09-22", "documentType_Name": "JournalNote", "typeCode": 3, "ownerTypeText": "" } ] }
-		""";
-
-	private static final String RECORD = """
-		{ "documentId": 1, "title": "Anteckning", "content": "<p>old</p>", "occurenceDate": "2026-09-23", "time": "10:00", "protected": false,
-		  "ownerId": 2, "ownerType": 53 }
-		""";
-
-	private static final String CREATED_ROW = """
-		{ "id": 138, "title": "Journalanteckning", "date": "2026-09-23", "time": "12:11", "type": "Journalanteckning", "ownerTypeText": "",
-		  "updateSignature": "RPA_031DEV", "updateDate": "2026-09-23", "protected": false, "locked": false, "documentType_Name": "JournalNote" }
-		""";
-
 	@Mock
-	private ProfessionalWebClient client;
+	private LifecareIntegratorIntegration lifecareIntegratorIntegrationMock;
 	@Mock
 	private LifecareErrandService errandService;
 	@Mock
 	private LifecareCaseHistoryService caseHistoryService;
-	@Spy
-	private LifecareRecordFilter recordFilter = new LifecareRecordFilter(Set.of("EK"));
-
-	@InjectMocks
-	private LifecareRecordService service;
 
 	@Captor
-	private ArgumentCaptor<ObjectNode> bodyCaptor;
+	private ArgumentCaptor<CreateJournalNoteRequest> noteCaptor;
 
-	private static JsonNode json(final String text) {
-		return JSON.readTree(text);
+	private LifecareRecordService service;
+
+	@BeforeEach
+	void setUp() {
+		service = new LifecareRecordService(lifecareIntegratorIntegrationMock, errandService, caseHistoryService, List.of(" EK ", ""));
 	}
 
 	private void givenErrand() {
 		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(ERRAND);
 	}
 
-	private void givenClientList() {
+	private void givenApplicant() {
 		givenErrand();
 		when(errandService.applicantPartyId(ERRAND)).thenReturn(PARTY_ID);
-		when(client.listDocuments(ERRAND_ID, PARTY_ID)).thenReturn(json(LIST));
+	}
+
+	private void givenDocuments(final RecordSummary... documents) {
+		givenApplicant();
+		when(lifecareIntegratorIntegrationMock.readRecords(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, AREAS)).thenReturn(new RecordsResponse().documents(List.of(documents)));
 	}
 
 	@Test
-	void listSplitsTheRecord() {
-		givenClientList();
+	void listSplitsTheRecordUnderTheConfiguredAreas() {
+		givenApplicant();
+		when(lifecareIntegratorIntegrationMock.readRecords(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, AREAS)).thenReturn(new RecordsResponse()
+			.journalNotes(List.of(new RecordSummary().id(1).title("Anteckning").ownerType("EK Ekonomiskt bistånd").locked(true)))
+			.documents(List.of(new RecordSummary().id(3).title("Brev").documentKind("Regular"))));
 
 		final var records = service.list(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
-		assertThat(records.getJournalNotes()).extracting(LifecareRecord::getId).containsExactly("1", "2");
-		assertThat(records.getDocuments()).extracting(LifecareRecord::getId).containsExactly("3", "4", "5");
+		assertThat(records.getJournalNotes()).singleElement().satisfies(note -> {
+			assertThat(note.getId()).isEqualTo("1");
+			assertThat(note.getCategory()).isEqualTo("JOURNAL_NOTE");
+			assertThat(note.getOwnerTypeText()).isEqualTo("EK Ekonomiskt bistånd");
+			assertThat(note.getLocked()).isTrue();
+		});
+		assertThat(records.getDocuments()).extracting(LifecareRecord::getId, LifecareRecord::getCategory).containsExactly(tuple("3", "DOCUMENT"));
 	}
 
 	@Test
-	void listReadsTheRecordByPartyIdWithoutLookingUpThePersonnummer() {
-		givenClientList();
+	void theBodiesAreReadUnderTheConfiguredAreas() {
+		givenApplicant();
+		when(lifecareIntegratorIntegrationMock.readJournalNoteContents(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, AREAS)).thenReturn(List.of(new RecordBody().id(1).content("<p>a</p>")));
+		when(lifecareIntegratorIntegrationMock.readDocumentContents(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, AREAS)).thenReturn(List.of(new RecordBody().id(3)));
 
-		service.list(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-
-		verify(client).listDocuments(ERRAND_ID, PARTY_ID);
-		verify(errandService, never()).applicantPersonalNumber(any());
+		assertThat(service.journalNoteBodies(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).singleElement().satisfies(body -> {
+			assertThat(body.getId()).isEqualTo("1");
+			assertThat(body.getContent()).isEqualTo("<p>a</p>");
+		});
+		assertThat(service.documentBodies(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).singleElement().satisfies(body -> assertThat(body.getContent()).isNull());
 	}
 
 	@Test
-	void listPassesOnTheIntegratorsNotFoundWhenThePartyCannotBeResolved() {
+	void theRecordsAreReadByIdUnderTheConfiguredAreas() {
+		givenApplicant();
+		when(lifecareIntegratorIntegrationMock.readJournalNote(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, 1, AREAS))
+			.thenReturn(new RecordContent().id(1).title("Anteckning").content("<p>a</p>").occurenceDate("2026-09-23").time("10:00").editable(true));
+		when(lifecareIntegratorIntegrationMock.readDocument(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, 3, AREAS)).thenReturn(new RecordContent().id(3));
+
+		assertThat(service.readJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1)).satisfies(note -> {
+			assertThat(note.getCategory()).isEqualTo("JOURNAL_NOTE");
+			assertThat(note.getOccurenceDate()).isEqualTo("2026-09-23");
+			assertThat(note.getTime()).isEqualTo("10:00");
+			assertThat(note.getEditable()).isTrue();
+		});
+		assertThat(service.readDocument(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3)).satisfies(document -> {
+			assertThat(document.getCategory()).isEqualTo("DOCUMENT");
+			assertThat(document.getEditable()).isFalse();
+		});
+	}
+
+	@Test
+	void theRecordsAreChangedWithTheEdit() {
+		givenApplicant();
+		final var edit = UpdateLifecareRecordRequest.create().withContent("<p>new</p>").withOccurenceDate("2026-09-24").withTime("11:00").withWriteProtected(true);
+		final var change = new ChangeRecordRequest().content("<p>new</p>").occurenceDate(LocalDate.of(2026, Month.SEPTEMBER, 24)).time("11:00")._protected(true);
+		when(lifecareIntegratorIntegrationMock.changeJournalNote(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, 1, AREAS, change)).thenReturn(new RecordContent().id(1).content("<p>new</p>"));
+		when(lifecareIntegratorIntegrationMock.changeDocument(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, 3, AREAS, change)).thenReturn(new RecordContent().id(3));
+
+		assertThat(service.updateJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1, edit).getContent()).isEqualTo("<p>new</p>");
+		assertThat(service.updateDocument(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3, edit).getId()).isEqualTo("3");
+	}
+
+	@Test
+	void theTypesAreReadOnTheInsats() {
 		givenErrand();
-		when(errandService.applicantPartyId(ERRAND)).thenReturn(PARTY_ID);
-		when(client.listDocuments(ERRAND_ID, PARTY_ID)).thenThrow(Problem.valueOf(NOT_FOUND, "No person in Lifecare for the partyId"));
+		when(lifecareIntegratorIntegrationMock.readJournalNoteTypes(MUNICIPALITY_ID, ERRAND_ID, 2)).thenReturn(List.of(new JournalNoteType().code(3).name("Journalanteckning").protectedByDefault(true)));
+		when(lifecareIntegratorIntegrationMock.readDocumentTypes(MUNICIPALITY_ID, ERRAND_ID, 2)).thenReturn(List.of(new DocumentType().code(13).name("Brev").canChangeOccurenceDate(true)));
 
-		assertRefused(() -> service.list(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID), NOT_FOUND, "No person in Lifecare for the partyId");
+		assertThat(service.journalNoteTypes(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).singleElement().satisfies(type -> {
+			assertThat(type.getCode()).isEqualTo(3);
+			assertThat(type.getProtectedByDefault()).isTrue();
+		});
+		assertThat(service.documentTypes(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).singleElement().satisfies(type -> {
+			assertThat(type.getCanChangeOccurenceDate()).isTrue();
+			assertThat(type.getProtectedByDefault()).isFalse();
+		});
 	}
 
 	@Test
-	void journalNoteBodiesLeaveOutWhatLifecareRefuses() {
-		givenClientList();
-		when(client.readJournalNote(ERRAND_ID, 1)).thenReturn(json("{\"content\": \"<p>1</p>\"}"));
-		when(client.readJournalNote(ERRAND_ID, 2)).thenThrow(Problem.valueOf(BAD_GATEWAY, "down"));
-
-		final var bodies = service.journalNoteBodies(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-
-		assertThat(bodies).containsExactly(LifecareRecordBody.create().withId("1").withContent("<p>1</p>"), LifecareRecordBody.create().withId("2"));
-		// One access-log row for the whole tab, not one per record.
-	}
-
-	@Test
-	void documentBodiesSkipBlanketterAndPdfs() {
-		givenClientList();
-		when(client.readDocument(ERRAND_ID, 3)).thenReturn(json("{\"content\": null}"));
-
-		final var bodies = service.documentBodies(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-
-		assertThat(bodies).containsExactly(LifecareRecordBody.create().withId("3").withContent(""));
-	}
-
-	@Test
-	void readJournalNote() {
-		givenClientList();
-		when(client.readJournalNoteForEdit(ERRAND_ID, 1)).thenReturn(json(RECORD));
-
-		final var content = service.readJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1);
-
-		assertThat(content.getContent()).isEqualTo("<p>old</p>");
-		assertThat(content.getEditable()).isTrue();
-	}
-
-	@Test
-	void readDocument() {
-		givenClientList();
-		when(client.readDocumentForEdit(ERRAND_ID, 3)).thenReturn(json(RECORD));
-
-		final var content = service.readDocument(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3);
-
-		assertThat(content.getCategory()).isEqualTo("DOCUMENT");
-	}
-
-	/**
-	 * 999 is on nobody's list; 3 is the applicant's EB record but a document, so the journal-note route must not fetch
-	 * it; 6 is on the applicant's own list but under a Vux akt, and 8 under no named owner, so an EB errand must not
-	 * reach either by id.
-	 */
-	@ParameterizedTest
-	@ValueSource(ints = {
-		999, 3, 6, 8
-	})
-	void readRefusesARecordTheErrandCannotReach(final int id) {
-		givenClientList();
-
-		assertRefused(() -> service.readJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, id), NOT_FOUND, LifecareRecordService.NOT_THE_CLIENTS);
-		verify(client, never()).readJournalNoteForEdit(eq(ERRAND_ID), anyInt());
-	}
-
-	@Test
-	void listLeavesOutOtherUnitsAndUnnamedOwners() {
-		givenClientList();
-
-		final var records = service.list(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-
-		assertThat(records.getJournalNotes()).extracting(LifecareRecord::getId).doesNotContain("6", "8");
-		assertThat(records.getDocuments()).extracting(LifecareRecord::getId).doesNotContain("7");
-	}
-
-	@Test
-	void journalNoteBodiesNeverReadAnotherUnitsNote() {
-		givenClientList();
-		when(client.readJournalNote(ERRAND_ID, 1)).thenReturn(json("{\"content\": \"<p>1</p>\"}"));
-		when(client.readJournalNote(ERRAND_ID, 2)).thenReturn(json("{\"content\": \"<p>2</p>\"}"));
-
-		final var bodies = service.journalNoteBodies(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-
-		assertThat(bodies).extracting(LifecareRecordBody::getId).containsExactly("1", "2");
-		verify(client, never()).readJournalNote(ERRAND_ID, 6);
-		verify(client, never()).readJournalNote(ERRAND_ID, 8);
-	}
-
-	@Test
-	void updateRefusesAnotherUnitsRecord() {
-		givenClientList();
-
-		assertRefused(() -> service.updateDocument(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 7, UpdateLifecareRecordRequest.create().withContent("<p>x</p>")),
-			NOT_FOUND, LifecareRecordService.NOT_THE_CLIENTS);
-		verify(client, never()).updateJournalNote(eq(ERRAND_ID), anyInt(), any());
-		verify(client, never()).updateDocument(eq(ERRAND_ID), anyInt(), any());
-	}
-
-	@Test
-	void readDocumentPdfRefusesAnotherUnitsDocument() {
-		givenClientList();
-
-		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 7), NOT_FOUND, LifecareRecordService.NOT_THE_CLIENTS);
-		verify(client, never()).printDocument(eq(ERRAND_ID), anyInt());
-		verifyNoInteractions(caseHistoryService);
-	}
-
-	@Test
-	void readOnAnAnswerThatIsNotAnObject() {
-		givenClientList();
-		when(client.readJournalNoteForEdit(ERRAND_ID, 1)).thenReturn(json("[]"));
-
-		assertRefused(() -> service.readJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1), BAD_GATEWAY,
-			LifecareRecordService.UNEXPECTED_ANSWER.formatted(PATH_READ_NOTE_FOR_EDIT));
-	}
-
-	@Test
-	void updateJournalNoteSavesOntoLifecaresOwnRecord() {
-		givenClientList();
-		when(client.readJournalNoteForEdit(ERRAND_ID, 1)).thenReturn(json(RECORD));
-
-		final var content = service.updateJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1,
-			UpdateLifecareRecordRequest.create().withContent("<p>new</p>").withTime("09:02"));
-
-		verify(client).updateJournalNote(eq(ERRAND_ID), eq(1), bodyCaptor.capture());
-		assertThat(bodyCaptor.getValue().path("content").stringValue()).isEqualTo("<p>new</p>");
-		assertThat(bodyCaptor.getValue().path("ownerType").intValue()).isEqualTo(53);
-		assertThat(content.getContent()).isEqualTo("<p>new</p>");
-		assertThat(content.getTime()).isEqualTo("09:02");
-	}
-
-	@Test
-	void updateDocument() {
-		givenClientList();
-		when(client.readDocumentForEdit(ERRAND_ID, 3)).thenReturn(json(RECORD));
-
-		service.updateDocument(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3, UpdateLifecareRecordRequest.create().withContent("<p>new</p>"));
-
-		verify(client).updateDocument(eq(ERRAND_ID), eq(3), any());
-	}
-
-	@Test
-	void updateRefusesAFinalisedRecord() {
-		givenClientList();
-		when(client.readJournalNoteForEdit(ERRAND_ID, 1)).thenReturn(json("{\"documentId\": 1, \"protected\": true}"));
-
-		assertRefused(() -> service.updateJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1, UpdateLifecareRecordRequest.create().withContent("x")),
-			CONFLICT, LifecareRecordService.FINALISED);
-		verify(client, never()).updateJournalNote(eq(ERRAND_ID), anyInt(), any());
-		verify(client, never()).updateDocument(eq(ERRAND_ID), anyInt(), any());
-	}
-
-	@Test
-	void updateRefusesARecordNotInTheApplicantsList() {
-		givenClientList();
-
-		assertRefused(() -> service.updateDocument(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 999, UpdateLifecareRecordRequest.create().withContent("x")),
-			NOT_FOUND, LifecareRecordService.NOT_THE_CLIENTS);
-		verify(client, never()).updateJournalNote(eq(ERRAND_ID), anyInt(), any());
-		verify(client, never()).updateDocument(eq(ERRAND_ID), anyInt(), any());
-	}
-
-	@Test
-	void journalNoteTypes() {
+	void createJournalNoteWritesOnTheInsatsAndAnswersTheId() {
 		givenErrand();
-		when(client.readJournalNoteProposal(ERRAND_ID, 2)).thenReturn(json("""
-			{ "documentNoteTypes": [ { "id": 1, "name": "Journalanteckning", "sortOrder": 0, "isActive": true } ] }
-			"""));
+		when(lifecareIntegratorIntegrationMock.createJournalNote(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(2), noteCaptor.capture())).thenReturn(Optional.of(138));
 
-		assertThat(service.journalNoteTypes(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).extracting(LifecareNoteType::getCode).containsExactly(1);
-	}
-
-	@Test
-	void documentTypes() {
-		givenErrand();
-		when(client.readDocumentProposal(ERRAND_ID, 2)).thenReturn(json("""
-			{ "documentTypes": [ { "documentCode": 1, "name": "EK Brev", "sortOrder": 0, "isActive": true, "isForm": false } ] }
-			"""));
-
-		assertThat(service.documentTypes(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).extracting(LifecareDocumentType::getCode).containsExactly(1);
-	}
-
-	@Test
-	void createJournalNoteWritesOnTheInsats() {
-		givenErrand();
-		when(client.readJournalNoteProposal(ERRAND_ID, 2)).thenReturn(json("""
-			{ "documentNoteTypes": [ { "id": 1, "name": "Journalanteckning", "sortOrder": 0, "isActive": true } ],
-			  "documentJournalNote": { "content": null, "title": "", "ownerId": 2, "ownerType": 53 } }
-			"""));
-		when(client.createJournalNote(eq(ERRAND_ID), any())).thenReturn(json(CREATED_ROW));
-
-		final var created = service.createJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID,
-			CreateLifecareJournalNoteRequest.create().withContent("<p>Hej</p>").withNoteTypeCode(1));
+		final var created = service.createJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, CreateLifecareJournalNoteRequest.create()
+			.withNoteTypeCode(3).withContent("<p>a</p>").withTitle("Rubrik").withOccurenceDate("2026-09-23").withOccurenceTime("10:00").withWriteProtected(false));
 
 		assertThat(created.getId()).isEqualTo("138");
 		assertThat(created.getCategory()).isEqualTo("JOURNAL_NOTE");
-		verify(client).createJournalNote(eq(ERRAND_ID), bodyCaptor.capture());
-		assertThat(bodyCaptor.getValue().path("ownerId").intValue()).isEqualTo(2);
-		assertThat(bodyCaptor.getValue().path("noteTypeCode").intValue()).isEqualTo(1);
+		assertThat(noteCaptor.getValue()).isEqualTo(new CreateJournalNoteRequest().noteTypeCode(3).content("<p>a</p>").title("Rubrik")
+			.occurenceDate(LocalDate.of(2026, Month.SEPTEMBER, 23)).occurenceTime("10:00")._protected(false));
 	}
 
 	@Test
-	void createJournalNoteRefusesAnInactiveNoteType() {
+	void createDocumentWithoutAnIdFromLifecareAnswersNoId() {
 		givenErrand();
-		when(client.readJournalNoteProposal(ERRAND_ID, 2)).thenReturn(json("""
-			{ "documentNoteTypes": [ { "id": 1, "name": "Journalanteckning", "sortOrder": 0, "isActive": false } ], "documentJournalNote": {} }
-			"""));
+		when(lifecareIntegratorIntegrationMock.createDocument(MUNICIPALITY_ID, ERRAND_ID, 2, new CreateDocumentRequest().documentTypeCode(13).content("x")))
+			.thenReturn(Optional.empty());
 
-		assertRefused(() -> service.createJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID,
-			CreateLifecareJournalNoteRequest.create().withContent("x").withNoteTypeCode(1)), BAD_REQUEST, LifecareRecordService.UNKNOWN_NOTE_TYPE);
-		verify(client, never()).createJournalNote(eq(ERRAND_ID), any());
-	}
+		final var created = service.createDocument(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, CreateLifecareDocumentRequest.create().withDocumentTypeCode(13).withContent("x"));
 
-	@Test
-	void createJournalNoteWithoutAnInsats() {
-		when(errandService.load(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.thenReturn(new LifecareErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, null, null, null, null, null, null));
-
-		assertThatThrownBy(() -> service.createJournalNote(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID,
-			CreateLifecareJournalNoteRequest.create().withContent("x").withNoteTypeCode(1)))
-			.isInstanceOfSatisfying(ThrowableProblem.class, problem -> assertThat(problem.getStatus()).isEqualTo(CONFLICT));
-		verifyNoInteractions(client);
-	}
-
-	@Test
-	void createDocumentWritesOnTheInsats() {
-		givenErrand();
-		when(client.readDocumentProposal(ERRAND_ID, 2)).thenReturn(json("""
-			{ "documentTypes": [ { "documentCode": 1, "name": "EK Brev", "sortOrder": 0, "isActive": true, "isForm": false } ],
-			  "document": { "content": null, "title": "", "ownerId": 2, "ownerType": 23 } }
-			"""));
-		when(client.createDocument(eq(ERRAND_ID), any())).thenReturn(json(CREATED_ROW.replace("138", "139")));
-
-		final var created = service.createDocument(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID,
-			CreateLifecareDocumentRequest.create().withContent("<p>Hej</p>").withDocumentTypeCode(1));
-
-		assertThat(created.getId()).isEqualTo("139");
+		assertThat(created.getId()).isNull();
 		assertThat(created.getCategory()).isEqualTo("DOCUMENT");
 	}
 
 	@Test
-	void createDocumentRefusesABlankett() {
-		givenErrand();
-		when(client.readDocumentProposal(ERRAND_ID, 2)).thenReturn(json("""
-			{ "documentTypes": [ { "documentCode": 15, "name": "Blankett", "sortOrder": 0, "isActive": true, "isForm": true } ], "document": {} }
-			"""));
-
-		assertRefused(() -> service.createDocument(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID,
-			CreateLifecareDocumentRequest.create().withContent("x").withDocumentTypeCode(15)), BAD_REQUEST, LifecareRecordService.UNKNOWN_DOCUMENT_TYPE);
-	}
-
-	@Test
-	void readDocumentPdf() {
+	void readDocumentPdfReadsAFileFromFc() {
 		final var pdf = "%PDF-1.7".getBytes();
-		givenClientList();
+		givenDocuments(new RecordSummary().id(4).title("Fil").dateTime("2026-09-23T10:00").documentKind("Pdf"));
 		givenFcDocuments(fcDocument("fc-1", "Fil", "2026-09-23T00:00:00"), fcDocument("fc-2", "Annat", "2026-09-23T00:00:00"));
-		when(caseHistoryService.documentContent(MUNICIPALITY_ID, ERRAND_ID, "fc-1")).thenReturn(pdf);
+		when(caseHistoryService.documentContent(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, "fc-1")).thenReturn(pdf);
 
 		assertThat(service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 4)).isEqualTo(pdf);
 	}
 
 	@Test
-	void readDocumentPdfPrintsAWrittenDocument() {
+	void readDocumentPdfPrintsAWrittenDocumentAndABlankett() {
 		final var pdf = "%PDF-1.7".getBytes();
-		givenClientList();
-		when(client.printDocument(ERRAND_ID, 3)).thenReturn(pdf);
+		givenDocuments(new RecordSummary().id(3).documentKind("Regular"), new RecordSummary().id(5).documentKind("Form"));
+		when(lifecareIntegratorIntegrationMock.printDocument(MUNICIPALITY_ID, ERRAND_ID, 3)).thenReturn(pdf);
+		when(lifecareIntegratorIntegrationMock.printDocument(MUNICIPALITY_ID, ERRAND_ID, 5)).thenReturn(pdf);
 
 		assertThat(service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3)).isEqualTo(pdf);
-		verifyNoInteractions(caseHistoryService);
-	}
-
-	@Test
-	void readDocumentPdfPrintsABlankett() {
-		final var pdf = "%PDF-1.7".getBytes();
-		givenClientList();
-		when(client.printDocument(ERRAND_ID, 5)).thenReturn(pdf);
-
 		assertThat(service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 5)).isEqualTo(pdf);
 		verifyNoInteractions(caseHistoryService);
 	}
 
 	@Test
-	void readDocumentPdfFailsWhenLifecareRefusesThePrint() {
-		givenClientList();
-		when(client.printDocument(eq(ERRAND_ID), anyInt())).thenThrow(Problem.valueOf(BAD_GATEWAY, "refused"));
-
-		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3), BAD_GATEWAY, "refused");
-	}
-
-	@Test
 	void readDocumentPdfReadsARowWithoutKindFromFc() {
-		givenErrand();
-		when(errandService.applicantPartyId(ERRAND)).thenReturn(PARTY_ID);
-		when(client.listDocuments(ERRAND_ID, PARTY_ID)).thenReturn(json("""
-			{ "documentModels": [ { "id": 8, "title": "Fil", "date": "2026-09-23", "typeCode": 1, "ownerTypeText": "EK Ekonomiskt bistånd" } ] }
-			"""));
+		givenDocuments(new RecordSummary().id(8).title("Fil").dateTime("2026-09-23"));
 
 		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 8), NOT_FOUND, LifecareRecordService.NO_PDF);
-		verify(client, never()).printDocument(eq(ERRAND_ID), anyInt());
-		verify(caseHistoryService).listDocuments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), eq(LocalDate.of(2026, Month.SEPTEMBER, 23)), eq(LocalDate.of(2026, Month.SEPTEMBER, 23)));
+		verify(lifecareIntegratorIntegrationMock, never()).printDocument(any(), any(), any(Integer.class));
+		verify(caseHistoryService).listDocuments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(PARTY_ID), eq(LocalDate.of(2026, Month.SEPTEMBER, 23)), eq(LocalDate.of(2026, Month.SEPTEMBER, 23)));
 	}
 
 	@Test
-	void readDocumentPdfRefusesARecordNotUnderDokument() {
-		givenClientList();
+	void readDocumentPdfRefusesADocumentNotInTheList() {
+		givenDocuments(new RecordSummary().id(3).documentKind("Regular"));
 
 		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1), NOT_FOUND, LifecareRecordService.NOT_THE_CLIENTS);
 		verifyNoInteractions(caseHistoryService);
@@ -450,29 +230,25 @@ class LifecareRecordServiceTest {
 
 	@Test
 	void readDocumentPdfWhenLifecareHasNoMatchingDocument() {
-		givenClientList();
+		givenDocuments(new RecordSummary().id(4).title("Fil").dateTime("2026-09-23T10:00").documentKind("Pdf"));
 		givenFcDocuments(fcDocument("fc-1", "Fil", "2026-09-22T00:00:00"));
 
 		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 4), NOT_FOUND, LifecareRecordService.NO_PDF);
-		verify(caseHistoryService, never()).documentContent(anyString(), any(), anyString());
+		verify(caseHistoryService, never()).documentContent(anyString(), any(), any(), anyString());
 	}
 
 	@Test
 	void readDocumentPdfRefusesToGuessBetweenTwins() {
-		givenClientList();
+		givenDocuments(new RecordSummary().id(4).title("Fil").dateTime("2026-09-23T10:00").documentKind("Pdf"));
 		givenFcDocuments(fcDocument("fc-1", "Fil", "2026-09-23T00:00:00"), fcDocument("fc-2", "Fil", "2026-09-23T08:00:00"));
 
 		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 4), CONFLICT, LifecareRecordService.AMBIGUOUS_PDF);
-		verify(caseHistoryService, never()).documentContent(anyString(), any(), anyString());
+		verify(caseHistoryService, never()).documentContent(anyString(), any(), any(), anyString());
 	}
 
 	@Test
 	void readDocumentPdfOnARowWithoutDate() {
-		givenErrand();
-		when(errandService.applicantPartyId(ERRAND)).thenReturn(PARTY_ID);
-		when(client.listDocuments(ERRAND_ID, PARTY_ID)).thenReturn(json("""
-			{ "documentModels": [ { "id": 7, "title": "Fil", "documentType_Name": "Pdf", "typeCode": 1, "ownerTypeText": "EK Ekonomiskt bistånd" } ] }
-			"""));
+		givenDocuments(new RecordSummary().id(7).title("Fil").documentKind("Pdf"));
 
 		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 7), NOT_FOUND, LifecareRecordService.NO_PDF);
 		verifyNoInteractions(caseHistoryService);

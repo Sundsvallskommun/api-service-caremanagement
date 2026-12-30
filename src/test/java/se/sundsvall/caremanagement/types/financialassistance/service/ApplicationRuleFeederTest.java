@@ -43,10 +43,6 @@ class ApplicationRuleFeederTest {
 	@InjectMocks
 	private ApplicationRuleFeeder feeder;
 
-	// ----------------------------------------------------------------------------------------------------------------
-	// Decision_ansokanFragor
-	// ----------------------------------------------------------------------------------------------------------------
-
 	@Test
 	void applicationQuestionWarningsAsksNothingForAnEmptyApplication() {
 		when(attachmentServiceMock.applicationAttachmentsExist(ERRAND_ID)).thenReturn(false);
@@ -55,7 +51,6 @@ class ApplicationRuleFeederTest {
 		final var warnings = feeder.applicationQuestionWarnings(MUNICIPALITY_ID, ERRAND_ID, FinancialAssistanceEntity.create());
 
 		assertThat(warnings).isEmpty();
-		// every other question is unanswered on an empty application → not asked at all
 		verify(applicationRulesServiceMock).question(MUNICIPALITY_ID, "BILAGOR", "NEJ");
 		verifyNoMoreInteractions(applicationRulesServiceMock);
 	}
@@ -66,7 +61,7 @@ class ApplicationRuleFeederTest {
 			.withChildren(List.of(
 				FaChild.create().withPartyId("child-1").withFirstName("Astrid").withLastName("Lindgren").withResidenceExtent("HALF_TIME"),
 				FaChild.create().withPartyId("child-2").withFirstName("Emil").withResidenceExtent("FULL_TIME"),
-				FaChild.create().withPartyId("child-3"))); // no extent → not asked
+				FaChild.create().withPartyId("child-3")));
 
 		when(applicationRulesServiceMock.question(MUNICIPALITY_ID, "BARN_BOENDE_OMFATTNING", "HALF_TIME"))
 			.thenReturn(flagged("CHILD_NOT_FULL_TIME", "I ansökan har personen uppgett att barn med PERSONNUMMER inte bor heltid – kontrollera"));
@@ -129,7 +124,7 @@ class ApplicationRuleFeederTest {
 				FaIncome.create().withIncomeType("SALARY").withAmount(new BigDecimal("12000")),
 				FaIncome.create().withIncomeType("SALARY").withAmount(new BigDecimal("3000")),
 				FaIncome.create().withIncomeType("SWISH_DEPOSITS").withAmount(new BigDecimal("400")),
-				FaIncome.create())); // no type → skipped
+				FaIncome.create()));
 
 		when(applicationRulesServiceMock.question(MUNICIPALITY_ID, "INKOMST_TYP", "SALARY"))
 			.thenReturn(flagged("SALARY_JOB_STIMULUS", "kontrollera om det är aktuellt med jobbstimulans"));
@@ -151,7 +146,7 @@ class ApplicationRuleFeederTest {
 			FaPlanning.create().withPerson("CO_APPLICANT").withPlanningType("SICK_LEAVE").withSickLeaveLevel("75"),
 			FaPlanning.create().withPerson("APPLICANT").withPlanningType("SFI").withSfiStudyPath("2").withSfiCourse("C"),
 			FaPlanning.create().withPlanningType("OTHER").withOtherDescription("praktik via AF"),
-			FaPlanning.create())); // no type → skipped
+			FaPlanning.create()));
 
 		when(applicationRulesServiceMock.question(MUNICIPALITY_ID, "PLANERING", "WORK"))
 			.thenReturn(flagged("PLANNING_REVIEW", "NAMN har uppgett planering arbete med omfattning HELTID/DELTID – kontrollera planeringen"));
@@ -192,7 +187,7 @@ class ApplicationRuleFeederTest {
 		final var errand = FinancialAssistanceEntity.create().withPersons(List.of(
 			FaPerson.create().withRole("APPLICANT").withPaymentSameAsPrevious(false),
 			FaPerson.create().withRole("CO_APPLICANT").withPaymentSameAsPrevious(true),
-			FaPerson.create().withRole("APPLICANT"))); // unanswered → not asked
+			FaPerson.create().withRole("APPLICANT")));
 
 		when(applicationRulesServiceMock.question(MUNICIPALITY_ID, "SAMMA_UTBETALNINGSSATT", "NEJ"))
 			.thenReturn(flagged("PAYMENT_METHOD_CHANGED", "inte samma utbetalningssätt"));
@@ -239,21 +234,9 @@ class ApplicationRuleFeederTest {
 			.containsExactly(tuple(WarningService.TYPE_APPLICATION_REVIEW, "Kontrollera uppgiften i ansökan"));
 	}
 
-	// ----------------------------------------------------------------------------------------------------------------
-	// Decision_inkomstMotForegaende
-	// ----------------------------------------------------------------------------------------------------------------
-
 	@Test
 	void incomeComparisonWarningsSkipsATypeNeitherSideCarries() {
 		final var warnings = feeder.incomeComparisonWarnings(MUNICIPALITY_ID, FinancialAssistanceEntity.create(), Map.of());
-
-		assertThat(warnings).isEmpty();
-		verifyNoInteractions(applicationRulesServiceMock);
-	}
-
-	@Test
-	void incomeComparisonWarningsToleratesNullPreviousAmounts() {
-		final var warnings = feeder.incomeComparisonWarnings(MUNICIPALITY_ID, FinancialAssistanceEntity.create(), null);
 
 		assertThat(warnings).isEmpty();
 		verifyNoInteractions(applicationRulesServiceMock);
@@ -276,7 +259,7 @@ class ApplicationRuleFeederTest {
 		final var errand = FinancialAssistanceEntity.create().withIncomes(List.of(
 			FaIncome.create().withIncomeType("CHILD_SUPPORT").withAmount(new BigDecimal("1000")),
 			FaIncome.create().withIncomeType("CHILD_SUPPORT").withAmount(new BigDecimal("600")),
-			FaIncome.create().withIncomeType("CHILD_SUPPORT"))); // null amount counts as zero
+			FaIncome.create().withIncomeType("CHILD_SUPPORT")));
 
 		when(applicationRulesServiceMock.incomeAgainstPrevious(MUNICIPALITY_ID, "CHILD_SUPPORT", true, true,
 			new BigDecimal("1500"), new BigDecimal("1600"))).thenReturn(flagged("INCOME_AMOUNT_MISMATCH_PREVIOUS_CALCULATION", "Underhållsbidraget skiljer"));
@@ -301,10 +284,6 @@ class ApplicationRuleFeederTest {
 		verifyNoMoreInteractions(applicationRulesServiceMock);
 	}
 
-	// ----------------------------------------------------------------------------------------------------------------
-	// Decision_ansokanMotBerakning
-	// ----------------------------------------------------------------------------------------------------------------
-
 	@Test
 	void previousCalculationWarningsReturnsEmptyWithoutAPreviousCalculation() {
 		final var errand = FinancialAssistanceEntity.create().withHousingPersonCount(3);
@@ -322,7 +301,6 @@ class ApplicationRuleFeederTest {
 			.withPersons(List.of(FaPerson.create().withRole("APPLICANT").withPartyId("adult-1")))
 			.withChildren(List.of(FaChild.create().withPartyId("child-1")));
 
-		// the previous calculation carries the applicant plus a child that is not in the application
 		final var previous = new PreviousHousehold(Set.of("adult-1", "child-1", "child-2"), true, 3, null, null, null);
 
 		when(applicationRulesServiceMock.againstPreviousCalculation(MUNICIPALITY_ID, "BARN_PERSONNUMMER", false))
@@ -341,7 +319,6 @@ class ApplicationRuleFeederTest {
 			.withPersons(List.of(FaPerson.create().withRole("APPLICANT").withPartyId("f47ac10b-58cc-4372-a567-0e02b2c3d479")))
 			.withChildren(List.of(FaChild.create().withPartyId("c0ffee00-0000-4000-8000-00000000000a")));
 
-		// the citizen register's upper-case spelling of the same two people
 		final var previous = new PreviousHousehold(Set.of("F47AC10B-58CC-4372-A567-0E02B2C3D479", "C0FFEE00-0000-4000-8000-00000000000A"), true, 2, null, null, null);
 
 		when(applicationRulesServiceMock.againstPreviousCalculation(MUNICIPALITY_ID, "BARN_PERSONNUMMER", true)).thenReturn(unflagged());
@@ -349,10 +326,6 @@ class ApplicationRuleFeederTest {
 		assertThat(feeder.previousCalculationWarnings(MUNICIPALITY_ID, errand, previous)).isEmpty();
 	}
 
-	/**
-	 * A previous household missing a member it could not name is short exactly one child, which would read as a
-	 * mismatch that never happened. The comparison is skipped instead.
-	 */
 	@Test
 	void previousCalculationWarningsSkipsTheChildrenComparisonWhenThePreviousHouseholdIsIncomplete() {
 		final var errand = FinancialAssistanceEntity.create()

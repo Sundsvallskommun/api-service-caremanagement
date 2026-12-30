@@ -10,7 +10,7 @@ class FormSnapshotMapperTest {
 
 	@Test
 	void sha256HexIsDeterministicAndKnown() {
-		// SHA-256 of the ASCII string "abc" — a fixed, well-known vector.
+		// The well-known SHA-256 test vector for "abc".
 		assertThat(FormSnapshotMapper.sha256Hex("abc"))
 			.isEqualTo("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
 			.isEqualTo(FormSnapshotMapper.sha256Hex("abc"));
@@ -18,7 +18,6 @@ class FormSnapshotMapperTest {
 
 	@Test
 	void sha256HexDiffersOnWhitespace() {
-		// Reproducibility depends on exact bytes — re-serialization that reorders/space-normalizes would change the hash.
 		assertThat(FormSnapshotMapper.sha256Hex("{\"a\":1}")).isNotEqualTo(FormSnapshotMapper.sha256Hex("{ \"a\": 1 }"));
 	}
 

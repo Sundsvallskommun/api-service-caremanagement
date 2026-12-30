@@ -7,14 +7,9 @@ import java.math.BigDecimal;
 import java.util.Objects;
 import se.sundsvall.dept44.common.validators.annotation.OneOf;
 
-/**
- * A row added to or changed in the normberäkning: the union of the three sections' inputs. Before the beräkning is in
- * Lifecare it goes to careM's draft (section-specific fields only); after that it is made in Lifecare.
- */
-@Schema(description = "A normberäkning row as a caseworker adds or changes it.")
+@Schema(description = "A norm calculation row as a caseworker adds or changes it.")
 public class NormberakningRowInput {
 
-	/** An ISO date, optionally followed by a time. */
 	static final String DATE_PREFIX = "^\\d{4}-\\d{2}-\\d{2}.*$";
 
 	@Schema(description = "Income: the income type id", examples = "19")
@@ -38,7 +33,7 @@ public class NormberakningRowInput {
 	@Pattern(regexp = DATE_PREFIX)
 	private String coapplicantAmountDate;
 
-	@Schema(description = "Expense: the cost type; careM's code in the draft, Lifecare's expense code once in Lifecare", examples = "3")
+	@Schema(description = "Expense: the cost type; the draft's code, or Lifecare's expense code once in Lifecare", examples = "3")
 	@Size(max = 64)
 	private String costType;
 
@@ -50,11 +45,11 @@ public class NormberakningRowInput {
 	}, nullable = true)
 	private String bucket;
 
-	@Schema(description = "Expense: the other sub-type (careM draft only)")
+	@Schema(description = "Expense: the other sub-type (draft only)")
 	@Size(max = 32)
 	private String otherSubType;
 
-	@Schema(description = "Expense: the specification (careM draft only)")
+	@Schema(description = "Expense: the specification (draft only)")
 	private String specification;
 
 	@Schema(description = "Expense: the approved amount", examples = "4500")
@@ -63,11 +58,11 @@ public class NormberakningRowInput {
 	@Schema(description = "Expense: the amount applied for", examples = "5000")
 	private BigDecimal appliedAmount;
 
-	@Schema(description = "Person: the party id (careM draft only)")
+	@Schema(description = "Person: the party id (draft only)")
 	@Size(max = 36)
 	private String partyId;
 
-	@Schema(description = "Person: the role (careM draft only)", allowableValues = {
+	@Schema(description = "Person: the role (draft only)", allowableValues = {
 		"APPLICANT", "CO_APPLICANT", "CHILD", "VISITATION_CHILD"
 	})
 	@OneOf(value = {
@@ -75,25 +70,25 @@ public class NormberakningRowInput {
 	}, nullable = true)
 	private String role;
 
-	@Schema(description = "Person: the name (careM draft only)")
+	@Schema(description = "Person: the name (draft only)")
 	@Size(max = 255)
 	private String name;
 
 	@Schema(description = "Person: the days in the household; none means the whole period", examples = "10")
 	private Integer caseworkerDays;
 
-	@Schema(description = "Person: whether the member is included (careM draft only)")
+	@Schema(description = "Person: whether the member is included (draft only)")
 	private Boolean included;
 
-	@Schema(description = "Person: the start of the deviation, ISO date (careM draft only)", examples = "2026-09-01")
+	@Schema(description = "Person: the start of the deviation, ISO date (draft only)", examples = "2026-09-01")
 	@Pattern(regexp = DATE_PREFIX)
 	private String deviationFromDate;
 
-	@Schema(description = "Person: the end of the deviation, ISO date (careM draft only)", examples = "2026-09-30")
+	@Schema(description = "Person: the end of the deviation, ISO date (draft only)", examples = "2026-09-30")
 	@Pattern(regexp = DATE_PREFIX)
 	private String deviationToDate;
 
-	@Schema(description = "Person: the norm interval (careM draft only)")
+	@Schema(description = "Person: the norm interval (draft only)")
 	@Size(max = 64)
 	private String normInterval;
 

@@ -1,5 +1,11 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation;
 
+import generated.se.sundsvall.lifecareintegrator.Calculation;
+import generated.se.sundsvall.lifecareintegrator.CalculationExpense;
+import generated.se.sundsvall.lifecareintegrator.CalculationIncome;
+import generated.se.sundsvall.lifecareintegrator.CalculationPerson;
+import generated.se.sundsvall.lifecareintegrator.NormCalculation;
+import generated.se.sundsvall.lifecareintegrator.NormCalculationMember;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -18,202 +24,131 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.NormberakningPreviousPerson;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.NormberakningRowInput;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.NormberakningTypeOption;
-import tools.jackson.databind.node.ObjectNode;
 
 import static java.time.Month.SEPTEMBER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.CalculationFixtures.json;
-import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.CalculationFixtures.tree;
+import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.CalculationFixtures.catalogue;
+import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation.CalculationFixtures.savedCalculation;
 
 class NormberakningMapperTest {
 
-	private static ObjectNode calculation(final String extra) {
-		return json("""
-			{"calculationId":30,"normId":1,"normText":"Riksnorm 2026","date":"2026-09-24","startDate":"2026-09-01","endDate":"2026-09-30",
-			 "calculationPersons":[{"personId":"19880209T050","personKey":1,"name":"Testsson, Test","normRowId":2,"normRow":"Ensamstående","amount":3940,
-			   "included":true,"deviationFromDate":"","deviationToDate":"","personIdFormatted":"880209-T050"}],
-			 "calculationIncomes":[{"incomeCode":19,"incomeType":"Aktivitetsstöd","amountApplicant":5600,"applicantSearchDate":"2026-06-17","applicantNote":"",
-			   "amountCoApplicant":0,"coApplicantSearchDate":"","grossAmountApplicant":5600}],
-			 "calculationExpenses":[{"expenseCode":3,"expenseType":"Boendekostnad","appliedAmount":5000,"approvedAmount":5000,"note":""}],
-			 "calculationSpecialExpenses":[],"hasCustomHouseholdSize":false,"isFinalized":false,"updateTimestamp":"2026-09-24",
-			 "sumInk":5600,"sumUtg":5000,"sumSpec":0%s}""".formatted(extra));
-	}
-
-	private static ObjectNode forEdit(final ObjectNode calculation) {
-		final var forEdit = json("""
-			{"norms":[{"normId":1,"name":"Riksnorm 2026"}],
-			 "incomeTypes":[{"id":19,"text":"Aktivitetsstöd","isActive":true},{"id":1,"text":"Lön efter skatt","isActive":true,"isJobStimulus":true,"jobStimulusPercent":25},
-			   {"id":2,"text":"Gammal","isActive":false}],
-			 "expenseTypes":[{"id":3,"text":"Boendekostnad","isActive":true}],
-			 "specialExpenseTypes":[{"id":3,"text":"Glasögon","isActive":true}]}""");
-		forEdit.set("calculation", calculation);
-		return forEdit;
-	}
-
-	private static ObjectNode householdCalculation() {
-		return forEdit(calculation(",\"householdSize\":2,\"amountForHouseholdSize\":1280,\"commonHouseholdCost\":1280"));
-	}
-
 	@Test
 	void showsLifecaresBeräkningsHeaderInTheTabsDraftShape() {
-		final var view = NormberakningMapper.toLifecareDraftView(householdCalculation(), "2026-09");
+		final var view = NormberakningMapper.toLifecareDraftView(savedCalculation(), "2026-09", Map.of());
 
 		assertThat(view.getSource()).isEqualTo("LIFECARE");
-		assertThat(view.getFinalized()).isFalse();
 		assertThat(view.getApplicationMonth()).isEqualTo("2026-09");
 		assertThat(view.getNormId()).isEqualTo(1);
 		assertThat(view.getNormTypeDisplayNames()).containsExactly("Riksnorm 2026");
 		assertThat(view.getCalculationFromDate()).isEqualTo("2026-09-01");
 		assertThat(view.getCalculationToDate()).isEqualTo("2026-09-30");
 		assertThat(view.getCalculationDate()).isEqualTo("2026-09-24");
-		assertThat(view.getHouseholdSize()).isEqualTo(2);
 		assertThat(view.getHasCustomHouseholdSize()).isFalse();
-		assertThat(view.getIncomeSum()).isEqualByComparingTo("5600");
-		assertThat(view.getExpenseSum()).isEqualByComparingTo("5000");
-		assertThat(view.getSpecialExpenseSum()).isEqualByComparingTo("0");
+		assertThat(view.getHouseholdSize()).isEqualTo(2);
+		assertThat(view.getApplicantJobStimulus()).isTrue();
+		assertThat(view.getCoapplicantJobStimulus()).isFalse();
 		assertThat(view.getAmountForHouseholdSize()).isEqualByComparingTo("1280");
 		assertThat(view.getCommonHouseholdCost()).isEqualByComparingTo("1280");
 		assertThat(view.getFamilyMembers()).isEqualTo(1);
-		assertThat(view.getUpdated()).isEqualTo("2026-09-24");
-		assertThat(view.getApplicantJobStimulus()).isFalse();
+		assertThat(view.getIncomeSum()).isEqualByComparingTo("3750");
+		assertThat(view.getExpenseSum()).isEqualByComparingTo("5000");
+		assertThat(view.getSpecialExpenseSum()).isEqualByComparingTo("300");
+		assertThat(view.getUpdated()).isEqualTo("2026-09-24 10:00");
+		assertThat(view.getFinalized()).isFalse();
+		assertThat(view.getNormRows()).extracting(NormberakningNormRow::getId, NormberakningNormRow::getName).containsExactly(tuple(2, "Ensamstående 3940.00"));
 	}
 
 	@Test
-	void showsLifecaresBeräkningsPersonsInTheTabsDraftShape() {
-		final var view = NormberakningMapper.toLifecareDraftView(householdCalculation(), "2026-09");
+	void showsLifecaresBeräkningsPersonsWithTheirRoleAndPersonnummer() {
+		final var view = NormberakningMapper.toLifecareDraftView(savedCalculation(), null, Map.of("p1", "19880209T050"));
 
-		assertThat(view.getPersons()).singleElement().satisfies(person -> {
-			assertThat(person.getId()).isEqualTo("1");
-			assertThat(person.getPersonalNumber()).isEqualTo("880209-T050");
-			assertThat(person.getIncluded()).isTrue();
-			assertThat(person.getAmount()).isEqualByComparingTo("3940");
-			assertThat(person.getNormInterval()).isEqualTo("Ensamstående");
-			assertThat(person.getNormRowId()).isEqualTo(2);
-			assertThat(person.getRole()).isEqualTo("APPLICANT");
-			assertThat(person.getOrigin()).isEqualTo("CASEWORKER");
-			assertThat(person.getDeviationFromDate()).isNull();
-		});
+		assertThat(view.getPersons())
+			.extracting(NormberakningPersonRow::getId, NormberakningPersonRow::getRole, NormberakningPersonRow::getPosition, NormberakningPersonRow::getPartyId,
+				NormberakningPersonRow::getPersonalNumber, NormberakningPersonRow::getIncluded, NormberakningPersonRow::getCaseworkerDays, NormberakningPersonRow::getNormRowId,
+				NormberakningPersonRow::getNormInterval, NormberakningPersonRow::getDeviationFromDate)
+			.containsExactly(
+				tuple("1", "APPLICANT", 0, "p1", "19880209T050", true, null, 2, "Ensamstående", null),
+				tuple("2", "CHILD", 1, null, null, false, 10, null, null, "2026-09-05"));
+		assertThat(view.getPersons().getFirst().getAmount()).isEqualByComparingTo("3940");
+		assertThat(view.getPersons()).allSatisfy(person -> assertThat(person.getOrigin()).isEqualTo("CASEWORKER"));
 	}
 
 	@Test
-	void showsLifecaresBeräkningsIncomesAndExpensesInTheTabsDraftShape() {
-		final var view = NormberakningMapper.toLifecareDraftView(householdCalculation(), "2026-09");
+	void namesEachRoleLifecareIntegratorGivesAsCaremsDraftDoes() {
+		final var calculation = new NormCalculation().members(List.of(
+			new NormCalculationMember().role("coApplicant"), new NormCalculationMember().role("visitationChild"), new NormCalculationMember().role("other"), new NormCalculationMember()));
 
-		assertThat(view.getIncomes()).singleElement().satisfies(income -> {
-			assertThat(income.getId()).isEqualTo("19");
-			assertThat(income.getTypeName()).isEqualTo("Aktivitetsstöd");
-			assertThat(income.getApplicantCaseworkerAmount()).isEqualByComparingTo("5600");
-			assertThat(income.getApplicantAmountDate()).isEqualTo("2026-06-17");
-			assertThat(income.getCoapplicantAmountDate()).isNull();
-			assertThat(income.getNote()).isNull();
-			assertThat(income.getApplicantJobStimulus()).isNull();
-		});
-		assertThat(view.getExpenses()).extracting(NormberakningExpenseRow::getId, NormberakningExpenseRow::getBucket, NormberakningExpenseRow::getCostType,
-			NormberakningExpenseRow::getAppliedAmount, NormberakningExpenseRow::getCaseworkerAmount)
-			.containsExactly(tuple("E-3", "EXPENSE", "3", new BigDecimal("5000"), new BigDecimal("5000")));
-		assertThat(view.getSpecialExpenses()).isEmpty();
+		assertThat(NormberakningMapper.toLifecareDraftView(calculation, null, Map.of()).getPersons())
+			.extracting(NormberakningPersonRow::getRole)
+			.containsExactly("CO_APPLICANT", "VISITATION_CHILD", null, null);
 	}
 
 	@Test
-	void showsTheGrossTheCaseworkerEnteredOnAnIncomeJobbstimulansAppliesTo() {
-		final var saved = calculation(",\"hasApplicantJobStimuli\":true,\"normText\":\"\"");
-		saved.set("calculationIncomes", tree("""
-			[{"incomeCode":1,"incomeType":"Lön efter skatt","amountApplicant":3750,"grossAmountApplicant":5000,"amountCoApplicant":0,"applicantNote":"lön"},
-			 {"incomeCode":19,"incomeType":"Aktivitetsstöd","amountApplicant":5600,"amountCoApplicant":0}]"""));
+	void showsTheGrossEnteredAndTheAmountCountedWithJobbstimulans() {
+		final var income = NormberakningMapper.toLifecareDraftView(savedCalculation(), null, Map.of()).getIncomes().getFirst();
 
-		final var view = NormberakningMapper.toLifecareDraftView(forEdit(saved), null);
-
-		assertThat(view.getApplicantJobStimulus()).isTrue();
-		assertThat(view.getNormTypeDisplayNames()).isEmpty();
-		assertThat(view.getIncomes().get(0).getApplicantCaseworkerAmount()).isEqualByComparingTo("5000");
-		assertThat(view.getIncomes().get(0).getApplicantJobStimulus()).isTrue();
-		assertThat(view.getIncomes().get(0).getApplicantCountedAmount()).isEqualByComparingTo("3750");
-		assertThat(view.getIncomes().get(0).getNote()).isEqualTo("lön");
-		assertThat(view.getIncomes().get(1).getApplicantJobStimulus()).isNull();
-		assertThat(view.getCoapplicantJobStimulus()).isFalse();
-		assertThat(view.getIncomes().get(0).getCoapplicantJobStimulus()).isNull();
-	}
-
-	@Test
-	void showsTheMedsokandesGrossAndCountedAmount() {
-		// Beräkning 51 on Jeppson Test, insats 24, as GetCalculationForEdit gave it back (capture 2026-09-30).
-		final var saved = calculation(",\"hasApplicantJobStimuli\":true,\"hasCoApplicantJobStimuli\":true");
-		saved.set("calculationIncomes", tree("""
-			[{"incomeCode":1,"incomeType":"Lön efter skatt","amountApplicant":1500,"grossAmountApplicant":2000,"amountCoApplicant":3750,"grossAmountCoApplicant":5000}]"""));
-
-		final var view = NormberakningMapper.toLifecareDraftView(forEdit(saved), null);
-
-		assertThat(view.getCoapplicantJobStimulus()).isTrue();
-		final var income = view.getIncomes().getFirst();
-		assertThat(income.getCoapplicantCaseworkerAmount()).isEqualByComparingTo("5000");
-		assertThat(income.getCoapplicantEffectiveAmount()).isEqualByComparingTo("5000");
+		assertThat(income.getId()).isEqualTo("1");
+		assertThat(income.getTypeId()).isEqualTo(1);
+		assertThat(income.getTypeName()).isEqualTo("Lön efter skatt");
+		assertThat(income.getApplicantCaseworkerAmount()).isEqualByComparingTo("5000");
+		assertThat(income.getApplicantEffectiveAmount()).isEqualByComparingTo("5000");
+		assertThat(income.getApplicantJobStimulus()).isTrue();
+		assertThat(income.getApplicantCountedAmount()).isEqualByComparingTo("3750");
+		assertThat(income.getApplicantAmountDate()).isEqualTo("2026-09-02");
+		assertThat(income.getCoapplicantCaseworkerAmount()).isEqualByComparingTo("200");
 		assertThat(income.getCoapplicantJobStimulus()).isTrue();
-		assertThat(income.getCoapplicantCountedAmount()).isEqualByComparingTo("3750");
-		assertThat(income.getApplicantCountedAmount()).isEqualByComparingTo("1500");
+		assertThat(income.getCoapplicantCountedAmount()).isEqualByComparingTo("150");
+		assertThat(income.getCoapplicantAmountDate()).isNull();
+		assertThat(income.getNote()).isEqualTo("SSBTEK");
 	}
 
 	@Test
-	void leavesOutRowsLifecareDropsAndNamesRepeatedUtgifterApart() {
-		final var saved = calculation("");
-		saved.set("calculationIncomes", tree("[{\"incomeCode\":19,\"amountApplicant\":0,\"amountCoApplicant\":0}]"));
-		saved.set("calculationExpenses", tree("""
-			[{"expenseCode":3,"appliedAmount":5000,"approvedAmount":5000},{"expenseCode":3,"appliedAmount":0,"approvedAmount":0},
-			 {"expenseCode":3,"appliedAmount":200,"approvedAmount":200,"note":"extra"}]"""));
-		saved.set("calculationSpecialExpenses", tree("[{\"expenseCode\":7,\"appliedAmount\":1,\"approvedAmount\":0}]"));
+	void leavesTheCountedAmountOutWithoutJobbstimulans() {
+		final var calculation = savedCalculation();
+		calculation.getIncomes().getFirst().applicantJobStimulus(false).coApplicantJobStimulus(null);
 
-		final var view = NormberakningMapper.toLifecareDraftView(forEdit(saved), null);
+		final var income = NormberakningMapper.toLifecareDraftView(calculation, null, Map.of()).getIncomes().getFirst();
 
+		assertThat(income.getApplicantJobStimulus()).isNull();
+		assertThat(income.getApplicantCountedAmount()).isNull();
+		assertThat(income.getCoapplicantJobStimulus()).isNull();
+		assertThat(income.getCoapplicantCountedAmount()).isNull();
+	}
+
+	@Test
+	void showsLifecaresUtgifterAndLevnadskostnaderInTheirBuckets() {
+		final var view = NormberakningMapper.toLifecareDraftView(savedCalculation(), null, Map.of());
+
+		assertThat(view.getExpenses())
+			.extracting(NormberakningExpenseRow::getId, NormberakningExpenseRow::getBucket, NormberakningExpenseRow::getCostType, NormberakningExpenseRow::getCostTypeDisplayName,
+				NormberakningExpenseRow::getNote)
+			.containsExactly(tuple("E-3", "EXPENSE", "3", "Boendekostnad", "hyra"));
+		assertThat(view.getExpenses().getFirst().getAppliedAmount()).isEqualByComparingTo("5500");
+		assertThat(view.getExpenses().getFirst().getCaseworkerAmount()).isEqualByComparingTo("5000");
+		assertThat(view.getExpenses().getFirst().getEffectiveAmount()).isEqualByComparingTo("5000");
+		assertThat(view.getSpecialExpenses()).extracting(NormberakningExpenseRow::getId, NormberakningExpenseRow::getBucket, NormberakningExpenseRow::getPosition)
+			.containsExactly(tuple("S-7", "SPECIAL_EXPENSE", 0));
+	}
+
+	@Test
+	void showsABeräkningWithoutRowsOrCatalogue() {
+		final var view = NormberakningMapper.toLifecareDraftView(new NormCalculation().normName(""), null, Map.of());
+
+		assertThat(view.getNormTypeDisplayNames()).isEmpty();
+		assertThat(view.getPersons()).isEmpty();
 		assertThat(view.getIncomes()).isEmpty();
-		assertThat(view.getExpenses()).extracting(NormberakningExpenseRow::getId, NormberakningExpenseRow::getPosition, NormberakningExpenseRow::getNote)
-			.containsExactly(tuple("E-3", 0, null), tuple("E-3-3", 1, "extra"));
-		assertThat(view.getSpecialExpenses()).extracting(NormberakningExpenseRow::getId).containsExactly("S-7");
+		assertThat(view.getNormRows()).isEmpty();
+		assertThat(view.getFamilyMembers()).isZero();
+		assertThat(view.getCalculationFromDate()).isNull();
+		assertThat(view.getFinalized()).isFalse();
 	}
 
 	@Test
-	void countsABonusbarnAndAnyoneButTheApplicantUnder18AsABarn() {
-		final var saved = calculation("");
-		saved.set("calculationPersons", tree("""
-			[{"personId":"a","personKey":1,"birthDate":"1988-02-09","included":true,"deviationDays":10},
-			 {"personId":"b","personKey":2,"birthDate":"2014-12-01","included":true},
-			 {"personId":"c","personKey":3,"birthDate":"2008-08-31","included":true},
-			 {"personId":"d","personKey":4,"birthDate":"2010-01-01","isBonusChild":true,"included":true},
-			 {"personId":"e","birthDate":"20100101","included":false}]"""));
-
-		final var persons = NormberakningMapper.toLifecareDraftView(forEdit(saved), null).getPersons();
-
-		assertThat(persons).extracting(NormberakningPersonRow::getId, NormberakningPersonRow::getRole)
-			.containsExactly(tuple("1", "APPLICANT"), tuple("2", "CHILD"), tuple("3", null), tuple("4", "VISITATION_CHILD"), tuple("new-5", null));
-		assertThat(persons.getFirst().getCaseworkerDays()).isEqualTo(10);
-		assertThat(persons.getFirst().getEffectiveDays()).isEqualTo(10);
-		assertThat(NormberakningMapper.roleOf(json("{\"birthDate\":\"2014-12-01\"}"), 1, "")).isNull();
-	}
-
-	@Test
-	void namesTheOtherHalfOfTheCoupleTheMedsokande() {
-		// Lifecare gives the medsökande relationType 1 on save, like the sökande (beräkning 51, capture 2026-09-30).
-		assertThat(NormberakningMapper.roleOf(json("{\"relationType\":1,\"birthDate\":\"2012-05-05\"}"), 1, "2026-10-01")).isEqualTo("CO_APPLICANT");
-		assertThat(NormberakningMapper.roleOf(json("{\"relationType\":1}"), 0, "")).isEqualTo("APPLICANT");
-		assertThat(NormberakningMapper.roleOf(json("{\"relationType\":0}"), 1, "")).isNull();
-	}
-
-	@Test
-	void namesTheNormRowsAsLifecaresListDoes() {
-		final var saved = calculation(",\"norm\":{\"rows\":[{\"rowId\":1,\"name\":\"Make/maka/sambo\",\"monthlyAmount\":3550},{\"rowId\":2,\"name\":\"Ensamstående 3940.00\",\"monthlyAmount\":3940},{\"rowId\":3,\"name\":\"Utan belopp\"}]}");
-
-		assertThat(NormberakningMapper.toLifecareDraftView(forEdit(saved), null).getNormRows()).extracting(NormberakningNormRow::getId, NormberakningNormRow::getName)
-			.containsExactly(tuple(1, "Make/maka/sambo 3550.00"), tuple(2, "Ensamstående 3940.00"), tuple(3, "Utan belopp"));
-	}
-
-	@Test
-	void signsLifecaresSummeringTheWayTheCaseworkerReadsIt() {
-		final var saved = calculation("""
-			,"calculationSummary":{"income":0,"jobStimulus":0,"jobStimulusDeduction":0,"norm":-5220,"expences":-100,"sum":-5220,"specialPurpose":0,
-			  "balance":-5220,"deficitSum":5220,"commonHouseholdCost":1280,"familyCost":3940}""");
-
-		final var view = NormberakningMapper.toLifecareCalculationView(saved);
+	void showsLifecaresSummeringAsLifecareIntegratorGivesIt() {
+		final var view = NormberakningMapper.toLifecareCalculationView(savedCalculation());
 
 		assertThat(view.getId()).isEqualTo(30);
 		assertThat(view.getNormName()).isEqualTo("Riksnorm 2026");
@@ -221,60 +156,71 @@ class NormberakningMapperTest {
 		assertThat(view.getStartDate()).isEqualTo("2026-09-01");
 		assertThat(view.getEndDate()).isEqualTo("2026-09-30");
 		assertThat(view.getFinalized()).isFalse();
-		assertThat(view.getUpdated()).isEqualTo("2026-09-24");
-		assertThat(view.getSummary().getNorm()).isEqualByComparingTo("5220");
-		assertThat(view.getSummary().getExpenses()).isEqualByComparingTo("100");
-		assertThat(view.getSummary().getFamilyCost()).isEqualByComparingTo("3940");
-		assertThat(view.getSummary().getCommonHouseholdCost()).isEqualByComparingTo("1280");
-		assertThat(view.getSummary().getResult()).isEqualByComparingTo("-5220");
-		assertThat(view.getSummary().getSum()).isEqualByComparingTo("-5220");
-		assertThat(view.getSummary().getSpecialExpenses()).isEqualByComparingTo("0");
-		assertThat(view.getSummary().getIncome()).isEqualByComparingTo("0");
-		assertThat(view.getSummary().getJobStimulus()).isEqualByComparingTo("0");
-		assertThat(view.getSummary().getJobStimulusDeduction()).isEqualByComparingTo("0");
-		assertThat(NormberakningMapper.toLifecareCalculationView(calculation(",\"calculationSummary\":null")).getSummary()).isNull();
+		assertThat(view.getUpdated()).isEqualTo("2026-09-24 10:00");
+		assertThat(view.getSummary().getIncome()).isEqualByComparingTo("3750");
+		assertThat(view.getSummary().getNorm()).isEqualByComparingTo("3940");
+		assertThat(view.getSummary().getExpenses()).isEqualByComparingTo("5000");
+		assertThat(view.getSummary().getResult()).isEqualByComparingTo("-1190");
+		assertThat(NormberakningMapper.toLifecareCalculationView(new NormCalculation()).getSummary()).isNull();
 	}
 
 	@Test
-	void showsThePreviousBeräkningAsLifecareCountedItWithoutPersonnummer() {
-		final var saved = json("""
-			{"calculationId":1,"normId":1,"normText":"Riksnorm 2026","date":"2026-06-18","startDate":"2026-01-01","endDate":"2026-06-30",
-			 "calculationSummary":{"income":12300,"norm":-26436,"balance":-19289,"familyCost":23640},
-			 "calculationPersons":[{"personId":"19880209T050","name":"Testsson, Test","amount":23640,"included":true,"deviationFromDate":"","deviationToDate":"",
-			   "deviationDays":15,"relationType":2,"personIdFormatted":"880209-T050"},{"personId":"x","name":"Utanför","included":false}],
-			 "calculationIncomes":[{"incomeCode":19,"incomeType":"Aktivitetsstöd","amountApplicant":5600,"applicantSearchDate":"2026-06-17","amountCoApplicant":0,
-			   "coApplicantSearchDate":""}],
-			 "calculationExpenses":[{"expenseCode":3,"expenseType":"Boendekostnad","appliedAmount":5000,"approvedAmount":5000,"note":""}],
-			 "calculationSpecialExpenses":[{"expenseCode":3,"expenseType":"Glasögon","appliedAmount":1000,"approvedAmount":1000,"note":""}],
-			 "hasCustomHouseholdSize":true,"isFinalized":false,"updateTimestamp":"2026-09-10","sumInk":12300,"sumUtg":5153,"sumSpec":1000,"sumNorm":26436,
-			 "totSum":-20289,"commonHouseholdCost":2796}""");
+	void showsThePreviousBeräkningAsLifecareCountedIt() {
+		final var previous = new Calculation()
+			.id(12)
+			.norm("Riksnorm 2026")
+			.fromDate(LocalDate.of(2026, 8, 1))
+			.toDate(LocalDate.of(2026, 8, 31))
+			.incomeSum(BigDecimal.valueOf(5600))
+			.expenseSum(BigDecimal.valueOf(5000))
+			.specialExpenseSum(BigDecimal.ZERO)
+			.normSum(BigDecimal.valueOf(3940))
+			.commonHouseholdCost(BigDecimal.valueOf(1280))
+			.familyCost(BigDecimal.valueOf(3940))
+			.balance(BigDecimal.valueOf(-4620))
+			.totalSum(BigDecimal.valueOf(10220))
+			.finalCalculation(true)
+			.persons(List.of(new CalculationPerson().partyId("p1").name("Testsson, Test").amount(BigDecimal.valueOf(3940)).deviationFromDate(LocalDate.of(2026, 8, 5))))
+			.incomes(List.of(new CalculationIncome().type("Aktivitetsstöd").amountApplicant(BigDecimal.valueOf(5600)).applicantSearchDate(LocalDate.of(2026, 6, 17))
+				.amountCoApplicant(BigDecimal.ZERO)))
+			.expenses(List.of(new CalculationExpense().type("Boendekostnad").appliedAmount(BigDecimal.valueOf(5000)).approvedAmount(BigDecimal.valueOf(5000))))
+			.specialExpenses(List.of(new CalculationExpense().type("Tandvård").approvedAmount(BigDecimal.ONE)));
 
-		final var previous = NormberakningMapper.toPreviousCalculation(saved);
+		final var view = NormberakningMapper.toPreviousCalculation(previous);
 
-		assertThat(previous.getId()).isEqualTo(1);
-		assertThat(previous.getNorm()).isEqualTo("Riksnorm 2026");
-		assertThat(previous.getFromDate()).isEqualTo("2026-01-01");
-		assertThat(previous.getToDate()).isEqualTo("2026-06-30");
-		assertThat(previous.getIncomeSum()).isEqualByComparingTo("12300");
-		assertThat(previous.getExpenseSum()).isEqualByComparingTo("5153");
-		assertThat(previous.getSpecialExpenseSum()).isEqualByComparingTo("1000");
-		assertThat(previous.getNormSum()).isEqualByComparingTo("26436");
-		assertThat(previous.getCommonHouseholdCost()).isEqualByComparingTo("2796");
-		assertThat(previous.getFamilyCost()).isEqualByComparingTo("23640");
-		assertThat(previous.getBalance()).isEqualByComparingTo("-19289");
-		assertThat(previous.getTotalSum()).isEqualByComparingTo("-20289");
-		assertThat(previous.getIsFinal()).isFalse();
-		assertThat(previous.getPersons()).containsExactly(NormberakningPreviousPerson.create().withName("Testsson, Test").withAmount(new BigDecimal("23640"))
-			.withDeviationDays(15).withRelationType("SINGLE"));
-		assertThat(previous.getIncomes()).singleElement().satisfies(income -> {
-			assertThat(income.getType()).isEqualTo("Aktivitetsstöd");
-			assertThat(income.getApplicantSearchDate()).isEqualTo("2026-06-17");
-			assertThat(income.getCoApplicantSearchDate()).isNull();
-			assertThat(income.getAmountApplicant()).isEqualByComparingTo("5600");
-			assertThat(income.getAmountCoApplicant()).isEqualByComparingTo("0");
-		});
-		assertThat(previous.getExpenses()).singleElement().satisfies(expense -> assertThat(expense.getType()).isEqualTo("Boendekostnad"));
-		assertThat(previous.getSpecialExpenses()).singleElement().satisfies(expense -> assertThat(expense.getApprovedAmount()).isEqualByComparingTo("1000"));
+		assertThat(view.getId()).isEqualTo(12);
+		assertThat(view.getNorm()).isEqualTo("Riksnorm 2026");
+		assertThat(view.getFromDate()).isEqualTo("2026-08-01");
+		assertThat(view.getToDate()).isEqualTo("2026-08-31");
+		assertThat(view.getIncomeSum()).isEqualByComparingTo("5600");
+		assertThat(view.getExpenseSum()).isEqualByComparingTo("5000");
+		assertThat(view.getSpecialExpenseSum()).isEqualByComparingTo("0");
+		assertThat(view.getNormSum()).isEqualByComparingTo("3940");
+		assertThat(view.getCommonHouseholdCost()).isEqualByComparingTo("1280");
+		assertThat(view.getFamilyCost()).isEqualByComparingTo("3940");
+		assertThat(view.getBalance()).isEqualByComparingTo("-4620");
+		assertThat(view.getTotalSum()).isEqualByComparingTo("10220");
+		assertThat(view.getIsFinal()).isTrue();
+		assertThat(view.getPersons()).extracting(NormberakningPreviousPerson::getName, NormberakningPreviousPerson::getDeviationFromDate, NormberakningPreviousPerson::getDeviationToDate)
+			.containsExactly(tuple("Testsson, Test", "2026-08-05", null));
+		assertThat(view.getIncomes().getFirst().getType()).isEqualTo("Aktivitetsstöd");
+		assertThat(view.getIncomes().getFirst().getApplicantSearchDate()).isEqualTo("2026-06-17");
+		assertThat(view.getIncomes().getFirst().getCoApplicantSearchDate()).isNull();
+		assertThat(view.getExpenses().getFirst().getApprovedAmount()).isEqualByComparingTo("5000");
+		assertThat(view.getSpecialExpenses().getFirst().getType()).isEqualTo("Tandvård");
+		assertThat(NormberakningMapper.toPreviousCalculation(new Calculation()).getIsFinal()).isFalse();
+	}
+
+	@Test
+	void offersLifecaresCatalogueAsTypeOptions() {
+		final var types = NormberakningMapper.toTypes(catalogue());
+
+		assertThat(types.getNorms()).extracting(NormberakningTypeOption::getCode, NormberakningTypeOption::getDisplayName)
+			.containsExactly(tuple("1", "Riksnorm 2026"), tuple("3", "Nettonorm 2026"));
+		assertThat(types.getIncomeTypes()).extracting(NormberakningTypeOption::getCode).containsExactly("1", "19");
+		assertThat(types.getCostTypes()).extracting(NormberakningTypeOption::getDisplayName).containsExactly("Boendekostnad");
+		assertThat(types.getLivingCostTypes()).extracting(NormberakningTypeOption::getDisplayName).containsExactly("Tandvård");
+		assertThat(NormberakningMapper.toTypeOptions(null)).isEmpty();
 	}
 
 	@Test
@@ -318,15 +264,6 @@ class NormberakningMapperTest {
 	}
 
 	@Test
-	void offersLifecaresActiveTypesAndNorms() {
-		final var forEdit = forEdit(calculation(""));
-
-		assertThat(NormberakningMapper.toTypeOptions(forEdit.path("incomeTypes"))).extracting(NormberakningTypeOption::getCode, NormberakningTypeOption::getDisplayName)
-			.containsExactly(tuple("19", "Aktivitetsstöd"), tuple("1", "Lön efter skatt"));
-		assertThat(NormberakningMapper.toNormOptions(forEdit.path("norms"))).extracting(NormberakningTypeOption::getCode).containsExactly("1");
-	}
-
-	@Test
 	void offersCaremsTypesWithTheLifecareLabelFirst() {
 		assertThat(NormberakningMapper.toTypeOption(TypeOption.create().withCode("RENT").withInternalDisplayName("Boendekostnad").withExternalDisplayName("Hyra")).getDisplayName())
 			.isEqualTo("Boendekostnad");
@@ -364,7 +301,6 @@ class NormberakningMapperTest {
 
 	@Test
 	void readsAPlainAttributionDateAsTheStartOfThatDayInSweden() {
-		// The API documents "ISO date or date-time" and the Lifecare path takes both; the draft path now does too.
 		final var income = NormberakningMapper.toIncomeInput(NormberakningRowInput.create().withApplicantAmountDate("2026-09-02"));
 
 		assertThat(income.getApplicantAmountDate()).isEqualTo(OffsetDateTime.parse("2026-09-02T00:00:00+02:00"));
@@ -378,15 +314,4 @@ class NormberakningMapperTest {
 			.hasFieldOrPropertyWithValue("status", BAD_REQUEST);
 	}
 
-	@Test
-	void namesThePreviousMembersRoleAsLifecareRecordedIt() {
-		final var saved = json("""
-			{"calculationId":1,"calculationPersons":[
-			  {"name":"Övrig","included":true,"relationType":0},{"name":"Par","included":true,"relationType":1},
-			  {"name":"Okänd","included":true,"relationType":7},{"name":"Utan","included":true,"deviationDays":null}]}""");
-
-		assertThat(NormberakningMapper.toPreviousCalculation(saved).getPersons())
-			.extracting(NormberakningPreviousPerson::getRelationType, NormberakningPreviousPerson::getDeviationDays)
-			.containsExactly(tuple("OTHER", null), tuple("COUPLE", null), tuple(null, null), tuple(null, null));
-	}
 }

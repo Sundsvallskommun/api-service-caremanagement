@@ -3,10 +3,6 @@ package se.sundsvall.caremanagement.formsnapshot.api.model;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
-/**
- * An info / warning / error box that was actually rendered next to a field or section when the applicant saw it.
- * Captures the legally relevant "what was the applicant told here" content.
- */
 @Schema(description = "An info / warning / error notice shown to the applicant.")
 public class FormSnapshotNotice {
 

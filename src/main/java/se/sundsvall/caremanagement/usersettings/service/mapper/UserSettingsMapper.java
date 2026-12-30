@@ -21,9 +21,6 @@ public final class UserSettingsMapper {
 			.orElse(null);
 	}
 
-	/**
-	 * The settings a user gets before saving any: nothing stored, so no timestamps.
-	 */
 	public static UserSettings toDefaultUserSettings(final String adAccount) {
 		return UserSettings.create()
 			.withAdAccount(adAccount)

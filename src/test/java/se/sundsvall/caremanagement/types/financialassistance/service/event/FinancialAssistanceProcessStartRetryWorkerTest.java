@@ -252,7 +252,6 @@ class FinancialAssistanceProcessStartRetryWorkerTest {
 		when(errandQueryServiceMock.findErrand(MUNICIPALITY_ID, NAMESPACE, errand.getId())).thenReturn(Optional.of(errand));
 	}
 
-	/** Runs the action with an appender on the worker's logger (level pinned to DEBUG) and returns what it logged. */
 	private static List<ILoggingEvent> capturingLogs(final Runnable action) {
 		final var logger = (Logger) LoggerFactory.getLogger(FinancialAssistanceProcessStartRetryWorker.class);
 		final var originalLevel = logger.getLevel();

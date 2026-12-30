@@ -1,6 +1,5 @@
 /**
- * Exposed so type modules can contribute an {@link ErrandTypeContribution} bean
- * (slug, display name, allowed statuses and transitions) to the {@link ErrandTypeRegistry}.
+ * Exposed so type modules can contribute their errand type, statuses and status transitions.
  */
 @NamedInterface("registry")
 package se.sundsvall.caremanagement.core.service.registry;

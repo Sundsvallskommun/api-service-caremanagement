@@ -60,7 +60,6 @@ class DecisionServiceTest {
 
 		assertThat(service.existsOnAnotherErrand("ACTUALISATION", "5012", ERRAND_ID)).isTrue();
 		assertThat(service.existsOnAnotherErrand("ACTUALISATION", "5013", ERRAND_ID)).isFalse();
-		// Not tenant-scoped: what it is asked about belongs to no municipality or namespace.
 		verifyNoInteractions(errandQueryServiceMock, errandGuardMock);
 	}
 

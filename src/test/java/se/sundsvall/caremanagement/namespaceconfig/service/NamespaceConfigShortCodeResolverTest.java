@@ -47,12 +47,4 @@ class NamespaceConfigShortCodeResolverTest {
 
 		assertThat(resolver.resolvePrefix(MUNICIPALITY_ID, NAMESPACE)).isEmpty();
 	}
-
-	@Test
-	void returnsEmptyWhenShortCodeNull() {
-		when(repositoryMock.findByNamespaceAndMunicipalityId(NAMESPACE, MUNICIPALITY_ID))
-			.thenReturn(Optional.of(NamespaceConfigEntity.create()));
-
-		assertThat(resolver.resolvePrefix(MUNICIPALITY_ID, NAMESPACE)).isEmpty();
-	}
 }

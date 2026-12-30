@@ -7,11 +7,6 @@ import se.sundsvall.caremanagement.core.service.ErrandNumberPrefixResolver;
 import se.sundsvall.caremanagement.namespaceconfig.integration.db.NamespaceConfigRepository;
 import se.sundsvall.caremanagement.namespaceconfig.integration.db.model.NamespaceConfigEntity;
 
-/**
- * Supplies the errand-number prefix from the namespace's configured short code (e.g. {@code EB}). Lives in the
- * {@code namespaceconfig} module — which owns the short code — and fulfils the {@link ErrandNumberPrefixResolver}
- * contract owned by {@code core}, so core never reaches into namespace configuration directly.
- */
 @Component
 class NamespaceConfigShortCodeResolver implements ErrandNumberPrefixResolver {
 

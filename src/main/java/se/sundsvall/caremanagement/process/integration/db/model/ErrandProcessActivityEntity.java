@@ -19,7 +19,6 @@ import static java.time.OffsetDateTime.now;
 import static java.time.temporal.ChronoUnit.MICROS;
 import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
 
-/** Append-only log of what a process did. The type and id of an activity are stored as reported, not interpreted. */
 @Entity
 @Table(name = "errand_process_activity",
 	indexes = {
@@ -67,7 +66,6 @@ public class ErrandProcessActivityEntity {
 	@Column(name = "error_code", length = 64)
 	private String errorCode;
 
-	/** The clock of the process, as opposed to {@link #created}, which is careM's. */
 	@Column(name = "occurred_at", nullable = false)
 	@TimeZoneStorage(NORMALIZE)
 	private OffsetDateTime occurredAt;

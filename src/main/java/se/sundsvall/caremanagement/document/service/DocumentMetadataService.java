@@ -7,16 +7,10 @@ import se.sundsvall.caremanagement.document.api.model.DocumentType;
 import se.sundsvall.caremanagement.metadata.api.model.Lookup;
 import se.sundsvall.caremanagement.metadata.service.MetadataService;
 
-/**
- * Assembles the document "Typ" catalogue served by the metadata endpoint. Reads the namespace-scoped, runtime-seeded
- * document types from the core metadata lookup store (kind {@code DOCUMENT_TYPE}, seeded and managed via the
- * {@code /{municipalityId}/{namespace}/metadata} endpoints); when a namespace has none seeded it falls back to the
- * built-in provisional catalogue in {@link DocumentTypes}, so the dropdown is never empty.
- */
 @Service
 public class DocumentMetadataService {
 
-	/** Must match the {@code LookupKind} value the metadata store is seeded under. */
+	/** Must match a LookupKind name. */
 	static final String DOCUMENT_TYPE_KIND = "DOCUMENT_TYPE";
 
 	private final MetadataService metadataService;

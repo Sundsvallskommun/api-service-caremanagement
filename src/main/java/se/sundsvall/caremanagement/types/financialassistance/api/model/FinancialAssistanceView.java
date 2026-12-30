@@ -61,26 +61,26 @@ public class FinancialAssistanceView {
 	@DateTimeFormat(iso = DATE_TIME)
 	private OffsetDateTime lastDailyRunAt;
 
-	@Schema(description = """
-		The applicant's open financial-assistance service (insats) id in Lifecare — the key Lifecare's own case reads \
-		(journal, documents, reminders, jobbstimulans) take. Null while the applicant has no open EB insats, or when the \
-		Lifecare lookup could not be made; a later read tries again.""", examples = "7700", accessMode = READ_ONLY)
+	@Schema(description = "The applicant's open financial assistance service id in Lifecare. Null while the applicant has none or the "
+		+ "Lifecare lookup failed; a later read tries again.", examples = "7700", accessMode = READ_ONLY)
 	private Integer lifecareServiceId;
 
 	@Schema(description = "The typed financial assistance application payload", implementation = FinancialAssistanceData.class)
 	private FinancialAssistanceData data;
 
 	@Schema(
-		description = "The most recent automated recommendation on the errand (the latest RECOMMENDATION decision the caseworker reviews), or null when none has been produced. Carries the recommended value and, when the pipeline has computed it, the recommended amount/period to prefill the Decision form.",
+		description = "The latest automated recommendation (RECOMMENDATION decision) on the errand, or null when none exists. Carries "
+			+ "the recommended value and, when computed, the amount and period to prefill the decision form.",
 		accessMode = READ_ONLY)
 	private Decision recommendation;
 
 	@Schema(
-		description = "The communication channels the caseworker chose when finalizing the errand (Besluta och utbetala), or null until then. The Draken BFF sends the decision through these; caremanagement only records the choice.",
+		description = "The communication channels the caseworker chose when finalizing the errand, or null until then.",
 		accessMode = READ_ONLY)
 	private CommunicationChannels communication;
 
-	@Schema(description = "Whether the caseworker changed the household size (gemensamma kostnader) when finalizing. Null until the errand has been finalized.", accessMode = READ_ONLY)
+	@Schema(description = "Whether the caseworker changed the household size (common costs) when finalizing. Null until the errand has "
+		+ "been finalized.", accessMode = READ_ONLY)
 	private Boolean householdSizeChanged;
 
 	public static FinancialAssistanceView create() {

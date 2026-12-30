@@ -1,0 +1,39 @@
+{
+	"request": {
+		"method": "POST",
+		"urlPath": "/api-lifecare-integrator/2281/family-care/services/7700/payments",
+		"headers": {
+			"X-Reference": {
+				"equalTo": "77777777-7777-7777-7777-777777777777"
+			},
+			"X-Sent-By": {
+				"equalTo": "joe01doe; type=adAccount"
+			}
+		},
+		"bodyPatterns": [
+			{
+				"equalToJson": {
+					"amount": 1,
+					"applicationMonth": "2026-09",
+					"paymentDate": "2026-09-21",
+					"paymentMethodCode": 14,
+					"payeeId": 2,
+					"purpose": 1,
+					"invoiceNumber": "123",
+					"messageLines": [
+						"Ekonomiskt bistånd september"
+					]
+				}
+			}
+		]
+	},
+	"response": {
+		"headers": {
+			"Content-Type": "application/json"
+		},
+		"jsonBody": {
+			"id": 4242
+		},
+		"status": 201
+	}
+}

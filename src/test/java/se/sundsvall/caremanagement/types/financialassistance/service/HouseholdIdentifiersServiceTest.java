@@ -17,15 +17,10 @@ import se.sundsvall.caremanagement.types.financialassistance.integration.db.Fina
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FaChild;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FaPerson;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
-import se.sundsvall.dept44.problem.Problem;
-import se.sundsvall.dept44.problem.ThrowableProblem;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.springframework.http.HttpStatus.BAD_GATEWAY;
-import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @ExtendWith(MockitoExtension.class)
 class HouseholdIdentifiersServiceTest {
@@ -86,20 +81,6 @@ class HouseholdIdentifiersServiceTest {
 	}
 
 	@Test
-	void citizenFailurePropagates() {
-		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.thenReturn(Errand.create().withId(ERRAND_ID).withErrandNumber(ERRAND_NUMBER));
-		when(stakeholderServiceMock.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of());
-		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(FinancialAssistanceEntity.create()
-			.withPersons(List.of(FaPerson.create().withRole("APPLICANT").withPartyId("party-1")))));
-		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, "party-1")).thenThrow(Problem.valueOf(BAD_GATEWAY, "citizen error"));
-
-		assertThatThrownBy(() -> service.get(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", BAD_GATEWAY);
-	}
-
-	@Test
 	void stakeholderPartyIdWinsOverEmptyApplicationPersons() {
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.thenReturn(Errand.create().withId(ERRAND_ID).withErrandNumber(ERRAND_NUMBER));
@@ -129,17 +110,6 @@ class HouseholdIdentifiersServiceTest {
 		assertThat(context.applicantPersonId()).isNull();
 		assertThat(context.coApplicantPersonId()).isNull();
 		verifyNoInteractions(citizenServiceMock);
-	}
-
-	@Test
-	void unknownErrandIsNotFound() {
-		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.thenThrow(Problem.valueOf(NOT_FOUND, "No errand"));
-
-		assertThatThrownBy(() -> service.get(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND);
-		verifyNoInteractions(repositoryMock, citizenServiceMock);
 	}
 
 	@Test

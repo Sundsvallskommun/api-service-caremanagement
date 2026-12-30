@@ -4,12 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 import java.util.Objects;
 
-/**
- * PATCH semantics: a null field means "leave the entity value untouched". Subcollections
- * (attachments / stakeholders / decisions) have their own subresources and are not patched
- * through here. The type-slug is immutable post-create — switch via delete + recreate.
- */
-@Schema(description = "PatchErrand model — patchable envelope fields only")
+@Schema(description = "Patchable errand fields. A field left out keeps its value.")
 public class PatchErrand {
 
 	@Schema(description = "Title for the errand", examples = "Title of the errand")

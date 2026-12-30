@@ -17,15 +17,6 @@ import org.hibernate.annotations.UuidGenerator;
 import static org.hibernate.Length.LONG32;
 import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
 
-/**
- * One expense row of the calculation draft — a single applied cost. {@code appliedAmount} is what the citizen asked
- * for (immutable, from the application); {@code processAmount} is what the rules allowed (the
- * {@code Decision_expenseRegelverk} cap, written only by the daily prepare); {@code caseworkerAmount} is the override a
- * caseworker decided (written only from Draken). The effective amount posted to Lifecare is the caseworker amount
- * when
- * set, otherwise the process amount. A row can be soft-deleted ({@code deleted}) and is then excluded from the
- * calculation but never resurrected by the daily refresh. Added to the norm.
- */
 @Entity
 @Table(name = "errand_fa_norm_expense", indexes = {
 	@Index(name = "idx_fa_norm_expense_errand", columnList = "errand_id")
@@ -292,8 +283,7 @@ public class FaNormExpenseEntity {
 		return this;
 	}
 
-	// 'specification' and 'note' (LONG32 columns) are deliberately excluded from equals/hashCode/toString — they can be
-	// large and are not part of the entity's identity.
+	// The LONG32 free-text columns stay out of equals/hashCode/toString: they can be large and are not identity.
 	@Override
 	public boolean equals(final Object o) {
 		if (o == null || getClass() != o.getClass())

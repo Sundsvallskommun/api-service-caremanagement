@@ -3,10 +3,6 @@ package se.sundsvall.caremanagement.types.financialassistance.api.model;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
-/**
- * Result of reading the Lifecare payment status for an application month: whether it has been effectuated, when it
- * has the payment date, and when it has not, why.
- */
 @Schema(description = "Whether the Lifecare payment for the application month has been effectuated.")
 public class PaymentStatusResponse {
 

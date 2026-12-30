@@ -15,12 +15,6 @@ import static io.swagger.v3.oas.annotations.media.Schema.AccessMode.READ_ONLY;
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE;
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME;
 
-/**
- * A referral/consultation sent on an errand to an external authority, and its response. Type-agnostic:
- * {@code authority}
- * is namespace-defined free text. {@code sentAt} defaults to today when omitted; {@code status} follows the lifecycle
- * SENT → RESPONDED.
- */
 @Schema(description = "A referral/consultation on an errand, with the receiving authority, due date and status.")
 public class Referral {
 

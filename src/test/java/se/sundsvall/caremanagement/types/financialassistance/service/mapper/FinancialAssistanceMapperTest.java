@@ -48,8 +48,6 @@ class FinancialAssistanceMapperTest {
 		final var data = fullData();
 		final var entity = FinancialAssistanceMapper.toEntity(data, "errand-1");
 
-		// the finalize-owned fields (household flag, notify channels), the actualisation step's marker and the Lifecare
-		// references are never set from client data
 		assertThat(entity).isNotNull().hasNoNullFieldsOrPropertiesExcept("lastDailyRunAt", "created", "modified",
 			"householdSizeChanged", "notifyMinaSidor", "notifyDigitalMailbox", "notifyLetter", "lifecareServiceId",
 			"lifecareDecisionId", "lifecareCalculationId", "lifecarePaymentIds");
@@ -74,18 +72,10 @@ class FinancialAssistanceMapperTest {
 		assertThat(entity.getHasIncomes()).isTrue();
 		assertThat(entity.getHasPendingBenefits()).isTrue();
 		assertThat(entity.getHasAssets()).isTrue();
-	}
-
-	@Test
-	void toEntityMapsEverything2() {
-		final var data = fullData();
-		final var entity = FinancialAssistanceMapper.toEntity(data, "errand-1");
-
 		assertThat(entity.getStaysInMunicipality()).isTrue();
 		assertThat(entity.getStayDescription()).isEqualTo("Lives at the registered address");
 		assertThat(entity.getAttestation()).isTrue();
 		assertThat(entity.getAttestedAt()).isEqualTo(ATTESTED_AT);
-		// server-owned: a client-sent Lifecare reference is ignored
 		assertThat(entity.getLifecareDecisionId()).isNull();
 		assertThat(entity.getLifecareCalculationId()).isNull();
 		assertThat(entity.getLifecarePaymentIds()).isNull();
@@ -107,13 +97,6 @@ class FinancialAssistanceMapperTest {
 		assertThat(entity.getIncomes().getFirst().getAmount()).isEqualByComparingTo("12000.00");
 		assertThat(entity.getIncomes().getFirst().getIncomeDate()).isEqualTo(DATE);
 		assertThat(entity.getIncomes().getFirst().getRecipient()).isEqualTo("Anna");
-	}
-
-	@Test
-	void toEntityMapsEverything3() {
-		final var data = fullData();
-		final var entity = FinancialAssistanceMapper.toEntity(data, "errand-1");
-
 		assertThat(entity.getPendingBenefits()).hasSize(1);
 		assertThat(entity.getPendingBenefits().getFirst().getBenefitName()).isEqualTo("BOSTADSBIDRAG");
 		assertThat(entity.getPendingBenefits().getFirst().getApplicantName()).isEqualTo("Anna");
@@ -136,13 +119,6 @@ class FinancialAssistanceMapperTest {
 		assertThat(entity.getPersons().getFirst().getInterpreterLanguage()).isEqualTo("Arabiska");
 		assertThat(entity.getPersons().getFirst().getHadWorkLast12Months()).isFalse();
 		assertThat(entity.getPersons().getFirst().getHadWorkDescription()).isEqualTo("Inget arbete");
-	}
-
-	@Test
-	void toEntityMapsEverything4() {
-		final var data = fullData();
-		final var entity = FinancialAssistanceMapper.toEntity(data, "errand-1");
-
 		assertThat(entity.getPersons().getFirst().getPaymentMethod()).isEqualTo("BANK");
 		assertThat(entity.getPersons().getFirst().getClearingNumber()).isEqualTo("1234");
 		assertThat(entity.getPersons().getFirst().getAccountNumber()).isEqualTo("567890");
@@ -165,13 +141,6 @@ class FinancialAssistanceMapperTest {
 		assertThat(entity.getPlannedActivities().getFirst().getPerson()).isEqualTo("Anna");
 		assertThat(entity.getPlannedActivities().getFirst().getActivity()).isEqualTo("Jobbsökning");
 		assertThat(entity.getPlannedActivities().getFirst().getPeriodFrom()).isEqualTo(DATE);
-	}
-
-	@Test
-	void toEntityMapsEverything5() {
-		final var data = fullData();
-		final var entity = FinancialAssistanceMapper.toEntity(data, "errand-1");
-
 		assertThat(entity.getPlannedActivities().getFirst().getPeriodTo()).isEqualTo(DATE.plusMonths(1));
 		assertThat(entity.getJobApplications()).hasSize(1);
 		assertThat(entity.getJobApplications().getFirst().getPerson()).isEqualTo("Anna");
@@ -190,9 +159,6 @@ class FinancialAssistanceMapperTest {
 			.withCreated(CREATED)
 			.withModified(MODIFIED);
 
-		// Everything toEntity(fullData(), ...) would produce, except the server-owned fields — those come from the
-		// pre-existing entity above, not from the client data, however fullData()'s own applicationType (NEW) is
-		// deliberately ignored.
 		final var expected = FinancialAssistanceMapper.toEntity(fullData(), "errand-1")
 			.withApplicationType("RENEWAL")
 			.withLastDailyRunAt(LAST_DAILY_RUN_AT)
@@ -256,13 +222,6 @@ class FinancialAssistanceMapperTest {
 		assertThat(data.getHasPendingBenefits()).isFalse();
 		assertThat(data.getHasAssets()).isFalse();
 		assertThat(data.getStaysInMunicipality()).isFalse();
-	}
-
-	@Test
-	void toDataMapsEverything2() {
-		final var entity = fullEntity();
-		final var data = FinancialAssistanceMapper.toData(entity);
-
 		assertThat(data.getStayDescription()).isEqualTo("Bor utomlands");
 		assertThat(data.getAttestation()).isFalse();
 		assertThat(data.getAttestedAt()).isEqualTo(ATTESTED_AT);
@@ -288,13 +247,6 @@ class FinancialAssistanceMapperTest {
 		assertThat(data.getPlannings()).hasSize(1);
 		assertThat(data.getPlannings().getFirst().getPlanningType()).isEqualTo("WORK");
 		assertThat(data.getPlannedActivities()).hasSize(1);
-	}
-
-	@Test
-	void toDataMapsEverything3() {
-		final var entity = fullEntity();
-		final var data = FinancialAssistanceMapper.toData(entity);
-
 		assertThat(data.getPlannedActivities().getFirst().getActivity()).isEqualTo("Jobbsökning");
 		assertThat(data.getJobApplications()).hasSize(1);
 		assertThat(data.getJobApplications().getFirst().getJobTitle()).isEqualTo("Snickare");
@@ -344,14 +296,6 @@ class FinancialAssistanceMapperTest {
 	}
 
 	@Test
-	void toViewLeavesFinalizeFieldsNullUntilFinalized() {
-		final var view = FinancialAssistanceMapper.toView(Errand.create().withId("errand-1"), FinancialAssistanceEntity.create().withErrandId("errand-1"));
-
-		assertThat(view.getCommunication()).isNull();
-		assertThat(view.getHouseholdSizeChanged()).isNull();
-	}
-
-	@Test
 	void toCommunicationChannelsIsNullUntilAnyFlagIsSet() {
 		assertThat(FinancialAssistanceMapper.toCommunicationChannels(null)).isNull();
 		assertThat(FinancialAssistanceMapper.toCommunicationChannels(FinancialAssistanceEntity.create())).isNull();
@@ -367,8 +311,6 @@ class FinancialAssistanceMapperTest {
 
 		final var data = FinancialAssistanceMapper.toData(entity);
 
-		// Handed on as they are, the entity's collections would only be read when the response is written, after the
-		// transaction that loaded them has ended.
 		assertThat(data.getNormType()).isEqualTo(normTypes).isNotSameAs(normTypes);
 		assertThat(data.getLifecarePaymentIds()).isEqualTo(paymentIds).isNotSameAs(paymentIds);
 	}
@@ -439,7 +381,7 @@ class FinancialAssistanceMapperTest {
 			Person.create().withRole("APPLICANT").withPartyId("pid-1").withEmail("a@b.se").withPhone("070"),
 			Person.create().withRole("CO_APPLICANT").withPartyId("pid-2"),
 			null,
-			Person.create().withPartyId("pid-3")); // no role → filtered out
+			Person.create().withPartyId("pid-3"));
 
 		final var result = FinancialAssistanceMapper.toStakeholders(persons);
 

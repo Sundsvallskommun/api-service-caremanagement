@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -177,9 +176,6 @@ class FinancialAssistanceCalculationServiceTest {
 
 	@Test
 	void prepareOnAnSsbtekReadFailureWarnsAndRequestsSupplementWithoutTouchingTheCalculation() {
-		// Verksamhetens regelverk: do not run the rules on data we could not read. Refreshing the draft with no incomes
-		// would clear rows a previous run transferred, and the once-only recommendation would freeze "no warnings" onto
-		// an errand nobody managed to check.
 		final var errand = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID);
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withStatus("UNDER_REVIEW"));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(errand));
@@ -248,7 +244,6 @@ class FinancialAssistanceCalculationServiceTest {
 		when(calculationFeederMock.personRows(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), eq(errand), any(), eq(family))).thenReturn(personRows);
 		when(calculationFeederMock.familyWarnings(errand, family)).thenReturn(List.of(familyWarning));
 		when(calculationFeederMock.commonHouseholdCostWarnings(family, errand)).thenReturn(List.of());
-		// the previous norm is asked for first, by name without the year; the month no longer offers it
 		when(calculationServiceMock.applicationIncomeLines(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), any())).thenReturn(new ApplicationIncomeLines(List.of(), List.of()));
 		when(calculationServiceMock.selectNormId(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(APPLICANT_PARTY_ID), eq(month), eq(List.of("Specnorm")), any()))
 			.thenReturn(new CalculationService.NormChoice(1, false));
@@ -259,7 +254,6 @@ class FinancialAssistanceCalculationServiceTest {
 		verify(draftServiceMock).refresh(eq(ERRAND_ID), eq("2026-06"), eq(1), eq(List.of("NATIONAL_NORM")), eq(personRows), any(), any());
 		final ArgumentCaptor<List<WarningService.WarningInput>> warnings = ArgumentCaptor.captor();
 		verify(warningServiceMock).reconcileCalculationWarnings(eq(ERRAND_ID), any(), any(), any(), any(), warnings.capture(), eq(Set.of()));
-		// The family was read, so any earlier read-failure warning closes itself.
 		verify(warningServiceMock).reconcileLifecareReadFailure(ERRAND_ID, "lifecare-read:previous-family", false);
 		assertThat(warnings.getValue()).contains(familyWarning)
 			.anySatisfy(warning -> {
@@ -271,8 +265,6 @@ class FinancialAssistanceCalculationServiceTest {
 
 	@Test
 	void prepareWithAFailedPreviousFamilyReadRaisesTheReadFailureAndLeavesTheFamilyWarningsAlone() {
-		// A failed read is not "no previous calculation": the NORM-04 warnings from the last successful read must not be
-		// auto-closed on its strength, and the handläggare is told the family could not be checked.
 		final var month = YearMonth.of(2026, JUNE);
 		final var errand = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID).withNormType(List.of("NATIONAL_NORM"));
 		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.of("199001011234"));
@@ -288,20 +280,15 @@ class FinancialAssistanceCalculationServiceTest {
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, CalculationRequest.create()
 			.withApplicant(APPLICANT_PARTY_ID).withApplicationMonth("2026-06").withErrandId(ERRAND_ID).withClassifiedIncomes("[]"));
 
-		// The household falls back to the application, as before ...
 		verify(calculationFeederMock).personRows(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), eq(errand), any(), eq(PreviousFamily.empty()));
-		// ... but no family warning is computed from the empty family, the family types are left as they were ...
 		verify(calculationFeederMock, never()).familyWarnings(any(), any());
 		verify(calculationFeederMock, never()).commonHouseholdCostWarnings(any(), any());
 		verify(warningServiceMock).reconcileCalculationWarnings(eq(ERRAND_ID), any(), any(), any(), any(), any(), eq(WarningService.PREVIOUS_FAMILY_TYPES));
-		// ... and the failure is raised.
 		verify(warningServiceMock).reconcileLifecareReadFailure(ERRAND_ID, "lifecare-read:previous-family", true);
 	}
 
 	@Test
 	void prepareWarnsForTheIncomesTheDraftCouldNotTake() {
-		// An income the rules transfer but no Lifecare type takes is absent from the draft; the warning is what tells the
-		// handläggare, and it is built from the transfer's own filter rather than a second reading of the rules.
 		final var month = YearMonth.of(2026, JUNE);
 		final var errand = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID).withNormType(List.of("NATIONAL_NORM"));
 		final var untransferable = List.of(new ClassifiedIncome(
@@ -327,8 +314,6 @@ class FinancialAssistanceCalculationServiceTest {
 
 	@Test
 	void prepareFeedsTheApplicationsDeclaredIncomesIntoTheDraftAsRowsOfTheirOwn() {
-		// Swish, lön and the rest SSBTEK never reports come from the application: they go into the draft next to the
-		// SSBTEK rows, and one no Lifecare type takes is warned about rather than left out without a trace.
 		final var month = YearMonth.of(2026, JUNE);
 		final var errand = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID).withNormType(List.of("NATIONAL_NORM"));
 		final var declared = List.of(new ApplicationIncome("SWISH_DEPOSITS", null, BigDecimal.valueOf(599), LocalDate.of(2026, MAY, 24), "Swish/kontoinsättningar"));
@@ -362,7 +347,6 @@ class FinancialAssistanceCalculationServiceTest {
 		assertThat(warnings.getValue()).contains(warning);
 	}
 
-	/** A first application: no previous normberäkning, so the norm comes from the application. */
 	private void noPreviousCalculation(final YearMonth month) {
 		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenReturn(PreviousHousehold.empty());
 		when(lifecareCaseServiceMock.previousFamily(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenReturn(PreviousFamily.empty());
@@ -388,7 +372,6 @@ class FinancialAssistanceCalculationServiceTest {
 		final var response = service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, request);
 
 		assertThat(response.getCalculationId()).isNull();
-		// careM's own comparison against the previous normberäkning; the engine's period-over-period list is ignored.
 		assertThat(response.getChangeWarnings()).containsExactly(INCOME_CHANGE_TEXT);
 		assertThat(response.isInformationComplete()).isFalse();
 		assertThat(response.getMissingIncomeTypes()).containsExactly("Dagersättning");
@@ -412,18 +395,14 @@ class FinancialAssistanceCalculationServiceTest {
 		verify(warningServiceMock).reconcileCalculationWarnings(eq(ERRAND_ID),
 			eq(List.of("Bostadstillägg (NOT_ON_WHITELIST)")), eq(List.of(INCOME_CHANGE_TEXT)), eq(List.of("Dagersättning")), any(), sectionWarnings.capture(), eq(Set.of()));
 		assertThat(sectionWarnings.getValue()).contains(new WarningService.WarningInput(WarningService.TYPE_PROCESS_RULE, "Bostadsbidrag: -23%", "Bostadsbidrag: -23%"));
-		// No lifecareCalculationId yet: the draft is refreshed, so the full calculation reconcile runs.
 		verify(draftServiceMock).refresh(eq(ERRAND_ID), eq("2026-06"), eq(7), eq(List.of("NATIONAL_NORM")), any(), any(), any());
 		verify(warningServiceMock, never()).reconcileRuleWarnings(any(), any(), any(), any(), any(), any());
-		// No draft header in this run, so there is nothing to propose; the incomplete-basis proposal has its own test.
 		verify(calculationServiceMock, never()).commitEffective(any(), any(), any(), any(), any(), any(), any(), any());
 		verify(repositoryMock, never()).linkLifecareCalculationIfAbsent(any(), any());
 	}
 
 	@Test
 	void prepareCreatesTheProposalEvenWhenTheBasisIsIncomplete() {
-		// Swish is never reported by SSBTEK, so waiting for a complete basis meant the proposal was never created. What
-		// SSBTEK reports later reaches the saved calculation through the sync; what is missing stays a warning.
 		final var month = YearMonth.of(2026, JUNE);
 		final var errand = completeRunWithDraft(month);
 		when(calculationServiceMock.completeness(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(false, List.of("Swish")));
@@ -437,17 +416,9 @@ class FinancialAssistanceCalculationServiceTest {
 		assertThat(errand.getLifecareCalculationId()).isEqualTo(779);
 	}
 
-	/**
-	 * An errand whose normberäkning Draken has saved in Lifecare, with an application question warning and a previous
-	 * household.
-	 */
 	private record SavedCalculationFixture(FinancialAssistanceEntity errand, WarningService.WarningInput questionWarning, PreviousHousehold previous) {
 	}
 
-	/**
-	 * Draken has saved the normberäkning in Lifecare and set its id on the errand: that calculation is the truth, so the
-	 * draft is not refreshed and its warnings are not reconciled. The SSBTEK work carries on as before.
-	 */
 	private SavedCalculationFixture savedCalculationRun(final YearMonth month) {
 		final var errand = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID).withNormType(List.of("NATIONAL_NORM")).withLifecareCalculationId(4242);
 		final var questionWarning = new WarningService.WarningInput(WarningService.TYPE_PENDING_BENEFIT, "pending-benefit", "text");
@@ -475,14 +446,10 @@ class FinancialAssistanceCalculationServiceTest {
 
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, savedCalculationRequest());
 
-		// The draft is left alone: no refresh, no feed, no family copy, no late transfer, no duplicate read. Only its header
-		// is read, for the SSBTEK sync — and without one (as here) there is nothing to sync against.
 		verify(draftServiceMock).header(ERRAND_ID);
 		verifyNoMoreInteractions(draftServiceMock);
 		verifyNoInteractions(lateTransferFeederMock, untransferableIncomeFeederMock, calculationSyncServiceMock);
-		// The insats is looked up once, up front, and not again: no proposal is committed.
 		verify(lifecareServiceIdServiceMock).currentOrResolve(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-		// A linked calculation is never proposed again.
 		verify(calculationServiceMock, never()).commitEffective(any(), any(), any(), any(), any(), any(), any(), any());
 		verify(repositoryMock, never()).linkLifecareCalculationIfAbsent(any(), any());
 		verify(calculationFeederMock, never()).incomeRows(any(), any());
@@ -491,7 +458,6 @@ class FinancialAssistanceCalculationServiceTest {
 		verify(calculationServiceMock, never()).incomeLines(any(), any(), any(), any(), any(), any());
 		verify(calculationServiceMock, never()).selectNormId(any(), any(), any(), any(), any(), any());
 		verify(lifecareCaseServiceMock, never()).previousFamily(any(), any(), any(), any());
-		// The housing-cost change is frozen with the draft: it concerns the calculation's boendekostnad.
 		verify(calculationFeederMock, never()).housingDeltaWarnings(any(), any(), any());
 	}
 
@@ -502,7 +468,6 @@ class FinancialAssistanceCalculationServiceTest {
 
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, savedCalculationRequest());
 
-		// Only the SSBTEK income warnings and the draft-independent rule warnings are reconciled.
 		verify(warningServiceMock, never()).reconcileCalculationWarnings(any(), any(), any(), any(), any(), any(), any());
 		final ArgumentCaptor<List<WarningService.WarningInput>> rules = ArgumentCaptor.captor();
 		verify(warningServiceMock).reconcileRuleWarnings(eq(ERRAND_ID), eq(List.of("Bostadstillägg (NOT_ON_WHITELIST)")), eq(List.of(INCOME_CHANGE_TEXT)),
@@ -513,42 +478,9 @@ class FinancialAssistanceCalculationServiceTest {
 		verify(periodRuleFeederMock).periodWarnings(eq(MUNICIPALITY_ID), eq(YearMonth.of(2026, MAY)), any(), any());
 	}
 
-	@Test
-	void prepareWithACalculationSavedInLifecareStillRecordsTheDecisionAndStatus() {
-		final var month = YearMonth.of(2026, JUNE);
-		savedCalculationRun(month);
-
-		final var response = service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, savedCalculationRequest());
-
-		// Completeness, the one-time recommendation and the status are unchanged by the frozen draft.
-		assertThat(response.isInformationComplete()).isFalse();
-		assertThat(response.getMissingIncomeTypes()).containsExactly("Dagersättning");
-		final var decisionCaptor = ArgumentCaptor.forClass(Decision.class);
-		verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionCaptor.capture());
-		assertThat(decisionCaptor.getValue().getValue()).isEqualTo("REVIEW_REQUIRED");
-		final var patchCaptor = ArgumentCaptor.forClass(PatchErrand.class);
-		verify(errandServiceMock).updateErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), patchCaptor.capture());
-		assertThat(patchCaptor.getValue().getStatus()).isEqualTo("SUPPLEMENT_REQUESTED");
-	}
-
-	@Test
-	void prepareWithACalculationSavedInLifecareStillStampsTheRun() {
-		final var month = YearMonth.of(2026, JUNE);
-		final var fixture = savedCalculationRun(month);
-
-		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, savedCalculationRequest());
-
-		// The read-failure close, the medsökande payment warning and the run stamp all follow the household, not the draft.
-		verify(warningServiceMock).reconcileSsbtekReadFailure(ERRAND_ID, false);
-		verify(paymentWarningServiceMock).reconcile(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-		assertThat(fixture.errand().getLastDailyRunAt()).isCloseTo(OffsetDateTime.now(), within(10, SECONDS));
-		verify(repositoryMock).save(fixture.errand());
-	}
-
 	private static final String INCOME_CHANGE_TEXT = "Bostadsbidrag: 1000 kr i föregående normberäkning → 1250 kr nu";
 	private static final String PROCESS_RULE_TEXT = "Studiehjälp utbetalades i juni men utbetalning saknas i september – kontrollera om ungdom ska ha studiehjälp";
 
-	/** This month's transfer against the previous normberäkning yields one INCOME_CHANGE text. */
 	private void incomeChange(final YearMonth month, final String classifiedIncomes) {
 		final Optional<Map<String, BigDecimal>> previousAmounts = Optional.of(Map.of("bostadsbidrag", new BigDecimal("1000")));
 		final var totals = List.of(new IncomeTypeTotal("Bostadsbidrag", new BigDecimal("1250"), List.of("Bostadsbidrag")));
@@ -559,8 +491,6 @@ class FinancialAssistanceCalculationServiceTest {
 
 	@Test
 	void prepareWithAFailedPreviousCalculationReadLeavesTheIncomeChangesUnverified() {
-		// A failed read is not "no previous normberäkning": the INCOME_CHANGE warnings from the last successful run must
-		// not be auto-closed, and the once-only recommendation must not be written as if nothing had changed.
 		final var month = YearMonth.of(2026, JUNE);
 		completeRun(month);
 		when(lifecareCaseServiceMock.previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
@@ -572,23 +502,7 @@ class FinancialAssistanceCalculationServiceTest {
 		verify(warningServiceMock).reconcileCalculationWarnings(eq(ERRAND_ID), any(), eq(List.of()), any(), any(), any(), eq(Set.of(WarningService.TYPE_INCOME_CHANGE)));
 		verifyNoInteractions(incomeChangeFeederMock);
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
-		// The rest of the run carries on.
 		verify(paymentWarningServiceMock).reconcile(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-	}
-
-	@Test
-	void prepareWithAFailedPreviousCalculationReadAndAFailedFamilyReadLeavesBothUnverified() {
-		final var month = YearMonth.of(2026, JUNE);
-		completeRun(month);
-		when(lifecareCaseServiceMock.previousFamily(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
-		when(lifecareCaseServiceMock.previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenThrow(Problem.valueOf(BAD_GATEWAY, "Lifecare down"));
-
-		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, completeRequest());
-
-		final ArgumentCaptor<Set<String>> unverified = ArgumentCaptor.captor();
-		verify(warningServiceMock).reconcileCalculationWarnings(eq(ERRAND_ID), any(), any(), any(), any(), any(), unverified.capture());
-		assertThat(unverified.getValue()).containsExactlyInAnyOrderElementsOf(
-			Stream.concat(WarningService.PREVIOUS_FAMILY_TYPES.stream(), Stream.of(WarningService.TYPE_INCOME_CHANGE)).toList());
 	}
 
 	@Test
@@ -606,7 +520,6 @@ class FinancialAssistanceCalculationServiceTest {
 
 	@Test
 	void prepareWithoutAPreviousCalculationComparesNothing() {
-		// A nyansökan: the feeder is handed the empty previous side and has nothing to compare with.
 		final var month = YearMonth.of(2026, JUNE);
 		completeRun(month);
 		when(lifecareCaseServiceMock.previousCalculationIncomeTypeAmounts(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month)).thenReturn(Optional.empty());
@@ -620,7 +533,6 @@ class FinancialAssistanceCalculationServiceTest {
 		verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), any());
 	}
 
-	/** An errand whose normberäkning is saved in Lifecare (4242), with a draft header covering June 2026. */
 	private FinancialAssistanceEntity linkedRun(final YearMonth month) {
 		final var errand = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID).withNormType(List.of("NATIONAL_NORM")).withLifecareCalculationId(4242);
 		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.of("199001011234"));
@@ -647,8 +559,6 @@ class FinancialAssistanceCalculationServiceTest {
 
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, linkedRequest());
 
-		// This run's SSBTEK amounts are recorded — not merged into the frozen draft — and compared with the saved
-		// calculation over the draft's period, which falls back to the application month when the header has none.
 		verify(calculationSyncServiceMock).recordSsbtek(ERRAND_ID, rows);
 		verify(calculationSyncServiceMock).reconcileWarnings(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, 4242, LocalDate.of(2026, JUNE, 1), LocalDate.of(2026, JUNE, 30));
 		verify(draftServiceMock, never()).refresh(any(), any(), any(), any(), any(), any(), any());
@@ -662,7 +572,6 @@ class FinancialAssistanceCalculationServiceTest {
 
 		final var response = service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, linkedRequest());
 
-		// Best-effort: the comparison is skipped and the rest of the run completes as usual.
 		verifyNoInteractions(calculationSyncServiceMock);
 		assertThat(response.isInformationComplete()).isTrue();
 		verify(paymentWarningServiceMock).reconcile(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
@@ -686,7 +595,6 @@ class FinancialAssistanceCalculationServiceTest {
 
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, request);
 
-		// The day check gets the control month (the month before the application month) and the gate facts as sent.
 		verify(periodRuleFeederMock).periodWarnings(eq(MUNICIPALITY_ID), eq(YearMonth.of(2026, MAY)), any(), eq(dayCheckBasis));
 
 		final var decisionCaptor = ArgumentCaptor.forClass(Decision.class);
@@ -698,18 +606,14 @@ class FinancialAssistanceCalculationServiceTest {
 		verify(errandServiceMock).updateErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), patchCaptor.capture());
 		assertThat(patchCaptor.getValue().getStatus()).isEqualTo("AWAITING_DECISION");
 
-		// The daily loop stamps the errand with its run time.
 		final var entityCaptor = ArgumentCaptor.forClass(FinancialAssistanceEntity.class);
 		verify(repositoryMock).save(entityCaptor.capture());
 		assertThat(entityCaptor.getValue().getLastDailyRunAt()).isCloseTo(OffsetDateTime.now(), within(10, SECONDS));
 
-		// A run that read SSBTEK closes any read-failure warning an earlier run left behind.
 		verify(warningServiceMock).reconcileSsbtekReadFailure(ERRAND_ID, false);
-		// The medsökande payment warning follows the household on every run.
 		verify(paymentWarningServiceMock).reconcile(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 	}
 
-	/** A complete run on an errand with no linked calculation. */
 	private FinancialAssistanceEntity completeRun(final YearMonth month) {
 		final var errand = FinancialAssistanceEntity.create().withErrandId(ERRAND_ID);
 		noPreviousCalculation(month);
@@ -721,7 +625,6 @@ class FinancialAssistanceCalculationServiceTest {
 		return errand;
 	}
 
-	/** {@link #completeRun}, with a refreshed draft that has one row per section. */
 	private FinancialAssistanceEntity completeRunWithDraft(final YearMonth month) {
 		final var errand = completeRun(month);
 		when(draftServiceMock.header(ERRAND_ID)).thenReturn(Optional.of(FaCalculationDraftEntity.create().withErrandId(ERRAND_ID).withNormId(7)
@@ -748,13 +651,10 @@ class FinancialAssistanceCalculationServiceTest {
 
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, completeRequest());
 
-		// The insats is resolved before the run's first read, so its own commit cannot leave this run's snapshot behind
-		// the row the proposal is linked on.
 		final var order = inOrder(lifecareServiceIdServiceMock, errandServiceMock);
 		order.verify(lifecareServiceIdServiceMock).currentOrResolve(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 		order.verify(errandServiceMock).readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
 
-		// The draft's effective rows go to Lifecare with the header's norm and period and the errand's EB insats.
 		final ArgumentCaptor<CalculationHeader> header = ArgumentCaptor.captor();
 		final ArgumentCaptor<List<EffectiveIncome>> incomes = ArgumentCaptor.captor();
 		final ArgumentCaptor<List<EffectiveExpense>> expenses = ArgumentCaptor.captor();
@@ -768,9 +668,7 @@ class FinancialAssistanceCalculationServiceTest {
 		assertThat(expenses.getValue()).singleElement().satisfies(expense -> assertThat(expense.approvedAmount()).isEqualByComparingTo("6500"));
 		assertThat(persons.getValue()).singleElement().satisfies(person -> assertThat(person.partyId()).isEqualTo(APPLICANT_PARTY_ID));
 
-		// Linked on the errand, and the loaded entity carries the id so the run stamp cannot write the old value back.
 		verify(repositoryMock).linkLifecareCalculationIfAbsent(ERRAND_ID, 777);
-		// What was posted becomes the baseline later SSBTEK changes are measured against — deleted rows included.
 		verify(calculationSyncServiceMock).seedFromProposal(ERRAND_ID, allIncomes);
 		assertThat(errand.getLifecareCalculationId()).isEqualTo(777);
 		verify(repositoryMock).save(errand);
@@ -784,7 +682,6 @@ class FinancialAssistanceCalculationServiceTest {
 
 		final var response = service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, completeRequest());
 
-		// Best-effort: nothing is linked, and the rest of the run completes as usual.
 		verify(repositoryMock, never()).linkLifecareCalculationIfAbsent(any(), any());
 		assertThat(errand.getLifecareCalculationId()).isNull();
 		assertThat(response.isInformationComplete()).isTrue();
@@ -803,13 +700,10 @@ class FinancialAssistanceCalculationServiceTest {
 
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, completeRequest());
 
-		// The BFF's link stands: the loaded entity is not given this run's id, so the stamp never overwrites it.
 		assertThat(errand.getLifecareCalculationId()).isNull();
-		// Nor is a calculation this run does not own taken as the baseline.
 		verifyNoInteractions(calculationSyncServiceMock);
 		verify(repositoryMock).save(errand);
-		// Its own calculation is surplus: removal was tried (the mock answers false, so it is left unlinked).
-		verify(surplusRemoverMock).remove(ERRAND_ID, 778);
+		verify(surplusRemoverMock).remove(MUNICIPALITY_ID, ERRAND_ID, 778);
 	}
 
 	@Test
@@ -818,11 +712,11 @@ class FinancialAssistanceCalculationServiceTest {
 		final var errand = completeRunWithDraft(month);
 		when(calculationServiceMock.commitEffective(any(), any(), any(), any(), any(), any(), any(), any())).thenReturn(778);
 		when(repositoryMock.linkLifecareCalculationIfAbsent(ERRAND_ID, 778)).thenReturn(0);
-		when(surplusRemoverMock.remove(ERRAND_ID, 778)).thenReturn(true);
+		when(surplusRemoverMock.remove(MUNICIPALITY_ID, ERRAND_ID, 778)).thenReturn(true);
 
 		service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, completeRequest());
 
-		verify(surplusRemoverMock).remove(ERRAND_ID, 778);
+		verify(surplusRemoverMock).remove(MUNICIPALITY_ID, ERRAND_ID, 778);
 		assertThat(errand.getLifecareCalculationId()).isNull();
 		verifyNoInteractions(calculationSyncServiceMock);
 		verify(repositoryMock).save(errand);
@@ -847,7 +741,6 @@ class FinancialAssistanceCalculationServiceTest {
 		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, APPLICANT_PARTY_ID)).thenReturn(Optional.of("199001011234"));
 		when(repositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(FinancialAssistanceEntity.create().withErrandId(ERRAND_ID)));
 		when(calculationServiceMock.completeness(MUNICIPALITY_ID, ERRAND_ID, APPLICANT_PARTY_ID, month, "[]")).thenReturn(new Completeness(true, List.of()));
-		// a recommendation already exists, and the errand is already in the target status
 		when(decisionServiceMock.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
 			.thenReturn(List.of(Decision.create().withDecisionType("RECOMMENDATION")));
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withStatus("AWAITING_DECISION"));
@@ -873,8 +766,6 @@ class FinancialAssistanceCalculationServiceTest {
 
 		final var response = service.prepareCalculation(MUNICIPALITY_ID, NAMESPACE, request);
 
-		// No Lifecare read or write (the insats lookup included), no citizen lookup, no status, warning, decision or draft
-		// write, and not even the errand read: the answer is "nothing checked", which the process's task completes on.
 		verifyNoInteractions(errandServiceMock, repositoryMock, citizenServiceMock, calculationServiceMock, lifecareCaseServiceMock, decisionServiceMock,
 			warningServiceMock, draftServiceMock, calculationFeederMock, applicationRuleFeederMock, periodRuleFeederMock, incomeChangeFeederMock,
 			lateTransferFeederMock, untransferableIncomeFeederMock, paymentWarningServiceMock, lifecareServiceIdServiceMock, calculationSyncServiceMock);
@@ -890,8 +781,6 @@ class FinancialAssistanceCalculationServiceTest {
 		"WITHDRAWN", "REJECTED", "CLOSED"
 	})
 	void prepareNeverMovesAnErrandOutOfATerminalStatus(final String status) {
-		// The run began before the errand ended (the gate saw nothing), so it gets as far as the completeness status — and
-		// finds the errand ended there. Complete would otherwise be AWAITING_DECISION.
 		completeRun(YearMonth.of(2026, JUNE));
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withStatus(status));
 

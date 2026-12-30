@@ -21,33 +21,19 @@ import static java.util.Optional.ofNullable;
 import static org.springframework.util.StringUtils.hasText;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
-/**
- * The shared basis both section proposals are derived from: the errand's calculation draft, the resolved household,
- * the application month, and the bistånd amount.
- * <p>
- * Once the handläggare has saved the normberäkning in Lifecare (the errand carries {@code lifecareCalculationId}), the
- * amount is that calculation's result as Lifecare computed it — its underskott, {@code -balance} — because Lifecare
- * applies the norm and jobbstimulans that the draft cannot. Before that, or when the saved calculation cannot be read,
- * the amount is estimated from the draft: the draft carries the income/expense sums but no norm, so the norm sum is
- * taken from the applicant's most recent Lifecare calculation before the application month (the previous household),
- * best-effort: a failed or empty Lifecare read leaves the norm (and thereby the estimate) unknown rather than guessing.
- * Nothing here is stored.
- */
 @Service
 public class ProposalBasisService {
 
 	private static final Logger LOG = LoggerFactory.getLogger(ProposalBasisService.class);
 
-	/** The amount is the result of the normberäkning saved in Lifecare. */
 	public static final String AMOUNT_BASIS_LIFECARE_CALCULATION = "LIFECARE_CALCULATION";
 
-	/** The amount is estimated from the draft and the previous Lifecare calculation's norm. */
 	public static final String AMOUNT_BASIS_ESTIMATE = "ESTIMATE";
 
-	/** How many months either side of the calculation period the saved-calculation lookup reaches. */
+	// FamilyCare filters its calculation listing on the calculation date, not the period: October's proposal created
+	// on 25 September is dated September.
 	static final int SAVED_CALCULATION_WINDOW_MONTHS = 2;
 
-	/** Swedish explanation surfaced on the proposal when no amount could be estimated. */
 	public static final String EXPLANATION_NO_NORM = "Ingen norm kunde läsas från Lifecare – beloppet kunde inte beräknas.";
 
 	private final ErrandService errandService;
@@ -68,16 +54,6 @@ public class ProposalBasisService {
 		this.financialAssistanceRepository = financialAssistanceRepository;
 	}
 
-	/**
-	 * What a proposal is computed from. {@code applicationMonth} is empty when the draft header carries none;
-	 * {@code estimatedAmount} is the bistånd (positive = underskott), empty when it is unknown; {@code amountBasis} says
-	 * where it came from ({@link #AMOUNT_BASIS_LIFECARE_CALCULATION} or {@link #AMOUNT_BASIS_ESTIMATE}), empty with it;
-	 * {@code normSum} is the saved calculation's norm, or the previous calculation's norm for an estimate — always as the
-	 * positive cost it is, though FamilyCare's calculation listing carries it negated; {@code lifecareServiceId} is the
-	 * errand's own EB insats in Lifecare, empty when the errand has none yet; {@code savedCalculation} is the normberäkning
-	 * saved in Lifecare as read now, empty when none is linked or it could not be read — once it is there, it is what the
-	 * caseworker decided, and careM's draft is frozen.
-	 */
 	public record ProposalBasis(
 		CalculationDraft draft,
 		HouseholdPartyService.Household household,
@@ -89,19 +65,16 @@ public class ProposalBasisService {
 		Optional<CalculationView> savedCalculation) {
 	}
 
-	/**
-	 * Read the basis for an errand. Scoped: throws {@code 404} when the errand is missing in this namespace/municipality,
-	 * or when it has no calculation draft yet.
-	 */
 	@Transactional(readOnly = true)
 	public ProposalBasis basis(final String municipalityId, final String namespace, final String errandId) {
-		errandService.readErrand(municipalityId, namespace, errandId); // scope check (404 when missing)
-		final var draft = draftService.get(errandId); // 404 when no draft
+		errandService.readErrand(municipalityId, namespace, errandId);
+		final var draft = draftService.get(errandId);
 		final var household = householdPartyService.household(municipalityId, namespace, errandId);
 		final var applicationMonth = ofNullable(draft.getApplicationMonth()).filter(month -> hasText(month)).map(YearMonth::parse);
 		final var lifecareServiceId = financialAssistanceRepository.findByErrandId(errandId).map(FinancialAssistanceEntity::getLifecareServiceId);
 		final var savedCalculation = household.applicantPartyId()
 			.flatMap(applicant -> applicationMonth.flatMap(month -> savedCalculation(municipalityId, errandId, applicant, draft, month)));
+		// Once saved, Lifecare's own result wins: it applies the norm and job stimulus that the draft cannot.
 		if (savedCalculation.isPresent()) {
 			final var calculation = savedCalculation.get();
 			return new ProposalBasis(draft, household, applicationMonth, ofNullable(calculation.normSum()).map(BigDecimal::abs), Optional.of(calculation.balance().negate()),
@@ -114,14 +87,6 @@ public class ProposalBasisService {
 			Optional.empty());
 	}
 
-	/**
-	 * The normberäkning saved in Lifecare for this errand, best-effort: empty when none is linked yet, when Lifecare
-	 * cannot be read, or when the linked calculation is not found — the proposal then falls back to the estimate. Looked
-	 * up by id among the applicant's calculations, since the listing is the read the Lifecare route offers. FamilyCare
-	 * filters that listing on the calculation <em>date</em>, not the period: a proposal for October created on 25
-	 * September is dated in September, and a calculation saved after its month is dated then — so the window reaches
-	 * {@value #SAVED_CALCULATION_WINDOW_MONTHS} months either side of the period.
-	 */
 	private Optional<CalculationView> savedCalculation(final String municipalityId, final String errandId, final String applicant,
 		final CalculationDraft draft, final YearMonth applicationMonth) {
 		final var calculationId = financialAssistanceRepository.findByErrandId(errandId).map(FinancialAssistanceEntity::getLifecareCalculationId);
@@ -143,18 +108,15 @@ public class ProposalBasisService {
 			}
 			return match;
 		} catch (final RuntimeException e) {
-			LOG.warn("Could not read the saved Lifecare calculation {} for errand {} — the proposal amount is estimated", calculationId.get(),
-				sanitizeForLogging(errandId), e);
+			LOG.warn("Could not read the saved Lifecare calculation {} for errand {} — the proposal amount is estimated ({})", calculationId.get(),
+				sanitizeForLogging(errandId), e.getClass().getSimpleName());
 			return Optional.empty();
 		}
 	}
 
-	/**
-	 * The previous calculation's norm sum as a positive cost, best-effort — a failed Lifecare read degrades to "unknown".
-	 * FamilyCare carries it negated, and added as it came it turned every estimate into an avslag.
-	 */
 	private Optional<BigDecimal> previousNormSum(final String municipalityId, final String errandId, final String applicant, final YearMonth applicationMonth) {
 		try {
+			// FamilyCare carries the norm negated.
 			return ofNullable(lifecareCaseService.previousHousehold(municipalityId, errandId, applicant, applicationMonth).normSum()).map(BigDecimal::abs);
 		} catch (final RuntimeException e) {
 			LOG.warn("Could not read the previous calculation household — the proposal amount is left unknown ({})", e.getClass().getSimpleName());

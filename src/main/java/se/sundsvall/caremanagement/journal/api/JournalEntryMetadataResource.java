@@ -28,7 +28,7 @@ import static se.sundsvall.caremanagement.Constants.NAMESPACE_VALIDATION_MESSAGE
 @RestController
 @Validated
 @RequestMapping("/{municipalityId}/{namespace}/errands/journal-entries")
-@Tag(name = "Journal", description = "The catalogue of Lifecare journal types (Typ/Journaltyp)")
+@Tag(name = "Journal", description = "The catalogue of Lifecare journal types")
 @ApiResponses(value = {
 	@ApiResponse(responseCode = "400", description = "Bad request", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(oneOf = {
 		Problem.class, ConstraintViolationProblem.class
@@ -44,7 +44,7 @@ class JournalEntryMetadataResource {
 	}
 
 	@GetMapping(path = "/metadata", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Read the journal metadata — the catalogue of selectable journal entry types (seeded JOURNAL_ENTRY_TYPE lookups for the namespace, or a built-in provisional set as fallback)", responses = {
+	@Operation(summary = "Read the catalogue of selectable journal entry types", responses = {
 		@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true)
 	})
 	ResponseEntity<JournalEntryMetadata> metadata(

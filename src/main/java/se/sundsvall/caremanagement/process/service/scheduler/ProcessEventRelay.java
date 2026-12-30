@@ -31,12 +31,6 @@ import static org.springframework.transaction.TransactionDefinition.PROPAGATION_
 import static se.sundsvall.caremanagement.process.service.mapper.ProcessEventMapper.toErrandEvent;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 
-/**
- * Delivers the outbox to pw-drakel. An errand's rows go in the order they were written, each errand in its own
- * transaction; the first row that does not go through stops that errand until the next run, and an open circuit
- * breaker stops the run. A row taken, refused for good, or answered 409 for longer than the conflict max age is marked
- * delivered. Rows older than the max age are dropped.
- */
 @Component
 public class ProcessEventRelay {
 
@@ -95,9 +89,6 @@ public class ProcessEventRelay {
 		}
 	}
 
-	/**
-	 * Delivers the waiting rows of one errand, for a direct run after a commit. Throws what stopped the delivery.
-	 */
 	public void relayErrand(final String errandId) {
 		final var rows = outboxRepository.findByErrandIdAndDeliveredAtIsNullAndCreatedAfterOrderByCreatedAscIdAsc(errandId,
 			OffsetDateTime.now(clock).minus(properties.maxAge()), PageRequest.of(0, properties.batchSize()));
@@ -110,7 +101,6 @@ public class ProcessEventRelay {
 			});
 	}
 
-	/** Why the relay is unhealthy, when the oldest waiting row is older than allowed. */
 	public Optional<String> findHealthFault() {
 		final var limit = OffsetDateTime.now(clock).minus(properties.unhealthyAfter());
 		return outboxRepository.findFirstByDeliveredAtIsNullOrderByCreatedAsc()
@@ -199,7 +189,7 @@ public class ProcessEventRelay {
 		return failure.isConflict() && row.getCreated().isBefore(OffsetDateTime.now(clock).minus(properties.conflictMaxAge()));
 	}
 
-	/** Ordered here rather than in the locking query, which would otherwise lock the gap new rows are written into. */
+	// Ordered here rather than in the locking query, which would otherwise lock the gap new rows are written into.
 	private static List<ProcessEventOutboxEntity> sortOldestFirst(final List<ProcessEventOutboxEntity> rows) {
 		return rows.stream()
 			.sorted(comparing(ProcessEventOutboxEntity::getCreated).thenComparing(ProcessEventOutboxEntity::getId))

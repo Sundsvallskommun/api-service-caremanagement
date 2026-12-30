@@ -60,7 +60,7 @@ class HouseholdPartyServiceTest {
 
 		assertThat(household.applicantPartyId()).contains("party-a");
 		assertThat(household.coApplicantPresent()).isFalse();
-		assertThat(household.applicantName()).isEmpty(); // blank stakeholder name → no display name
+		assertThat(household.applicantName()).isEmpty();
 	}
 
 	@Test

@@ -19,15 +19,6 @@ import static java.util.Optional.ofNullable;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.ROLE_APPLICANT;
 import static se.sundsvall.caremanagement.types.financialassistance.configuration.FinancialAssistanceModuleConfig.ROLE_CO_APPLICANT;
 
-/**
- * Assembles the {@link HouseholdIdentifiers} the process's beredning step ({@code prepare-income-basis}) fetches per
- * run: the
- * errand's human-readable number plus the household's personal numbers, resolved on demand via the citizen lookup. The
- * partyId per role is taken from the errand's stakeholders first (the canonical promoted identity — some intake flows
- * leave the application payload's person list empty) and falls back to the financial assistance person rows. Serving
- * the personal numbers here — instead of seeding them as process variables — keeps them out of the engine's variable
- * store and makes every disclosure traceable in the errand's event log.
- */
 @Service
 public class HouseholdIdentifiersService {
 
@@ -44,10 +35,9 @@ public class HouseholdIdentifiersService {
 		this.citizenService = citizenService;
 	}
 
-	/** The household identifiers for an errand. Scoped: throws {@code 404} when the errand is missing here. */
 	@Transactional(readOnly = true)
 	public HouseholdIdentifiers get(final String municipalityId, final String namespace, final String errandId) {
-		final var errand = errandService.readErrand(municipalityId, namespace, errandId); // scope check (404 when missing)
+		final var errand = errandService.readErrand(municipalityId, namespace, errandId);
 
 		final var stakeholders = stakeholderService.readAll(municipalityId, namespace, errandId);
 		final var errandData = financialAssistanceRepository.findByErrandId(errandId);
@@ -60,10 +50,6 @@ public class HouseholdIdentifiersService {
 			children(municipalityId, errandData.map(FinancialAssistanceEntity::getChildren).orElse(List.of())));
 	}
 
-	/**
-	 * The children named on the application that have a partyId, each with its personal number ({@code null} when it
-	 * cannot be resolved). A child without a partyId has no identity to read SSBTEK with and is left out.
-	 */
 	private List<HouseholdChild> children(final String municipalityId, final List<FaChild> children) {
 		return ofNullable(children).orElseGet(List::of).stream()
 			.map(FaChild::getPartyId)
@@ -73,7 +59,6 @@ public class HouseholdIdentifiersService {
 			.toList();
 	}
 
-	/** The personal number for the household member with the given role, or {@code null} when absent or unresolvable. */
 	private String resolvePersonalNumber(final String municipalityId, final List<Stakeholder> stakeholders, final List<FaPerson> persons, final String role) {
 		return HouseholdPartyService.resolvePartyId(stakeholders, persons, role)
 			.flatMap(partyId -> citizenService.getPersonalNumber(municipalityId, partyId))

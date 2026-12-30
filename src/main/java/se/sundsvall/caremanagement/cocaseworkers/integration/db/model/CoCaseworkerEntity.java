@@ -13,13 +13,7 @@ import org.hibernate.annotations.UuidGenerator;
 
 import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
 
-/**
- * A co-caseworker (medhandläggare) on an errand — a user, in addition to the errand's own
- * {@code assignedUserId}, who should see the errand's notifications. Namespace and municipality id are
- * denormalized onto the row (rather than resolved via a join to {@code errand}) so that a lookup "which errands
- * is this user a co-caseworker on" — the query the {@code notifications} module runs to widen notification
- * visibility — can be indexed the same way {@code NotificationEntity.ownerId} already is.
- */
+/** Namespace and municipality are copied onto the row so the lookup by user can use an index. */
 @Entity
 @Table(name = "errand_co_caseworker",
 	uniqueConstraints = @UniqueConstraint(name = "uc_co_caseworker_errand_id_user_id", columnNames = {

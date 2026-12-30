@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionProposal;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionReason;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionSaveRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDecisionType;
@@ -64,13 +63,11 @@ class FinancialAssistanceLifecareDecisionResource {
 	}
 
 	@GetMapping(path = "/{errandId}/lifecare/decision", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Read the errand's beslut as it stands in Lifecare",
-		description = """
-			The beslut the errand is linked to in Lifecare (lifecareDecisionId), read from Lifecare. 204 while no beslut has \
-			been saved.""",
+	@Operation(summary = "Read the errand's decision as it stands in Lifecare",
+		description = "The Lifecare decision linked to the errand (lifecareDecisionId). 204 while none has been saved.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
-			@ApiResponse(responseCode = "204", description = "No beslut saved in Lifecare yet"),
+			@ApiResponse(responseCode = "204", description = "No decision saved in Lifecare yet"),
 			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
 		})
 	ResponseEntity<LifecareDecisionView> readDecision(
@@ -84,30 +81,24 @@ class FinancialAssistanceLifecareDecisionResource {
 	}
 
 	@PutMapping(path = "/{errandId}/lifecare/decision", consumes = APPLICATION_JSON_VALUE, produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Save the errand's beslut in Lifecare - created the first time, changed after that",
-		description = """
-			Writes the beslut to Lifecare: Decision/Create the first time, after which the errand is linked to it \
-			(lifecareDecisionId) in the same call, and Decision/Update of that same beslut every time after. With a \
-			normberäkning linked (lifecareCalculationId) the underlag is read with it, and an amount or period left out comes \
-			from it when it is saved as final (see the proposal route). The \
-			beslutsfattare is the caller (X-Sent-By), who must be one of Lifecare's beslutsfattare for the insats. Refused \
-			with 422, worded for the caseworker, when the beslutstyp is not active on the insats or cannot be registered from \
-			careM, the household has a medsökande and the beslut an orsak but no orsak for the medsökande \
-			(coApplicantReasonCode), the caller is not a beslutsfattare, a period the beslutstyp requires is \
-			missing, the beslut is locked in Lifecare, or an existing beslut would change beslutstyp; Lifecare's own refusals \
-			are 422 with Lifecare's message. 502 when Lifecare did not answer the create (check Lifecare before saving again) \
-			or when the beslut was created but could not be linked to the errand (do not save again). Answers with the beslut \
-			as it stands in Lifecare after the save.""",
+	@Operation(summary = "Save the errand's decision in Lifecare - created the first time, changed after that",
+		description = "The first save registers the decision in Lifecare and links it to the errand (lifecareDecisionId); later saves "
+			+ "change that decision. With a linked norm calculation, a first save is registered with it. An omitted amount is "
+			+ "0. The decision maker is the caller (X-Sent-By), who must be one of Lifecare's decision makers for the "
+			+ "service. 422 with Lifecare's reason when the decision cannot be saved, e.g. an inactive decision type, a "
+			+ "missing co-applicant reason, a missing required period, a locked decision or a changed decision type. 502 when "
+			+ "Lifecare did not answer the create (check Lifecare before saving again) or when the decision was created but "
+			+ "could not be linked to the errand (do not save again). Answers with the decision as it stands in Lifecare.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
 			@ApiResponse(responseCode = "409",
-				description = "Conflict - the errand has no Lifecare insats yet",
+				description = "Conflict - the errand has no Lifecare service yet, or another decision was linked to it first",
 				content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(
 						implementation = Problem.class))),
 			@ApiResponse(responseCode = "422",
-				description = "Unprocessable - the beslut cannot be saved as it stands",
+				description = "Unprocessable - the decision cannot be saved as it stands",
 				content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(
 						implementation = Problem.class)))
@@ -121,42 +112,15 @@ class FinancialAssistanceLifecareDecisionResource {
 		return ok(service.save(municipalityId, namespace, errandId, request));
 	}
 
-	@GetMapping(path = "/{errandId}/lifecare/decision/proposal", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Read what a new beslut gets from the errand's normberäkning in Lifecare",
-		description = """
-			Lifecare's underlag for a new beslut read with the errand's normberäkning (lifecareCalculationId), as Lifecare's \
-			calculation view reads it for Besluta: the normberäkning's result (TotalSum, without sign) as amount, and its \
-			period. Lifecare fills them in only when the normberäkning is saved as final (prefilled). Saving the beslut with \
-			amount or period left out takes them from here; a value the caseworker gives wins. Lifecare keeps no link \
-			between the beslut and the normberäkning, so compare the amounts here. Without a linked normberäkning nothing is \
-			read from Lifecare and calculationId is absent.""",
-		responses = {
-			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
-			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
-			@ApiResponse(responseCode = "409",
-				description = "Conflict - the errand has no Lifecare insats yet",
-				content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
-					schema = @Schema(
-						implementation = Problem.class)))
-		})
-	ResponseEntity<LifecareDecisionProposal> readDecisionProposal(
-		@Parameter(name = "municipalityId", example = "2281") @ValidMunicipalityId @PathVariable final String municipalityId,
-		@Parameter(name = "namespace", example = "FINANCIAL_ASSISTANCE") @Pattern(regexp = NAMESPACE_REGEXP, message = NAMESPACE_VALIDATION_MESSAGE) @PathVariable final String namespace,
-		@Parameter(name = "errandId") @ValidUuid @PathVariable final String errandId) {
-
-		return ok(service.proposal(municipalityId, namespace, errandId));
-	}
-
 	@GetMapping(path = "/{errandId}/lifecare/decision/types", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "List the beslutstyper the errand's insats offers in Lifecare",
-		description = """
-			The active beslutstyper of the errand's insats, read from Lifecare's underlag for a new beslut, each with careM's \
-			outcome (BIFALL or AVSLAG; absent for a beslutstyp that cannot be registered from careM).""",
+	@Operation(summary = "List the decision types the errand's Lifecare service offers",
+		description = "The active decision types of the errand's service, in Lifecare's order, each with its outcome (BIFALL or "
+			+ "AVSLAG; absent for a type that cannot be registered here).",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true),
 			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class))),
 			@ApiResponse(responseCode = "409",
-				description = "Conflict - the errand has no Lifecare insats yet",
+				description = "Conflict - the errand has no Lifecare service yet",
 				content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(
 						implementation = Problem.class)))
@@ -170,26 +134,24 @@ class FinancialAssistanceLifecareDecisionResource {
 	}
 
 	@GetMapping(path = "/lifecare/decision-types/{decisionCode}/reasons", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "List the orsaker a beslut of a Lifecare beslutstyp can carry",
-		description = """
-			Lifecare's orsak catalogue for the beslutstyp, flattened to its choosable orsaker, each with the heading it sits \
-			under. The catalogue belongs to the beslutstyp, not to an applicant, so it is not errand-scoped.""",
+	@Operation(summary = "List the reasons a decision of a Lifecare decision type can carry",
+		description = "Lifecare's reasons for the decision type, flattened, each with the heading it sits under. Not errand-scoped: "
+			+ "the catalogue belongs to the decision type.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true)
 		})
 	ResponseEntity<List<LifecareDecisionReason>> readDecisionReasons(
 		@Parameter(name = "municipalityId", example = "2281") @ValidMunicipalityId @PathVariable final String municipalityId,
 		@Parameter(name = "namespace", example = "FINANCIAL_ASSISTANCE") @Pattern(regexp = NAMESPACE_REGEXP, message = NAMESPACE_VALIDATION_MESSAGE) @PathVariable final String namespace,
-		@Parameter(name = "decisionCode", description = "Lifecare's beslutstyp code", example = "153") @Positive @PathVariable final Integer decisionCode) {
+		@Parameter(name = "decisionCode", description = "Lifecare's decision type code", example = "153") @Positive @PathVariable final Integer decisionCode) {
 
-		return ok(service.reasons(decisionCode));
+		return ok(service.reasons(municipalityId, decisionCode));
 	}
 
 	@GetMapping(path = "/{errandId}/lifecare/decision/pdf", produces = APPLICATION_PDF_VALUE)
-	@Operation(summary = "Read the errand's beslut as Lifecare prints it (PDF)",
-		description = """
-			The beslut the errand is linked to, rendered by Lifecare's own decision print template - for the preview and for \
-			what is sent to the applicant. 404 while no beslut is saved in Lifecare.""",
+	@Operation(summary = "Read the errand's decision as Lifecare prints it (PDF)",
+		description = "The linked decision rendered by Lifecare's decision print template, for preview and for sending to the "
+			+ "applicant. 404 while no decision is saved in Lifecare.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", content = @Content(mediaType = APPLICATION_PDF_VALUE, schema = @Schema(type = "string", format = "binary"))),
 			@ApiResponse(responseCode = "404", description = "Not Found", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))

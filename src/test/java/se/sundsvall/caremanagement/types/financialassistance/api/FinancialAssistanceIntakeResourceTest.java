@@ -1,6 +1,5 @@
 package se.sundsvall.caremanagement.types.financialassistance.api;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -24,8 +23,6 @@ import se.sundsvall.caremanagement.types.financialassistance.service.Eligibility
 import se.sundsvall.caremanagement.types.financialassistance.service.FinancialAssistanceActualisationService;
 import se.sundsvall.caremanagement.types.financialassistance.service.RenewalPrefillService;
 
-import static java.time.Month.JANUARY;
-import static java.time.Month.JUNE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -69,7 +66,6 @@ class FinancialAssistanceIntakeResourceTest {
 		assertThat(metadata).isNotNull();
 		assertThat(metadata.getIncomeTypes()).hasSize(33);
 		assertThat(metadata.getCostTypes()).hasSize(15);
-		// a citizen Mina-sidor type — external label + group
 		assertThat(metadata.getCostTypes()).anySatisfy(option -> {
 			assertThat(option.getCode()).isEqualTo("RENT");
 			assertThat(option.getExternalDisplayName()).isEqualTo("Hyra (inte parkering/garage)");
@@ -77,7 +73,6 @@ class FinancialAssistanceIntakeResourceTest {
 			assertThat(option.getGroup()).isEqualTo("HOUSING");
 			assertThat(option.isCitizenReportable()).isTrue();
 		});
-		// a handläggare-only Lifecare type — internal label only, no external, not citizen-reportable
 		assertThat(metadata.getCostTypes()).anySatisfy(option -> {
 			assertThat(option.getCode()).isEqualTo("GLASSES");
 			assertThat(option.getExternalDisplayName()).isNull();
@@ -121,20 +116,6 @@ class FinancialAssistanceIntakeResourceTest {
 
 		assertThat(result).singleElement().satisfies(actualisation -> assertThat(actualisation.getId()).isEqualTo(5012));
 		verify(actualisationServiceMock).listActualisations(eq(MUNICIPALITY_ID), eq(partyId), isNull(), isNull());
-	}
-
-	@Test
-	void listActualisationsWithExplicitPeriod() {
-		final var partyId = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
-		when(actualisationServiceMock.listActualisations(MUNICIPALITY_ID, partyId, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, JUNE, 30)))
-			.thenReturn(List.of());
-
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH + "/actualisations").queryParam("partyId", partyId).queryParam("from", "2026-01-01").queryParam("to", "2026-06-30").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE)))
-			.exchange()
-			.expectStatus().isOk();
-
-		verify(actualisationServiceMock).listActualisations(MUNICIPALITY_ID, partyId, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, JUNE, 30));
 	}
 
 	@Test

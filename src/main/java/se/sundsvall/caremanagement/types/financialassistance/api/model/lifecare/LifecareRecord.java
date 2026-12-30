@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
-@Schema(description = "A Lifecare journalanteckning or document row, cleaned up for the UI.")
+@Schema(description = "A Lifecare journal note or document row.")
 public class LifecareRecord {
 
 	@Schema(description = "The Lifecare record id", examples = "138")
@@ -15,7 +15,7 @@ public class LifecareRecord {
 	})
 	private String category;
 
-	@Schema(description = "The rubrik", examples = "Journalanteckning")
+	@Schema(description = "The title", examples = "Journalanteckning")
 	private String title;
 
 	@Schema(description = "Documented date and time, date and time joined (YYYY-MM-DDTHH:mm, or just the date)", examples = "2026-09-23T12:11")
@@ -36,11 +36,12 @@ public class LifecareRecord {
 	@Schema(description = "Whether Lifecare has locked the record", examples = "false")
 	private Boolean locked;
 
-	@Schema(name = "protected", description = "Whether the record is skrivskyddad (finalised) in Lifecare", examples = "false")
+	@Schema(name = "protected", description = "Whether the record is write-protected (finalised) in Lifecare", examples = "false")
 	@JsonProperty("protected")
 	private Boolean writeProtected;
 
-	@Schema(description = "What kind of record Lifecare says it is: Regular (a written document), Form (a blankett), Pdf (a stored file, e.g. an inkommen handling) or JournalNote", examples = "Pdf")
+	@Schema(description = "What kind of record Lifecare says it is: Regular (a written document), Form, Pdf (a stored file, e.g. a "
+		+ "received document) or JournalNote", examples = "Pdf")
 	private String documentKind;
 
 	public static LifecareRecord create() {

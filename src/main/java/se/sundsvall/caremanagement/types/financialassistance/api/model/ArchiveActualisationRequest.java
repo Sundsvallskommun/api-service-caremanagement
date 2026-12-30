@@ -4,20 +4,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 import se.sundsvall.dept44.common.validators.annotation.ValidUuid;
 
-/**
- * Optional metadata for archiving an uploaded document (e.g. a supplementary application) to a
- * Lifecare actualisation. Sent as the JSON {@code request} part alongside the file in the multipart archive call. Every
- * field is optional; an omitted field falls back to a server default (and the title defaults to the uploaded file
- * name). {@code documentType} and {@code documentSenderType} are Lifecare {@code InsertDocumentType} /
- * {@code InsertDocumentSenderType} codes — set them when the default does not match the document being archived. When
- * {@code errandId} is present, the target actualisation id is recorded on that errand as a
- * {@code Decision(ACTUALISATION)} so the errand now points at the actualisation the document was archived to.
- */
 @Schema(description = "Optional metadata for archiving a document to a Lifecare actualisation.")
 public class ArchiveActualisationRequest {
 
 	@Schema(
-		description = "The id of the caremanagement errand the archive concerns. When present, the target actualisation id is recorded on the errand as a Decision(ACTUALISATION) — setting the errand's Lifecare actualisation to the one archived to.",
+		description = "The errand the archived document concerns. When set, the actualisation is recorded on the errand as an "
+			+ "ACTUALISATION decision.",
 		examples = "cb20c51f-fcf3-42c0-b613-de563634a8ec")
 	@ValidUuid(nullable = true)
 	private String errandId;
@@ -25,10 +17,11 @@ public class ArchiveActualisationRequest {
 	@Schema(description = "The document title shown in Lifecare. Defaults to the uploaded file name when omitted.", examples = "Tilläggsansökan")
 	private String title;
 
-	@Schema(description = "The Lifecare InsertDocumentType id, from the actualisation proposal's attachmentTypes. Server default when omitted.", examples = "1")
+	@Schema(description = "The Lifecare document type id, from the actualisation proposal's attachmentTypes. Server default when omitted.", examples = "1")
 	private String documentType;
 
-	@Schema(description = "The Lifecare InsertDocumentSenderType id, from the chosen attachment type's senderTypes. Server default when omitted.", examples = "1")
+	@Schema(description = "The Lifecare document sender type id, from the chosen attachment type's senderTypes. Server default when "
+		+ "omitted.", examples = "1")
 	private String documentSenderType;
 
 	@Schema(description = "The sender name shown in Lifecare. Server default when omitted.", examples = "Draken")

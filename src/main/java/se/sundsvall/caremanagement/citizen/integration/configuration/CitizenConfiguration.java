@@ -12,17 +12,7 @@ import se.sundsvall.dept44.configuration.feign.decoder.ProblemErrorDecoder;
 
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
-/**
- * Builds the {@link se.sundsvall.caremanagement.citizen.integration.CitizenClient} customizer.
- *
- * <p>
- * Feign logging is forced to {@link feign.Logger.Level#NONE}, overriding the dept44 default of {@code FULL}. Both
- * lookup methods carry the citizen's {@code personNumber} directly in the request URL, and at {@code FULL} the
- * response body (a personnummer) would also be logged once the client logger is raised to {@code DEBUG}. Pinning it
- * to {@code NONE} keeps that impossible regardless of log level, matching FinancialAidConfiguration and
- * LifecareIntegratorConfiguration.
- * </p>
- */
+/** Feign logging is off: the responses carry personal numbers and protected-identity data. */
 @Import(FeignConfiguration.class)
 public class CitizenConfiguration {
 

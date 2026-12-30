@@ -16,8 +16,6 @@ Done when it says what it needs in its own words and names no docs file.
   60 s and `application.yml` sets 90 s.
 - `core/integration/db/model/ErrandEntity.java` says each module has "a plain `errand_id` FK". `stakeholder`,
   `decision`, `attachment`, `permit`, `referral` and `errand_event` have an index on `errand_id` but no foreign key.
-- `messaging/package-info.java` and `templating/package-info.java` say type modules use them. None do, see
-  [decisions-needed.md](decisions-needed.md).
 
 Done when each comment says what the code does.
 

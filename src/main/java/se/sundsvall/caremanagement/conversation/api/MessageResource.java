@@ -163,21 +163,8 @@ class MessageResource {
 		service.streamAttachmentFile(municipalityId, namespace, errandId, messageId, attachmentId, response);
 	}
 
-	/**
-	 * The caller identity, read from the thread-local {@link Identifier} that the dept44 filter parses out of the
-	 * {@code X-Sent-By} header.
-	 *
-	 * <p>
-	 * The header is declared once, globally, as an OpenAPI {@code apiKey} security scheme (see
-	 * {@code IdentifierOpenApiConfiguration}) rather than bound per operation with {@code @RequestHeader} — binding it
-	 * here as well would make Swagger UI send it twice, and the comma-joined value that produces is rejected by
-	 * {@link Identifier#parse(String)}.
-	 *
-	 * <p>
-	 * {@code RequireIdentifierInterceptor} normally turns away a missing or malformed header before the operation runs;
-	 * the guard here keeps the answer a 400 rather than a 500 also where that enforcement is switched off
-	 * ({@code caremanagement.identifier.required=false}).
-	 */
+	// Not bound with @RequestHeader: Swagger UI would send the header twice, and that does not parse. The null check
+	// keeps the answer a 400 where caremanagement.identifier.required=false.
 	private static Identifier caller() {
 		final var identifier = Identifier.get();
 		if (identifier == null) {

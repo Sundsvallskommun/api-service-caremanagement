@@ -47,7 +47,7 @@ import static se.sundsvall.caremanagement.Constants.NAMESPACE_VALIDATION_MESSAGE
 @Validated
 @RequestMapping("/{municipalityId}/{namespace}/errands/{errandId}/co-caseworkers")
 @Tag(name = "Co-caseworkers",
-	description = "Co-caseworkers (medhandläggare) added to an errand alongside its ordinary caseworker. "
+	description = "Co-caseworkers added to an errand alongside its ordinary caseworker. "
 		+ "Both the caseworker and every co-caseworker receive the errand's notifications as one shared, logical message.")
 @ApiResponses(value = {
 	@ApiResponse(responseCode = "400", description = "Bad request", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(oneOf = {

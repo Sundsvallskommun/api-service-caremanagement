@@ -4,20 +4,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Turns an errand-scoped request into a plain-language (Swedish) description of what happened — e.g. "Öppnade ärendet",
- * "Lade till inkomst i utkastberäkningen", "Uppdaterade beräkningshuvud", "Visade beslut". Derived generically from the
- * HTTP method and the path, so it reads well across every endpoint without per-endpoint wiring. The structured
- * {@code action}/{@code target} fields stay machine-friendly (English) for filtering; this only shapes the human
- * {@code description}.
- *
- * <p>
- * {@code tail} is the list of non-id, non-blank path segments after the errand id (e.g. {@code [calculation, draft,
- * incomes]}); {@code itemLevel} is true when the request targeted a specific sub-item (an id segment was present).
- */
 final class ErrandEventDescriber {
 
-	// leaf path segment -> { singular, plural } Swedish nouns
 	private static final Map<String, String[]> NOUNS = Map.ofEntries(
 		Map.entry("decisions", new String[] {
 			"beslut", "beslut"

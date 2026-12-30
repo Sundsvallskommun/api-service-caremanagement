@@ -28,18 +28,15 @@ class DayCheckBasisTest {
 
 	@Test
 	void testBuilderMethods() {
-		// Arrange
 		final var periods = List.of(new EconomicDecisionPeriod(LocalDate.of(2026, Month.AUGUST, 1), LocalDate.of(2026, Month.DECEMBER, 31)));
 		final var consumedDays = 212;
 		final var allDaysConsumed = false;
 
-		// Act
 		final var result = DayCheckBasis.create()
 			.withEconomicDecisionPeriods(periods)
 			.withConsumedDays(consumedDays)
 			.withAllDaysConsumed(allDaysConsumed);
 
-		// Assert
 		assertThat(result).hasNoNullFieldsOrProperties();
 		assertThat(result.getEconomicDecisionPeriods()).isEqualTo(periods);
 		assertThat(result.getConsumedDays()).isEqualTo(consumedDays);

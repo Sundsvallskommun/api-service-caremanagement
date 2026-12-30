@@ -1,0 +1,22 @@
+[
+	{
+		"id": 90211,
+		"payDate": "2026-09-21",
+		"concernedMonth": "2026-09",
+		"amount": 4200,
+		"paymentMethod": "Bankkonto",
+		"recipient": "Anna Andersson",
+		"status": "Makulerad",
+		"cancelled": true
+	},
+	{
+		"id": 90210,
+		"payDate": "2026-08-21",
+		"concernedMonth": "2026-08",
+		"amount": 4100,
+		"paymentMethod": "Bankkonto",
+		"recipient": "Anna Andersson",
+		"status": "Utbetald",
+		"cancelled": false
+	}
+]

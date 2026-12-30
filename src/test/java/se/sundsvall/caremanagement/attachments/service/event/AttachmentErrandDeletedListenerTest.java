@@ -28,9 +28,6 @@ class AttachmentErrandDeletedListenerTest {
 
 	@Test
 	void deletesAllAttachmentsForErrandIncludingAttachmentData() {
-		// Each attachment carries its own attachment_data blob — deleteAll(entities) removes via the persistence
-		// context (not a bulk SQL delete), which is what lets JPA's cascade=ALL remove the child attachment_data rows
-		// too, so no longblob is orphaned on errand deletion.
 		final var first = AttachmentEntity.create()
 			.withId("a1")
 			.withErrandId("e1")

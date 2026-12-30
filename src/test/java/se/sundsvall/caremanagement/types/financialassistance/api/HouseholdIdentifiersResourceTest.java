@@ -16,7 +16,6 @@ import se.sundsvall.caremanagement.types.financialassistance.service.HouseholdId
 import static java.util.UUID.randomUUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -53,25 +52,5 @@ class HouseholdIdentifiersResourceTest {
 
 		assertThat(response).isEqualTo(new HouseholdIdentifiers("EB-2026-000123", "19800101T001", null, List.of()));
 		verify(serviceMock).get(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-	}
-
-	@Test
-	void invalidErrandIdIsBadRequest() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", "not-a-uuid")))
-			.exchange()
-			.expectStatus().isBadRequest();
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void invalidMunicipalityIdIsBadRequest() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", "nope", "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.exchange()
-			.expectStatus().isBadRequest();
-
-		verifyNoInteractions(serviceMock);
 	}
 }

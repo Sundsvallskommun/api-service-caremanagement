@@ -1,6 +1,5 @@
 /**
- * Exposed so type modules can contribute a {@link StakeholderRoleContribution} bean
- * declaring the valid stakeholder roles for their type.
+ * Exposed so type modules can declare their stakeholder roles.
  */
 @NamedInterface("service")
 package se.sundsvall.caremanagement.stakeholders.service;

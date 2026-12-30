@@ -1,0 +1,53 @@
+{
+	"request": {
+		"method": "GET",
+		"urlPath": "/api-lifecare-integrator/2281/family-care/persons/aaaaaaaa-0000-4000-8000-000000000001/records",
+		"queryParameters": {
+			"areas": {
+				"equalTo": "EK"
+			}
+		},
+		"headers": {
+			"X-Reference": {
+				"equalTo": "77777777-7777-7777-7777-777777777777"
+			},
+			"X-Sent-By": {
+				"equalTo": "joe01doe; type=adAccount"
+			}
+		}
+	},
+	"response": {
+		"headers": {
+			"Content-Type": "application/json"
+		},
+		"jsonBody": {
+			"journalNotes": [
+				{
+					"id": 1,
+					"title": "Journalanteckning",
+					"dateTime": "2026-09-22T17:01",
+					"type": "Beslut",
+					"ownerType": "EK Ekonomiskt bistånd",
+					"responsibleCaseworker": "RPA_031DEV",
+					"modifiedBy": "RPA_031DEV 2026-09-22",
+					"locked": false,
+					"writeProtected": true,
+					"documentKind": "JournalNote"
+				}
+			],
+			"documents": [
+				{
+					"id": 3,
+					"title": "Brev",
+					"dateTime": "2026-09-20T08:00",
+					"type": "Brev",
+					"ownerType": "EK Ekonomiskt bistånd",
+					"modifiedBy": "2026-09-20",
+					"locked": true,
+					"writeProtected": false,
+					"documentKind": "Regular"
+				}
+			]
+		}
+	}
+}

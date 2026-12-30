@@ -23,8 +23,8 @@ class FaCalculationDraftEntityTest {
 
 	@BeforeAll
 	static void setup() {
+		// BeanMatchers generators are global state: register our own so the test does not depend on run order.
 		BeanMatchers.registerValueGenerator(() -> now().plusDays(new Random().nextInt()), OffsetDateTime.class);
-		// Registered here too: without it the test only passed when another class in the same JVM had registered one first.
 		BeanMatchers.registerValueGenerator(() -> LocalDate.now().plusDays(new Random().nextInt(3650)), LocalDate.class);
 	}
 

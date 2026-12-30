@@ -7,7 +7,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.Objects;
 
-@Schema(description = "The edits a caseworker makes to a Lifecare journalanteckning or document. Everything else on the Lifecare record is kept as Lifecare has it.")
+@Schema(description = "The edits a caseworker makes to a Lifecare journal note or document. Everything else on the record is kept as "
+	+ "Lifecare has it.")
 public class UpdateLifecareRecordRequest {
 
 	@Schema(description = "The record body as HTML", examples = "<p>Hej</p>", requiredMode = Schema.RequiredMode.REQUIRED)

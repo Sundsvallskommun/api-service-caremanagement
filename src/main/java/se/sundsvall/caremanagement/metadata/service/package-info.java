@@ -1,6 +1,5 @@
 /**
- * Exposed so other modules can resolve namespace-scoped lookup catalogues via {@link MetadataService} — e.g. the
- * journal module backs its "Typ" dropdown with seeded {@code JOURNAL_ENTRY_TYPE} lookups.
+ * Exposed so other modules can read namespace-scoped lookup catalogues.
  */
 @NamedInterface("service")
 package se.sundsvall.caremanagement.metadata.service;

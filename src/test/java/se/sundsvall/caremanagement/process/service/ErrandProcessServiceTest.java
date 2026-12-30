@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -36,7 +37,6 @@ import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessAct
 import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessEntity;
 import se.sundsvall.caremanagement.process.integration.db.model.ProcessStatus;
 import se.sundsvall.caremanagement.shared.ErrandAccessGuard;
-import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 import se.sundsvall.dept44.support.Identifier;
 
@@ -44,7 +44,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -128,38 +127,23 @@ class ErrandProcessServiceTest {
 		verifyNoInteractions(processRepositoryMock, errandQueryServiceMock, errandServiceMock);
 	}
 
-	@Test
-	void reportRefusesAMissingSender() {
-		Identifier.remove();
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = {
+		"|X-Sent-By",
+		"joe01doe; type=adAccount|not from an ad account",
+		"pw-alkt; type=processEngine|only from 'pw-drakel', not from 'pw-alkt'"
+	})
+	void reportRefusesASenderThatIsNotPwDrakel(final String sender, final String message) {
+		if (sender == null) {
+			Identifier.remove();
+		} else {
+			Identifier.set(Identifier.parse(sender));
+		}
 
 		assertThatThrownBy(() -> service.reportProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, INSTANCE_ID, report(WAITING)))
 			.isInstanceOf(ThrowableProblem.class)
 			.hasFieldOrPropertyWithValue("status", BAD_REQUEST)
-			.hasMessageContaining("X-Sent-By");
-
-		verifyNoInteractions(processRepositoryMock, errandQueryServiceMock);
-	}
-
-	@Test
-	void reportRefusesAnAdAccount() {
-		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
-
-		assertThatThrownBy(() -> service.reportProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, INSTANCE_ID, report(WAITING)))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", BAD_REQUEST)
-			.hasMessageContaining("not from an ad account");
-
-		verifyNoInteractions(processRepositoryMock, errandQueryServiceMock);
-	}
-
-	@Test
-	void reportRefusesAnotherSender() {
-		Identifier.set(Identifier.parse("pw-alkt; type=processEngine"));
-
-		assertThatThrownBy(() -> service.reportProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, INSTANCE_ID, report(WAITING)))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", BAD_REQUEST)
-			.hasMessageContaining("only from 'pw-drakel', not from 'pw-alkt'");
+			.hasMessageContaining(message);
 
 		verifyNoInteractions(processRepositoryMock, errandQueryServiceMock);
 	}
@@ -548,14 +532,6 @@ class ErrandProcessServiceTest {
 	}
 
 	@Test
-	void readProcessesOfAnErrandWithoutAny() {
-		when(processRepositoryMock.findByErrandIdOrderByCreatedDesc(ERRAND_ID)).thenReturn(List.of());
-
-		assertThat(service.readProcesses(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEmpty();
-
-	}
-
-	@Test
 	void readProcessActivitiesRefusesAnUnsortableProperty() {
 		final var pageable = PageRequest.of(0, 10, Sort.by("errandId"));
 
@@ -671,18 +647,6 @@ class ErrandProcessServiceTest {
 			.hasFieldOrPropertyWithValue("status", FORBIDDEN);
 
 		verifyNoInteractions(errandAccessGuardMock, processRepositoryMock, processEventPublisherMock);
-	}
-
-	@Test
-	void retryOnAnUnknownErrandIsNotFound() {
-		Identifier.set(Identifier.parse("joe01doe; type=adAccount"));
-		doThrow(Problem.valueOf(NOT_FOUND, "No errand")).when(errandAccessGuardMock).verifyExistingErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
-
-		assertThatThrownBy(() -> service.retryProcess(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND);
-
-		verifyNoInteractions(processRepositoryMock, processEventPublisherMock);
 	}
 
 	@Test

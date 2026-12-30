@@ -6,14 +6,10 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * The Normberäkning tab: careM's draft (source CAREM) until the beräkning is first saved in Lifecare, and the saved
- * beräkning in Lifecare (source LIFECARE) after that, in one shape.
- */
-@Schema(description = "The normberäkning, careM's draft or the beräkning saved in Lifecare.")
+@Schema(description = "The norm calculation: the draft, or the calculation saved in Lifecare.")
 public class NormberakningDraft {
 
-	@Schema(description = "The errand id (careM draft only)")
+	@Schema(description = "The errand id (draft only)")
 	private String errandId;
 
 	@Schema(description = "The application month (yyyy-MM)", examples = "2026-09")
@@ -22,7 +18,7 @@ public class NormberakningDraft {
 	@Schema(description = "The selected norm id", examples = "1")
 	private Integer normId;
 
-	@ArraySchema(schema = @Schema(description = "The selected norm types (careM draft only)"))
+	@ArraySchema(schema = @Schema(description = "The selected norm types (draft only)"))
 	private List<String> normType;
 
 	@ArraySchema(schema = @Schema(description = "The labels of the selected norm types, or the Lifecare norm name"))
@@ -37,7 +33,7 @@ public class NormberakningDraft {
 	@Schema(description = "The date the calculation is performed (ISO date)", examples = "2026-09-24")
 	private String calculationDate;
 
-	@Schema(description = "Whether the household has an own size (Annan hushållsstorlek)")
+	@Schema(description = "Whether the household has a custom size")
 	private Boolean hasCustomHouseholdSize;
 
 	@Schema(description = "The household size", examples = "3")
@@ -52,7 +48,7 @@ public class NormberakningDraft {
 	@ArraySchema(schema = @Schema(description = "The utgifter"))
 	private List<NormberakningExpenseRow> expenses;
 
-	@ArraySchema(schema = @Schema(description = "The levnadskostnader i övrigt"))
+	@ArraySchema(schema = @Schema(description = "The other living costs"))
 	private List<NormberakningExpenseRow> specialExpenses;
 
 	@Schema(description = "The sum of the incomes")
@@ -61,36 +57,36 @@ public class NormberakningDraft {
 	@Schema(description = "The sum of the utgifter")
 	private BigDecimal expenseSum;
 
-	@Schema(description = "The sum of the levnadskostnader i övrigt")
+	@Schema(description = "The sum of the other living costs")
 	private BigDecimal specialExpenseSum;
 
-	@Schema(description = "When the draft was created (careM draft only)")
+	@Schema(description = "When the draft was created (draft only)")
 	private String created;
 
-	@Schema(description = "When the draft or the Lifecare beräkning was last saved")
+	@Schema(description = "When the draft or the Lifecare calculation was last saved")
 	private String updated;
 
-	@Schema(description = "Where the rows come from: careM's draft, or the beräkning saved in Lifecare (every change is then made there)", allowableValues = {
+	@Schema(description = "Where the rows come from: the draft, or the calculation saved in Lifecare (every change is then made there)", allowableValues = {
 		"CAREM", "LIFECARE"
 	})
 	private String source;
 
-	@Schema(description = "Whether Lifecare holds the beräkning as slutlig (Lifecare only)")
+	@Schema(description = "Whether Lifecare holds the calculation as final (Lifecare only)")
 	private Boolean finalized;
 
-	@Schema(description = "The gemensamma kostnader of a household of the household size, before the members share is taken (Lifecare only)")
+	@Schema(description = "The common costs of a household of the household size, before the members' share is taken (Lifecare only)")
 	private BigDecimal amountForHouseholdSize;
 
-	@Schema(description = "The members share of the gemensamma kostnader (Lifecare only)")
+	@Schema(description = "The members' share of the common costs (Lifecare only)")
 	private BigDecimal commonHouseholdCost;
 
-	@Schema(description = "How many members the beräkning includes (Lifecare only)")
+	@Schema(description = "How many members the calculation includes (Lifecare only)")
 	private Integer familyMembers;
 
-	@Schema(description = "Whether the applicant has jobbstimulans in the period (Lifecare only)")
+	@Schema(description = "Whether the applicant has job stimulus in the period (Lifecare only)")
 	private Boolean applicantJobStimulus;
 
-	@Schema(description = "Whether the co-applicant (medsökande) has jobbstimulans in the period (Lifecare only)")
+	@Schema(description = "Whether the co-applicant has job stimulus in the period (Lifecare only)")
 	private Boolean coapplicantJobStimulus;
 
 	@ArraySchema(schema = @Schema(description = "The norm rows a member can be placed on (Lifecare only)"))

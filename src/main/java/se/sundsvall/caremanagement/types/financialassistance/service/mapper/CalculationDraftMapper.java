@@ -31,21 +31,9 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.Calc
 import static se.sundsvall.caremanagement.types.financialassistance.service.CalculationConstants.BUCKET_SPECIAL_EXPENSE;
 import static se.sundsvall.caremanagement.types.financialassistance.service.CalculationConstants.ORIGIN_CASEWORKER;
 
-/**
- * Maps the draft calculation between its persisted entities ({@link FaCalculationDraftEntity} header + {@code
- * FaNorm*Entity} section rows) and the API models — the per-row read views ({@code Norm*Row}), the caseworker edit
- * payloads ({@code Norm*Input}) and the full {@link CalculationDraft} view. The effective value shown to the caseworker
- * is the caseworker value when set, otherwise the process value ({@link #effectiveAmount} / {@link #effectiveDays}).
- * Null-safe throughout.
- */
 public final class CalculationDraftMapper {
 
 	private CalculationDraftMapper() {}
-
-	// ------------------------------------------------------------------------------------------------------------------
-	// The full draft view — header + the three sections, expenses split into normal vs the SPECIAL_EXPENSE bucket, with
-	// the section sums over the live (non-deleted) rows.
-	// ------------------------------------------------------------------------------------------------------------------
 
 	public static CalculationDraft toCalculationDraft(final FaCalculationDraftEntity header,
 		final List<FaNormIncomeEntity> incomeEntities, final List<FaNormExpenseEntity> expenseEntities, final List<FaNormPersonEntity> personEntities) {
@@ -59,11 +47,11 @@ public final class CalculationDraftMapper {
 		final var persons = personEntities.stream().filter(Objects::nonNull)
 			.sorted(comparing(FaNormPersonEntity::getPosition, nullsLast(naturalOrder()))).map(CalculationDraftMapper::toPersonRow).toList();
 
-		// A copy, not the entity's lazy collection: the draft is written out after the transaction has ended.
 		return CalculationDraft.create()
 			.withErrandId(header.getErrandId())
 			.withApplicationMonth(header.getApplicationMonth())
 			.withNormId(header.getNormId())
+			// A copy, not the lazy collection: the draft is written out after the transaction has ended.
 			.withNormType(ofNullable(header.getNormType()).map(ArrayList::new).orElse(null))
 			.withNormTypeDisplayNames(normTypeDisplayNames(header.getNormType()))
 			.withCalculationFromDate(header.getCalculationFromDate())
@@ -82,16 +70,11 @@ public final class CalculationDraftMapper {
 			.withUpdated(header.getUpdated());
 	}
 
-	/** The selected norm types as labels, in the same order; an unknown code keeps its own value rather than vanishing. */
 	private static List<String> normTypeDisplayNames(final List<String> normTypes) {
 		return ofNullable(normTypes).orElseGet(List::of).stream()
 			.map(normType -> ofNullable(normTypeDisplayName(normType)).orElse(normType))
 			.toList();
 	}
-
-	// ------------------------------------------------------------------------------------------------------------------
-	// Entity -> view row
-	// ------------------------------------------------------------------------------------------------------------------
 
 	public static NormIncomeRow toIncomeRow(final FaNormIncomeEntity e) {
 		return NormIncomeRow.create()
@@ -123,10 +106,6 @@ public final class CalculationDraftMapper {
 			.withDeleted(e.isDeleted()).withNote(e.getNote()).withCreated(e.getCreated()).withUpdated(e.getUpdated());
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// Caseworker add — input -> a new caseworker row at the given (next free) position.
-	// ------------------------------------------------------------------------------------------------------------------
-
 	public static FaNormIncomeEntity toNewIncomeEntity(final String errandId, final int position, final NormIncomeInput input) {
 		return FaNormIncomeEntity.create()
 			.withErrandId(errandId).withOrigin(ORIGIN_CASEWORKER).withPosition(position)
@@ -152,10 +131,6 @@ public final class CalculationDraftMapper {
 			.withNormInterval(input.getNormInterval()).withNote(input.getNote());
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// Effective value = caseworker value when set, otherwise the process value.
-	// ------------------------------------------------------------------------------------------------------------------
-
 	public static BigDecimal effectiveAmount(final BigDecimal caseworkerAmount, final BigDecimal processAmount) {
 		return ofNullable(caseworkerAmount).orElse(processAmount);
 	}
@@ -164,13 +139,6 @@ public final class CalculationDraftMapper {
 		return ofNullable(caseworkerDays).orElse(processDays);
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// Live draft row -> effective FamilyCare row (the effective value of each row, ready to post to Lifecare FamilyCare).
-	// ------------------------------------------------------------------------------------------------------------------
-
-	/**
-	 * One live income row → its effective FamilyCare income (applicant + co-applicant effective amounts), ready to post.
-	 */
 	public static EffectiveIncome toEffectiveIncome(final FaNormIncomeEntity row) {
 		return new EffectiveIncome(row.getTypeId(), row.getTypeName(),
 			effectiveAmount(row.getApplicantCaseworkerAmount(), row.getApplicantProcessAmount()), row.getApplicantAmountDate(),
@@ -189,10 +157,6 @@ public final class CalculationDraftMapper {
 		return new EffectivePerson(row.getPartyId(), effectiveDays(row.getCaseworkerDays(), row.getProcessDays()),
 			row.getDeviationFromDate(), row.getDeviationToDate());
 	}
-
-	// ------------------------------------------------------------------------------------------------------------------
-	// Internals
-	// ------------------------------------------------------------------------------------------------------------------
 
 	private static String bucketOrDefault(final String bucket) {
 		if (BUCKET_SPECIAL_EXPENSE.equals(bucket)) {

@@ -11,7 +11,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import se.sundsvall.caremanagement.Application;
-import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecarePayeeRequest;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.ErrandLifecarePaymentService;
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecarePaymentRegistrationService;
 import se.sundsvall.dept44.problem.violations.ConstraintViolationProblem;
@@ -66,62 +65,34 @@ class FinancialAssistanceLifecarePaymentResourceFailureTest {
 	}
 
 	@Test
-	void readPaymentStatusInvalidErrandId() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH + "/payment-status").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", "not-a-uuid")))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(), tuple("readPaymentStatus.errandId", "not a valid UUID")));
-
-		verifyNoInteractions(paymentServiceMock, registrationServiceMock);
-	}
-
-	@Test
-	void registerPaymentInvalidErrandId() {
-		webTestClient.post()
-			.uri(uri -> uri.path(PATH + "/payments").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", "not-a-uuid")))
-			.contentType(APPLICATION_JSON)
-			.bodyValue(Map.of("amount", 1))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(), tuple("registerPayment.errandId", "not a valid UUID")));
-
-		verifyNoInteractions(paymentServiceMock, registrationServiceMock);
-	}
-
-	@Test
 	void registerPaymentInvalidBody() {
 		webTestClient.post()
 			.uri(uri -> uri.path(PATH + "/payments").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", randomUUID().toString())))
 			.contentType(APPLICATION_JSON)
-			.bodyValue(Map.of("amount", 1, "paymentDate", "21/9/2026", "applicationMonth", "2026-13",
+			.bodyValue(Map.of("amount", 0, "applicationMonth", "2026-13", "recipient", Map.of("zipCode", "12345678901234567"),
 				"messageLines", List.of("1", "2", "3", "4", "5", "6", "7", "8")))
 			.exchange()
 			.expectStatus().isBadRequest()
 			.expectBody(ConstraintViolationProblem.class)
 			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
+				tuple("amount", "must be greater than 0"),
 				tuple("applicationMonth", "must be a month as yyyy-MM"),
-				tuple("messageLines", "size must be between 0 and 7"),
-				tuple("paymentDate", "must be a date as yyyy-MM-dd")));
+				tuple("paymentMethodCode", "must not be null"),
+				tuple("payeeId", "must not be null"),
+				tuple("recipient.zipCode", "size must be between 0 and 16"),
+				tuple("messageLines", "size must be between 0 and 7")));
 
 		verifyNoInteractions(paymentServiceMock, registrationServiceMock);
 	}
 
 	@Test
-	void createPayeeInvalidBody() {
+	void registerPaymentImpossibleDate() {
 		webTestClient.post()
-			.uri(uri -> uri.path(PATH + "/payees").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", randomUUID().toString())))
+			.uri(uri -> uri.path(PATH + "/payments").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", randomUUID().toString())))
 			.contentType(APPLICATION_JSON)
-			.bodyValue(new LifecarePayeeRequest(" ", null, null, "12345678901234567", null))
+			.bodyValue(Map.of("paymentDate", "2026-02-30", "amount", 1, "applicationMonth", "2026-02", "paymentMethodCode", 14, "payeeId", 2))
 			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("name", "must not be blank"),
-				tuple("paymentMethod", "must not be null"),
-				tuple("clearing", "size must be between 0 and 16")));
+			.expectStatus().isBadRequest();
 
 		verifyNoInteractions(paymentServiceMock, registrationServiceMock);
 	}

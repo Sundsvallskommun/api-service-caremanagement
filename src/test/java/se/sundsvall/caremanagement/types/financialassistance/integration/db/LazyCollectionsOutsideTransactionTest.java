@@ -24,13 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase.Replace.NONE;
 import static org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED;
 
-/**
- * With {@code spring.jpa.open-in-view} off, nothing keeps a session open once the transaction that loaded an entity has
- * ended, and a lazy collection that is still unread then cannot be read at all. The errand's application data and the
- * calculation draft keep their repeating groups in such collections, so what a service hands out must either have read
- * them already or be a copy. Needs a real database and no transaction of the test's own, which a mocked repository or a
- * test method rolled back in a transaction would hide.
- */
+// Needs a real database and no test transaction: a mock or a rolled-back test would hide the lazy-loading failure.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = NONE)
 @ActiveProfiles("junit")

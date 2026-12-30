@@ -2,13 +2,11 @@ package se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/**
- * A jobbstimulans period on the errand's insats, as Lifecare holds it. The personnummer is left behind.
- */
-@Schema(description = "A jobbstimulans period on the errand's insats, as Lifecare holds it")
+@Schema(description = "A job stimulus period on the errand's Lifecare service")
 public record LifecareJobStimulusPeriod(
 
-	@Schema(description = "Lifecare's jobStimulusId. Lifecare gives every period a new one each time the set is saved, so it is only good until the next change",
+	@Schema(description = "Lifecare's id for the period. Lifecare gives every period a new id each time the periods are saved, so it is "
+		+ "only valid until the next change",
 		examples = "101") Integer id,
 
 	@Schema(description = "Whose period it is", examples = "APPLICANT", allowableValues = {

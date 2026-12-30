@@ -5,14 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Pre-fill for a financial assistance renewal (renewal): the children in the applicant's household, read from the
- * most recent Lifecare calculation. Only children are pre-filled — the applicant is the logged-in citizen and the
- * co-applicant comes from the portal, so neither is returned here. Lifecare only supplies personnummer + name, so the
- * rest of each child (housingomfattning, skola …) is left for the citizen. Best-effort: {@code lifecareChecked} is
- * false
- * when Lifecare could not be reached, in which case {@code children} is empty.
- */
 @Schema(description = "Pre-fill data for a financial assistance renewal (renewal): household children read from Lifecare.")
 public class RenewalPrefill {
 

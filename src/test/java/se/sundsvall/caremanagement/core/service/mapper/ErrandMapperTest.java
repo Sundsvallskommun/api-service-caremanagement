@@ -92,10 +92,8 @@ class ErrandMapperTest {
 
 		assertThat(result).isNotNull()
 			.hasNoNullFieldsOrPropertiesExcept("id", "applicantName", "processInstanceId", "created", "modified", "touched");
-		// namespace + municipalityId come from the method args, NOT from the source DTO.
 		assertThat(result.getMunicipalityId()).isEqualTo("2281");
 		assertThat(result.getNamespace()).isEqualTo("FINANCIAL_ASSISTANCE");
-		// fields copied from the source DTO.
 		assertThat(result.getErrandNumber()).isEqualTo("EB-26060071");
 		assertThat(result.getTypeSlug()).isEqualTo("ateransokan-hyra");
 		assertThat(result.getTitle()).isEqualTo("Ateransokan om hyra");
@@ -105,13 +103,11 @@ class ErrandMapperTest {
 		assertThat(result.getReporterUserId()).isEqualTo("joe01doe");
 		assertThat(result.getAssignedUserId()).isEqualTo("jane02doe");
 		assertThat(result.getProcessDefinitionName()).isEqualTo("Handlaggning av arende");
-		// read-only / server-owned fields are intentionally NOT carried over from the DTO.
 		assertThat(result.getId()).isNull();
 		assertThat(result.getApplicantName()).isNull();
 		assertThat(result.getProcessInstanceId()).isNull();
 		assertThat(result.getCreated()).isNull();
 		assertThat(result.getModified()).isNull();
-		// touched falls back to created/modified when unset; both null here so it stays null.
 		assertThat(result.getTouched()).isNull();
 	}
 

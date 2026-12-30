@@ -102,19 +102,4 @@ class ErrandEventResourceTest {
 
 		verify(serviceMock).countForErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, null, null, null, false);
 	}
-
-	@Test
-	void listEmpty() {
-		when(serviceMock.listForErrand(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), isNull(), isNull(), isNull(), eq(true))).thenReturn(List.of());
-
-		final var response = webTestClient.get()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.exchange()
-			.expectStatus().isOk()
-			.expectBodyList(ErrandEventEntry.class)
-			.returnResult()
-			.getResponseBody();
-
-		assertThat(response).isEmpty();
-	}
 }

@@ -1,0 +1,29 @@
+{
+	"request": {
+		"method": "GET",
+		"urlPath": "/api-lifecare-integrator/2281/family-care/decision-types/153/reasons",
+		"headers": {
+			"X-Reference": {
+				"absent": true
+			},
+			"X-Sent-By": {
+				"equalTo": "caremanagement; type=custom"
+			}
+		}
+	},
+	"response": {
+		"headers": {
+			"Content-Type": "application/json"
+		},
+		"jsonBody": {
+			"reasons": [
+				{
+					"code": 19,
+					"name": "Arbetar deltid ofrivilligt, otillräcklig inkomst",
+					"header": "Arbetar deltid, ofrivilligt"
+				}
+			]
+		},
+		"status": 200
+	}
+}

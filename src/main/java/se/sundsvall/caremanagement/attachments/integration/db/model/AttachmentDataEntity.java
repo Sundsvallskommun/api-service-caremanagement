@@ -62,21 +62,18 @@ public class AttachmentDataEntity {
 			return false;
 		}
 		final AttachmentDataEntity that = (AttachmentDataEntity) o;
-		// Identity is the persisted id only. The blob is deliberately excluded (comparing it would read the whole
-		// longblob), and a transient row (id 0, pre-persist) is equal only to itself — never to another unsaved row.
+		// The blob is left out so comparing never reads the longblob; an unsaved row (id 0) equals only itself.
 		return id != 0 && id == that.id;
 	}
 
 	@Override
 	public int hashCode() {
-		// Constant, class-based hash: stable across the entity's lifecycle — the generated id is 0 until persisted, so an
-		// id-based hash would change on save and break HashSet membership — and it never reads the blob.
+		// Class-based: the id is 0 until persisted, so an id-based hash would change on save.
 		return getClass().hashCode();
 	}
 
 	@Override
 	public String toString() {
-		// The LOB itself is intentionally omitted from toString (debug noise / lazy proxy).
 		return "AttachmentDataEntity{id='" + id + "'}";
 	}
 }

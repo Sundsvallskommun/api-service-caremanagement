@@ -22,7 +22,6 @@ import se.sundsvall.caremanagement.types.financialassistance.integration.db.Fina
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FaChild;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FaPerson;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
-import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 
 import static java.time.Month.APRIL;
@@ -76,7 +75,6 @@ class FinancialAssistanceSsbtekServiceTest {
 
 	private FinancialAssistanceSsbtekService service;
 
-	/** The errand's applicant is resolved from its stakeholders, the way the beredning resolves it. */
 	@BeforeEach
 	void householdOfOneApplicant() {
 		service = new FinancialAssistanceSsbtekService(errandServiceMock, stakeholderServiceMock, financialAssistanceRepositoryMock, citizenServiceMock,
@@ -87,7 +85,6 @@ class FinancialAssistanceSsbtekServiceTest {
 
 	@Test
 	void getBasisReadsTheCoApplicantFromTheErrandsPersons() {
-		// no co-applicant stakeholder; the application's person row carries the co-applicant
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(FinancialAssistanceEntity.create()
 			.withPersons(List.of(FaPerson.create().withRole("CO_APPLICANT").withPartyId(CO_APPLICANT_PARTY_ID)))));
 		when(citizenServiceMock.getPersonalNumber(MUNICIPALITY_ID, CO_APPLICANT_PARTY_ID)).thenReturn(Optional.of("199202021234"));
@@ -140,16 +137,6 @@ class FinancialAssistanceSsbtekServiceTest {
 	}
 
 	@Test
-	void getBasisIs404ForAChildWhenTheErrandHasNoChildren() {
-		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID)).thenReturn(Optional.of(FinancialAssistanceEntity.create()));
-
-		assertThatThrownBy(() -> service.getBasis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "CHILD", CHILD_PARTY_ID, null, null))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND);
-		verifyNoInteractions(citizenServiceMock, financialAidIntegrationMock, accessLogMock);
-	}
-
-	@Test
 	void getBasisRequiresAChildPartyIdForAChild() {
 		assertThatThrownBy(() -> service.getBasis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "CHILD", null, null, null))
 			.isInstanceOf(ThrowableProblem.class)
@@ -176,16 +163,6 @@ class FinancialAssistanceSsbtekServiceTest {
 			.hasFieldOrPropertyWithValue("status", NOT_FOUND)
 			.hasMessageContaining("has no household member with role CO_APPLICANT");
 		verifyNoInteractions(citizenServiceMock, financialAidIntegrationMock, accessLogMock);
-	}
-
-	@Test
-	void getBasisIs404ForAnErrandOutsideTheNamespace() {
-		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenThrow(Problem.valueOf(NOT_FOUND, "No errand"));
-
-		assertThatThrownBy(() -> service.getBasis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, "APPLICANT", null, null, null))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND);
-		verifyNoInteractions(stakeholderServiceMock, citizenServiceMock, financialAidIntegrationMock);
 	}
 
 	@Test

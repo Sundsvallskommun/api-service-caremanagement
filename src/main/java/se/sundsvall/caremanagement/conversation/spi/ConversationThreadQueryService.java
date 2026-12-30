@@ -16,13 +16,6 @@ import se.sundsvall.dept44.problem.Problem;
 import static java.util.stream.Collectors.groupingBy;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 
-/**
- * Read-only cross-module view of an errand's full conversation thread (both directions, oldest first) with attachment
- * content materialised, exposed via the {@code spi} named interface so the archiving job can render the thread into the
- * message history PDF and merge the attachments without reaching into the conversation persistence layer. Attachment
- * blobs are read fully into {@code byte[]} inside this module's own transaction; attachments whose blob row is missing
- * are dropped rather than failing the whole thread.
- */
 @Service
 public class ConversationThreadQueryService {
 
@@ -39,10 +32,6 @@ public class ConversationThreadQueryService {
 		this.attachmentDataRepository = attachmentDataRepository;
 	}
 
-	/**
-	 * The errand's conversation thread, oldest first, each message carrying its attachments (with content). Attachments
-	 * whose blob row is missing are omitted.
-	 */
 	@Transactional(readOnly = true)
 	public List<ConversationMessageView> threadForErrand(final String errandId) {
 		final var messages = messageRepository.findByErrandIdOrderByCreatedAsc(errandId);

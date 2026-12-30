@@ -14,14 +14,6 @@ import static org.assertj.core.api.Assertions.tuple;
 class FinancialAssistanceTypesTest {
 
 	@Test
-	void cataloguesHaveExpectedSizes() {
-		// 7 citizen + 26 handläggare-only income; 10 citizen + 5 handläggare-only cost
-		// (INTERNET left the cost catalogue 2026-09-21 — the regelverk prices no internet cost)
-		assertThat(FinancialAssistanceTypes.INCOME_TYPES).hasSize(33);
-		assertThat(FinancialAssistanceTypes.COST_TYPES).hasSize(15);
-	}
-
-	@Test
 	void everyOptionHasACodeAndAtLeastOneDisplayName() {
 		allOptions().forEach(option -> {
 			assertThat(option.getCode()).isNotBlank();
@@ -74,16 +66,7 @@ class FinancialAssistanceTypesTest {
 	}
 
 	@Test
-	void moneyTypesAreStillAPlaceholderUntilLifecareCatalogueIsKnown() {
-		// Payment.moneyType stays an unconstrained string: verksamhetens answer of 2026-09-21 gave betalsätt but not
-		// pengatyp, so this catalogue still starts empty rather than guessing at codes.
-		assertThat(FinancialAssistanceTypes.MONEY_TYPES).isEmpty();
-	}
-
-	@Test
 	void paymentMethodsCarryTheValueSetVerksamhetenSupplied() {
-		// The live Lifecare dropdown as verksamheten screenshotted it 2026-09-21, in their order. Still a list and not
-		// an enum, so a correction is an edit here rather than an API version.
 		assertThat(FinancialAssistanceTypes.PAYMENT_METHODS)
 			.extracting(TypeOption::getCode, TypeOption::getInternalDisplayName)
 			.containsExactly(

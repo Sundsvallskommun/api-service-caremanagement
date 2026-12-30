@@ -46,17 +46,14 @@ class FinancialAssistanceProposalResource {
 	}
 
 	@GetMapping(path = "/financial-assistance/{errandId}/decision-proposal", produces = APPLICATION_JSON_VALUE)
-	@Operation(summary = "Read the decision proposal (beslutsförslag)",
-		description = """
-			The proposed decision for the DECISION tab, derived on every read from the calculation draft and the applicant's most recent \
-			Lifecare decision — never stored. Outcome rule: estimatedAmount <= 0 → AVSLAG; > 0 and every expense fully approved → BIFALL; \
-			> 0 and any expense approved below its applied amount → DELAVSLAG. The amount is an estimate: normSum (the applicant's previous \
-			Lifecare calculation's norm) + expenseSum + specialExpenseSum − incomeSum from the draft; when no previous norm is known the \
-			outcome and amount are null and 'explanation' says why. Period = the calculation's period; reason = the previous decision's \
-			orsak and coApplicantReason the co-applicant's own orsak on that same decision (both picked from the one 'reasonOptions' \
-			catalogue). Reading also reconciles \
-			the DECISION-section warnings (previous decision was förskott på förmån; one per expense not approved in full) and returns \
-			them. 404 when the errand has no calculation draft.""",
+	@Operation(summary = "Read the decision proposal",
+		description = "The proposed decision for the decision tab, derived on every read and never stored. Outcome: estimatedAmount "
+			+ "<= 0 gives AVSLAG; > 0 with every expense fully approved gives BIFALL; > 0 with any expense approved below its "
+			+ "applied amount gives DELAVSLAG. The amount is the deficit of the norm calculation saved in Lifecare, or else "
+			+ "an estimate from the draft and the applicant's previous Lifecare norm; outcome and amount are null when no "
+			+ "norm is known, and explanation says why. The period is the calculation's period and the reasons are proposed "
+			+ "from the previous decision. Reading also reconciles and returns the decision-section warnings. 404 when the "
+			+ "errand has no calculation draft.",
 		responses = @ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true))
 	ResponseEntity<DecisionProposal> getDecisionProposal(
 		@ValidMunicipalityId @PathVariable final String municipalityId,

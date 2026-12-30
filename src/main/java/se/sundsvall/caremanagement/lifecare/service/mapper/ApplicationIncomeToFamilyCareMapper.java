@@ -1,7 +1,7 @@
 package se.sundsvall.caremanagement.lifecare.service.mapper;
 
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationCalculationIncomeTypeDTO;
-import generated.se.sundsvall.lifecarefamilycare.PersonBasedCalculationProposalDTO;
+import generated.se.sundsvall.lifecareintegrator.CalculationProposal;
+import generated.se.sundsvall.lifecareintegrator.Lookup;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -17,12 +17,6 @@ import static java.util.Optional.ofNullable;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toMap;
 
-/**
- * Maps the incomes the applicant declared in the application to FamilyCare calculation income lines — the application
- * side of {@link ClassifiedIncomeToFamilyCareMapper}. Each application income code is resolved to its FamilyCare
- * income-type name through {@link IncomeTypeMapper#APPLICATION_TYPE_TO_FC_NAME}, and that name to the numeric type id
- * the applicant's calculation proposal offers. Incomes of the same type and recipient are summed into one line.
- */
 public final class ApplicationIncomeToFamilyCareMapper {
 
 	static final String RECIPIENT_APPLICANT = "APPLICANT";
@@ -31,12 +25,7 @@ public final class ApplicationIncomeToFamilyCareMapper {
 
 	private ApplicationIncomeToFamilyCareMapper() {}
 
-	/**
-	 * @param  incomes  the incomes declared in the application (maybe {@code null})
-	 * @param  proposal the FamilyCare proposal whose {@code calculationIncomeTypes} supply the type ids and names
-	 * @return          the resolved lines, and the declared incomes no type in the proposal could take
-	 */
-	public static ApplicationIncomeLines toIncomeLines(final List<ApplicationIncome> incomes, final PersonBasedCalculationProposalDTO proposal) {
+	public static ApplicationIncomeLines toIncomeLines(final List<ApplicationIncome> incomes, final CalculationProposal proposal) {
 		final var typeIdByName = MapperUtil.indexIncomeTypeIds(proposal);
 		final var nameById = indexIncomeTypeNamesById(proposal);
 
@@ -69,7 +58,6 @@ public final class ApplicationIncomeToFamilyCareMapper {
 		return new FamilyCareIncomeLine(typeId, nameById.get(typeId), recipient(group.getFirst().income()), amount, MapperUtil.toOffsetDateTime(latest), note(group));
 	}
 
-	/** "Ansökan: " and the declared types, so the handläggare can tell the row from one SSBTEK filled. */
 	private static String note(final List<Resolved> group) {
 		return group.stream()
 			.map(resolved -> ofNullable(resolved.income().label()).orElse(resolved.income().incomeType()))
@@ -88,12 +76,12 @@ public final class ApplicationIncomeToFamilyCareMapper {
 		return (amount != null) && (amount.signum() != 0);
 	}
 
-	private static Map<Integer, String> indexIncomeTypeNamesById(final PersonBasedCalculationProposalDTO proposal) {
+	private static Map<Integer, String> indexIncomeTypeNamesById(final CalculationProposal proposal) {
 		return ofNullable(proposal)
-			.map(PersonBasedCalculationProposalDTO::getCalculationIncomeTypes)
+			.map(CalculationProposal::getIncomeTypes)
 			.orElseGet(List::of).stream()
 			.filter(type -> (type.getName() != null) && (type.getId() != null))
-			.collect(toMap(PersonBasedCalculationCalculationIncomeTypeDTO::getId, PersonBasedCalculationCalculationIncomeTypeDTO::getName, (first, _) -> first, LinkedHashMap::new));
+			.collect(toMap(Lookup::getId, Lookup::getName, (first, _) -> first, LinkedHashMap::new));
 	}
 
 	private record Resolved(Integer typeId, ApplicationIncome income) {}

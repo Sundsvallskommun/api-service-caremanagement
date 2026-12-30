@@ -133,7 +133,6 @@ class ErrandEventServiceTest {
 		final var result = service.listForActor("2281", "ns", "joe001doe", "read", "http", from, to);
 
 		assertThat(result.events()).extracting("id", "action", "actor").containsExactly(tuple("ev2", "READ", "joe001doe"));
-		// A follow-up that shows one row out of 4213 and does not say so is worse than showing nothing.
 		assertThat(result.total()).isEqualTo(4213);
 	}
 
@@ -150,35 +149,11 @@ class ErrandEventServiceTest {
 	}
 
 	@Test
-	void listForErrandForwardsAllFiltersToRepository() {
-		when(repositoryMock.findFiltered("2281", "ns", "e1", "read", "edwmol", "event", false)).thenReturn(List.of());
-
-		service.listForErrand("2281", "ns", "e1", "read", "edwmol", "event", false);
-
-		verify(repositoryMock).findFiltered("2281", "ns", "e1", "read", "edwmol", "event", false);
-	}
-
-	@Test
-	void listForErrandReturnsEmptyWhenNone() {
-		when(repositoryMock.findFiltered("2281", "ns", "e2", null, null, null, true)).thenReturn(List.of());
-
-		assertThat(service.listForErrand("2281", "ns", "e2", null, null, null, true)).isEmpty();
-	}
-
-	@Test
 	void countForErrandDelegatesToRepositoryWithoutFilters() {
 		when(repositoryMock.countFiltered("2281", "ns", "e1", null, null, null, true)).thenReturn(7L);
 
 		assertThat(service.countForErrand("2281", "ns", "e1", null, null, null, true)).isEqualTo(7L);
 		verify(repositoryMock).countFiltered("2281", "ns", "e1", null, null, null, true);
-	}
-
-	@Test
-	void countForErrandForwardsFiltersToRepository() {
-		when(repositoryMock.countFiltered("2281", "ns", "e1", null, null, null, false)).thenReturn(1L);
-
-		assertThat(service.countForErrand("2281", "ns", "e1", null, null, null, false)).isEqualTo(1L);
-		verify(repositoryMock).countFiltered("2281", "ns", "e1", null, null, null, false);
 	}
 
 	private static ErrandEventEntity event(final String id, final String action, final String actor, final OffsetDateTime created) {

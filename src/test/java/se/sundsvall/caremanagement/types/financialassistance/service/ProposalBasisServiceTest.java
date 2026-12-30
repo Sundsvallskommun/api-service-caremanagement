@@ -75,10 +75,10 @@ class ProposalBasisServiceTest {
 
 	@Test
 	void basisWithNormEstimatesTheAmount() {
-		// FamilyCare carries the norm negated; the estimate adds it as the cost it is, or every underskott reads as avslag.
 		final var draft = CalculationDraft.create().withApplicationMonth("2026-06").withIncomeSum(new BigDecimal("3000")).withExpenseSum(new BigDecimal("800")).withSpecialExpenseSum(new BigDecimal("250"));
 		when(draftServiceMock.get(ERRAND_ID)).thenReturn(draft);
 		when(householdPartyServiceMock.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(household(Optional.of(APPLICANT)));
+		// FamilyCare carries the norm negated.
 		when(lifecareCaseServiceMock.previousHousehold(MUNICIPALITY_ID, ERRAND_ID, APPLICANT, YearMonth.parse("2026-06"))).thenReturn(new PreviousHousehold(Set.of(), true, 1, new BigDecimal("-6200"), null, "Riksnorm"));
 
 		final var basis = service.basis(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
@@ -96,8 +96,6 @@ class ProposalBasisServiceTest {
 
 	@Test
 	void savedLifecareCalculationDecidesTheAmount() {
-		// Lifecare's result differs from the draft estimate (4250) — jobbstimulans, say. Lifecare's wins. The listing is
-		// filtered on the calculation date, so the window reaches two months either side of the period.
 		when(draftServiceMock.get(ERRAND_ID)).thenReturn(estimableDraft());
 		when(householdPartyServiceMock.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(household(Optional.of(APPLICANT)));
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID))

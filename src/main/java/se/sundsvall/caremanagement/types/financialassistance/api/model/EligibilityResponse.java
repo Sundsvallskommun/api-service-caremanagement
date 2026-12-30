@@ -2,19 +2,9 @@ package se.sundsvall.caremanagement.types.financialassistance.api.model;
 
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Objects;
-import org.springframework.format.annotation.DateTimeFormat;
 
-import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME;
-
-/**
- * Result of the application-eligibility check (common entry point). Carries the ordered {@link ApplicationSuggestion}s
- * the
- * citizen can be offered (one flagged {@code recommended}) together with the facts each gate was decided from, so the
- * frontend can explain the routing.
- */
 @Schema(description = "Eligibility result: which application(s) the citizen should be offered, plus the supporting facts.")
 public class EligibilityResponse {
 
@@ -24,7 +14,7 @@ public class EligibilityResponse {
 	@Schema(description = "Machine-readable code for the gate that drove the suggestion",
 		examples = "EXISTING_CASE",
 		allowableValues = {
-			"NO_EXISTING_CASE", "MARITAL_STATUS_CHANGED", "RECENTLY_CLOSED", "NO_RECENT_DECISION", "ONGOING_APPLICATION",
+			"NO_EXISTING_CASE", "MARITAL_STATUS_CHANGED", "NO_RECENT_DECISION", "ONGOING_APPLICATION",
 			"EXISTING_CASE", "ALL_TYPES_TEST"
 		})
 	private String reasonCode;
@@ -37,25 +27,26 @@ public class EligibilityResponse {
 		examples = "Utifrån dina uppgifter kan du göra någon av följande ansökningar:")
 	private String introText;
 
-	@Schema(description = "True when the applicant already has a financial assistance errand in caremanagement", examples = "true")
+	@Schema(description = "True when the applicant already has a financial assistance errand in this service", examples = "true")
 	private boolean existsInCm;
 
 	@Schema(description = "True when the applicant has a financial assistance footprint in Lifecare (actualisation/decision/calculation)", examples = "true")
 	private boolean existsInLc;
 
-	@Schema(description = "True when Lifecare shows an actualisation with an open status, false when the statuses were readable but none is open, null when no actualisation carried a readable status (or Lifecare was not reached).", examples = "true")
+	@Schema(description = "True when Lifecare shows an actualisation with an open status, false when the statuses were readable but none "
+		+ "is open, null when no status could be read or Lifecare was not reached.", examples = "true")
 	private Boolean hasOpenCase;
 
 	@Schema(description = "Whether the requested marital status (alone vs with a partner) matches the previous application. Null when not evaluated (no existing case).", examples = "true")
 	private Boolean maritalStatusMatches;
 
-	@Schema(description = "The staleness bound in days applied to ongoing caremanagement applications in the per-month check", examples = "90")
+	@Schema(description = "The staleness bound in days applied to ongoing applications in the per-month check", examples = "90")
 	private int windowDays;
 
-	@Schema(description = "True when the current month is already taken — an ongoing application in caremanagement, or a decision in Lifecare", examples = "false")
+	@Schema(description = "True when the current month is already taken by an ongoing application or a decision in Lifecare", examples = "false")
 	private boolean applicationExistsThisMonth;
 
-	@Schema(description = "True when next month is already taken — an ongoing application in caremanagement, or a decision in Lifecare", examples = "false")
+	@Schema(description = "True when next month is already taken by an ongoing application or a decision in Lifecare", examples = "false")
 	private boolean applicationExistsNextMonth;
 
 	@Schema(description = "True when Lifecare shows a decision for the current month (the current month is decided/closed)", examples = "false")
@@ -81,13 +72,6 @@ public class EligibilityResponse {
 
 	@Schema(description = "True when the request included a co-applicant (co-applicant)", examples = "false")
 	private boolean hasCoApplicant;
-
-	@Schema(description = "When reasonCode is RECENTLY_CLOSED: the id of the recently closed errand a caseworker can reopen (in Lifecare) and release. Null otherwise.", examples = "a1b2c3d4-e5f6-7890-abcd-ef1234567890")
-	private String reopenableErrandId;
-
-	@Schema(description = "When reasonCode is RECENTLY_CLOSED: when the reopenable errand was closed. Null otherwise.", examples = "2026-06-20T10:15:30Z")
-	@DateTimeFormat(iso = DATE_TIME)
-	private OffsetDateTime closedAt;
 
 	public static EligibilityResponse create() {
 		return new EligibilityResponse();
@@ -340,32 +324,6 @@ public class EligibilityResponse {
 		return this;
 	}
 
-	public String getReopenableErrandId() {
-		return reopenableErrandId;
-	}
-
-	public void setReopenableErrandId(final String reopenableErrandId) {
-		this.reopenableErrandId = reopenableErrandId;
-	}
-
-	public EligibilityResponse withReopenableErrandId(final String reopenableErrandId) {
-		this.reopenableErrandId = reopenableErrandId;
-		return this;
-	}
-
-	public OffsetDateTime getClosedAt() {
-		return closedAt;
-	}
-
-	public void setClosedAt(final OffsetDateTime closedAt) {
-		this.closedAt = closedAt;
-	}
-
-	public EligibilityResponse withClosedAt(final OffsetDateTime closedAt) {
-		this.closedAt = closedAt;
-		return this;
-	}
-
 	@Override
 	public boolean equals(final Object o) {
 		if (o == null || getClass() != o.getClass())
@@ -382,8 +340,7 @@ public class EligibilityResponse {
 			&& Objects.equals(introText, that.introText) && Objects.equals(hasOpenCase, that.hasOpenCase)
 			&& Objects.equals(maritalStatusMatches, that.maritalStatusMatches)
 			&& Objects.equals(latestDecisionPeriodMonth, that.latestDecisionPeriodMonth)
-			&& Objects.equals(latestDecisionPeriodYear, that.latestDecisionPeriodYear)
-			&& Objects.equals(reopenableErrandId, that.reopenableErrandId) && Objects.equals(closedAt, that.closedAt);
+			&& Objects.equals(latestDecisionPeriodYear, that.latestDecisionPeriodYear);
 	}
 
 	@Override
@@ -391,7 +348,7 @@ public class EligibilityResponse {
 		return Objects.hash(suggestions, reasonCode, message, introText, existsInCm, existsInLc, hasOpenCase,
 			maritalStatusMatches, windowDays, applicationExistsThisMonth, applicationExistsNextMonth, currentMonthDecided,
 			previousMonthDecided, monthBeforePreviousDecided, latestDecisionPeriodMonth, latestDecisionPeriodYear,
-			hasPreviousCalculation, lifecareChecked, hasCoApplicant, reopenableErrandId, closedAt);
+			hasPreviousCalculation, lifecareChecked, hasCoApplicant);
 	}
 
 	@Override
@@ -404,7 +361,6 @@ public class EligibilityResponse {
 			+ ", previousMonthDecided=" + previousMonthDecided + ", monthBeforePreviousDecided=" + monthBeforePreviousDecided
 			+ ", latestDecisionPeriodMonth=" + latestDecisionPeriodMonth + ", latestDecisionPeriodYear="
 			+ latestDecisionPeriodYear + ", hasPreviousCalculation=" + hasPreviousCalculation + ", lifecareChecked="
-			+ lifecareChecked + ", hasCoApplicant=" + hasCoApplicant + ", reopenableErrandId='" + reopenableErrandId
-			+ "', closedAt=" + closedAt + '}';
+			+ lifecareChecked + ", hasCoApplicant=" + hasCoApplicant + '}';
 	}
 }

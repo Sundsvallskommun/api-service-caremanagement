@@ -60,11 +60,6 @@ public class NamespaceConfigService {
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, NOT_FOUND_MESSAGE.formatted(namespace, municipalityId)));
 	}
 
-	/**
-	 * The short code is the errand number prefix — duplicated within a municipality it would mint colliding errand
-	 * numbers, so it must be unique per municipality (also enforced by the database). The namespace's own config may
-	 * keep its short code on update.
-	 */
 	private void verifyShortCodeAvailable(final String municipalityId, final String namespace, final String shortCode) {
 		if (!hasText(shortCode)) {
 			return;

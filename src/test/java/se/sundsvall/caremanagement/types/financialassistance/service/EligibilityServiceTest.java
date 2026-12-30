@@ -46,7 +46,6 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.Elig
 import static se.sundsvall.caremanagement.types.financialassistance.service.EligibilityService.REASON_NO_EXISTING_CASE;
 import static se.sundsvall.caremanagement.types.financialassistance.service.EligibilityService.REASON_NO_RECENT_DECISION;
 import static se.sundsvall.caremanagement.types.financialassistance.service.EligibilityService.REASON_ONGOING_APPLICATION;
-import static se.sundsvall.caremanagement.types.financialassistance.service.EligibilityService.REASON_RECENTLY_CLOSED;
 
 @ExtendWith(MockitoExtension.class)
 class EligibilityServiceTest {
@@ -75,24 +74,19 @@ class EligibilityServiceTest {
 	@Mock
 	private CitizenService citizenServiceMock;
 
-	@Mock
-	private RecentlyClosedErrandService recentlyClosedErrandServiceMock;
-
 	private EligibilityService service() {
 		return new EligibilityService(errandQueryServiceMock, financialAssistanceRepositoryMock, lifecareCaseServiceMock,
-			citizenServiceMock, recentlyClosedErrandServiceMock, 90, false, false);
+			citizenServiceMock, 90, false, false);
 	}
 
-	/** The service with the open-case requirement on — off in every other test, as in production. */
 	private EligibilityService serviceRequiringOpenCase() {
 		return new EligibilityService(errandQueryServiceMock, financialAssistanceRepositoryMock, lifecareCaseServiceMock,
-			citizenServiceMock, recentlyClosedErrandServiceMock, 90, true, false);
+			citizenServiceMock, 90, true, false);
 	}
 
-	/** The service with the return-all-types test override on — off in every other test, as in production. */
 	private EligibilityService serviceReturningAllTypes() {
 		return new EligibilityService(errandQueryServiceMock, financialAssistanceRepositoryMock, lifecareCaseServiceMock,
-			citizenServiceMock, recentlyClosedErrandServiceMock, 90, false, true);
+			citizenServiceMock, 90, false, true);
 	}
 
 	private static EligibilityRequest alone() {
@@ -103,7 +97,6 @@ class EligibilityServiceTest {
 		return EligibilityRequest.create().withApplicant(APPLICANT).withCoApplicant(CO_APPLICANT);
 	}
 
-	/** A Lifecare footprint with the given decided months, no co-applicant. */
 	private static LifecareCaseSummary lifecare(final Set<YearMonth> decisionMonths) {
 		return new LifecareCaseSummary(true, true, decisionMonths, decisionMonths.stream().max(YearMonth::compareTo).orElse(null),
 			false, false);
@@ -113,7 +106,6 @@ class EligibilityServiceTest {
 		return suggestions.stream().filter(ApplicationSuggestion::isRecommended).findFirst().orElseThrow();
 	}
 
-	/** Wire a CM financial assistance errand owned by the given persons, with an optional period, created now. */
 	private void cmErrand(final FaPerson... persons) {
 		cmErrandWithPeriod(null, null, persons);
 	}
@@ -143,15 +135,12 @@ class EligibilityServiceTest {
 		lenient().when(financialAssistanceRepositoryMock.findErrandIdsByPartyId(CO_APPLICANT)).thenReturn(List.of());
 	}
 
-	// ---- 0) Protected identity gate -----------------------------------------------------------------------------------
-
 	@Test
 	void protectedApplicantViaCitizenYieldsEmptySuggestions() {
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(true);
 
 		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
 
-		// No application offered, and the protected status must not leak — no reasonCode, no message, no intro text.
 		assertThat(response.getSuggestions()).isEmpty();
 		assertThat(response.getReasonCode()).isNull();
 		assertThat(response.getMessage()).isNull();
@@ -160,7 +149,6 @@ class EligibilityServiceTest {
 
 	@Test
 	void protectedApplicantViaLifecareYieldsEmptySuggestions() {
-		// Citizen says not protected, but Lifecare flags the person → still no suggestions.
 		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, null, APPLICANT)).thenReturn(true);
 
 		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
@@ -171,7 +159,6 @@ class EligibilityServiceTest {
 
 	@Test
 	void protectedCoApplicantYieldsEmptySuggestions() {
-		// Applicant is fine, but the co-applicant has protected identity → the joint application is blocked too.
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenReturn(false);
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, CO_APPLICANT)).thenReturn(true);
 
@@ -183,10 +170,9 @@ class EligibilityServiceTest {
 
 	@Test
 	void protectedCheckIsBestEffortAndDoesNotBlockOnFailure() {
-		// Both protection sources fail → treated as not protected → routing proceeds normally.
 		noCmErrands();
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenThrow(Problem.valueOf(BAD_GATEWAY, "citizen down"));
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, null, APPLICANT)).thenThrow(Problem.valueOf(BAD_GATEWAY, "FamilyCare down"));
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, null, APPLICANT)).thenThrow(new IllegalStateException("Connection reset"));
 		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(LifecareCaseSummary.none());
 
 		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
@@ -194,8 +180,6 @@ class EligibilityServiceTest {
 		assertThat(response.getReasonCode()).isEqualTo(REASON_NO_EXISTING_CASE);
 		assertThat(response.getSuggestions()).isNotEmpty();
 	}
-
-	// ---- 1) Existence gate -------------------------------------------------------------------------------------------
 
 	@Test
 	void noExistenceAnywhereSuggestsNew() {
@@ -207,10 +191,13 @@ class EligibilityServiceTest {
 		assertThat(response.getReasonCode()).isEqualTo(REASON_NO_EXISTING_CASE);
 		assertThat(response.isExistsInCm()).isFalse();
 		assertThat(response.isExistsInLc()).isFalse();
+		assertThat(response.getIntroText()).isEqualTo(INTRO_TEXT_SINGLE);
+		assertThat(response.getWindowDays()).isEqualTo(90);
 		assertThat(response.getSuggestions()).singleElement()
 			.satisfies(s -> assertThat(s.getTypeSlug()).isEqualTo(SLUG_NEW))
 			.satisfies(s -> assertThat(s.getPeriodMonth()).isNull())
-			.satisfies(s -> assertThat(s.isRecommended()).isTrue());
+			.satisfies(s -> assertThat(s.isRecommended()).isTrue())
+			.satisfies(s -> assertThat(s.getDescription()).isEqualTo(DESCRIPTION_NEW));
 	}
 
 	@Test
@@ -226,15 +213,12 @@ class EligibilityServiceTest {
 
 	@Test
 	void coApplicantMissingEverywhereSuggestsNew() {
-		// Applicant exists in CM, co-applicant exists nowhere → not "för båda" → NY.
 		cmErrand(person(ROLE_APPLICANT, APPLICANT), person(ROLE_CO_APPLICANT, CO_APPLICANT));
-		// Re-stub co lookup to empty so the co-applicant is absent from CM, and absent from LC.
 		when(financialAssistanceRepositoryMock.findErrandIdsByPartyId(CO_APPLICANT)).thenReturn(List.of());
 		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any()))
 			.thenReturn(new LifecareCaseSummary(true, true, Set.of(), null, false, true));
 		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(CO_APPLICANT), any())).thenReturn(LifecareCaseSummary.none());
 
-		// errand only lists the applicant so co-applicant isn't found in CM either
 		when(financialAssistanceRepositoryMock.findByErrandId(ERRAND_ID))
 			.thenReturn(Optional.of(FinancialAssistanceEntity.create().withErrandId(ERRAND_ID)
 				.withPersons(List.of(person(ROLE_APPLICANT, APPLICANT)))));
@@ -252,7 +236,6 @@ class EligibilityServiceTest {
 
 		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
 
-		// Reported, but not acted on: with require-open-case off, the footprint still carries the existence gate.
 		assertThat(response.getHasOpenCase()).isFalse();
 		assertThat(response.getReasonCode()).isEqualTo(REASON_EXISTING_CASE);
 	}
@@ -270,8 +253,6 @@ class EligibilityServiceTest {
 
 	@Test
 	void requireOpenCaseFallsBackToTheFootprintWhenTheStatusIsUnknown() {
-		// No readable actualisation status → hasOpenCase null → the footprint decides, so nobody is locked out by an
-		// unrecognised FamilyCare status vocabulary.
 		noCmErrands();
 		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any()))
 			.thenReturn(new LifecareCaseSummary(true, null, Set.of(PREVIOUS), PREVIOUS, false, false));
@@ -282,15 +263,11 @@ class EligibilityServiceTest {
 		assertThat(response.getReasonCode()).isEqualTo(REASON_EXISTING_CASE);
 	}
 
-	// ---- 2) Marital status gate
-	// ------------------------------------------------------------------------------------------
-
 	@Test
 	void civilstandChangedSuggestsNew() {
-		// Previous CM application was solo; now applying together → marital status changed → NY.
 		cmErrand(person(ROLE_APPLICANT, APPLICANT));
 		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(LifecareCaseSummary.none());
-		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(CO_APPLICANT), any())).thenReturn(lifecare(Set.of())); // co exists in LC
+		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(CO_APPLICANT), any())).thenReturn(lifecare(Set.of()));
 
 		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, together());
 
@@ -302,7 +279,6 @@ class EligibilityServiceTest {
 
 	@Test
 	void sameCivilstandTogetherPasses() {
-		// Previous CM application also had a co-applicant → same marital status → continue to month logic.
 		cmErrand(person(ROLE_APPLICANT, APPLICANT), person(ROLE_CO_APPLICANT, CO_APPLICANT));
 		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(lifecare(Set.of(PREVIOUS)));
 		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(CO_APPLICANT), any())).thenReturn(LifecareCaseSummary.none());
@@ -316,8 +292,6 @@ class EligibilityServiceTest {
 	@Test
 	void differentCoApplicantSuggestsNew() {
 		final var otherCo = "b2c3d4e5-f6a7-8901-bcde-f12345678901";
-		// Previous CM case: applicant + partner A (CO_APPLICANT). Now applying with a different partner (otherCo) who also
-		// exists (Lifecare footprint) → same household size, new person → new constellation → NY.
 		when(financialAssistanceRepositoryMock.findErrandIdsByPartyId(APPLICANT)).thenReturn(List.of(ERRAND_ID));
 		when(financialAssistanceRepositoryMock.findErrandIdsByPartyId(otherCo)).thenReturn(List.of());
 		when(errandQueryServiceMock.findErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID))
@@ -336,42 +310,6 @@ class EligibilityServiceTest {
 		assertThat(response.getSuggestions()).singleElement().satisfies(s -> assertThat(s.getTypeSlug()).isEqualTo(SLUG_NEW));
 	}
 
-	// ---- 2.5) Recently-closed gate -----------------------------------------------------------------------------------
-
-	@Test
-	void recentlyClosedSuggestsRenewalAndSurfacesErrand() {
-		final var closedAt = OffsetDateTime.now().minusDays(5);
-		cmErrand(person(ROLE_APPLICANT, APPLICANT)); // applicant exists → passes existence + marital (alone)
-		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(lifecare(Set.of()));
-		when(recentlyClosedErrandServiceMock.findRecentlyClosed(eq(MUNICIPALITY_ID), eq(NAMESPACE), any()))
-			.thenReturn(Optional.of(new RecentlyClosedErrandService.RecentlyClosed(ERRAND_ID, closedAt)));
-
-		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
-
-		assertThat(response.getReasonCode()).isEqualTo(REASON_RECENTLY_CLOSED);
-		assertThat(response.getReopenableErrandId()).isEqualTo(ERRAND_ID);
-		assertThat(response.getClosedAt()).isEqualTo(closedAt);
-		assertThat(response.getSuggestions()).singleElement()
-			.satisfies(s -> assertThat(s.getTypeSlug()).isEqualTo(SLUG_RENEWAL))
-			.satisfies(s -> assertThat(s.isRecommended()).isTrue())
-			.satisfies(s -> assertThat(s.getPeriodMonth()).isEqualTo(CURRENT.getMonthValue()));
-	}
-
-	@Test
-	void noRecentlyClosedFallsThroughToPerMonth() {
-		// Recently-closed service finds nothing → routing continues to the normal per-month logic.
-		cmErrand(person(ROLE_APPLICANT, APPLICANT));
-		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(lifecare(Set.of(PREVIOUS)));
-		when(recentlyClosedErrandServiceMock.findRecentlyClosed(eq(MUNICIPALITY_ID), eq(NAMESPACE), any())).thenReturn(Optional.empty());
-
-		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
-
-		assertThat(response.getReasonCode()).isEqualTo(REASON_EXISTING_CASE);
-		assertThat(response.getReopenableErrandId()).isNull();
-	}
-
-	// ---- 3) Per-month logic ------------------------------------------------------------------------------------------
-
 	@Test
 	void decisionForCurrentMonthRecommendsNextMonthAndSupplementThis() {
 		cmErrand(person(ROLE_APPLICANT, APPLICANT));
@@ -387,7 +325,6 @@ class EligibilityServiceTest {
 		final var primary = recommended(response.getSuggestions());
 		assertThat(primary.getTypeSlug()).isEqualTo(SLUG_RENEWAL);
 		assertThat(primary.getPeriodMonth()).isEqualTo(NEXT.getMonthValue());
-		// the non-recommended option is a supplementary application for the current month
 		assertThat(response.getSuggestions()).anySatisfy(s -> {
 			assertThat(s.getTypeSlug()).isEqualTo(SLUG_SUPPLEMENTARY);
 			assertThat(s.getPeriodMonth()).isEqualTo(CURRENT.getMonthValue());
@@ -416,7 +353,6 @@ class EligibilityServiceTest {
 
 	@Test
 	void decisionTwoMonthsBackStillRecommendsRenewal() {
-		// Nothing for the current or previous month, but the month before that is decided → the run is unbroken.
 		cmErrand(person(ROLE_APPLICANT, APPLICANT));
 		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(lifecare(Set.of(TWO_MONTHS_BACK)));
 
@@ -432,7 +368,6 @@ class EligibilityServiceTest {
 
 	@Test
 	void noDecisionForTheLastTwoMonthsSuggestsNew() {
-		// A known applicant whose latest decision is months old — too long a gap for a renewal.
 		cmErrand(person(ROLE_APPLICANT, APPLICANT));
 		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(lifecare(Set.of(FIVE_MONTHS_BACK)));
 
@@ -460,8 +395,6 @@ class EligibilityServiceTest {
 
 	@Test
 	void ongoingApplicationOverridesTheNewApplicationFallback() {
-		// The decision run is broken, but an application for the current month is already in progress in caremanagement —
-		// a second one of the same kind is not allowed, so only a supplementary application remains.
 		cmErrandWithPeriod(CURRENT, OffsetDateTime.now(), person(ROLE_APPLICANT, APPLICANT));
 		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(lifecare(Set.of()));
 
@@ -493,7 +426,6 @@ class EligibilityServiceTest {
 
 	@Test
 	void cmApplicationForThisMonthYieldsSupplement() {
-		// A CM application already exists for the current month → supplementary application this month.
 		cmErrandWithPeriod(CURRENT, OffsetDateTime.now(), person(ROLE_APPLICANT, APPLICANT));
 		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(lifecare(Set.of(PREVIOUS)));
 
@@ -507,7 +439,6 @@ class EligibilityServiceTest {
 
 	@Test
 	void terminalCmApplicationDoesNotOccupyTheMonth() {
-		// A rejected application for the current month is decided, not pending — it must not force a supplementary one.
 		cmErrandWithPeriodAndStatus(CURRENT, OffsetDateTime.now(), STATUS_REJECTED, person(ROLE_APPLICANT, APPLICANT));
 		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(lifecare(Set.of(PREVIOUS)));
 
@@ -519,7 +450,6 @@ class EligibilityServiceTest {
 
 	@Test
 	void cmApplicationOutsideWindowDoesNotCount() {
-		// Same-month CM application but left non-terminal since long ago → stale → still renewal.
 		cmErrandWithPeriod(CURRENT, OffsetDateTime.now().minusDays(200), person(ROLE_APPLICANT, APPLICANT));
 		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(lifecare(Set.of(PREVIOUS)));
 
@@ -527,18 +457,6 @@ class EligibilityServiceTest {
 
 		assertThat(response.isApplicationExistsThisMonth()).isFalse();
 		assertThat(recommended(response.getSuggestions()).getTypeSlug()).isEqualTo(SLUG_RENEWAL);
-	}
-
-	// ---- Citizen-facing texts ----------------------------------------------------------------------------------------
-
-	@Test
-	void introTextIsPhrasedForASingleApplicant() {
-		noCmErrands();
-		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(LifecareCaseSummary.none());
-
-		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
-
-		assertThat(response.getIntroText()).isEqualTo(INTRO_TEXT_SINGLE);
 	}
 
 	@Test
@@ -553,17 +471,6 @@ class EligibilityServiceTest {
 	}
 
 	@Test
-	void newApplicationCarriesItsCitizenDescription() {
-		noCmErrands();
-		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(LifecareCaseSummary.none());
-
-		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
-
-		assertThat(response.getSuggestions()).singleElement()
-			.satisfies(s -> assertThat(s.getDescription()).isEqualTo(DESCRIPTION_NEW));
-	}
-
-	@Test
 	void renewalCarriesItsCitizenDescriptionAndSupplementaryHasNoneYet() {
 		cmErrandWithPeriod(CURRENT, OffsetDateTime.now(), person(ROLE_APPLICANT, APPLICANT));
 		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(lifecare(Set.of(PREVIOUS)));
@@ -573,20 +480,15 @@ class EligibilityServiceTest {
 		assertThat(response.getSuggestions())
 			.filteredOn(s -> SLUG_RENEWAL.equals(s.getTypeSlug()))
 			.allSatisfy(s -> assertThat(s.getDescription()).isEqualTo(DESCRIPTION_RENEWAL));
-		// The supplementary application's wording is still pending from the business — offered without one.
 		assertThat(response.getSuggestions())
 			.filteredOn(s -> SLUG_SUPPLEMENTARY.equals(s.getTypeSlug()))
 			.allSatisfy(s -> assertThat(s.getDescription()).isNull());
 	}
 
-	// ---- Degradation -------------------------------------------------------------------------------------------------
-
 	@Test
 	void lifecareUnavailableButExistsInCmStillRoutes() {
-		// The decision history is unknown, so an existing applicant keeps the renewal instead of being pushed into a new
-		// application on unread data.
 		cmErrand(person(ROLE_APPLICANT, APPLICANT));
-		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "FamilyCare down"));
+		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenThrow(new IllegalStateException("Connection reset"));
 
 		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
 
@@ -599,18 +501,6 @@ class EligibilityServiceTest {
 	}
 
 	@Test
-	void configuredWindowIsReflected() {
-		noCmErrands();
-		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(LifecareCaseSummary.none());
-
-		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
-
-		assertThat(response.getWindowDays()).isEqualTo(90); // from the service config, not the request
-	}
-
-	// ---- The return-all-types test override --------------------------------------------------------------------------
-
-	@Test
 	void returnAllTypesOffersEveryApplicationTypeAndConsultsNothing() {
 		final var response = serviceReturningAllTypes().evaluate(MUNICIPALITY_ID, NAMESPACE, together());
 
@@ -621,18 +511,6 @@ class EligibilityServiceTest {
 			.containsExactly(SLUG_NEW, SLUG_RENEWAL, SLUG_SUPPLEMENTARY);
 		assertThat(recommended(response.getSuggestions()).getTypeSlug()).isEqualTo(SLUG_NEW);
 
-		// The override short-circuits ahead of every gate — nothing is read, not even the protected-identity check.
-		verifyNoInteractions(errandQueryServiceMock, financialAssistanceRepositoryMock, lifecareCaseServiceMock, citizenServiceMock,
-			recentlyClosedErrandServiceMock);
-	}
-
-	@Test
-	void routingIsOnByDefaultWhenTheOverrideIsUnset() {
-		noCmErrands();
-		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(LifecareCaseSummary.none());
-
-		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
-
-		assertThat(response.getReasonCode()).isEqualTo(REASON_NO_EXISTING_CASE).isNotEqualTo(REASON_ALL_TYPES_TEST);
+		verifyNoInteractions(errandQueryServiceMock, financialAssistanceRepositoryMock, lifecareCaseServiceMock, citizenServiceMock);
 	}
 }

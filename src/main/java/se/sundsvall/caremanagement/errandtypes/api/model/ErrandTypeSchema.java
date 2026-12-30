@@ -6,11 +6,6 @@ import java.util.List;
 import java.util.Objects;
 import se.sundsvall.caremanagement.stakeholders.api.model.RoleDefinition;
 
-/**
- * The form descriptor for one errand type slug: identity, the optional application-type variant, the allowed statuses,
- * the stakeholder roles and the per-type field specification. Lets a frontend discover what a given model (e.g. a
- * financial-assistance renewal) looks like without hard-coding it.
- */
 @Schema(description = "Form descriptor for an errand type slug — statuses, roles and the fields its data payload should carry.")
 public class ErrandTypeSchema {
 

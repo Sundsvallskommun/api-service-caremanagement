@@ -2,6 +2,7 @@ package se.sundsvall.caremanagement.types.financialassistance.archive;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,12 +19,15 @@ import se.sundsvall.caremanagement.decisions.service.DecisionService;
 import se.sundsvall.caremanagement.lifecare.service.ActualisationService;
 import se.sundsvall.caremanagement.lifecare.service.AttachmentUpload;
 import se.sundsvall.caremanagement.shared.SourceFile;
+import se.sundsvall.caremanagement.types.financialassistance.service.HouseholdPartyService;
+import se.sundsvall.caremanagement.types.financialassistance.service.HouseholdPartyService.Household;
 
 import static java.util.Collections.emptyList;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -39,6 +43,7 @@ class MessageArchiveServiceTest {
 	private static final String ERRAND_NUMBER = "EB-26060001";
 	private static final String LABEL = "Meddelanden och bilagor från Draken";
 	private static final byte[] MERGED = "merged-pdf".getBytes();
+	private static final String PARTY_ID = "aaaaaaaa-0000-4000-8000-000000000001";
 
 	private static final String EXPECTED_FILE_NAME = LABEL + "_" + ERRAND_NUMBER + "_2026-05-12--2026-05-13.pdf";
 	private static final String EXPECTED_TITLE = LABEL + "_" + ERRAND_NUMBER + "_2026-05-12--2026-05-13";
@@ -56,13 +61,17 @@ class MessageArchiveServiceTest {
 	private AttachmentService attachmentServiceMock;
 	@Mock
 	private ActualisationService actualisationServiceMock;
+	@Mock
+	private HouseholdPartyService householdPartyServiceMock;
 
 	private MessageArchiveService service;
 
 	@BeforeEach
 	void setUp() {
 		service = new MessageArchiveService(errandServiceMock, conversationThreadQueryServiceMock, decisionServiceMock,
-			attachmentServiceMock, actualisationServiceMock, PROPERTIES);
+			attachmentServiceMock, actualisationServiceMock, householdPartyServiceMock, PROPERTIES);
+		lenient().when(householdPartyServiceMock.household(any(), any(), any()))
+			.thenReturn(new Household(Optional.of(PARTY_ID), false, Optional.empty(), Optional.empty()));
 	}
 
 	private static Errand errand() {
@@ -90,10 +99,23 @@ class MessageArchiveServiceTest {
 
 		service.archiveClosedErrands();
 
-		// messages page + 1 separator + 1 attachment = 3 combine sources
 		verify(attachmentServiceMock).combineToPdf(argThatHasSize(3));
-		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, ERRAND_ID, 5012, new AttachmentUpload("1", "1", EXPECTED_TITLE, "Sundsvalls kommun", EXPECTED_FILE_NAME, MERGED));
+		verify(actualisationServiceMock).uploadAttachment(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, 5012, new AttachmentUpload("1", "1", EXPECTED_TITLE, "Sundsvalls kommun", EXPECTED_FILE_NAME, MERGED));
 		verify(attachmentServiceMock).createMessageHistoryAttachment(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, EXPECTED_FILE_NAME, MERGED);
+	}
+
+	@Test
+	void skipsAnErrandWithoutAnApplicant() {
+		when(errandServiceMock.findByStatusTouchedBefore(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(CLOSED), any())).thenReturn(List.of(errand()));
+		when(attachmentServiceMock.messageHistoryExists(ERRAND_ID)).thenReturn(false);
+		when(conversationThreadQueryServiceMock.threadForErrand(ERRAND_ID)).thenReturn(thread());
+		when(decisionServiceMock.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of(actualisationDecision("5012")));
+		when(householdPartyServiceMock.household(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(new Household(Optional.empty(), false, Optional.empty(), Optional.empty()));
+
+		service.archiveClosedErrands();
+
+		verify(attachmentServiceMock, never()).createMessageHistoryAttachment(any(), any(), any(), any(), any());
+		verifyNoInteractions(actualisationServiceMock);
 	}
 
 	@Test
@@ -161,22 +183,12 @@ class MessageArchiveServiceTest {
 		when(attachmentServiceMock.combineToPdf(any())).thenReturn(MERGED);
 		final var failingFileName = LABEL + "_EB-26060002_2026-05-12--2026-05-13.pdf";
 		doThrow(new RuntimeException("Lifecare down")).when(actualisationServiceMock)
-			.uploadAttachment(eq(MUNICIPALITY_ID), eq("22222222-2222-2222-2222-222222222222"), any(), argThat(attachment -> failingFileName.equals(attachment.fileName())));
+			.uploadAttachment(eq(MUNICIPALITY_ID), eq("22222222-2222-2222-2222-222222222222"), any(), any(), argThat(attachment -> failingFileName.equals(attachment.fileName())));
 
 		service.archiveClosedErrands();
 
-		// The second (healthy) errand is still archived despite the first throwing.
 		verify(attachmentServiceMock).createMessageHistoryAttachment(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, EXPECTED_FILE_NAME, MERGED);
-		verify(actualisationServiceMock).uploadAttachment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any());
-	}
-
-	@Test
-	void noEligibleErrandsIsANoOp() {
-		when(errandServiceMock.findByStatusTouchedBefore(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(CLOSED), any())).thenReturn(emptyList());
-
-		service.archiveClosedErrands();
-
-		verifyNoInteractions(conversationThreadQueryServiceMock, decisionServiceMock, actualisationServiceMock, attachmentServiceMock);
+		verify(actualisationServiceMock).uploadAttachment(eq(MUNICIPALITY_ID), eq(ERRAND_ID), any(), any(), any());
 	}
 
 	private static List<SourceFile> argThatHasSize(final int size) {

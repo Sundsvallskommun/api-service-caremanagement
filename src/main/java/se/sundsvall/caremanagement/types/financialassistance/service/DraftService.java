@@ -38,15 +38,6 @@ import static se.sundsvall.caremanagement.types.financialassistance.service.Calc
 import static se.sundsvall.caremanagement.types.financialassistance.service.CalculationConstants.ORIGIN_CASEWORKER;
 import static se.sundsvall.caremanagement.types.financialassistance.service.CalculationConstants.ORIGIN_SYSTEM;
 
-/**
- * The editable draft calculation across its sections — persons, incomes, expenses and other living costs (the expense
- * bucket {@code SPECIAL_EXPENSE}) — mirroring the Lifecare Calculation tabs. The daily prepare {@link #refresh
- * refreshes}
- * the process columns from the freshly computed rows (delegated per section to {@link SectionReconciler}); the per-row
- * caseworker operations touch only the caseworker columns and the soft-delete flag, and {@link #patchHeader} sets the
- * norm, the calculation dates and the custom household size (common costs). The entity ↔ API mapping lives in
- * {@link CalculationDraftMapper}; effective value = caseworker value when set, otherwise process value.
- */
 @Service
 public class DraftService {
 
@@ -58,7 +49,6 @@ public class DraftService {
 	private final FaNormPersonRepository personRepository;
 	private final SectionReconciler sectionReconciler;
 
-	/** How a duplicate-income warning names its type — read back by {@link SavedCalculationWarnings}. */
 	static final String DUPLICATE_MESSAGE_PREFIX = "Möjlig dubbelföring: ";
 	static final String DUPLICATE_MESSAGE_INFIX = " finns både";
 
@@ -71,20 +61,6 @@ public class DraftService {
 		this.sectionReconciler = sectionReconciler;
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// Process path — the daily refresh. Touches process columns + inserts only; caseworker columns and soft-deletes
-	// survive.
-	// ------------------------------------------------------------------------------------------------------------------
-
-	/**
-	 * Refresh the draft from the freshly computed process rows. Upserts the header (application month, selected norm and
-	 * the calculation date window derived from the month) and reconciles each section, returning what changed so the
-	 * caller can raise warnings.
-	 * <p>
-	 * The first refresh builds the draft and reports no changes: "added" is measured against the previous run's draft,
-	 * and with no previous draft every row would read as new — which the caseworker takes to mean new since the previous
-	 * normberäkning.
-	 */
 	@Transactional
 	public DraftChanges refresh(final String errandId, final String applicationMonth, final Integer normId, final List<String> normType,
 		final List<FaNormPersonEntity> freshPersons, final List<FaNormIncomeEntity> freshIncomes, final List<FaNormExpenseEntity> freshExpenses) {
@@ -96,25 +72,15 @@ public class DraftService {
 		final var incomes = sectionReconciler.reconcileIncomes(errandId, freshIncomes);
 		final var expenses = sectionReconciler.reconcileExpenses(errandId, freshExpenses);
 
+		// With no previous draft every row would read as new since the previous calculation.
 		if (firstBuild) {
 			return new DraftChanges(List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
 		}
 		return new DraftChanges(incomes.added(), incomes.dropped(), expenses.added(), expenses.dropped(), persons.added(), persons.dropped());
 	}
 
-	/**
-	 * The regelverk requires every SSBTEK income to be checked against the calculation so it has not been entered twice:
-	 * "Alla inkomster från SSBTEK måste jämföras i normberäkningen så dom inte blivit dubbelt."
-	 * <p>
-	 * An income type carried by both a {@code SYSTEM} row (the SSBTEK/process feed) and a {@code CASEWORKER} row (added
-	 * by hand in Draken) is summed twice into the norm, which understates the benefit without anything failing. Both
-	 * rows are legitimate on their own, so this warns rather than merges - only the caseworker can tell whether the two
-	 * are the same money or genuinely separate incomes of the same type.
-	 * <p>
-	 * Soft-deleted rows are ignored: removing one side of the pair is exactly how a caseworker resolves this, and the
-	 * warning auto-closes on the next run because its source key stops being produced.
-	 */
 	@Transactional(readOnly = true)
+	// Warns rather than merges: only the caseworker can tell whether the two rows are the same money.
 	public List<WarningService.WarningInput> duplicateIncomeWarnings(final String errandId) {
 		final var byType = incomeRepository.findByErrandId(errandId).stream()
 			.filter(row -> !row.isDeleted())
@@ -133,16 +99,11 @@ public class DraftService {
 			.toList();
 	}
 
-	/**
-	 * True when the same income type is present both from a process feed (SSBTEK, or the application's declared incomes)
-	 * and from a caseworker edit.
-	 */
 	private static boolean hasBothOrigins(final List<FaNormIncomeEntity> rows) {
 		final var origins = rows.stream().map(FaNormIncomeEntity::getOrigin).collect(Collectors.toSet());
 		return (origins.contains(ORIGIN_SYSTEM) || origins.contains(ORIGIN_APPLICATION)) && origins.contains(ORIGIN_CASEWORKER);
 	}
 
-	/** Where the process row of a duplicated type came from, as the warning names it. */
 	private static String processSource(final List<FaNormIncomeEntity> rows) {
 		if (rows.stream().anyMatch(row -> ORIGIN_SYSTEM.equals(row.getOrigin()))) {
 			return " från SSBTEK";
@@ -158,18 +119,16 @@ public class DraftService {
 			header.setCalculationFromDate(parsed.atDay(1));
 			header.setCalculationToDate(parsed.atEndOfMonth());
 		});
-		// A norm the caseworker picked stands: the daily run would otherwise put the process's choice back every night.
+		// A norm the caseworker picked stands, or the daily run would put the process's choice back every night.
 		if (!Boolean.TRUE.equals(header.getNormSetByCaseworker())) {
 			ofNullable(normId).ifPresent(header::setNormId);
 		}
-		// Copy: the norm types come straight off the managed errand entity, and handing its own collection instance to a
-		// second entity makes Hibernate fail the flush with "Found shared references to a collection".
+		// A copy: handing on the errand entity's own collection makes Hibernate fail the flush (shared references).
 		ofNullable(normType).filter(list -> !list.isEmpty()).ifPresent(list -> header.setNormType(new ArrayList<>(list)));
 		header.setCalculationDate(LocalDate.now(ZoneId.systemDefault()));
 		calculationDraftRepository.save(header);
 	}
 
-	/** Caseworker edit of the header — the norm, the calculation date window and the custom household size. */
 	@Transactional
 	public CalculationDraft patchHeader(final String errandId, final NormHeaderInput input) {
 		final var header = calculationDraftRepository.findById(errandId)
@@ -185,17 +144,11 @@ public class DraftService {
 		return loadDraft(errandId);
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// Read — the full draft view a caseworker sees in Draken.
-	// ------------------------------------------------------------------------------------------------------------------
-
 	@Transactional(readOnly = true)
 	public CalculationDraft get(final String errandId) {
 		return loadDraft(errandId);
 	}
 
-	// Shared read used by both the public read endpoint and the write methods. Kept out of @Transactional self-invocation:
-	// a write method calling the readOnly get() via 'this' would bypass the proxy and ignore the readOnly hint anyway.
 	private CalculationDraft loadDraft(final String errandId) {
 		final var header = calculationDraftRepository.findById(errandId)
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, NO_DRAFT_FOR_ERRAND));
@@ -203,14 +156,9 @@ public class DraftService {
 			incomeRepository.findByErrandId(errandId), expenseRepository.findByErrandId(errandId), personRepository.findByErrandId(errandId));
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// Caseworker path — per-row edits. Touch only caseworker columns / soft-delete; never the process columns.
-	// ------------------------------------------------------------------------------------------------------------------
-
 	@Transactional
 	public NormIncomeRow addIncome(final String errandId, final NormIncomeInput input) {
 		if ((input.getTypeId() == null) && !StringUtils.hasText(input.getTypeName())) {
-			// Without an id or a name the row names no FamilyCare income type, so it could never be carried into the normberäkning.
 			throw Problem.valueOf(BAD_REQUEST, "An income row needs a typeId or a typeName");
 		}
 		requireHeader(errandId);
@@ -244,9 +192,7 @@ public class DraftService {
 	@Transactional
 	public NormExpenseRow patchExpense(final String errandId, final String rowId, final NormExpenseInput input) {
 		final var entity = requireExpense(errandId, rowId);
-		// appliedAmount is the citizen's declared (ansökt) figure and is write-once — preserved across the daily refresh
-		// (see SectionReconciler#copyExpenseProcess). Only overwrite it when the patch actually supplies a value, so a
-		// partial patch that omits it cannot silently erase it (which the refresh would then never restore).
+		// The citizen's applied amount is never restored by the daily refresh, so a patch without one must not erase it.
 		ofNullable(input.getAppliedAmount()).ifPresent(entity::setAppliedAmount);
 		entity.setCaseworkerAmount(input.getCaseworkerAmount());
 		entity.setNote(input.getNote());
@@ -286,16 +232,11 @@ public class DraftService {
 		return CalculationDraftMapper.toPersonRow(personRepository.save(entity));
 	}
 
-	// ------------------------------------------------------------------------------------------------------------------
-	// Lifecare path — the effective (live, non-deleted) rows the prepare step posts as the proposal in Lifecare.
-	// ------------------------------------------------------------------------------------------------------------------
-
 	@Transactional(readOnly = true)
 	public Optional<FaCalculationDraftEntity> header(final String errandId) {
 		return calculationDraftRepository.findById(errandId);
 	}
 
-	/** Every income row, soft-deleted ones included — what a caseworker withheld matters to the SSBTEK sync baseline. */
 	@Transactional(readOnly = true)
 	public List<FaNormIncomeEntity> allIncomes(final String errandId) {
 		return incomeRepository.findByErrandId(errandId);
@@ -315,10 +256,6 @@ public class DraftService {
 	public List<FaNormPersonEntity> livePersons(final String errandId) {
 		return personRepository.findByErrandId(errandId).stream().filter(row -> !row.isDeleted() && row.isIncluded()).toList();
 	}
-
-	// ------------------------------------------------------------------------------------------------------------------
-	// Internals
-	// ------------------------------------------------------------------------------------------------------------------
 
 	private void requireHeader(final String errandId) {
 		if (!calculationDraftRepository.existsById(errandId)) {

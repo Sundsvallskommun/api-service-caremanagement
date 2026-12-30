@@ -28,12 +28,6 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
-/**
- * The Lifecare actualisation (case intake) surface — record the actualisation pw-drakel created, list the applicant's
- * actualisations, and archive an uploaded document to a specific actualisation. Recording or archiving is written on
- * the errand (when one is supplied) as a {@code Decision(ACTUALISATION)} so the caseworker sees it in the case's audit
- * trail.
- */
 @Service
 @Transactional
 public class FinancialAssistanceActualisationService {
@@ -41,22 +35,8 @@ public class FinancialAssistanceActualisationService {
 	private static final String ACTUALISATION_TYPE = "ACTUALISATION";
 	private static final String CREATED_BY = "drakel";
 
-	/** How far back the actualisation listing reaches when the caller gives no explicit {@code from} date. */
 	private static final int ACTUALISATION_LOOKBACK_MONTHS = 24;
-	/**
-	 * Lifecare archive defaults — used when the archive request omits the matching field; all overridable per request.
-	 *
-	 * <p>
-	 * Lifecare's {@code InsertDocumentType} / {@code InsertDocumentSenderType} are <strong>catalogue ids</strong>, not
-	 * code words: the actualisation proposal's {@code attachmentTypes} carries {@code {id: 1, name: "Inkommen
-	 * handling"}} with {@code senderTypes} {@code {id: 1, name: "Den enskilde"}}. The previous values, "ANSOKAN" and
-	 * "ENSKILD", were invented here and had never reached the live API — it answers
-	 * {@code InsertDocumentType parameter not a number}. Verified against FamilyCare 2026-09-23: 1/1 uploads.
-	 *
-	 * <p>
-	 * Left as constants rather than resolved from the proposal by name because the catalogue holds a single entry and
-	 * a lookup would add a proposal fetch to every archive. If it grows, resolve them by name from the proposal.
-	 */
+	// Lifecare takes catalogue ids here, not code words: 1 is "Inkommen handling" and "Den enskilde".
 	private static final String DEFAULT_ARCHIVE_DOCUMENT_TYPE = "1";
 	private static final String DEFAULT_ARCHIVE_DOCUMENT_SENDER_TYPE = "1";
 	private static final String DEFAULT_ARCHIVE_SENDER_NAME = "Draken";
@@ -80,10 +60,6 @@ public class FinancialAssistanceActualisationService {
 		this.financialAssistanceRepository = financialAssistanceRepository;
 	}
 
-	/**
-	 * Record on the errand the actualisation pw-drakel created in Lifecare. A repeat with the id already recorded writes
-	 * nothing, so a retry cannot undo a reassignment the caseworker made after the first call.
-	 */
 	public void writeBackActualisation(final String municipalityId, final String namespace, final String errandId, final RecordActualisationRequest request) {
 		if (!ProcessServiceSender.isPwDrakel()) {
 			throw Problem.valueOf(FORBIDDEN, NOT_PW_DRAKEL_MESSAGE);
@@ -94,6 +70,7 @@ public class FinancialAssistanceActualisationService {
 		if (financialAssistanceRepository.findByErrandId(errandId).isEmpty()) {
 			throw Problem.valueOf(NOT_FOUND, NOT_FINANCIAL_ASSISTANCE_MESSAGE.formatted(errandId));
 		}
+		// A repeat writes nothing, so a retry cannot undo a reassignment the caseworker made since.
 		if (recorded.filter(actualisationId::equals).isPresent()) {
 			return;
 		}
@@ -111,10 +88,6 @@ public class FinancialAssistanceActualisationService {
 			.ifPresent(assignedUserId -> errandService.updateErrand(municipalityId, namespace, errandId, PatchErrand.create().withAssignedUserId(assignedUserId)));
 	}
 
-	/**
-	 * The Lifecare actualisation id recorded on the errand — the most recent {@code Decision(ACTUALISATION)} whose value
-	 * is an id. Also finds one a caseworker set from the archive route.
-	 */
 	private Optional<Integer> recordedActualisationId(final String municipalityId, final String namespace, final String errandId) {
 		return decisionService.readAll(municipalityId, namespace, errandId).stream()
 			.filter(decision -> ACTUALISATION_TYPE.equals(decision.getDecisionType()))
@@ -133,9 +106,6 @@ public class FinancialAssistanceActualisationService {
 		}
 	}
 
-	/**
-	 * Set the errand's Lifecare actualisation to the given id by recording the canonical {@code Decision(ACTUALISATION)}.
-	 */
 	private void addActualisationDecision(final String municipalityId, final String namespace, final String errandId, final Integer actualisationId, final String description) {
 		decisionService.create(municipalityId, namespace, errandId, Decision.create()
 			.withDecisionType(ACTUALISATION_TYPE)
@@ -144,21 +114,11 @@ public class FinancialAssistanceActualisationService {
 			.withCreatedBy(CREATED_BY));
 	}
 
-	/**
-	 * List the Lifecare actualisations (case intakes) registered on the applicant, so a caseworker can pick which one a
-	 * supplementary application is archived to. The applicant is identified by partyId. The period defaults to the last
-	 * {@value #ACTUALISATION_LOOKBACK_MONTHS} months up to today when {@code from}/{@code to} are omitted.
-	 */
 	@Transactional(readOnly = true)
 	public List<Actualisation> listActualisations(final String municipalityId, final String partyId, final LocalDate from, final LocalDate to) {
 		return actualisationsFor(municipalityId, null, partyId, from, to);
 	}
 
-	/**
-	 * The applicant's Lifecare actualisations — a non-proxied worker so an in-class scope check
-	 * ({@link #archiveToActualisation}) can reuse it without a self-call to the {@code @Transactional} public method
-	 * (which would bypass the Spring proxy — Sonar S6809).
-	 */
 	private List<Actualisation> actualisationsFor(final String municipalityId, final String errandId, final String partyId, final LocalDate from, final LocalDate to) {
 		final var toDate = ofNullable(to).orElseGet(LocalDate::now);
 		final var fromDate = ofNullable(from).orElseGet(() -> toDate.minusMonths(ACTUALISATION_LOOKBACK_MONTHS));
@@ -168,23 +128,11 @@ public class FinancialAssistanceActualisationService {
 			.toList();
 	}
 
-	/**
-	 * Archive an uploaded document (e.g. a supplementary application) to a specific Lifecare
-	 * actualisation by binding it as an attachment. caremanagement only forwards the bytes — the file is supplied by the
-	 * frontend. Document type / sender type / sender name fall back to server defaults when the request omits them; the
-	 * title defaults to the uploaded file name. When the request carries an {@code errandId}, the target actualisation id
-	 * is recorded on that errand as a {@code Decision(ACTUALISATION)} — setting the errand's Lifecare actualisation to the
-	 * one archived to.
-	 *
-	 * <p>
-	 * Gated on ownership: the actualisation id must belong to the given applicant (the same partyId scope as
-	 * {@link #listActualisations}), so a caller cannot bind a file to another applicant's actualisation by guessing its
-	 * (sequential) Lifecare-global id — a foreign id yields 404 before anything is uploaded.
-	 */
 	public void archiveToActualisation(final String municipalityId, final String namespace, final String partyId, final Integer actualisationId, final MultipartFile file, final ArchiveActualisationRequest request) {
 		final var meta = ofNullable(request).orElseGet(ArchiveActualisationRequest::create);
 		final var owned = actualisationsFor(municipalityId, meta.getErrandId(), partyId, null, null).stream()
 			.anyMatch(actualisation -> actualisationId.equals(actualisation.getId()));
+		// Lifecare's actualisation ids are global and sequential: a foreign one is refused before anything is uploaded.
 		if (!owned) {
 			throw Problem.valueOf(NOT_FOUND, ACTUALISATION_NOT_FOUND_MESSAGE.formatted(actualisationId));
 		}
@@ -195,7 +143,7 @@ public class FinancialAssistanceActualisationService {
 		final var documentSenderType = ofNullable(meta.getDocumentSenderType()).filter(StringUtils::hasText).orElse(DEFAULT_ARCHIVE_DOCUMENT_SENDER_TYPE);
 		final var senderName = ofNullable(meta.getSenderName()).filter(StringUtils::hasText).orElse(DEFAULT_ARCHIVE_SENDER_NAME);
 
-		actualisationService.uploadAttachment(municipalityId, meta.getErrandId(), actualisationId,
+		actualisationService.uploadAttachment(municipalityId, meta.getErrandId(), partyId, actualisationId,
 			new AttachmentUpload(documentType, documentSenderType, title, senderName, fileName, readBytes(file)));
 
 		ofNullable(meta.getErrandId()).filter(StringUtils::hasText)
@@ -203,7 +151,6 @@ public class FinancialAssistanceActualisationService {
 				"Actualisation set on errand from archive (id %d).".formatted(actualisationId)));
 	}
 
-	/** Read the uploaded file's bytes, surfacing an unreadable upload as a 400 rather than an opaque 500. */
 	private static byte[] readBytes(final MultipartFile file) {
 		try {
 			return file.getBytes();
@@ -212,7 +159,6 @@ public class FinancialAssistanceActualisationService {
 		}
 	}
 
-	/** Project the lifecare-module summary onto the API model. */
 	private static Actualisation toActualisation(final ActualisationSummary summary) {
 		return Actualisation.create()
 			.withId(summary.id())

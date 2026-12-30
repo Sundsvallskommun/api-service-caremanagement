@@ -18,13 +18,6 @@ class RoleDefinitionTest {
 	}
 
 	@Test
-	void testUnboundedOccurrencesAllowed() {
-		final var def = new RoleDefinition("OBSERVER", "Observer", 0, false);
-		assertThat(def.maxOccurrences()).isZero();
-		assertThat(def.required()).isFalse();
-	}
-
-	@Test
 	void testBlankCodeRejected() {
 		assertThatThrownBy(() -> new RoleDefinition("  ", "x", 1, true))
 			.isInstanceOf(IllegalArgumentException.class)

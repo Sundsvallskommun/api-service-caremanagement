@@ -141,8 +141,7 @@ public class NoteEntity {
 		return this;
 	}
 
-	// 'body' (a LONG32 column) is deliberately excluded from equals/hashCode/toString — it can be large and is not part of
-	// the entity's identity.
+	// body is left out of equals, hashCode and toString: it can be large.
 	@Override
 	public boolean equals(final Object obj) {
 		if (this == obj)

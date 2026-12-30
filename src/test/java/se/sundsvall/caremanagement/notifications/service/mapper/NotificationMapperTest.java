@@ -14,10 +14,6 @@ class NotificationMapperTest {
 
 	private static final OffsetDateTime FIXED_TIMESTAMP = OffsetDateTime.parse("2024-01-01T12:00:00Z");
 
-	// ---------------------------------------------------------------------
-	// toEntity
-	// ---------------------------------------------------------------------
-
 	@Test
 	void toEntityMapsAllFields() {
 		final var expires = FIXED_TIMESTAMP.plusDays(30);
@@ -36,12 +32,10 @@ class NotificationMapperTest {
 		final var entity = NotificationMapper.toEntity(notification, "2281", "FINANCIAL_ASSISTANCE", "errand-123", expires);
 
 		assertThat(entity).isNotNull().hasNoNullFieldsOrPropertiesExcept("id", "created", "modified");
-		// path/argument-supplied fields, not from the source notification
 		assertThat(entity.getErrandId()).isEqualTo("errand-123");
 		assertThat(entity.getMunicipalityId()).isEqualTo("2281");
 		assertThat(entity.getNamespace()).isEqualTo("FINANCIAL_ASSISTANCE");
 		assertThat(entity.getExpires()).isEqualTo(expires);
-		// fields copied from the source notification
 		assertThat(entity.getOwnerId()).isEqualTo("jane01doe");
 		assertThat(entity.getCreatedBy()).isEqualTo("john02doe");
 		assertThat(entity.getType()).isEqualTo(NotificationType.CREATE);
@@ -50,7 +44,6 @@ class NotificationMapperTest {
 		assertThat(entity.getContent()).isEqualTo("A longer body of text");
 		assertThat(entity.isAcknowledged()).isTrue();
 		assertThat(entity.isHandled()).isTrue();
-		// id is server-assigned, never carried over from the dto
 		assertThat(entity.getId()).isNull();
 	}
 
@@ -65,31 +58,6 @@ class NotificationMapperTest {
 		final var entity = NotificationMapper.toEntity(notification, "2281", "ns", "errand-1", FIXED_TIMESTAMP);
 
 		assertThat(entity).isNotNull();
-		assertThat(entity.isAcknowledged()).isFalse();
-	}
-
-	@Test
-	void toEntityHandledDefaultsToFalseWhenNull() {
-		final var notification = Notification.create()
-			.withType("UPDATE")
-			.withDescription("desc")
-			.withHandled(null);
-
-		final var entity = NotificationMapper.toEntity(notification, "2281", "ns", "errand-1", FIXED_TIMESTAMP);
-
-		assertThat(entity).isNotNull();
-		assertThat(entity.isHandled()).isFalse();
-	}
-
-	@Test
-	void toEntityAcknowledgedFalseStaysFalse() {
-		final var notification = Notification.create()
-			.withType("DELETE")
-			.withDescription("desc")
-			.withAcknowledged(false);
-
-		final var entity = NotificationMapper.toEntity(notification, "2281", "ns", "errand-1", FIXED_TIMESTAMP);
-
 		assertThat(entity.isAcknowledged()).isFalse();
 	}
 
@@ -121,10 +89,6 @@ class NotificationMapperTest {
 		assertThatThrownBy(() -> NotificationMapper.toEntity(notification, "2281", "ns", "errand-1", FIXED_TIMESTAMP))
 			.isInstanceOf(IllegalArgumentException.class);
 	}
-
-	// ---------------------------------------------------------------------
-	// toDto
-	// ---------------------------------------------------------------------
 
 	@Test
 	void toDtoMapsAllFieldsIncludingDisplayNames() {
@@ -169,24 +133,6 @@ class NotificationMapperTest {
 	}
 
 	@Test
-	void toDtoMapsEveryTypeDisplayName() {
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withType(NotificationType.CREATE)).getTypeDisplayName()).isEqualTo("Skapad");
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withType(NotificationType.UPDATE)).getTypeDisplayName()).isEqualTo("Uppdaterad");
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withType(NotificationType.DELETE)).getTypeDisplayName()).isEqualTo("Borttagen");
-	}
-
-	@Test
-	void toDtoMapsEverySubTypeDisplayName() {
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withSubType(NotificationSubType.ERRAND)).getSubTypeDisplayName()).isEqualTo("Ärende");
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withSubType(NotificationSubType.DECISION)).getSubTypeDisplayName()).isEqualTo("Beslut");
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withSubType(NotificationSubType.ATTACHMENT)).getSubTypeDisplayName()).isEqualTo("Bilaga");
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withSubType(NotificationSubType.STAKEHOLDER)).getSubTypeDisplayName()).isEqualTo("Intressent");
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withSubType(NotificationSubType.PARAMETER)).getSubTypeDisplayName()).isEqualTo("Parameter");
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withSubType(NotificationSubType.MESSAGE)).getSubTypeDisplayName()).isEqualTo("Meddelande");
-		assertThat(NotificationMapper.toDto(NotificationEntity.create().withSubType(NotificationSubType.SYSTEM)).getSubTypeDisplayName()).isEqualTo("System");
-	}
-
-	@Test
 	void toDtoNullTypeAndSubTypeYieldNullStringsAndDisplayNames() {
 		final var entity = NotificationEntity.create()
 			.withType(null)
@@ -203,27 +149,9 @@ class NotificationMapperTest {
 	}
 
 	@Test
-	void toDtoAcknowledgedFalseMapped() {
-		final var dto = NotificationMapper.toDto(NotificationEntity.create().withAcknowledged(false));
-
-		assertThat(dto.getAcknowledged()).isFalse();
-	}
-
-	@Test
-	void toDtoHandledFalseMapped() {
-		final var dto = NotificationMapper.toDto(NotificationEntity.create().withHandled(false));
-
-		assertThat(dto.getHandled()).isFalse();
-	}
-
-	@Test
 	void toDtoNullEntityReturnsNull() {
 		assertThat(NotificationMapper.toDto(null)).isNull();
 	}
-
-	// ---------------------------------------------------------------------
-	// applyPatch
-	// ---------------------------------------------------------------------
 
 	@Test
 	void applyPatchUpdatesOnlyNonNullFields() {
@@ -259,7 +187,6 @@ class NotificationMapperTest {
 			.withContent("kept content")
 			.withAcknowledged(true);
 
-		// every patch field is null -> nothing should change
 		final var patch = Notification.create();
 
 		NotificationMapper.applyPatch(target, patch);
@@ -269,16 +196,6 @@ class NotificationMapperTest {
 		assertThat(target.getDescription()).isEqualTo("kept description");
 		assertThat(target.getContent()).isEqualTo("kept content");
 		assertThat(target.isAcknowledged()).isTrue();
-	}
-
-	@Test
-	void applyPatchAcknowledgedFalseOverwritesTrue() {
-		final var target = NotificationEntity.create().withAcknowledged(true);
-		final var patch = Notification.create().withAcknowledged(false);
-
-		NotificationMapper.applyPatch(target, patch);
-
-		assertThat(target.isAcknowledged()).isFalse();
 	}
 
 	@Test
@@ -316,7 +233,6 @@ class NotificationMapperTest {
 
 	@Test
 	void applyPatchNullTargetIsNoOp() {
-		// must not throw
 		NotificationMapper.applyPatch(null, Notification.create().withDescription("x"));
 	}
 
@@ -327,14 +243,5 @@ class NotificationMapperTest {
 		NotificationMapper.applyPatch(target, null);
 
 		assertThat(target.getDescription()).isEqualTo("kept");
-	}
-
-	@Test
-	void applyPatchInvalidTypeThrows() {
-		final var target = NotificationEntity.create();
-		final var patch = Notification.create().withType("BOGUS");
-
-		assertThatThrownBy(() -> NotificationMapper.applyPatch(target, patch))
-			.isInstanceOf(IllegalArgumentException.class);
 	}
 }

@@ -30,8 +30,8 @@ import static se.sundsvall.caremanagement.Constants.NAMESPACE_VALIDATION_MESSAGE
 @Validated
 @RequestMapping("/{municipalityId}/{namespace}/errands/financial-assistance/{errandId}")
 @Tag(name = "Financial Assistance · Household identifiers",
-	description = "The errand number and the household's personal numbers, served on demand to the process's beredning step "
-		+ "(prepare-income-basis) so they never become process variables. Every read lands in the errand's event log.")
+	description = "The errand number and the household's personal numbers, read by the process on demand so they never become "
+		+ "process variables. Every read is recorded in the errand's event log.")
 @ApiResponses(value = {
 	@ApiResponse(responseCode = "400", description = "Bad request", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(oneOf = {
 		Problem.class, ConstraintViolationProblem.class
@@ -49,8 +49,8 @@ class HouseholdIdentifiersResource {
 
 	@GetMapping(path = "/household-identifiers", produces = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Read the errand number and the household's personal numbers",
-		description = "Read per run by the process's prepare-income-basis worker: resolves the errand number and the applicant's (and "
-			+ "any co-applicant's) personal number for the lookups.",
+		description = "Read by the process on each run: the errand number and the personal numbers of the applicant and any "
+			+ "co-applicant.",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", useReturnTypeSchema = true)
 		})

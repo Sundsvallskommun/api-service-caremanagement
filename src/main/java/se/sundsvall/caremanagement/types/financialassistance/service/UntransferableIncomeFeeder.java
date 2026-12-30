@@ -14,22 +14,6 @@ import se.sundsvall.caremanagement.lifecare.service.model.SsbtekIncome;
 import static java.util.Optional.ofNullable;
 import static java.util.stream.Collectors.toMap;
 
-/**
- * Warns for the incomes the regelverk says to transfer that the draft could not take, because no Lifecare income type
- * matches their category.
- *
- * <p>
- * Before this existed such an income was dropped without a trace: the draft simply had no row for it, which the
- * handläggare reads as "the person has no such income" — and leaving an income out raises the amount granted. The set
- * comes from {@code CalculationService.untransferableIncomes}, which runs the transfer's own filter, so the warning
- * names exactly what the draft is missing.
- * </p>
- *
- * <p>
- * One warning per benefit and person, keyed on both, so the daily reconcile keeps it open while the income still has
- * nowhere to go and closes it once it is transferred or no longer reported.
- * </p>
- */
 @Service
 public class UntransferableIncomeFeeder {
 
@@ -40,19 +24,11 @@ public class UntransferableIncomeFeeder {
 	private static final String CO_APPLICANT_SUFFIX = " (medsökande)";
 	private static final String RECIPIENT_CO_APPLICANT = "CO_APPLICANT";
 
-	/**
-	 * The warnings for the incomes the draft could not take.
-	 *
-	 * @param  untransferable the transferable incomes no Lifecare income type matched
-	 * @param  childNames     the household children's first names by partyId, to name a child's income
-	 * @return                the warnings, folded into the daily prepare's reconcile set
-	 */
 	public List<WarningService.WarningInput> untransferableIncomeWarnings(final List<ClassifiedIncome> untransferable, final Map<String, String> childNames) {
 		return ofNullable(untransferable).orElseGet(List::of).stream()
 			.filter(Objects::nonNull)
 			.filter(classified -> classified.income() != null)
 			.filter(classified -> !normalize(classified.income().benefit()).isEmpty())
-			// Several payments of the same benefit to the same person are one fact for the handläggare.
 			.collect(toMap(UntransferableIncomeFeeder::sourceKey, classified -> classified, (first, duplicate) -> first, LinkedHashMap::new))
 			.entrySet().stream()
 			.map(entry -> new WarningService.WarningInput(WarningService.TYPE_INCOME_NOT_TRANSFERABLE, entry.getKey(), message(entry.getValue(), childNames)))
@@ -63,20 +39,12 @@ public class UntransferableIncomeFeeder {
 		return MESSAGE_TEMPLATE.formatted(classified.income().benefit(), personSuffix(classified.income(), childNames), classified.calculation());
 	}
 
-	/** Keyed per person: a child's income also carries the child's partyId, so two children's warnings stay apart. */
 	private static String sourceKey(final ClassifiedIncome classified) {
 		final var income = classified.income();
 		final var child = ofNullable(income.partyId()).filter(partyId -> income.role() == ApplicantRole.CHILD).map(partyId -> "|" + partyId).orElse("");
 		return normalize(income.benefit()) + ofNullable(income.role()).map(role -> "|" + role.name()).orElse("") + child;
 	}
 
-	/**
-	 * The warnings for the incomes declared in the application that the draft could not take — one per income type and
-	 * person, keyed apart from the SSBTEK ones so the two never close each other.
-	 *
-	 * @param  untransferable the declared incomes no Lifecare income type matched
-	 * @return                the warnings, folded into the daily prepare's reconcile set
-	 */
 	public List<WarningService.WarningInput> untransferableApplicationIncomeWarnings(final List<ApplicationIncome> untransferable) {
 		return ofNullable(untransferable).orElseGet(List::of).stream()
 			.filter(Objects::nonNull)

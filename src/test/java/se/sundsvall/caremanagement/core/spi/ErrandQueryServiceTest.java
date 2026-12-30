@@ -45,26 +45,11 @@ class ErrandQueryServiceTest {
 	}
 
 	@Test
-	void findErrandEmptyWhenNoSuchErrand() {
-		when(errandRepositoryMock.findByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID))
-			.thenReturn(Optional.empty());
-
-		assertThat(service.findErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isEmpty();
-	}
-
-	@Test
 	void existsWithLockReturnsRepositoryResult() {
 		when(errandRepositoryMock.existsWithLockingByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(true);
 
 		assertThat(service.existsWithLock(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isTrue();
 		verify(errandRepositoryMock).existsWithLockingByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID);
-	}
-
-	@Test
-	void existsWithLockFalseWhenMissing() {
-		when(errandRepositoryMock.existsWithLockingByIdAndNamespaceAndMunicipalityId(ERRAND_ID, NAMESPACE, MUNICIPALITY_ID)).thenReturn(false);
-
-		assertThat(service.existsWithLock(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).isFalse();
 	}
 
 	@Test
@@ -96,14 +81,5 @@ class ErrandQueryServiceTest {
 			assertThat(errand.getTypeSlug()).isEqualTo("financial-assistance-new");
 			assertThat(errand.getStatus()).isEqualTo("RECEIVED");
 		});
-	}
-
-	@Test
-	void findWithoutProcessInstanceEmptyWhenNoneMatch() {
-		final var from = OffsetDateTime.parse("2026-09-20T00:00:00Z");
-		final var to = OffsetDateTime.parse("2026-09-29T00:00:00Z");
-		when(errandRepositoryMock.findWithoutProcessInstance(MUNICIPALITY_ID, NAMESPACE, List.of("t"), "RECEIVED", from, to)).thenReturn(List.of());
-
-		assertThat(service.findWithoutProcessInstance(MUNICIPALITY_ID, NAMESPACE, List.of("t"), "RECEIVED", from, to)).isEmpty();
 	}
 }

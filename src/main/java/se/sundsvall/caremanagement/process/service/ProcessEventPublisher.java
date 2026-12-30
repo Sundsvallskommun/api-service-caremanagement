@@ -14,10 +14,7 @@ import static org.springframework.transaction.annotation.Propagation.SUPPORTS;
 import static org.springframework.util.StringUtils.hasText;
 import static se.sundsvall.caremanagement.process.integration.db.model.ProcessStatus.COMPLETED;
 
-/**
- * Writes errand events for pw-drakel to the outbox, in the caller's transaction. A row that cannot be written takes
- * the caller's change down with it, so a saved decision or withdrawal never leaves its process without the event.
- */
+// Writes in the caller's transaction, so a change never commits without its process event.
 @Service
 public class ProcessEventPublisher {
 
@@ -43,10 +40,6 @@ public class ProcessEventPublisher {
 		this.directRun = directRun;
 	}
 
-	/**
-	 * A process start for the errand; pw-drakel starts nothing when one already runs. A start is not allowed once a
-	 * process of the errand has completed.
-	 */
 	@Transactional(propagation = SUPPORTS)
 	public void publishStart(final String municipalityId, final String namespace, final String errandId, final String processKey, final ProcessStartVariables startVariables) {
 		requireText(processKey, "processKey");
@@ -56,7 +49,6 @@ public class ProcessEventPublisher {
 			.withStartVariables(JSON_MAPPER.writeValueAsString(startVariables)));
 	}
 
-	/** The caseworker's decision, {@link #DECISION_APPROVED} or {@link #DECISION_REJECTED}. */
 	@Transactional(propagation = SUPPORTS)
 	public void publishDecision(final String municipalityId, final String namespace, final String errandId, final String decision) {
 		if (!DECISION_APPROVED.equals(decision) && !DECISION_REJECTED.equals(decision)) {
@@ -70,19 +62,16 @@ public class ProcessEventPublisher {
 		publish(toRow(municipalityId, namespace, errandId, EVENT_TYPE_UPDATE, SUB_TYPE_WITHDRAWN));
 	}
 
-	/** Asks the failed process to start again: pw-drakel gives each step out of retries one more attempt. */
 	@Transactional(propagation = SUPPORTS)
 	public void publishProcessRetry(final String municipalityId, final String namespace, final String errandId) {
 		publish(toRow(municipalityId, namespace, errandId, EVENT_TYPE_UPDATE, SUB_TYPE_PROCESS));
 	}
 
-	/** The errand was deleted. */
 	@Transactional(propagation = SUPPORTS)
 	public void publishDeletion(final String municipalityId, final String namespace, final String errandId) {
 		publish(toRow(municipalityId, namespace, errandId, EVENT_TYPE_DELETE, SUB_TYPE_ERRAND));
 	}
 
-	/** Whether a process start was ever written for the errand, delivered or not. */
 	public boolean hasStartEvent(final String errandId) {
 		return outboxRepository.existsByErrandIdAndEventType(errandId, EVENT_TYPE_CREATE);
 	}
@@ -108,7 +97,7 @@ public class ProcessEventPublisher {
 		}
 	}
 
-	/** Once per errand and transaction; without a synchronised transaction the rows are already committed. */
+	// Without a synchronised transaction the rows are already committed.
 	private void relayAfterCommit(final String errandId) {
 		if (!TransactionSynchronizationManager.isSynchronizationActive()) {
 			directRun.relayAfterCommit(errandId);

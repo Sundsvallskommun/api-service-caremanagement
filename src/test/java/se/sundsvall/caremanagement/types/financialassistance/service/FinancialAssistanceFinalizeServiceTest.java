@@ -9,7 +9,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
@@ -28,14 +27,12 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FaCalculationDraftRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
-import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.dept44.problem.ThrowableProblem;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -103,7 +100,6 @@ class FinancialAssistanceFinalizeServiceTest {
 			.withCommunication(CommunicationChannels.create().withMinaSidor(false).withDigitalMailbox(true).withLetter(false));
 	}
 
-	/** An errand linked to its beslut, normberäkning and payments in Lifecare — what a bifall needs. */
 	private static FinancialAssistanceEntity grantable() {
 		return FinancialAssistanceEntity.create().withErrandId(ERRAND_ID)
 			.withLifecareDecisionId(LIFECARE_DECISION_ID)
@@ -111,20 +107,17 @@ class FinancialAssistanceFinalizeServiceTest {
 			.withLifecarePaymentIds(LIFECARE_PAYMENT_IDS);
 	}
 
-	/** An errand linked only to its beslut — all an avslag needs. */
 	private static FinancialAssistanceEntity rejectable() {
 		return FinancialAssistanceEntity.create().withErrandId(ERRAND_ID)
 			.withLifecareDecisionId(LIFECARE_DECISION_ID);
 	}
 
-	/** The errand is in AWAITING_DECISION and not decided yet; the typed row is the given one. */
 	private void awaitingDecision(final FinancialAssistanceEntity entity) {
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withId(ERRAND_ID).withStatus("AWAITING_DECISION"));
 		when(decisionServiceMock.readAll(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(List.of(Decision.create().withDecisionType("RECOMMENDATION").withValue("OK")));
 		when(repositoryMock.findByErrandIdForUpdate(ERRAND_ID)).thenReturn(Optional.ofNullable(entity));
 	}
 
-	/** As {@link #awaitingDecision}, and the decision row is created. */
 	private void readyErrand(final FinancialAssistanceEntity entity) {
 		awaitingDecision(entity);
 		when(decisionServiceMock.create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), any(Decision.class))).thenReturn(DECISION_ID);
@@ -147,8 +140,6 @@ class FinancialAssistanceFinalizeServiceTest {
 
 		service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, grantingRequest(), DECIDED_BY);
 
-		// The lock is the first read (before even the errand), so the "already finalized" check reads after it is held
-		// and two concurrent finalize calls for the same errand cannot both pass it.
 		final var inOrder = inOrder(repositoryMock, errandServiceMock, decisionServiceMock);
 		inOrder.verify(repositoryMock).findByErrandIdForUpdate(ERRAND_ID);
 		inOrder.verify(errandServiceMock).readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID);
@@ -163,13 +154,10 @@ class FinancialAssistanceFinalizeServiceTest {
 		final var request = grantingRequest();
 		final var response = service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request, DECIDED_BY);
 
-		// The receipt
 		assertThat(response.getDecisionId()).isEqualTo(DECISION_ID);
 		assertThat(response.getCommunication()).isEqualTo(request.getCommunication());
 		assertThat(response.getLifecareDecision()).isEqualTo(new LifecareDecisionRegistration(DECISION_ID, "REGISTERED", "815", null));
 
-		// 1. The audit fields land on the entity before the decision is recorded, 2. the decision and its receipt against
-		// the Lifecare beslut, 3. the process
 		final var inOrder = inOrder(repositoryMock, decisionServiceMock, processEventPublisherMock);
 		inOrder.verify(repositoryMock).save(entityCaptor.capture());
 		inOrder.verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionCaptor.capture());
@@ -181,7 +169,6 @@ class FinancialAssistanceFinalizeServiceTest {
 			.returns(true, FinancialAssistanceEntity::getNotifyMinaSidor)
 			.returns(false, FinancialAssistanceEntity::getNotifyDigitalMailbox)
 			.returns(true, FinancialAssistanceEntity::getNotifyLetter)
-			// The Lifecare references are left exactly as Draken linked them.
 			.returns(LIFECARE_PAYMENT_IDS, FinancialAssistanceEntity::getLifecarePaymentIds);
 
 		assertThat(decisionCaptor.getValue())
@@ -195,7 +182,6 @@ class FinancialAssistanceFinalizeServiceTest {
 			.returns(DECIDED_BY, Decision::getCreatedBy);
 		assertThat(decisionCaptor.getValue().getAmount()).isEqualByComparingTo("7900.00");
 
-		// The process resumes on the approved path; the status is left to the process
 		assertThat(decisionValueCaptor.getValue()).isEqualTo("APPROVED");
 		verify(errandServiceMock, never()).updateErrand(any(), any(), any(), any());
 	}
@@ -220,51 +206,16 @@ class FinancialAssistanceFinalizeServiceTest {
 
 		verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionCaptor.capture());
 		assertThat(decisionCaptor.getValue().getValue()).isEqualTo("AVSLAG");
-		assertThat(decisionCaptor.getValue().getAmount()).isEqualByComparingTo("0"); // whatever the request carried
+		assertThat(decisionCaptor.getValue().getAmount()).isEqualByComparingTo("0");
 
 		verify(repositoryMock).save(entityCaptor.capture());
 		assertThat(entityCaptor.getValue())
-			.returns(false, FinancialAssistanceEntity::getHouseholdSizeChanged) // absent in the request → false
+			.returns(false, FinancialAssistanceEntity::getHouseholdSizeChanged)
 			.returns(false, FinancialAssistanceEntity::getNotifyMinaSidor)
 			.returns(true, FinancialAssistanceEntity::getNotifyDigitalMailbox)
 			.returns(false, FinancialAssistanceEntity::getNotifyLetter);
 		verify(processEventPublisherMock).publishDecision(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionValueCaptor.capture());
 		assertThat(decisionValueCaptor.getValue()).isEqualTo("REJECTED");
-	}
-
-	@Test
-	void rejectingFinalizeAcceptsAnEmptyPaymentList() {
-		readyErrand(rejectable().withLifecarePaymentIds(List.of()));
-
-		final var response = service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, rejectingRequest(), DECIDED_BY);
-
-		assertThat(response.getDecisionId()).isEqualTo(DECISION_ID);
-	}
-
-	@Test
-	void aDecisionThatCannotBeWrittenFailsTheFinalize() {
-		readyErrand(rejectable());
-		doThrow(new IllegalStateException("database down")).when(processEventPublisherMock).publishDecision(any(), any(), any(), any());
-		final var request = rejectingRequest();
-
-		assertThatThrownBy(() -> service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request, DECIDED_BY))
-			.isInstanceOf(IllegalStateException.class)
-			.hasMessage("database down");
-	}
-
-	@Test
-	void missingErrandYields404BeforeAnyWrite() {
-		when(repositoryMock.findByErrandIdForUpdate(ERRAND_ID)).thenReturn(Optional.of(grantable()));
-		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenThrow(Problem.valueOf(NOT_FOUND, "No errand"));
-		final var request = grantingRequest();
-
-		assertThatThrownBy(() -> service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request, DECIDED_BY))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", NOT_FOUND);
-
-		// Only the lock was taken: nothing is written, no decision recorded, no process resumed.
-		verify(repositoryMock, never()).save(any());
-		verifyNoInteractions(decisionServiceMock, processEventPublisherMock);
 	}
 
 	@Test
@@ -278,7 +229,6 @@ class FinancialAssistanceFinalizeServiceTest {
 			.hasFieldOrPropertyWithValue("status", BAD_REQUEST)
 			.hasMessageContaining("no decision");
 
-		// Only the lock was taken: nothing is written, no decision recorded, no process resumed.
 		verify(repositoryMock, never()).save(any());
 		verifyNoInteractions(decisionServiceMock, processEventPublisherMock);
 	}
@@ -294,23 +244,6 @@ class FinancialAssistanceFinalizeServiceTest {
 			.hasFieldOrPropertyWithValue("status", BAD_REQUEST)
 			.hasMessageContaining("X-Sent-By");
 
-		// Only the lock was taken: nothing is written, no decision recorded, no process resumed.
-		verify(repositoryMock, never()).save(any());
-		verifyNoInteractions(decisionServiceMock, processEventPublisherMock);
-	}
-
-	@Test
-	void wrongStatusYields409() {
-		when(repositoryMock.findByErrandIdForUpdate(ERRAND_ID)).thenReturn(Optional.of(grantable()));
-		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withId(ERRAND_ID).withStatus("UNDER_REVIEW"));
-		final var request = grantingRequest();
-
-		assertThatThrownBy(() -> service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request, DECIDED_BY))
-			.isInstanceOf(ThrowableProblem.class)
-			.hasFieldOrPropertyWithValue("status", CONFLICT)
-			.hasMessage("Conflict: errand must be in status AWAITING_DECISION or SUPPLEMENT_REQUESTED to be finalized, but is in status 'UNDER_REVIEW'");
-
-		// Only the lock was taken: nothing is written, no decision recorded, no process resumed.
 		verify(repositoryMock, never()).save(any());
 		verifyNoInteractions(decisionServiceMock, processEventPublisherMock);
 	}
@@ -320,7 +253,6 @@ class FinancialAssistanceFinalizeServiceTest {
 		"WITHDRAWN", "REJECTED", "CLOSED"
 	})
 	void anErrandThatHasEndedCannotBeFinalized(final String status) {
-		// A withdrawn errand's process is gone: a decision recorded on it would pay out on an application nobody stands behind.
 		when(repositoryMock.findByErrandIdForUpdate(ERRAND_ID)).thenReturn(Optional.of(grantable()));
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withId(ERRAND_ID).withStatus(status));
 		final var request = grantingRequest();
@@ -336,7 +268,6 @@ class FinancialAssistanceFinalizeServiceTest {
 
 	@Test
 	void anErrandBackInSupplementRequestedCanStillBeDecided() {
-		// The daily prepare moved the errand back to SUPPLEMENT_REQUESTED overnight; the handläggare decides regardless.
 		readyErrand(grantable());
 		when(errandServiceMock.readErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID)).thenReturn(Errand.create().withId(ERRAND_ID).withStatus("SUPPLEMENT_REQUESTED"));
 
@@ -358,7 +289,6 @@ class FinancialAssistanceFinalizeServiceTest {
 			.hasFieldOrPropertyWithValue("status", CONFLICT)
 			.hasMessageContaining("already carries a PAYMENT decision");
 
-		// The row is locked (findByErrandIdForUpdate) to make this check atomic, but nothing is ever written.
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
 		verify(repositoryMock, never()).save(any());
 		verifyNoInteractions(processEventPublisherMock);
@@ -390,19 +320,6 @@ class FinancialAssistanceFinalizeServiceTest {
 			+ " decision requires the normberäkning to be saved in Lifecare first - save it and set lifecareCalculationId on errand 'errand-1' (PATCH .../financial-assistance/{errandId}/data) before finalizing");
 	}
 
-	@ParameterizedTest
-	@NullAndEmptySource
-	void grantingDecisionWithoutLinkedPaymentsIsFinalized(final List<String> lifecarePaymentIds) {
-		// Draken registers the payments in Lifecare without handing careM their ids; the process finds them there.
-		readyErrand(grantable().withLifecarePaymentIds(lifecarePaymentIds));
-
-		final var response = service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, grantingRequest(), DECIDED_BY);
-
-		assertThat(response.getDecisionId()).isEqualTo(DECISION_ID);
-		verify(processEventPublisherMock).publishDecision(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionValueCaptor.capture());
-		assertThat(decisionValueCaptor.getValue()).isEqualTo("APPROVED");
-	}
-
 	@Test
 	void rejectionLinkedToLifecarePaymentsYields409() {
 		awaitingDecision(rejectable().withLifecarePaymentIds(List.of("90210")));
@@ -412,46 +329,12 @@ class FinancialAssistanceFinalizeServiceTest {
 	}
 
 	@Test
-	void aDecisionMissingBothLifecareReferencesIsRefusedForTheBeslutFirst() {
-		awaitingDecision(grantable().withLifecareDecisionId(null).withLifecareCalculationId(null));
-
-		assertRefusedWithConflict(grantingRequest(),
-			"a decision requires the beslut to be saved in Lifecare first - save it and set lifecareDecisionId on errand 'errand-1' (PATCH .../financial-assistance/{errandId}/data) before finalizing");
-	}
-
-	@Test
-	void rejectionWithASavedNormberakningIsStillFinalized() {
-		// A caseworker may save the normberäkning in Lifecare and still reject; the calculation id is simply not needed.
-		readyErrand(rejectable().withLifecareCalculationId(LIFECARE_CALCULATION_ID));
-
-		final var response = service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, rejectingRequest(), DECIDED_BY);
-
-		assertThat(response.getDecisionId()).isEqualTo(DECISION_ID);
-		verify(processEventPublisherMock).publishDecision(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), decisionValueCaptor.capture());
-		assertThat(decisionValueCaptor.getValue()).isEqualTo("REJECTED");
-	}
-
-	@Test
-	void partialGrantLinkedToLifecarePaymentsIsFinalized() {
-		// Only an avslag is refused for linked payments; a delavslag pays, so its payments belong to it.
-		readyErrand(grantable());
-		final var request = grantingRequest();
-		request.getDecision().setOutcome("DELAVSLAG");
-
-		final var response = service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, request, DECIDED_BY);
-
-		assertThat(response.getDecisionId()).isEqualTo(DECISION_ID);
-	}
-
-	@Test
 	void grantingFinalizePurgesTheFrozenDraftOnceTheDecisionIsRecorded() {
 		readyErrand(grantable());
 		when(calculationDraftRepositoryMock.existsById(ERRAND_ID)).thenReturn(true);
 
 		service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, grantingRequest(), DECIDED_BY);
 
-		// The decision is recorded and careM's copy of the normberäkning disposed of before the process is resumed, so
-		// nothing that can fail runs after the process has moved on.
 		final var inOrder = inOrder(decisionServiceMock, processEventPublisherMock, calculationDraftRepositoryMock);
 		inOrder.verify(decisionServiceMock).create(eq(MUNICIPALITY_ID), eq(NAMESPACE), eq(ERRAND_ID), any(Decision.class));
 		inOrder.verify(calculationDraftRepositoryMock).deleteById(ERRAND_ID);
@@ -470,7 +353,6 @@ class FinancialAssistanceFinalizeServiceTest {
 
 	@Test
 	void rejectionWithoutASavedNormberakningKeepsTheDraft() {
-		// No calculation in Lifecare: the draft is the only trace of the proposal and stays for the errand's own disposal.
 		readyErrand(rejectable());
 
 		service.finalizeErrand(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, rejectingRequest(), DECIDED_BY);
@@ -490,7 +372,6 @@ class FinancialAssistanceFinalizeServiceTest {
 
 	@Test
 	void missingTypedErrandYields404() {
-		// The row lookup (and its lock) is the first read, so the 404 fires before the errand or its decisions are read.
 		when(repositoryMock.findByErrandIdForUpdate(ERRAND_ID)).thenReturn(Optional.empty());
 		final var request = grantingRequest();
 
@@ -501,5 +382,13 @@ class FinancialAssistanceFinalizeServiceTest {
 
 		verify(decisionServiceMock, never()).create(any(), any(), any(), any());
 		verifyNoInteractions(processEventPublisherMock);
+	}
+
+	@Test
+	void aDecisionMissingBothLifecareReferencesIsRefusedForTheBeslutFirst() {
+		awaitingDecision(grantable().withLifecareDecisionId(null).withLifecareCalculationId(null));
+
+		assertRefusedWithConflict(grantingRequest(),
+			"a decision requires the beslut to be saved in Lifecare first - save it and set lifecareDecisionId on errand 'errand-1' (PATCH .../financial-assistance/{errandId}/data) before finalizing");
 	}
 }

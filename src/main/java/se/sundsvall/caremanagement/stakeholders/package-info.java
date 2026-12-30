@@ -1,8 +1,5 @@
 /**
- * Stakeholders module — universal stakeholder data, per-type role registry.
- *
- * Type modules contribute role definitions via
- * {@link se.sundsvall.caremanagement.stakeholders.service.StakeholderRoleContribution} beans.
+ * Stakeholders on an errand, with a role catalogue per errand type.
  */
 @ApplicationModule(displayName = "Stakeholders")
 package se.sundsvall.caremanagement.stakeholders;

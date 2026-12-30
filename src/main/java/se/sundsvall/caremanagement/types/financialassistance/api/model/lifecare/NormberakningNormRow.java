@@ -3,10 +3,7 @@ package se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
-/**
- * A normintervall of the norm, as Normintervall/Belopp offers it.
- */
-@Schema(description = "A normintervall of the norm.")
+@Schema(description = "A norm interval of the norm.")
 public class NormberakningNormRow {
 
 	@Schema(description = "The Lifecare norm row id", examples = "2")

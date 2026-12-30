@@ -10,12 +10,6 @@ import org.springframework.format.annotation.DateTimeFormat;
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE;
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME;
 
-/**
- * One person row of the calculation draft, as returned to Draken — a household member (applicant, co-applicant or
- * child). {@code processDays} is the number of days in the home the process derived (read-only); the caseworker's
- * override ({@code caseworkerDays}) and the note are editable. {@code effectiveDays} is what is used = the caseworker
- * value when set, otherwise the process value. Drives the norm base.
- */
 @Schema(description = "One person row of the calculation draft (household member, process vs caseworker days).")
 public class NormPersonRow {
 
@@ -33,7 +27,7 @@ public class NormPersonRow {
 	@Schema(description = "The party id of the household member", accessMode = Schema.AccessMode.READ_ONLY)
 	private String partyId;
 
-	@Schema(description = "The role of the household member (machine code; use roleDisplayName for the label)", allowableValues = {
+	@Schema(description = "The role of the household member (code; roleDisplayName has the label)", allowableValues = {
 		"APPLICANT", "CO_APPLICANT", "CHILD", "VISITATION_CHILD"
 	}, accessMode = Schema.AccessMode.READ_ONLY)
 	private String role;
@@ -67,7 +61,8 @@ public class NormPersonRow {
 	@Schema(description = "The norm interval applied to the member")
 	private String normInterval;
 
-	@Schema(description = "The member's own share of the norm (the Belopp column of Lifecare's Beräkning view); carried over from the previous calculation, the norm itself is computed in Lifecare",
+	@Schema(description = "The member's own share of the norm, carried over from the previous Lifecare calculation; the norm itself is "
+		+ "calculated in Lifecare",
 		examples = "1431.00",
 		accessMode = Schema.AccessMode.READ_ONLY)
 	private BigDecimal amount;

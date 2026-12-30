@@ -15,19 +15,11 @@ import se.sundsvall.caremanagement.types.financialassistance.integration.db.mode
 import static java.util.Optional.ofNullable;
 import static org.springframework.util.StringUtils.hasText;
 
-/**
- * Which of the draft warnings the caseworker has since dealt with in the normberäkning saved in Lifecare. Once the
- * calculation is saved the draft is frozen, so the draft refresh can no longer close them; this checks each against the
- * calculation instead. Only warnings that name something the calculation shows are judged — an income or expense type,
- * a household member by name, a type entered twice — and a warning is closed only on a positive match. Anything that
- * cannot be told from the calculation (an income with no Lifecare type, a norm chosen from the application) is left
- * for the caseworker to close. No I/O.
- */
 final class SavedCalculationWarnings {
 
 	private SavedCalculationWarnings() {}
 
-	/** Whether the saved calculation shows that the caseworker has dealt with this warning. */
+	// True only on a positive match; what the calculation cannot show is left for the caseworker to close.
 	static boolean resolved(final FaWarningEntity warning, final CalculationView calculation) {
 		final var subject = subject(warning.getSourceKey());
 		return switch (ofNullable(warning.getType()).orElse("")) {
@@ -40,17 +32,14 @@ final class SavedCalculationWarnings {
 		};
 	}
 
-	/** The name a draft warning's source key carries — the row label up to its qualifier. */
 	private static String subject(final String sourceKey) {
 		return ofNullable(sourceKey).map(String::trim).orElse("");
 	}
 
-	/** An expense label is "type – specification"; the calculation lists the type. */
 	private static String expenseType(final String label) {
 		return label.split(" – ", 2)[0].trim();
 	}
 
-	/** The income type a duplicate warning names, read back from its text. */
 	static Optional<String> duplicatedType(final String message) {
 		return ofNullable(message)
 			.filter(text -> text.startsWith(DraftService.DUPLICATE_MESSAGE_PREFIX) && text.contains(DraftService.DUPLICATE_MESSAGE_INFIX))

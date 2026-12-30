@@ -7,7 +7,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.Objects;
 
-@Schema(description = "A bevakning as the caseworker fills it in, new or changed. It is always bevakad av the insats's caseworker in Lifecare.")
+@Schema(description = "A reminder as the caseworker fills it in, new or changed. It is always watched by the service's caseworker in "
+	+ "Lifecare.")
 public class LifecareReminderRequest {
 
 	@Schema(description = "Bevakningsdatum, YYYY-MM-DD. Not before today (Swedish time); on a change only checked when the date changes.", examples = "2026-09-30", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -15,7 +16,7 @@ public class LifecareReminderRequest {
 	@Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "must be YYYY-MM-DD")
 	private String reminderDate;
 
-	@Schema(description = "The bevakning text", examples = "Kontrollera hyran", requiredMode = Schema.RequiredMode.REQUIRED)
+	@Schema(description = "The reminder text", examples = "Kontrollera hyran", requiredMode = Schema.RequiredMode.REQUIRED)
 	@NotBlank
 	@Size(max = 4000)
 	private String text;

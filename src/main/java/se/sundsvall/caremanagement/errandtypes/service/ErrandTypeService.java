@@ -17,11 +17,6 @@ import se.sundsvall.dept44.problem.Problem;
 
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
-/**
- * Assembles the {@code /errand-types} descriptor from three sources: the core type registry (display name, statuses),
- * the stakeholder role registry (roles) and the per-slug {@link ErrandTypeSchemaContribution} beans (application-type
- * variant, fields).
- */
 @Service
 public class ErrandTypeService {
 
@@ -37,7 +32,6 @@ public class ErrandTypeService {
 			.collect(Collectors.toUnmodifiableMap(ErrandTypeSchemaContribution::typeSlug, Function.identity()));
 	}
 
-	/** Every registered errand type, sorted by slug. */
 	public List<ErrandTypeSchema> findAll() {
 		return typeRegistry.knownSlugs().stream()
 			.sorted()
@@ -45,7 +39,6 @@ public class ErrandTypeService {
 			.toList();
 	}
 
-	/** The descriptor for one slug, or a 404 problem when the slug is unknown. */
 	public ErrandTypeSchema findBySlug(final String typeSlug) {
 		if (!typeRegistry.exists(typeSlug)) {
 			throw Problem.valueOf(NOT_FOUND, "No errand type with slug '" + typeSlug + "'");

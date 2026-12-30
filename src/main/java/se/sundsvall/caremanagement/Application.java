@@ -15,7 +15,7 @@ import static org.springframework.boot.SpringApplication.run;
 		"core", "shared", "operaton", "process"
 	},
 	additionalPackages = {
-		"se.sundsvall.caremanagement.types"   // scan nested type modules
+		"se.sundsvall.caremanagement.types"
 	})
 public class Application {
 	static void main(final String... args) {

@@ -4,11 +4,6 @@ import java.util.Map;
 
 import static org.springframework.util.StringUtils.hasText;
 
-/**
- * Builds the Swedish, human-readable description of the notification raised when a decision is recorded. The
- * notification is shown to caseworkers in Draken as is, so the stored decision codes are translated here; a type or
- * value without a translation is shown as the raw code.
- */
 final class DecisionNotificationText {
 
 	private static final Map<String, String> TYPE_LABELS = Map.of(

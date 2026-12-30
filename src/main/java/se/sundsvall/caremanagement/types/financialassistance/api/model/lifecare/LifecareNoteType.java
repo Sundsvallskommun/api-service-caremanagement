@@ -3,16 +3,16 @@ package se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
-@Schema(description = "A note type a caseworker can pick for a new journalanteckning.")
+@Schema(description = "A note type a caseworker can pick for a new journal note.")
 public class LifecareNoteType {
 
-	@Schema(description = "Lifecare's noteTypeCode", examples = "1")
+	@Schema(description = "Lifecare's note type code", examples = "1")
 	private Integer code;
 
 	@Schema(description = "The note type's name", examples = "Journalanteckning")
 	private String name;
 
-	@Schema(description = "Whether a new note of this type is saved skrivskyddad unless the caseworker says otherwise", examples = "false")
+	@Schema(description = "Whether a new note of this type is saved write-protected unless the caseworker says otherwise", examples = "false")
 	private Boolean protectedByDefault;
 
 	public static LifecareNoteType create() {

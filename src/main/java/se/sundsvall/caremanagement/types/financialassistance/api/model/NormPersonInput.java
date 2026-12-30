@@ -8,10 +8,6 @@ import org.springframework.format.annotation.DateTimeFormat;
 
 import static org.springframework.format.annotation.DateTimeFormat.ISO.DATE;
 
-/**
- * What a caseworker sends to add a new person row (origin CASEWORKER) or patch an existing one — only the caseworker
- * days + note are honoured on a patch.
- */
 @Schema(description = "What a caseworker sends to add or patch a person row (identity + caseworker-writable fields only).")
 public class NormPersonInput {
 

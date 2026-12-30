@@ -77,7 +77,6 @@ class ErrandEventDomainListenerTest {
 	void disposesLogOnDeletionInsteadOfRecording() {
 		listener.recordErrandEvent(new ErrandDeleted(ERRAND_ID, "FINANCIAL_ASSISTANCE", "2281", "EB", "edwmol", TS));
 
-		// The errand is gallrat: its whole log is disposed, not appended to.
 		verify(serviceMock).deleteForErrand("2281", "EB", ERRAND_ID);
 		verify(serviceMock, never()).recordDomainEvent(any());
 	}

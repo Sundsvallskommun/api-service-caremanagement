@@ -16,11 +16,7 @@ import se.sundsvall.caremanagement.notifications.integration.db.model.Notificati
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase.Replace.NONE;
 
-/**
- * Proves the cross-module widening in {@link NotificationRepository#findAllVisibleToUser} actually resolves at
- * runtime: {@code CoCaseworkerEntity} is referenced only by entity name in the JPQL string (no Java import), so
- * this is the test that would catch a rename/removal breaking that string reference silently.
- */
+/** CoCaseworkerEntity is named only in the JPQL string, so this test is what catches a rename breaking it. */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = NONE)
 @ActiveProfiles("junit")

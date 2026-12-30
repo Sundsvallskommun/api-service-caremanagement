@@ -1,6 +1,6 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare.calculation;
 
-import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -15,9 +15,10 @@ import se.sundsvall.caremanagement.types.financialassistance.service.FinancialAs
 import se.sundsvall.caremanagement.types.financialassistance.service.lifecare.LifecareErrand;
 import se.sundsvall.dept44.problem.Problem;
 
-import static java.time.Month.OCTOBER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
@@ -35,40 +36,40 @@ class NormberakningDraftReaderTest {
 	private NormberakningDraftReader reader;
 
 	@Test
-	void readsTheDraftWithThePersonnummerItCanResolve() {
-		final var draft = CalculationDraft.create().withPersons(List.of(
-			NormPersonRow.create().withPartyId("p1"), NormPersonRow.create().withPartyId("p2"), NormPersonRow.create().withPartyId("p3"), NormPersonRow.create()));
+	void readsTheDraft() {
+		final var draft = CalculationDraft.create();
 		when(calculationService.getDraft("2281", "FINANCIAL_ASSISTANCE", "e1")).thenReturn(draft);
+
+		assertThat(reader.read(ERRAND)).isSameAs(draft);
+	}
+
+	@Test
+	void findsTheDraftBestEffort() {
+		final var draft = CalculationDraft.create();
+		when(calculationService.getDraft("2281", "FINANCIAL_ASSISTANCE", "e1"))
+			.thenReturn(draft)
+			.thenThrow(Problem.valueOf(NOT_FOUND, "No draft"));
+
+		assertThat(reader.find(ERRAND)).containsSame(draft);
+		assertThat(reader.find(ERRAND)).isEmpty();
+	}
+
+	@Test
+	void resolvesThePersonnummerItCanOncePerPerson() {
 		when(citizenService.getPersonalNumber("2281", "p1")).thenReturn(Optional.of("19880209T050"));
 		when(citizenService.getPersonalNumber("2281", "p2")).thenReturn(Optional.empty());
 		when(citizenService.getPersonalNumber("2281", "p3")).thenThrow(new IllegalStateException("citizen down"));
 
-		final var read = reader.read(ERRAND);
-
-		assertThat(read.draft()).isSameAs(draft);
-		assertThat(read.personalNumbers()).containsExactly(entry("p1", "19880209T050"));
-		assertThat(read.persons()).extracting(CalculationDraftFill.DraftPerson::personalNumber).containsExactly("19880209T050", null, null, null);
+		assertThat(reader.personalNumbers("2281", Arrays.asList("p1", "p2", "p3", null, "p1"))).containsExactly(entry("p1", "19880209T050"));
+		verify(citizenService, times(1)).getPersonalNumber("2281", "p1");
 	}
 
 	@Test
-	void readsADraftWithoutPersons() {
-		when(calculationService.getDraft("2281", "FINANCIAL_ASSISTANCE", "e1")).thenReturn(CalculationDraft.create().withPersons(null));
+	void resolvesTheDraftPersonsPersonnummer() {
+		when(citizenService.getPersonalNumber("2281", "p1")).thenReturn(Optional.of("19880209T050"));
+		final var draft = CalculationDraft.create().withPersons(List.of(NormPersonRow.create().withPartyId("p1"), NormPersonRow.create()));
 
-		final var read = reader.read(ERRAND);
-
-		assertThat(read.personalNumbers()).isEmpty();
-		assertThat(read.persons()).isEmpty();
-	}
-
-	@Test
-	void readsTheDraftsPeriodStartBestEffort() {
-		when(calculationService.getDraft("2281", "FINANCIAL_ASSISTANCE", "e1"))
-			.thenReturn(CalculationDraft.create().withCalculationFromDate(LocalDate.of(2026, OCTOBER, 1)))
-			.thenReturn(CalculationDraft.create())
-			.thenThrow(Problem.valueOf(NOT_FOUND, "No draft"));
-
-		assertThat(reader.periodStart(ERRAND)).contains("2026-10-01");
-		assertThat(reader.periodStart(ERRAND)).isEmpty();
-		assertThat(reader.periodStart(ERRAND)).isEmpty();
+		assertThat(reader.personalNumbersOf(ERRAND, draft)).containsExactly(entry("p1", "19880209T050"));
+		assertThat(reader.personalNumbersOf(ERRAND, CalculationDraft.create().withPersons(null))).isEmpty();
 	}
 }

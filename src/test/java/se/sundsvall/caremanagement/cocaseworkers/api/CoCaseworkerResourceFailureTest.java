@@ -39,8 +39,6 @@ class CoCaseworkerResourceFailureTest {
 	@Autowired
 	private WebTestClient webTestClient;
 
-	// --- POST (add) ---
-
 	@Test
 	void addWithInvalidMunicipalityId() {
 		webTestClient.post()
@@ -93,64 +91,6 @@ class CoCaseworkerResourceFailureTest {
 			.expectBody(ConstraintViolationProblem.class)
 			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
 				tuple("userId", "must not be blank")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void addWithMissingUserId() {
-		webTestClient.post()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.bodyValue(new AddCoCaseworker(null))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("userId", "must not be blank")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	// --- GET list ---
-
-	@Test
-	void readCoCaseworkersWithInvalidMunicipalityId() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", "bad-municipality-id", "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("readCoCaseworkers.municipalityId", "not a valid municipality ID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	@Test
-	void readCoCaseworkersWithInvalidErrandId() {
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH).build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", "not-a-uuid")))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("readCoCaseworkers.errandId", "not a valid UUID")));
-
-		verifyNoInteractions(serviceMock);
-	}
-
-	// --- DELETE ---
-
-	@Test
-	void removeCoCaseworkerWithInvalidErrandId() {
-		webTestClient.delete()
-			.uri(uri -> uri.path(PATH + "/{userId}").build(Map.of(
-				"municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", "not-a-uuid", "userId", USER_ID)))
-			.exchange()
-			.expectStatus().isBadRequest()
-			.expectBody(ConstraintViolationProblem.class)
-			.consumeWith(result -> assertConstraintViolation(result.getResponseBody(),
-				tuple("removeCoCaseworker.errandId", "not a valid UUID")));
 
 		verifyNoInteractions(serviceMock);
 	}

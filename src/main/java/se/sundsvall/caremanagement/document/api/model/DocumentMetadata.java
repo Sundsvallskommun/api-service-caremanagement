@@ -5,12 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * The document metadata response — the catalogue of selectable document types the frontend offers in the "Typ"
- * dropdown.
- * Document types are municipality-configured in Lifecare; this set is seeded {@code DOCUMENT_TYPE} lookups for the
- * namespace (or a built-in provisional fallback) and is not enforced on {@code Document.type}.
- */
 @Schema(description = "Document metadata — the catalogue of selectable document types.")
 public class DocumentMetadata {
 

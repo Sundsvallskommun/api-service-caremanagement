@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.Objects;
 
-@Schema(description = "A new document, written straight to the errand's insats in Lifecare.")
+@Schema(description = "A new document, written to the errand's Lifecare service.")
 public class CreateLifecareDocumentRequest {
 
 	@Schema(description = "The document body as HTML", examples = "<p>Hej</p>", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -16,11 +16,11 @@ public class CreateLifecareDocumentRequest {
 	@Size(max = 1048576)
 	private String content;
 
-	@Schema(description = "Lifecare's documentTypeCode, from the document-types endpoint", examples = "1", requiredMode = Schema.RequiredMode.REQUIRED)
+	@Schema(description = "Lifecare's document type code, from the document-types endpoint", examples = "1", requiredMode = Schema.RequiredMode.REQUIRED)
 	@NotNull
 	private Integer documentTypeCode;
 
-	@Schema(description = "The rubrik; the document type's name when left out", examples = "Beslut om bistånd")
+	@Schema(description = "The title; the document type's name when left out", examples = "Beslut om bistånd")
 	@Size(max = 255)
 	private String title;
 
@@ -28,7 +28,7 @@ public class CreateLifecareDocumentRequest {
 	@Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "must be YYYY-MM-DD")
 	private String occurenceDate;
 
-	@Schema(name = "protected", description = "Saved skrivskyddad, after which it can no longer be changed. The document type's own default when left out.", examples = "false")
+	@Schema(name = "protected", description = "Save write-protected, after which it can no longer be changed. The document type's default when left out.", examples = "false")
 	@JsonProperty("protected")
 	private Boolean writeProtected;
 

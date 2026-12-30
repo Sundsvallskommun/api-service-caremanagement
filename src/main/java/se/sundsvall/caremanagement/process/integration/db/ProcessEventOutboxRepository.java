@@ -17,19 +17,14 @@ import static jakarta.persistence.LockModeType.PESSIMISTIC_WRITE;
 @CircuitBreaker(name = "processEventOutboxRepository")
 public interface ProcessEventOutboxRepository extends JpaRepository<ProcessEventOutboxEntity, String> {
 
-	/** Waiting rows written before {@code createdBefore}, which leaves rows of a transaction still committing alone. */
+	// createdBefore leaves alone the rows of a transaction that may still be committing.
 	List<ProcessEventOutboxEntity> findByDeliveredAtIsNullAndCreatedBefore(OffsetDateTime createdBefore, Pageable pageable);
 
-	/** The same rows, leaving out the errands a run has already failed to deliver. {@code errandIds} must not be empty. */
 	List<ProcessEventOutboxEntity> findByDeliveredAtIsNullAndCreatedBeforeAndErrandIdNotIn(OffsetDateTime createdBefore, Collection<String> errandIds, Pageable pageable);
 
-	/** The waiting rows of one errand newer than the age limit, oldest first, for a direct run. */
 	List<ProcessEventOutboxEntity> findByErrandIdAndDeliveredAtIsNullAndCreatedAfterOrderByCreatedAscIdAsc(String errandId, OffsetDateTime createdAfter, Pageable pageable);
 
-	/**
-	 * Rows read again under a write lock, keeping those still waiting. A second run reaching for the same rows waits for
-	 * the first to commit and then finds them delivered.
-	 */
+	// A second run reaching for the same rows waits for the first to commit and then finds them delivered.
 	@Lock(PESSIMISTIC_WRITE)
 	List<ProcessEventOutboxEntity> findByIdInAndDeliveredAtIsNull(Collection<String> ids);
 

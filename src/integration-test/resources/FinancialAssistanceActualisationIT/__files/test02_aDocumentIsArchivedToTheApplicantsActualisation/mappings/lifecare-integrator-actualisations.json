@@ -1,0 +1,25 @@
+{
+	"request": {
+		"method": "GET",
+		"urlPath": "/api-lifecare-integrator/2281/actualisations",
+		"queryParameters": {
+			"partyId": {
+				"equalTo": "aaaaaaaa-0000-4000-8000-000000000001"
+			}
+		}
+	},
+	"response": {
+		"headers": {
+			"Content-Type": "application/json"
+		},
+		"jsonBody": {
+			"actualisations": [
+				{
+					"id": 5012,
+					"type": "Ansökan",
+					"date": "2026-09-01"
+				}
+			]
+		}
+	}
+}

@@ -7,16 +7,10 @@ import se.sundsvall.caremanagement.journal.api.model.JournalEntryType;
 import se.sundsvall.caremanagement.metadata.api.model.Lookup;
 import se.sundsvall.caremanagement.metadata.service.MetadataService;
 
-/**
- * Assembles the journal "Typ" catalogue served by the metadata endpoint. Reads the namespace-scoped, runtime-seeded
- * journal entry types from the core metadata lookup store (kind {@code JOURNAL_ENTRY_TYPE}, seeded and managed via the
- * {@code /{municipalityId}/{namespace}/metadata} endpoints); when a namespace has none seeded it falls back to the
- * built-in provisional catalogue in {@link JournalEntryTypes}, so the dropdown is never empty.
- */
 @Service
 public class JournalMetadataService {
 
-	/** Must match the {@code LookupKind} value the metadata store is seeded under. */
+	/** Must match a LookupKind name. */
 	static final String JOURNAL_ENTRY_TYPE_KIND = "JOURNAL_ENTRY_TYPE";
 
 	private final MetadataService metadataService;

@@ -5,14 +5,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import se.sundsvall.dept44.scheduling.Dept44Scheduled;
 
-/**
- * Gives a financial assistance errand its process start when the intake failed before it wrote one. Thin trigger; the
- * work is {@link FinancialAssistanceProcessStartRetryWorker}'s. ShedLock keeps a single node running it at a time.
- *
- * <p>
- * Lives beside {@link FinancialAssistanceProcessStarter} and {@link FinancialAssistanceErrandCreatedProcessor} rather
- * than in a {@code scheduler} package, because the recovery goes through both of them and they are package-private.
- */
 @Component
 class FinancialAssistanceProcessStartRetryScheduler {
 

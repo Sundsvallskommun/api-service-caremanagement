@@ -12,10 +12,6 @@ import se.sundsvall.caremanagement.process.integration.db.ProcessEventOutboxRepo
 import se.sundsvall.caremanagement.process.integration.db.model.ErrandProcessActivityEntity;
 import se.sundsvall.caremanagement.process.integration.db.model.ProcessEventOutboxEntity;
 
-/**
- * Removes delivered outbox rows and process activities once they are older than their retention. Waiting outbox rows
- * are the relay's to drop.
- */
 @Component
 class ProcessEventCleanup {
 

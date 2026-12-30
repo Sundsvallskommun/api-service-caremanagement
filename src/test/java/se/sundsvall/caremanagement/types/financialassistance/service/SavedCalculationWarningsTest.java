@@ -18,7 +18,6 @@ class SavedCalculationWarningsTest {
 		List.of(
 			new CalculationIncomeView("Barnbidrag", new BigDecimal("1250"), null, null, null),
 			new CalculationIncomeView("Dagersättning från FK", null, null, new BigDecimal("9800"), null),
-			// A row left at zero is no income.
 			new CalculationIncomeView("A-kassa", BigDecimal.ZERO, null, null, null),
 			new CalculationIncomeView("Lön efter skatt", new BigDecimal("6000"), null, null, null),
 			new CalculationIncomeView("lön efter skatt ", new BigDecimal("500"), null, null, null)),

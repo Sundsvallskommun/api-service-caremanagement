@@ -37,10 +37,6 @@ integration:
     url: http://localhost:${wiremock.server.port:}/api-pw-drakel
   financial-aid:
     url: http://localhost:${wiremock.server.port:}/api-financial-aid
-  messaging:
-    url: http://localhost:${wiremock.server.port:}/api-messaging
-  templating:
-    url: http://localhost:${wiremock.server.port:}/api-templating
   citizen:
     url: http://localhost:${wiremock.server.port:}/api-citizen
   lifecare-integrator:
@@ -66,10 +62,6 @@ spring:
             token-uri: http://localhost:${wiremock.server.port:}/api-gateway/token
           pw-drakel:
             token-uri: http://localhost:${wiremock.server.port:}/api-gateway/token
-          messaging:
-            token-uri: http://localhost:${wiremock.server.port:}/api-gateway/token
-          templating:
-            token-uri: http://localhost:${wiremock.server.port:}/api-gateway/token
           citizen:
             token-uri: http://localhost:${wiremock.server.port:}/api-gateway/token
           financial-aid:
@@ -81,12 +73,6 @@ spring:
             client-id: the-client-id
             client-secret: the-client-secret
           pw-drakel:
-            client-id: the-client-id
-            client-secret: the-client-secret
-          messaging:
-            client-id: the-client-id
-            client-secret: the-client-secret
-          templating:
             client-id: the-client-id
             client-secret: the-client-secret
           citizen:

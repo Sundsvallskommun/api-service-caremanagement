@@ -1,0 +1,35 @@
+{
+	"request": {
+		"method": "POST",
+		"urlPath": "/api-lifecare-integrator/2281/family-care/services/7700/journal-notes",
+		"headers": {
+			"X-Reference": {
+				"equalTo": "77777777-7777-7777-7777-777777777777"
+			},
+			"X-Sent-By": {
+				"equalTo": "joe01doe; type=adAccount"
+			}
+		},
+		"bodyPatterns": [
+			{
+				"equalToJson": {
+					"noteTypeCode": 3,
+					"content": "<p>Ringde den sökande.</p>",
+					"title": "Telefonsamtal",
+					"occurenceDate": "2026-09-23",
+					"occurenceTime": "10:00",
+					"protected": false
+				}
+			}
+		]
+	},
+	"response": {
+		"status": 201,
+		"headers": {
+			"Content-Type": "application/json"
+		},
+		"jsonBody": {
+			"id": 138
+		}
+	}
+}

@@ -10,22 +10,7 @@ import se.sundsvall.dept44.support.Identifier;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
-/**
- * Rejects any municipality-scoped business request whose {@code X-Sent-By} header is missing or not a valid
- * {@link Identifier} ({@code <value>; type=<type>}), so every logged action is attributable — no anonymous or
- * unparseable actors.
- *
- * <p>
- * Only the {@code /{municipalityId}/**} business surface is gated, so infra paths (actuator, api-docs, swagger) are
- * unaffected and the healthcheck keeps passing. CORS preflight ({@code OPTIONS}) is exempt, since the browser cannot
- * attach custom headers. Set {@code caremanagement.identifier.required=false} to disable enforcement without a code
- * change.
- *
- * <p>
- * Validation parses the raw header via {@link Identifier#parse(String)} (which is {@code null} for a missing, blank or
- * incomplete value) rather than reading {@link Identifier#get()}, which the dept44 filter populates leniently and can
- * be non-null for a malformed header.
- */
+// OPTIONS passes: a CORS preflight carries no custom headers.
 @Component
 class RequireIdentifierInterceptor implements HandlerInterceptor {
 

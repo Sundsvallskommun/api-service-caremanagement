@@ -3,7 +3,8 @@ package se.sundsvall.caremanagement.types.financialassistance.api.model;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
-@Schema(description = "A child pre-filled from Lifecare for a financial assistance renewal. Carries only what Lifecare provides — personnummer and name; the citizen completes residence, school etc. on the form.")
+@Schema(description = "A child pre-filled from Lifecare for a renewal. Lifecare only provides the personal number and name; the "
+	+ "citizen completes the rest on the form.")
 public class PrefilledChild {
 
 	@Schema(description = "Party id (personId GUID) of the child", examples = "f47ac10b-58cc-4372-a567-0e02b2c3d479")

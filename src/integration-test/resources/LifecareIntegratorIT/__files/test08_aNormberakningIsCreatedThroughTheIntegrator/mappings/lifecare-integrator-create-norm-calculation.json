@@ -1,0 +1,62 @@
+{
+	"request": {
+		"method": "POST",
+		"urlPath": "/api-lifecare-integrator/2281/family-care/services/8800/norm-calculations",
+		"headers": {
+			"X-Reference": {
+				"equalTo": "88888888-8888-8888-8888-888888888888"
+			},
+			"X-Sent-By": {
+				"equalTo": "joe01doe; type=adAccount"
+			}
+		},
+		"bodyPatterns": [
+			{
+				"equalToJson": {
+					"normName": "Riksnorm 2026",
+					"fromDate": "2026-09-01",
+					"toDate": "2026-09-30",
+					"customHouseholdSize": false,
+					"members": [
+						{
+							"partyId": "aaaaaaaa-0000-4000-8000-000000000008",
+							"applicant": true,
+							"included": true
+						}
+					],
+					"incomes": [
+						{
+							"typeName": "Lön efter skatt",
+							"amountApplicant": 5000.00
+						}
+					],
+					"expenses": [],
+					"specialExpenses": [],
+					"finalize": false
+				},
+				"ignoreExtraElements": true
+			}
+		]
+	},
+	"response": {
+		"headers": {
+			"Content-Type": "application/json"
+		},
+		"jsonBody": {
+			"calculationId": 9930,
+			"serviceId": 8800,
+			"normId": 1,
+			"normName": "Riksnorm 2026",
+			"date": "2026-12-29",
+			"startDate": "2026-09-01",
+			"endDate": "2026-09-30",
+			"finalized": false,
+			"summary": {
+				"income": 5000,
+				"norm": 3940,
+				"result": 1060
+			}
+		},
+		"status": 201
+	}
+}

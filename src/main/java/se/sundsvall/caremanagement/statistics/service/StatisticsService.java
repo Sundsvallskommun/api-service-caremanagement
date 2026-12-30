@@ -15,12 +15,6 @@ import static java.util.stream.Collectors.counting;
 import static java.util.stream.Collectors.groupingBy;
 import static org.springframework.util.StringUtils.hasText;
 
-/**
- * Computes read-only errand statistics. Loads the errands for the namespace (optionally scoped by typeSlug and a
- * {@code created} date range) as {@link ErrandStatusView} projections from the core query facade and aggregates them in
- * memory — counts per status, counts per assigned user, and the number of unassigned errands. Status values are
- * namespace-defined free text, so the aggregation is intentionally lifecycle-agnostic.
- */
 @Service
 @Transactional(readOnly = true)
 public class StatisticsService {

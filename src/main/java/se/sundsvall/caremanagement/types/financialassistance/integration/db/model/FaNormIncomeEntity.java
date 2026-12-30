@@ -17,14 +17,6 @@ import org.hibernate.annotations.UuidGenerator;
 import static org.hibernate.Length.LONG32;
 import static org.hibernate.annotations.TimeZoneStorageType.NORMALIZE;
 
-/**
- * One income row of the calculation draft — one FamilyCare income type, with a applicant (applicant, "S") side and a
- * co-applicant (co-applicant, "M") side, mirroring the Lifecare INCOMES tab and FamilyCare {@code CalculationIncomes}.
- * Each side keeps the amount the process decided (from the classified SSBTEK income, written only by the daily prepare)
- * separate from the amount a caseworker decided (written only from Draken); the effective amount per side is the
- * caseworker amount when set, otherwise the process amount. A row can be soft-deleted and is then excluded but never
- * resurrected by the daily refresh. Subtracted from the norm.
- */
 @Entity
 @Table(name = "errand_fa_norm_income", indexes = {
 	@Index(name = "idx_fa_norm_income_errand", columnList = "errand_id")
@@ -309,8 +301,7 @@ public class FaNormIncomeEntity {
 		return this;
 	}
 
-	// 'note' (a LONG32 column) is deliberately excluded from equals/hashCode/toString — it can be large and is not part of
-	// the entity's identity.
+	// The LONG32 free-text columns stay out of equals/hashCode/toString: they can be large and are not identity.
 	@Override
 	public boolean equals(final Object o) {
 		if (o == null || getClass() != o.getClass())

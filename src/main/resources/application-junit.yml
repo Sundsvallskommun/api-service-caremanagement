@@ -20,10 +20,6 @@ integration:
     url: http://pwdrakel.url
   financial-aid:
     url: http://financialaid.url
-  messaging:
-    url: http://messaging.url
-  templating:
-    url: http://templating.url
   citizen:
     url: http://citizen.url
 scheduler:
@@ -78,10 +74,6 @@ spring:
             token-uri: http://token.url
           pw-drakel:
             token-uri: http://token.url
-          messaging:
-            token-uri: http://token.url
-          templating:
-            token-uri: http://token.url
           citizen:
             token-uri: http://token.url
           financial-aid:
@@ -93,12 +85,6 @@ spring:
             client-id: the-client-id
             client-secret: the-client-secret
           pw-drakel:
-            client-id: the-client-id
-            client-secret: the-client-secret
-          messaging:
-            client-id: the-client-id
-            client-secret: the-client-secret
-          templating:
             client-id: the-client-id
             client-secret: the-client-secret
           citizen:

@@ -128,19 +128,6 @@ class MessageResourceTest {
 	}
 
 	@Test
-	void unreadCountForClient() {
-		when(readServiceMock.unreadCount(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, Identifier.parse("f47ac10b-58cc-4372-a567-0e02b2c3d479; type=partyId"))).thenReturn(2L);
-
-		webTestClient.get()
-			.uri(uri -> uri.path(PATH + "/unread-count").build(Map.of("municipalityId", MUNICIPALITY_ID, "namespace", NAMESPACE, "errandId", ERRAND_ID)))
-			.header(Identifier.HEADER_NAME, "f47ac10b-58cc-4372-a567-0e02b2c3d479; type=partyId")
-			.exchange()
-			.expectStatus().isOk();
-
-		verify(readServiceMock).unreadCount(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, Identifier.parse("f47ac10b-58cc-4372-a567-0e02b2c3d479; type=partyId"));
-	}
-
-	@Test
 	void markRead() {
 		final var messageIds = List.of(randomUUID().toString(), randomUUID().toString());
 

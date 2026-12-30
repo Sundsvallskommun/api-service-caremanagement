@@ -33,10 +33,6 @@ public final class LookupMapper {
 			.orElse(null);
 	}
 
-	/**
-	 * Applies non-null fields from {@code source} onto the existing entity (PATCH semantics — null fields are
-	 * skipped). {@code name} is identity and is not touched; only {@code displayName} is mutable.
-	 */
 	public static LookupEntity updateLookupEntity(final LookupEntity entity, final Lookup source) {
 		if (entity == null || source == null) {
 			return entity;

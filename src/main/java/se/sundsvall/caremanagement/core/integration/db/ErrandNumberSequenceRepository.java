@@ -13,14 +13,7 @@ import se.sundsvall.caremanagement.core.integration.db.model.ErrandNumberSequenc
 @CircuitBreaker(name = "errandNumberSequenceRepository")
 public interface ErrandNumberSequenceRepository extends JpaRepository<ErrandNumberSequenceEntity, Long> {
 
-	/**
-	 * Idempotently creates the counter row (at {@code current_value = 0}) for the given scope if it does not already
-	 * exist. {@code INSERT IGNORE} serializes concurrent first-creations on the {@code uq_errand_number_sequence}
-	 * unique index and downgrades the duplicate-key collision to a no-op warning, so two transactions racing to create
-	 * the very first errand of a month never propagate a {@code DataIntegrityViolationException}. Callers must run this
-	 * before {@link #findByMunicipalityIdAndNamespaceAndSequenceYearAndSequenceMonth} so the locked read always finds a
-	 * row to lock.
-	 */
+	// INSERT IGNORE: two transactions creating the first errand of a month must not fail on the unique index.
 	@Modifying
 	@Query(value = """
 		insert ignore into errand_number_sequence
@@ -29,11 +22,6 @@ public interface ErrandNumberSequenceRepository extends JpaRepository<ErrandNumb
 		""", nativeQuery = true)
 	void ensureSequenceRow(@Param("municipalityId") String municipalityId, @Param("namespace") String namespace, @Param("sequenceYear") int sequenceYear, @Param("sequenceMonth") int sequenceMonth);
 
-	/**
-	 * Loads the counter row for the given scope under a pessimistic write lock so concurrent errand creations within
-	 * the same {@code (municipality, namespace, year, month)} are serialized and never hand out the same number. The
-	 * row is guaranteed to exist by a preceding {@link #ensureSequenceRow} call.
-	 */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	Optional<ErrandNumberSequenceEntity> findByMunicipalityIdAndNamespaceAndSequenceYearAndSequenceMonth(String municipalityId, String namespace, Integer sequenceYear, Integer sequenceMonth);
 }

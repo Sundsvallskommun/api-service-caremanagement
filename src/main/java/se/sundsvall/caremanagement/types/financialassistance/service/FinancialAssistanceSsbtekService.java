@@ -24,25 +24,11 @@ import static java.util.Optional.ofNullable;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
-/**
- * An errand's household member's SSBTEK basis, read live through api-service-financial-aid so a caseworker can see what
- * the agencies answered. The person is the errand's applicant, co-applicant or a household child named on the
- * application, resolved from the errand and never taken from the caller. Their personnummer comes from Citizen.
- *
- * <p>
- * Each served read is logged on the errand with the person and the period, and a read that cannot be logged is not
- * served. Only the fields in {@link SsbtekPaymentViewFields} are returned; the personnummer, names and addresses in the
- * agencies' answers are dropped. Nothing is stored.
- * </p>
- */
 @Service
 @Transactional(readOnly = true)
 public class FinancialAssistanceSsbtekService {
 
-	/**
-	 * How many months the default window reaches back: the SSBTEK rule periods are M−2 (jämförelseperiod), M−1
-	 * (kontrollperiod) and M (ansökningsperiod).
-	 */
+	// The SSBTEK rule periods: M−2 (comparison), M−1 (control) and M (application).
 	private static final int RULE_PERIOD_LOOKBACK_MONTHS = 2;
 
 	private static final String ROLE_CHILD = "CHILD";
@@ -68,25 +54,10 @@ public class FinancialAssistanceSsbtekService {
 		this.clock = clock;
 	}
 
-	/**
-	 * Reads the SSBTEK basis of an errand's applicant, co-applicant or household child for a period, and logs the read on
-	 * the errand before it is returned. A missing bound is filled in whole months from the other one, or from the
-	 * current month when both are missing: M−2 through M. An end after today is read up to today, since SSBTEK has no
-	 * future payments. Both bounds are echoed on the response.
-	 *
-	 * @param  municipalityId the id of the municipality
-	 * @param  namespace      the errand's namespace
-	 * @param  errandId       the errand whose household member is read
-	 * @param  role           {@code APPLICANT}, {@code CO_APPLICANT} or {@code CHILD}
-	 * @param  childPartyId   the household child to read when {@code role} is {@code CHILD}, otherwise {@code null}
-	 * @param  from           inclusive start of the period, or {@code null} to derive it
-	 * @param  to             inclusive end of the period, or {@code null} to derive it
-	 * @return                the payment fields of the per-agency basis plus the resolved period
-	 */
 	public SsbtekBasis getBasis(final String municipalityId, final String namespace, final String errandId, final String role, final String childPartyId,
 		final LocalDate from, final LocalDate to) {
 		validateChildSelection(role, childPartyId);
-		errandService.readErrand(municipalityId, namespace, errandId); // scope check (404 when missing)
+		errandService.readErrand(municipalityId, namespace, errandId);
 		final var partyId = resolvePartyId(municipalityId, namespace, errandId, role, childPartyId);
 		final var applicant = personalNumber(municipalityId, partyId);
 		final var today = LocalDate.now(clock);
@@ -98,6 +69,7 @@ public class FinancialAssistanceSsbtekService {
 		}
 
 		final var agencies = basisFor(municipalityId, applicant, fromDate, toDate);
+		// Logged before it is returned: a read that cannot be logged is not served.
 		accessLog.recordRead(municipalityId, namespace, errandId, ACCESS_TARGET, describeRead(role, childPartyId, fromDate, toDate));
 
 		return SsbtekBasis.create()
@@ -106,13 +78,12 @@ public class FinancialAssistanceSsbtekService {
 			.withAgencies(agencies);
 	}
 
-	/** Whose basis and which period, for the access log. A child is named by partyId, never by personnummer. */
 	private static String describeRead(final String role, final String childPartyId, final LocalDate fromDate, final LocalDate toDate) {
+		// A child is named by partyId, never by personal number.
 		final var person = ofNullable(childPartyId).map(id -> role + " " + id).orElse(role);
 		return "Läste SSBTEK för %s, %s till %s".formatted(person, fromDate.format(ISO_LOCAL_DATE), toDate.format(ISO_LOCAL_DATE));
 	}
 
-	/** The explicit start, else the first day of the month {@value #RULE_PERIOD_LOOKBACK_MONTHS} back from the end. */
 	private static LocalDate resolveFrom(final LocalDate from, final LocalDate to, final LocalDate today) {
 		if (from != null) {
 			return from;
@@ -121,7 +92,6 @@ public class FinancialAssistanceSsbtekService {
 		return lastMonth.minusMonths(RULE_PERIOD_LOOKBACK_MONTHS).atDay(1);
 	}
 
-	/** The explicit end, else the last day of the month {@value #RULE_PERIOD_LOOKBACK_MONTHS} on from the start. */
 	private static LocalDate resolveTo(final LocalDate from, final LocalDate to, final LocalDate today) {
 		if (to != null) {
 			return to;
@@ -137,16 +107,11 @@ public class FinancialAssistanceSsbtekService {
 		return end;
 	}
 
-	/**
-	 * The agencies' answers reduced to the payment view's fields. Never returns {@code null} — an agency-less answer is
-	 * rendered as an empty map so the frontend has one shape.
-	 */
 	private Map<String, Map<String, Object>> basisFor(final String municipalityId, final String applicant, final LocalDate fromDate, final LocalDate toDate) {
 		return SsbtekPaymentViewFields.ALLOWLIST.retainIn(
 			financialAidIntegration.getFinancialAidBasis(municipalityId, applicant, fromDate.format(ISO_LOCAL_DATE), toDate.format(ISO_LOCAL_DATE)));
 	}
 
-	/** A child is named by partyId and only a child is: the pairing is checked before anything is read. */
 	private static void validateChildSelection(final String role, final String childPartyId) {
 		final var isChild = ROLE_CHILD.equals(role);
 		if (isChild && childPartyId == null) {
@@ -164,7 +129,6 @@ public class FinancialAssistanceSsbtekService {
 		return householdPartyId(municipalityId, namespace, errandId, role);
 	}
 
-	/** The child's partyId when the errand's application names that child, or 404 — never a caller-chosen person. */
 	private String householdChildPartyId(final String errandId, final String childPartyId) {
 		return financialAssistanceRepository.findByErrandId(errandId)
 			.map(FinancialAssistanceEntity::getChildren)
@@ -176,7 +140,6 @@ public class FinancialAssistanceSsbtekService {
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, "Errand %s has no household child with partyId %s".formatted(errandId, childPartyId)));
 	}
 
-	/** The partyId of the errand's member in {@code role}, or 404 when the household has none. */
 	private String householdPartyId(final String municipalityId, final String namespace, final String errandId, final String role) {
 		final var persons = financialAssistanceRepository.findByErrandId(errandId)
 			.map(FinancialAssistanceEntity::getPersons)
@@ -185,7 +148,6 @@ public class FinancialAssistanceSsbtekService {
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, "Errand %s has no household member with role %s".formatted(errandId, role)));
 	}
 
-	/** Resolve a partyId to the personnummer SSBTEK needs, or 404 when the citizen is unknown. */
 	private String personalNumber(final String municipalityId, final String partyId) {
 		return citizenService.getPersonalNumber(municipalityId, partyId)
 			.orElseThrow(() -> Problem.valueOf(NOT_FOUND, "No citizen found for partyId " + partyId));

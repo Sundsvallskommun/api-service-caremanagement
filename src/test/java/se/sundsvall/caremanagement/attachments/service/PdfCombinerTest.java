@@ -35,13 +35,12 @@ class PdfCombinerTest {
 
 		final var combined = PdfCombiner.combine(sources);
 
-		// 2 (pdf) + 1 (image) + >=1 (docx) + 1 (placeholder for the unknown text file).
+		// 2 (pdf) + 1 (image) + >=1 (docx) + 1 (placeholder for the unknown file).
 		assertThat(pageCount(combined)).isGreaterThanOrEqualTo(5);
 	}
 
 	@Test
 	void rejectsInputAboveTheTotalSizeCap() {
-		// One source just over the 50 MB total cap — combine must fail fast with 413 rather than risk OOM.
 		final var oversized = new byte[(int) (50L * 1024 * 1024) + 1];
 		assertThatThrownBy(() -> PdfCombiner.combine(List.of(new SourceFile("huge.bin", "application/octet-stream", oversized))))
 			.isInstanceOf(ThrowableProblem.class)
@@ -50,7 +49,6 @@ class PdfCombinerTest {
 
 	@Test
 	void normalisesWideImageToA4LandscapePage() throws IOException {
-		// An ultrawide image must not become a giant page sized to its pixels — it lands on a normal A4 landscape page.
 		final var combined = PdfCombiner.combine(List.of(new SourceFile("wallpaper.png", "image/png", png(2400, 600))));
 
 		try (final var document = Loader.loadPDF(combined)) {
@@ -74,9 +72,9 @@ class PdfCombinerTest {
 	@Test
 	void detectsTypesByExtensionWhenContentTypeMissing() throws IOException {
 		final var sources = List.of(
-			new SourceFile("scan.PDF", null, pdf(1)),  // PDF by (upper-case) extension
-			new SourceFile("bild.JPG", null, png()),   // image by extension; bytes are sniffed, not the name
-			new SourceFile(null, null, "x".getBytes())); // no name, no type -> placeholder named "bilaga"
+			new SourceFile("scan.PDF", null, pdf(1)),
+			new SourceFile("bild.JPG", null, png()),   // PNG bytes under a .JPG name: the content is sniffed, not the name
+			new SourceFile(null, null, "x".getBytes()));
 
 		assertThat(pageCount(PdfCombiner.combine(sources))).isGreaterThanOrEqualTo(3);
 	}
@@ -88,7 +86,6 @@ class PdfCombinerTest {
 		final var combined = PdfCombiner.combine(sources);
 
 		assertThat(pageCount(combined)).isGreaterThanOrEqualTo(1);
-		// Proves the HWPF render path ran rather than falling back to a "kunde inte" placeholder.
 		assertThat(text(combined)).doesNotContain("kunde inte");
 	}
 
@@ -120,7 +117,7 @@ class PdfCombinerTest {
 
 	@Test
 	void textDocumentPaginatesLongTextAndSanitisesControlAndNonLatinChars() throws IOException {
-		// 80 lines forces a second page; each line exercises tab, a non-tab control char, Latin-1 and a >255 (CJK) glyph.
+		// 80 lines force a second page; each line holds a tab, a BEL control char, Latin-1 and a CJK glyph.
 		final var text = "Kolumn1\tKolumn2 åäö  文書\n".repeat(80);
 
 		try (final var document = PdfCombiner.textDocument(text)) {
@@ -130,7 +127,7 @@ class PdfCombinerTest {
 
 	@Test
 	void placeholderSanitisesNonLatinTextAndWrapsLongFilenames() throws IOException {
-		final var oddName = "ärende_" + "x".repeat(120) + "_文書.bin"; // å-range kept, CJK replaced, length forces wrapping
+		final var oddName = "ärende_" + "x".repeat(120) + "_文書.bin";
 		final var sources = List.of(new SourceFile(oddName, "application/octet-stream", new byte[] {
 			0, 1, 2
 		}));

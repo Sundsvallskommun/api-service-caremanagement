@@ -53,7 +53,6 @@ class SearchHitsCollectorTest {
 
 	@Test
 	void supportsASearchResponseWrappedInAResponseEntity() throws NoSuchMethodException {
-		// The shape ErrandResource.findErrands really has: Spring hands the advice the handler's own return type.
 		final var wrappedSearch = new MethodParameter(ReturnTypes.class.getDeclaredMethod("findErrandsWrapped"), -1);
 		final var wrappedOther = new MethodParameter(ReturnTypes.class.getDeclaredMethod("readErrandWrapped"), -1);
 
@@ -61,7 +60,6 @@ class SearchHitsCollectorTest {
 		assertThat(collector.supports(wrappedOther, null)).isFalse();
 	}
 
-	/** Stand-ins for a controller method's return type, so {@code supports()} can be exercised without a real resource. */
 	@SuppressWarnings("unused")
 	private static final class ReturnTypes {
 		static FindErrandsResponse findErrands() {
@@ -90,7 +88,6 @@ class SearchHitsCollectorTest {
 		final var captor = ArgumentCaptor.forClass(Object.class);
 		verify(servletRequestMock).setAttribute(org.mockito.ArgumentMatchers.eq(SearchHitsCollector.SEARCH_HITS_ATTRIBUTE), captor.capture());
 		assertThat(captor.getValue()).isEqualTo(List.of("a", "b"));
-		// The advice must hand the body straight back — it observes, it does not rewrite.
 		assertThat(returned).isSameAs(body);
 	}
 

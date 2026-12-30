@@ -2,6 +2,45 @@
 
 Every change to the service, newest date first. One short line per change.
 
+## 2026-12-30
+
+- Route an eligibility check normally when a protected-identity or Lifecare lookup fails with a transport error, not only with a problem answer.
+- Log only the exception type when the saved Lifecare calculation cannot be read for the decision proposal.
+- Add an open decision on who may read one user's actions in the event log.
+- Delete surplus norm calculations and print decisions, documents and norm calculations through lifecare-integrator's family-care operations, leaving no professional-web call.
+- Update the lifecare-integrator API copy to its latest reminder texts.
+
+## 2026-12-29
+
+- Register and read Lifecare payments through lifecare-integrator's typed family-care endpoints, with betalsätt and payee given by code and id, over one lifecare-integrator client.
+- Call Lifecare through LifecareIntegratorIntegration alone, folding the separate ProfessionalWeb facade into it.
+- Fix a Lifecare answer without a body or month failing with 500, send the errand's municipality on payment calls, and tell the caseworker when a payment was never sent.
+- Read the registered Lifecare payments from lifecare-integrator's wrapped list answer.
+- Read, register and change Lifecare beslut through lifecare-integrator's typed family-care endpoints, which now set the test decision maker.
+- Create, read and change the Lifecare normberäkning through lifecare-integrator's typed family-care endpoints, which now place and count it.
+- Read and add jobbstimulans periods through lifecare-integrator's typed family-care endpoints, and remove the period delete and the request's role.
+- Evaluate the rule tables through Operaton's engine-rest, with typed variables and an optional tenant.
+- Read, create, change and remove Lifecare bevakningar through lifecare-integrator's typed family-care endpoints, which now check them.
+- Read, create and change Lifecare journal notes and documents, and read the section status, through lifecare-integrator's typed family-care endpoints, and drop the last ProfessionalWeb names.
+- Remove tests of wiring, small helpers, the client, plain records and enums, and test cases that repeat another case.
+- Send the applicant's partyId with a Lifecare document's content and with an actualisation attachment, for lifecare-integrator's ownership checks.
+- Read and write Lifecare FamilyCare in lifecare-integrator's own types, without mapping its answers back into FamilyCare's DTOs, so amounts stay exact.
+- Remove the messaging and templating clients, which nothing called, with their configuration.
+- Send the errand's municipality on Lifecare prints and calculation removals instead of a fixed 2281, and remove unused Lifecare and label code.
+- Move the Lifecare lookback months and open actualisation statuses from `integration.lifecare-familycare` to `lifecare.case`.
+- Make the errand type registry, the stakeholder role registry and the financial aid access log plain classes instead of interfaces with one implementation.
+- Remove the recently-closed guard, with the eligibility reason `RECENTLY_CLOSED` and its `reopenableErrandId` and `closedAt` fields.
+- Fix comments and documentation left behind by the Lifecare configuration and municipality changes.
+- Name a normberäkning income by its Lifecare type id when its name is not in the catalogue, and correct what the docs say about 503 and the circuit breaker.
+- Require the caseworker on a Lifecare beslut, keep the co-applicant reason on finalize, send income dates in Swedish time, and keep partyIds out of Lifecare errors.
+- Decode lifecare-integrator errors with dept44's ProblemErrorDecoder and let its circuit breaker ignore client problems, as the other integrations do.
+- Send careM as the lifecare-integrator sender from a request interceptor, and tell a refused Lifecare create apart by dept44's ClientProblem.
+- Remove the Javadoc and comments the code makes redundant, and shorten the OpenAPI texts and write them in English.
+
+## 2026-12-28
+
+- Remove the Lifecare payee create and the decision proposal read, which no client calls.
+
 ## 2026-12-18
 
 - Remove the actualisation create, which pw-drakel now does itself, and drop the `actualisation_requested_at` column.

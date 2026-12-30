@@ -23,11 +23,10 @@ class ErrandNumberGeneratorTest {
 
 	private static final String MUNICIPALITY_ID = "2281";
 	private static final String NAMESPACE = "FINANCIAL_ASSISTANCE";
-	/** The generator stamps the Swedish calendar month, not the JVM's — the expectation has to use the same zone. */
+	// The generator uses the Swedish calendar month, so the expectation must too.
 	private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Stockholm"));
 	private static final int YEAR = TODAY.getYear();
 	private static final int MONTH = TODAY.getMonthValue();
-	// Two-digit year + month stamp, e.g. "2606" in June 2026.
 	private static final String STAMP = "%02d%02d".formatted(YEAR % 100, MONTH);
 
 	@Mock
@@ -72,7 +71,6 @@ class ErrandNumberGeneratorTest {
 			assertThat(saved.getCurrentValue()).isEqualTo(1L);
 		});
 
-		// The counter row is seeded idempotently before the locked read, making the first-of-month create race-safe.
 		final InOrder inOrder = inOrder(sequenceRepositoryMock);
 		inOrder.verify(sequenceRepositoryMock).ensureSequenceRow(MUNICIPALITY_ID, NAMESPACE, YEAR, MONTH);
 		inOrder.verify(sequenceRepositoryMock).findByMunicipalityIdAndNamespaceAndSequenceYearAndSequenceMonth(MUNICIPALITY_ID, NAMESPACE, YEAR, MONTH);

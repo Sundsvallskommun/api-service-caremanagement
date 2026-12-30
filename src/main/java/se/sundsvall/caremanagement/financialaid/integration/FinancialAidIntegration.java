@@ -10,11 +10,6 @@ import se.sundsvall.dept44.problem.ThrowableProblem;
 import static java.util.Optional.ofNullable;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 
-/**
- * Thin wrapper over {@link FinancialAidClient}. Translates any transport/financial-aid failure into a
- * {@code BAD_GATEWAY} problem carrying the upstream status into the log and problem detail. Deliberately logs no
- * {@code personalNumber} and no part of the SSBTEK basis, since both are sensitive (personnummer and income data).
- */
 @Component
 public class FinancialAidIntegration {
 
@@ -26,15 +21,6 @@ public class FinancialAidIntegration {
 		this.financialAidClient = financialAidClient;
 	}
 
-	/**
-	 * Fetch a person's aggregated SSBTEK basis for a period.
-	 *
-	 * @param  municipalityId the id of the municipality
-	 * @param  personalNumber the person's full personnummer
-	 * @param  fromDate       the period start (yyyy-MM-dd)
-	 * @param  toDate         the period end (yyyy-MM-dd)
-	 * @return                the per-agency basis as a nested, untyped JSON map
-	 */
 	public Map<String, Map<String, Object>> getFinancialAidBasis(final String municipalityId, final String personalNumber, final String fromDate, final String toDate) {
 		try {
 			LOG.debug("Fetching financial-aid basis");
@@ -42,18 +28,11 @@ public class FinancialAidIntegration {
 			LOG.debug("Financial-aid basis fetched");
 			return basis;
 		} catch (final Exception e) {
-			// Do not log the raw exception: transport failures embed the request URL, which carries the personalNumber.
-			// The thrown Problem's detail carries the (payload-free) upstream descriptor and is logged by the framework.
+			// Never log the exception: a transport failure's message holds the request URL, personal number included.
 			throw Problem.valueOf(BAD_GATEWAY, "Error fetching financial-aid basis: %s".formatted(describe(e)));
 		}
 	}
 
-	/**
-	 * Short upstream descriptor (HTTP status when available) to make failures self-diagnosing without leaking payloads.
-	 * For {@link ThrowableProblem} causes the (already-clean) status + detail is used; for any other cause only the
-	 * exception class name is emitted — transport failures embed the full request URL in their message, which carries the
-	 * personalNumber, so the message is deliberately dropped.
-	 */
 	private static String describe(final Throwable e) {
 		if (e instanceof final ThrowableProblem problem) {
 			return ofNullable(problem.getStatus()).map(status -> status.value() + " " + problem.getMessage()).orElseGet(problem::getMessage);
