@@ -8,6 +8,7 @@ Every change to the service, newest date first. One short line per change.
 - Log only the exception type when the saved Lifecare calculation cannot be read for the decision proposal.
 - Add an open decision on who may read one user's actions in the event log.
 - Delete surplus norm calculations and print decisions, documents and norm calculations through lifecare-integrator's family-care operations, leaving no professional-web call.
+- Update the lifecare-integrator API copy to its latest reminder texts.
 
 ## 2026-12-29
 

@@ -2881,7 +2881,8 @@ paths:
         required: true
       responses:
         "201":
-          description: "Created, with the reminder's id when Lifecare answers it"
+          description: "Created, with the new reminder's id when exactly one reminder\
+            \ on the service is new"
           content:
             application/json:
               schema:
@@ -4744,7 +4745,7 @@ paths:
       - ProfessionalWeb reminders
       summary: List the reminders of a service
       description: "Deprecated: use GET /{municipalityId}/family-care/services/{serviceId}/reminders\
-        \ instead. Lifecare's api2/Reminders/ListRemindersByServiceId"
+        \ instead. Lifecare's api2/Reminders/ListRemindersByServiceIdAndCaseworkerIds/"
       operationId: listReminders
       parameters:
       - name: municipalityId
