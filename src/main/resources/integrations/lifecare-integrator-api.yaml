@@ -7265,6 +7265,97 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /{municipalityId}/family-care/persons/{partyId}/documents/{id}/file:
+    get:
+      tags:
+      - Family care
+      summary: Get the file of one of a person's attached documents
+      description: "The PDF Lifecare stores for a document of kind Pdf, such as an\
+        \ application's attached file. It must be one of the person's Pdf documents\
+        \ written under one of the areas"
+      operationId: getAttachedFile
+      parameters:
+      - name: municipalityId
+        in: path
+        description: Municipality id
+        required: true
+        schema:
+          type: string
+        example: 2281
+      - name: X-Sent-By
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: partyId
+        in: path
+        description: Party id of the person
+        required: true
+        schema:
+          type: string
+        example: 81471222-5798-11e9-ae24-57fa13b361e1
+      - name: id
+        in: path
+        description: The Lifecare id of the document
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        example: 39
+      - name: areas
+        in: query
+        description: "The areas whose records are kept: the first word of the name\
+          \ of what a record is written under, such as EK for ekonomiskt bistånd"
+        required: true
+        schema:
+          type: array
+          items:
+            type: string
+        example: EK
+      responses:
+        "200":
+          description: Lifecare's PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: "Party has no person with the partyId, or the document is not\
+            \ one of the person's Pdf documents in the areas"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "502":
+          description: "Lifecare could not be reached, would not give a session, answered\
+            \ with an error or with something that is not a PDF"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "Lifecare or Party is refused at once while its circuit breaker\
+            \ is open, or the access could not be logged"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad request
+          content:
+            application/problem+json:
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/Problem"
+                - $ref: "#/components/schemas/ConstraintViolationProblem"
+        "403":
+          description: Lifecare does not let the integration account do this
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /{municipalityId}/family-care/persons/{partyId}/documents/contents:
     get:
       tags:
@@ -7863,8 +7954,9 @@ paths:
     get:
       tags:
       - Documents
-      description: Get document metadata for a person. The content of a single document
-        is fetched separately
+      description: "Deprecated: use GET /{municipalityId}/family-care/persons/{partyId}/records\
+        \ instead. Get document metadata for a person. The content of a single document\
+        \ is fetched separately"
       operationId: getDocuments_1
       parameters:
       - name: municipalityId
@@ -7968,11 +8060,13 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/documents/{documentId}/content:
     get:
       tags:
       - Documents
-      description: Get the content of one of the person's documents as a PDF
+      description: "Deprecated: use GET /{municipalityId}/family-care/persons/{partyId}/documents/{id}/file\
+        \ instead. Get the content of one of the person's documents as a PDF"
       operationId: getDocumentContent
       parameters:
       - name: municipalityId
@@ -8039,6 +8133,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+      deprecated: true
   /{municipalityId}/decisions:
     get:
       tags:
@@ -8697,9 +8792,9 @@ components:
         type:
           type: string
           format: uri
-        title:
-          type: string
         detail:
+          type: string
+        title:
           type: string
         status:
           type: integer

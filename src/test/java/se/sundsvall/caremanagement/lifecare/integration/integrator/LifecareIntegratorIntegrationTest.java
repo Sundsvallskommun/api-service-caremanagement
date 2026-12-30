@@ -21,7 +21,6 @@ import generated.se.sundsvall.lifecareintegrator.DecisionRequest;
 import generated.se.sundsvall.lifecareintegrator.DecisionType;
 import generated.se.sundsvall.lifecareintegrator.DecisionTypesResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionsResponse;
-import generated.se.sundsvall.lifecareintegrator.DocumentMetadata;
 import generated.se.sundsvall.lifecareintegrator.DocumentType;
 import generated.se.sundsvall.lifecareintegrator.DocumentTypesResponse;
 import generated.se.sundsvall.lifecareintegrator.JobStimulusPeriod;
@@ -37,7 +36,6 @@ import generated.se.sundsvall.lifecareintegrator.NormCalculationChange;
 import generated.se.sundsvall.lifecareintegrator.Organization;
 import generated.se.sundsvall.lifecareintegrator.PagedActualisationResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedCalculationResponse;
-import generated.se.sundsvall.lifecareintegrator.PagedDocumentResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedPaymentResponse;
 import generated.se.sundsvall.lifecareintegrator.Payment;
 import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
@@ -156,17 +154,14 @@ class LifecareIntegratorIntegrationTest {
 	}
 
 	@Test
-	void getActualisationsPaymentsAndDocumentsHandTheIntegratorsListsBack() {
+	void getActualisationsAndPaymentsHandTheIntegratorsListsBack() {
 		final var actualisation = new Actualisation().id(12);
 		final var payment = new Payment().id(9);
-		final var document = new DocumentMetadata().id("doc-1");
 		when(lifecareIntegratorClientMock.getActualisations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END)).thenReturn(new PagedActualisationResponse().actualisations(List.of(actualisation)));
 		when(lifecareIntegratorClientMock.getPayments(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END)).thenReturn(new PagedPaymentResponse().payments(List.of(payment)));
-		when(lifecareIntegratorClientMock.getDocuments(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END)).thenReturn(new PagedDocumentResponse().documents(List.of(document)));
 
 		assertThat(lifecareIntegratorIntegration.getActualisations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END)).containsExactly(actualisation);
 		assertThat(lifecareIntegratorIntegration.getPayments(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END)).containsExactly(payment);
-		assertThat(lifecareIntegratorIntegration.getDocuments(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END)).containsExactly(document);
 	}
 
 	@Test
@@ -174,15 +169,6 @@ class LifecareIntegratorIntegrationTest {
 		assertThat(lifecareIntegratorIntegration.getDecisions(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END)).isEmpty();
 		assertThat(lifecareIntegratorIntegration.getActualisations(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END)).isEmpty();
 		assertThat(lifecareIntegratorIntegration.getPayments(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END)).isEmpty();
-		assertThat(lifecareIntegratorIntegration.getDocuments(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, START, END)).isEmpty();
-	}
-
-	@Test
-	void getDocumentContentNamesThePerson() {
-		final var content = "%PDF-1.7".getBytes(UTF_8);
-		when(lifecareIntegratorClientMock.getDocumentContent(MUNICIPALITY_ID, ERRAND_ID, "doc-1", PARTY_ID)).thenReturn(content);
-
-		assertThat(lifecareIntegratorIntegration.getDocumentContent(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, "doc-1")).isEqualTo(content);
 	}
 
 	@Test
@@ -533,10 +519,12 @@ class LifecareIntegratorIntegrationTest {
 		when(lifecareIntegratorClientMock.printDecision(MUNICIPALITY_ID, ERRAND_ID, 98)).thenReturn(decision);
 		when(lifecareIntegratorClientMock.printDocument(MUNICIPALITY_ID, ERRAND_ID, 3)).thenReturn(document);
 		when(lifecareIntegratorClientMock.printCalculation(MUNICIPALITY_ID, ERRAND_ID, 31)).thenReturn(calculation);
+		when(lifecareIntegratorClientMock.getAttachedFile(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, 4, List.of("EK"))).thenReturn(document);
 
 		assertThat(lifecareIntegratorIntegration.printDecision(MUNICIPALITY_ID, ERRAND_ID, 98)).isEqualTo(decision);
 		assertThat(lifecareIntegratorIntegration.printDocument(MUNICIPALITY_ID, ERRAND_ID, 3)).isEqualTo(document);
 		assertThat(lifecareIntegratorIntegration.printCalculation(MUNICIPALITY_ID, ERRAND_ID, 31)).isEqualTo(calculation);
+		assertThat(lifecareIntegratorIntegration.readAttachedFile(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, 4, List.of("EK"))).isEqualTo(document);
 	}
 
 	@Test

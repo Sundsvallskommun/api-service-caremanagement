@@ -20,7 +20,6 @@ import generated.se.sundsvall.lifecareintegrator.DecisionRequest;
 import generated.se.sundsvall.lifecareintegrator.DecisionType;
 import generated.se.sundsvall.lifecareintegrator.DecisionTypesResponse;
 import generated.se.sundsvall.lifecareintegrator.DecisionsResponse;
-import generated.se.sundsvall.lifecareintegrator.DocumentMetadata;
 import generated.se.sundsvall.lifecareintegrator.DocumentType;
 import generated.se.sundsvall.lifecareintegrator.DocumentTypesResponse;
 import generated.se.sundsvall.lifecareintegrator.JobStimulusPeriod;
@@ -34,7 +33,6 @@ import generated.se.sundsvall.lifecareintegrator.NormCalculationCatalogue;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationChange;
 import generated.se.sundsvall.lifecareintegrator.PagedActualisationResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedCalculationResponse;
-import generated.se.sundsvall.lifecareintegrator.PagedDocumentResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedPaymentResponse;
 import generated.se.sundsvall.lifecareintegrator.Payment;
 import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
@@ -112,16 +110,6 @@ public class LifecareIntegratorIntegration {
 		return call("fetching payments", () -> ofNullable(lifecareIntegratorClient.getPayments(municipalityId, errandId, partyId, startDate, endDate))
 			.map(PagedPaymentResponse::getPayments)
 			.orElseGet(List::of));
-	}
-
-	public List<DocumentMetadata> getDocuments(final String municipalityId, final String errandId, final String partyId, final LocalDate startDate, final LocalDate endDate) {
-		return call("fetching documents", () -> ofNullable(lifecareIntegratorClient.getDocuments(municipalityId, errandId, partyId, startDate, endDate))
-			.map(PagedDocumentResponse::getDocuments)
-			.orElseGet(List::of));
-	}
-
-	public byte[] getDocumentContent(final String municipalityId, final String errandId, final String partyId, final String id) {
-		return call("fetching document content", () -> lifecareIntegratorClient.getDocumentContent(municipalityId, errandId, id, partyId));
 	}
 
 	public Optional<Person> getPerson(final String municipalityId, final String errandId, final String partyId) {
@@ -351,6 +339,10 @@ public class LifecareIntegratorIntegration {
 
 	public byte[] printDocument(final String municipalityId, final String errandId, final int id) {
 		return requirePdf(callPassingOn(() -> lifecareIntegratorClient.printDocument(municipalityId, errandId, id)));
+	}
+
+	public byte[] readAttachedFile(final String municipalityId, final String errandId, final String partyId, final int id, final List<String> areas) {
+		return requirePdf(callPassingOn(() -> lifecareIntegratorClient.getAttachedFile(municipalityId, errandId, partyId, id, areas)));
 	}
 
 	public byte[] printCalculation(final String municipalityId, final String errandId, final int calculationId) {

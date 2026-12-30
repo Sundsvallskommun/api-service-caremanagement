@@ -25,7 +25,6 @@ import generated.se.sundsvall.lifecareintegrator.NormCalculationCatalogue;
 import generated.se.sundsvall.lifecareintegrator.NormCalculationChange;
 import generated.se.sundsvall.lifecareintegrator.PagedActualisationResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedCalculationResponse;
-import generated.se.sundsvall.lifecareintegrator.PagedDocumentResponse;
 import generated.se.sundsvall.lifecareintegrator.PagedPaymentResponse;
 import generated.se.sundsvall.lifecareintegrator.PaymentOptions;
 import generated.se.sundsvall.lifecareintegrator.Person;
@@ -93,15 +92,6 @@ public interface LifecareIntegratorClient {
 		@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestParam final String partyId,
 		@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) final LocalDate from,
 		@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) final LocalDate to);
-
-	@GetMapping(path = "/{municipalityId}/documents", produces = APPLICATION_JSON_VALUE)
-	PagedDocumentResponse getDocuments(
-		@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestParam final String partyId,
-		@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) final LocalDate from,
-		@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) final LocalDate to);
-
-	@GetMapping(path = "/{municipalityId}/documents/{documentId}/content", produces = APPLICATION_PDF_VALUE)
-	byte[] getDocumentContent(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @PathVariable final String documentId, @RequestParam final String partyId);
 
 	@GetMapping(path = "/{municipalityId}/actualisations/proposal", produces = APPLICATION_JSON_VALUE)
 	ActualisationProposal getActualisationProposal(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @RequestParam final String partyId);
@@ -230,6 +220,9 @@ public interface LifecareIntegratorClient {
 
 	@GetMapping(path = "/{municipalityId}/family-care/documents/{id}/pdf", produces = APPLICATION_PDF_VALUE)
 	byte[] printDocument(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @PathVariable final int id);
+
+	@GetMapping(path = "/{municipalityId}/family-care/persons/{partyId}/documents/{id}/file", produces = APPLICATION_PDF_VALUE)
+	byte[] getAttachedFile(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @PathVariable final String partyId, @PathVariable final int id, @RequestParam final List<String> areas);
 
 	@GetMapping(path = "/{municipalityId}/family-care/norm-calculations/{calculationId}/pdf", produces = APPLICATION_PDF_VALUE)
 	byte[] printCalculation(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @PathVariable final int calculationId);
