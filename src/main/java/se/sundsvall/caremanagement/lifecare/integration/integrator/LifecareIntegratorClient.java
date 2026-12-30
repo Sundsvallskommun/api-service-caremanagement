@@ -222,15 +222,15 @@ public interface LifecareIntegratorClient {
 	@GetMapping(path = "/{municipalityId}/family-care/persons/{partyId}/calculations/previous", produces = APPLICATION_JSON_VALUE)
 	Calculation getPreviousCalculation(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @PathVariable final String partyId, @RequestParam final String before);
 
-	@DeleteMapping(path = "/{municipalityId}/professional-web/calculations/{calculationId}")
+	@DeleteMapping(path = "/{municipalityId}/family-care/norm-calculations/{calculationId}")
 	void deleteCalculation(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @PathVariable final int calculationId);
 
-	@GetMapping(path = "/{municipalityId}/professional-web/decisions/{decisionId}/pdf", produces = APPLICATION_PDF_VALUE)
+	@GetMapping(path = "/{municipalityId}/family-care/decisions/{decisionId}/pdf", produces = APPLICATION_PDF_VALUE)
 	byte[] printDecision(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @PathVariable final int decisionId);
 
-	@GetMapping(path = "/{municipalityId}/professional-web/documents/{id}/pdf", produces = APPLICATION_PDF_VALUE)
+	@GetMapping(path = "/{municipalityId}/family-care/documents/{id}/pdf", produces = APPLICATION_PDF_VALUE)
 	byte[] printDocument(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @PathVariable final int id);
 
-	@GetMapping(path = "/{municipalityId}/professional-web/calculations/{calculationId}/pdf", produces = APPLICATION_PDF_VALUE)
+	@GetMapping(path = "/{municipalityId}/family-care/norm-calculations/{calculationId}/pdf", produces = APPLICATION_PDF_VALUE)
 	byte[] printCalculation(@PathVariable final String municipalityId, @RequestHeader(name = REFERENCE_HEADER, required = false) final String errandId, @PathVariable final int calculationId);
 }

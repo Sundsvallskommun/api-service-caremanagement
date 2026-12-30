@@ -16,7 +16,6 @@ public class SurplusCalculationRemover {
 		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 	}
 
-	/** FamilyCare has no delete, so this goes through lifecare-integrator's untyped Lifecare pass-through. */
 	public boolean remove(final String municipalityId, final String errandId, final int calculationId) {
 		try {
 			lifecareIntegratorIntegration.deleteCalculation(municipalityId, errandId, calculationId);

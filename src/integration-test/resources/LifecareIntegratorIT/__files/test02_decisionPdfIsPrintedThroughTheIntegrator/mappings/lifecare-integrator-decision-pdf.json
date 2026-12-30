@@ -1,7 +1,7 @@
 {
 	"request": {
 		"method": "GET",
-		"urlPath": "/api-lifecare-integrator/2281/professional-web/decisions/815/pdf",
+		"urlPath": "/api-lifecare-integrator/2281/family-care/decisions/815/pdf",
 		"headers": {
 			"X-Reference": {
 				"equalTo": "77777777-7777-7777-7777-777777777777"

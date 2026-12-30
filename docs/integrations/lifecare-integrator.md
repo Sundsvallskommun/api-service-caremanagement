@@ -1,8 +1,8 @@
 # Lifecare Integrator
 
 api-service-lifecare-integrator. It runs inside the municipal network and is careM's only way to Lifecare. careM
-calls it through one Feign client, `LifecareIntegratorClient`, for the FamilyCare reads and writes, the typed
-family-care operations and the few pass-through calls left, with `integration.lifecare-integrator.url`, the
+calls it through one Feign client, `LifecareIntegratorClient`, for the FamilyCare reads and writes and the typed
+family-care operations, with `integration.lifecare-integrator.url`, the
 `lifecare-integrator` OAuth2 registration and the `lifecare-integrator` circuit breaker. Everything goes through
 `LifecareIntegratorIntegration`, the one class the type modules call.
 
@@ -62,6 +62,10 @@ Family care, typed, under `/{municipalityId}/family-care`:
 | `POST /services/{serviceId}/norm-calculations`               | Creates a normberäkning from careM's draft, answering it as Lifecare counted it                       |
 | `GET /norm-calculations/{calculationId}`                     | A saved normberäkning with its rows, summering and catalogue                                          |
 | `PATCH /norm-calculations/{calculationId}`                   | Makes one change to a normberäkning, or saves it again or as slutlig, answering it recounted          |
+| `DELETE /norm-calculations/{calculationId}`                  | Deletes a normberäkning; careM uses it only for one it created twice                                  |
+| `GET /norm-calculations/{calculationId}/pdf`                 | Lifecare's print of a normberäkning, as `application/pdf`                                             |
+| `GET /decisions/{decisionId}/pdf`                            | Lifecare's print of a beslut, as `application/pdf`                                                    |
+| `GET /documents/{id}/pdf`                                    | Lifecare's print of a written document or a blankett, as `application/pdf`                            |
 | `GET /persons/{partyId}/calculations/previous?before=`       | The person's normberäkning with the latest period before the month                                    |
 | `GET /services/{serviceId}/job-stimulus-periods`             | The sökandes and then the medsökandes jobbstimulans periods                                           |
 | `POST /services/{serviceId}/job-stimulus-periods`            | Adds a jobbstimulans period for the sökande, answering every period after the save                    |
@@ -77,13 +81,6 @@ Family care, typed, under `/{municipalityId}/family-care`:
 | `GET /services/{serviceId}/journal-note-types`               | The note types a new journal note on the insats can have                                              |
 | `GET /services/{serviceId}/document-types`                   | The document types a new document on the insats can have, blanketter left out                         |
 | `POST /services/{serviceId}/journal-notes`, `/documents`     | Writes a journal note or a document on the insats, answering its id when Lifecare gives one           |
-
-Pass-through, under `/{municipalityId}/professional-web/`, for what the integrator has no typed operation for:
-
-|    Area     |                                                    Resources                                                     |
-|-------------|------------------------------------------------------------------------------------------------------------------|
-| Calculation | `DELETE calculations/{calculationId}`                                                                            |
-| Prints      | `GET calculations/{calculationId}/pdf`, `decisions/{decisionId}/pdf`, `documents/{id}/pdf`, as `application/pdf` |
 
 The integrator makes the matching api2 or print call in Lifecare. The model of every call that has a body is generated
 from `src/main/resources/integrations/lifecare-integrator-api.yaml` into `generated.se.sundsvall.lifecareintegrator`.
@@ -182,9 +179,9 @@ one of careM's Lifecare accesses, and careM does not read it, see
   record read or changed by id outside them, so an errand reaches neither another person's record nor another
   unit's. It refuses with 422 a note or document type Lifecare does not offer, and with 409 a change to a
   write-protected or locked record. A create answers only the new id, or nothing; careM then answers without a `Location`.
-- **A stored document's PDF comes from FamilyCare.** A written document or a blankett is printed through the
-  pass-through. Any other document is read from FamilyCare's documents, picked by the row's title and date: none
+- **A stored document's PDF comes from FamilyCare.** A written document or a blankett is printed through
+  `GET /documents/{id}/pdf`. Any other document is read from FamilyCare's documents, picked by the row's title and date: none
   answers 404, several 409.
-- **Nothing is logged.** Feign logging is pinned to `NONE`, and the pass-through paths `/**/professional-web/**` are
-  also excluded from logbook in `application.yml`.
+- **Nothing is logged.** Feign logging is pinned to `NONE`, and the `/**/family-care/**` paths are also excluded
+  from logbook in `application.yml`.
 

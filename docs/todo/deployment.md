@@ -52,15 +52,15 @@ carried them, but drakel must not depend on them. `FINANCIAL_ASSISTANCE_RECENTLY
 
 Done when drakel is checked and the variable is removed from every environment's configuration.
 
-## lifecare-integrator's pass-through resources must be deployed first
+## lifecare-integrator's family-care delete and prints must be deployed first
 
-careM calls lifecare-integrator's pass-through resources under `/{municipalityId}/professional-web/` and no longer
-its `POST /{municipalityId}/professional-web/exchange`. An integrator without those resources answers 404 on every
-pass-through call. The print templates of the decision, calculation and document PDFs are now set in the
-integrator: careM no longer reads `INTEGRATION_LIFECARE_PROFESSIONALWEB_DECISION_PRINT_TEMPLATE_ID`,
+careM deletes a normberäkning and reads the decision, calculation and document PDFs through lifecare-integrator's
+`/{municipalityId}/family-care/` operations, and calls none of its `/professional-web/` resources. An integrator
+without those operations answers 404 on each of them. The print templates of the decision, calculation and document
+PDFs are now set in the integrator: careM no longer reads `INTEGRATION_LIFECARE_PROFESSIONALWEB_DECISION_PRINT_TEMPLATE_ID`,
 `_CALCULATION_PRINT_TEMPLATE_ID` or `_DOCUMENT_PRINT_TEMPLATE_ID`.
 
-Done when every environment runs an integrator with the resources and its print templates before this version is
+Done when every environment runs an integrator with the operations and its print templates before this version is
 deployed there, and the three unused variables are removed from careM's configuration.
 
 ## lifecare-integrator's family-care payments and drakel's new payment form go out with this version
