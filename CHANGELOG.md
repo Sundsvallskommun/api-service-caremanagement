@@ -6,6 +6,7 @@ Every change to the service, newest date first. One short line per change.
 
 - Route an eligibility check normally when a protected-identity or Lifecare lookup fails with a transport error, not only with a problem answer.
 - Log only the exception type when the saved Lifecare calculation cannot be read for the decision proposal.
+- Add an open decision on who may read one user's actions in the event log.
 
 ## 2026-12-29
 

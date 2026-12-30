@@ -41,3 +41,13 @@ any Lifecare footprint as an existing case.
 
 Done when the status values are confirmed against production and `require-open-case` is switched on, or it is
 decided that a footprint is enough.
+
+## Reading one user's actions in the event log
+
+`GET /{municipalityId}/{namespace}/events` (`src/main/java/se/sundsvall/caremanagement/eventlog/api/ActorEventResource.java`)
+returns everything one user has done across errands. The read is not itself recorded in the event log, because
+`eventlog/web/ErrandEventWebConfiguration.java` logs only paths under `/errands/**`, and anyone with a valid
+`X-Sent-By` may call it.
+
+Done when the business has decided who may follow up a user this way and whether the follow-up is logged, and the
+code enforces that.
