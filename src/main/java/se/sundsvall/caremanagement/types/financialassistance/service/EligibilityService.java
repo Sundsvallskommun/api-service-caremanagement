@@ -23,7 +23,6 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.Eligibili
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.FinancialAssistanceRepository;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FaPerson;
 import se.sundsvall.caremanagement.types.financialassistance.integration.db.model.FinancialAssistanceEntity;
-import se.sundsvall.dept44.problem.ThrowableProblem;
 
 import static java.util.Comparator.comparing;
 import static java.util.Comparator.naturalOrder;
@@ -140,7 +139,7 @@ public class EligibilityService {
 				coApplicant = lifecareCaseService.summarize(municipalityId, null, request.getCoApplicant(), today);
 			}
 			return new LifecareFacts(true, applicant, coApplicant);
-		} catch (final ThrowableProblem e) {
+		} catch (final RuntimeException _) {
 			LifecareCaseSummary coApplicant = null;
 			if (hasCoApplicant) {
 				coApplicant = LifecareCaseSummary.none();
@@ -274,7 +273,7 @@ public class EligibilityService {
 				suggestion(SLUG_SUPPLEMENTARY, currentMonth, false)));
 	}
 
-	// A lookup answering with a problem counts as not protected, so an outage degrades to normal routing. Safe only
+	// A failed lookup counts as not protected, so an outage degrades to normal routing. Safe only
 	// because the created errand is checked again, failing closed, before any automatic preparation.
 	private boolean hasProtectedIdentity(final String municipalityId, final String partyId) {
 		return citizenProtected(municipalityId, partyId) || lifecareProtected(municipalityId, partyId);
@@ -283,7 +282,7 @@ public class EligibilityService {
 	private boolean citizenProtected(final String municipalityId, final String partyId) {
 		try {
 			return citizenService.hasProtectedIdentity(municipalityId, partyId);
-		} catch (final ThrowableProblem e) {
+		} catch (final RuntimeException _) {
 			return false;
 		}
 	}
@@ -291,7 +290,7 @@ public class EligibilityService {
 	private boolean lifecareProtected(final String municipalityId, final String partyId) {
 		try {
 			return lifecareCaseService.hasProtectedIdentity(municipalityId, null, partyId);
-		} catch (final ThrowableProblem e) {
+		} catch (final RuntimeException _) {
 			return false;
 		}
 	}

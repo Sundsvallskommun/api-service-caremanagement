@@ -172,7 +172,7 @@ class EligibilityServiceTest {
 	void protectedCheckIsBestEffortAndDoesNotBlockOnFailure() {
 		noCmErrands();
 		when(citizenServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, APPLICANT)).thenThrow(Problem.valueOf(BAD_GATEWAY, "citizen down"));
-		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, null, APPLICANT)).thenThrow(Problem.valueOf(BAD_GATEWAY, "FamilyCare down"));
+		when(lifecareCaseServiceMock.hasProtectedIdentity(MUNICIPALITY_ID, null, APPLICANT)).thenThrow(new IllegalStateException("Connection reset"));
 		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenReturn(LifecareCaseSummary.none());
 
 		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
@@ -488,7 +488,7 @@ class EligibilityServiceTest {
 	@Test
 	void lifecareUnavailableButExistsInCmStillRoutes() {
 		cmErrand(person(ROLE_APPLICANT, APPLICANT));
-		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenThrow(Problem.valueOf(BAD_GATEWAY, "FamilyCare down"));
+		when(lifecareCaseServiceMock.summarize(eq(MUNICIPALITY_ID), isNull(), eq(APPLICANT), any())).thenThrow(new IllegalStateException("Connection reset"));
 
 		final var response = service().evaluate(MUNICIPALITY_ID, NAMESPACE, alone());
 

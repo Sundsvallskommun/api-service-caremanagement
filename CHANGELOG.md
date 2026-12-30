@@ -2,6 +2,10 @@
 
 Every change to the service, newest date first. One short line per change.
 
+## 2026-12-30
+
+- Route an eligibility check normally when a protected-identity or Lifecare lookup fails with a transport error, not only with a problem answer.
+
 ## 2026-12-29
 
 - Register and read Lifecare payments through lifecare-integrator's typed family-care endpoints, with betalsätt and payee given by code and id, over one lifecare-integrator client.
