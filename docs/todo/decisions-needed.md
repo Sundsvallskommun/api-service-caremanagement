@@ -51,3 +51,13 @@ returns everything one user has done across errands. The read is not itself reco
 
 Done when the business has decided who may follow up a user this way and whether the follow-up is logged, and the
 code enforces that.
+
+## Avvisning and delvis bifall are finalized as bifall
+
+`LifecareDecisionMapper` reads a decision type's outcome from Lifecare's category: 0 is `BIFALL`, 10 is `AVSLAG`. On
+Lifecare test, "Ek Ansökan avvisas" (439) and "delvis bifall" (438) are both category 0, so careM offers them as bifall,
+saves them and finalizes the errand as `BIFALL` with an amount, in its own decision and in the event log. No Lifecare
+field marks either of them; only the code or the name does, and both are set per installation.
+
+Done when the business decides whether avvisning is hidden from drakel, finalized as avslag, or gets an outcome of its
+own, and whether delvis bifall is finalized as `DELAVSLAG`.
