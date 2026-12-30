@@ -9,6 +9,8 @@ Every change to the service, newest date first. One short line per change.
 - Add an open decision on who may read one user's actions in the event log.
 - Delete surplus norm calculations and print decisions, documents and norm calculations through lifecare-integrator's family-care operations, leaving no professional-web call.
 - Update the lifecare-integrator API copy to its latest reminder texts.
+- Read a stored Lifecare document's PDF by its record id through lifecare-integrator's family-care file operation, no longer matched on title and date.
+- Add an open decision on how avvisning and delvis bifall are finalized.
 
 ## 2026-12-29
 

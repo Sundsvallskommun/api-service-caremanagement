@@ -5,7 +5,6 @@ import generated.se.sundsvall.lifecareintegrator.CalculationExpense;
 import generated.se.sundsvall.lifecareintegrator.CalculationIncome;
 import generated.se.sundsvall.lifecareintegrator.CalculationPerson;
 import generated.se.sundsvall.lifecareintegrator.Decision;
-import generated.se.sundsvall.lifecareintegrator.DocumentMetadata;
 import generated.se.sundsvall.lifecareintegrator.FamilyCareDecisionDetails;
 import generated.se.sundsvall.lifecareintegrator.RelatedPerson;
 import java.time.LocalDate;
@@ -18,7 +17,6 @@ import se.sundsvall.caremanagement.lifecare.service.model.CalculationPersonView;
 import se.sundsvall.caremanagement.lifecare.service.model.CalculationView;
 import se.sundsvall.caremanagement.lifecare.service.model.DecisionPersonView;
 import se.sundsvall.caremanagement.lifecare.service.model.DecisionView;
-import se.sundsvall.caremanagement.lifecare.service.model.DocumentView;
 
 import static java.util.Optional.ofNullable;
 import static se.sundsvall.caremanagement.lifecare.service.mapper.MapperUtil.toText;
@@ -42,16 +40,6 @@ public class LifecareCaseHistoryService {
 		return lifecareIntegratorIntegration.getDecisions(municipalityId, errandId, partyId, fromDate, toDate).stream()
 			.map(LifecareCaseHistoryService::toDecision)
 			.toList();
-	}
-
-	public List<DocumentView> listDocuments(final String municipalityId, final String errandId, final String partyId, final LocalDate fromDate, final LocalDate toDate) {
-		return lifecareIntegratorIntegration.getDocuments(municipalityId, errandId, partyId, fromDate, toDate).stream()
-			.map(LifecareCaseHistoryService::toDocument)
-			.toList();
-	}
-
-	public byte[] documentContent(final String municipalityId, final String errandId, final String partyId, final String id) {
-		return lifecareIntegratorIntegration.getDocumentContent(municipalityId, errandId, partyId, id);
 	}
 
 	private static CalculationView toCalculation(final Calculation dto) {
@@ -115,9 +103,5 @@ public class LifecareCaseHistoryService {
 
 	private static DecisionPersonView toDecisionPerson(final RelatedPerson dto) {
 		return new DecisionPersonView(dto.getName(), dto.getCoApplicant());
-	}
-
-	private static DocumentView toDocument(final DocumentMetadata dto) {
-		return new DocumentView(dto.getId(), dto.getTitle(), toText(dto.getDate()), dto.getDocumentType(), null, dto.getOwnerType());
 	}
 }

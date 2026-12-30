@@ -7,7 +7,7 @@ info:
     url: https://opensource.org/licenses/MIT
   version: "1.0"
 servers:
-- url: http://localhost:65245
+- url: http://localhost:61325
   description: Generated server url
 security:
 - sentBy: []
@@ -8411,11 +8411,11 @@ paths:
       summary: Read a document as a PDF file
       description: "One of the applicant's documents as a PDF, for sending on as an\
         \ attachment. A written document or form is printed by Lifecare with the configured\
-        \ print template, saving nothing in Lifecare; any other document is the stored\
-        \ file, matched on title and date. 404 when the record is not in the applicant's\
-        \ Lifecare record or Lifecare holds no PDF for it; 409 when several Lifecare\
-        \ documents share its title and date; 502 when Lifecare refuses the print,\
-        \ for example because the template is not available for the document's owner."
+        \ print template, saving nothing in Lifecare; any other document is the file\
+        \ Lifecare stores for it. 404 when the record is not in the applicant's Lifecare\
+        \ record; 502 when Lifecare refuses the print, for example because the template\
+        \ is not available for the document's owner, or answers something that is\
+        \ not a PDF."
       operationId: readDocumentPdf
       parameters:
       - name: municipalityId
@@ -8451,8 +8451,7 @@ paths:
                 type: string
                 format: binary
         "409":
-          description: Conflict - the document cannot be told apart from another in
-            Lifecare
+          description: Conflict - the errand has no applicant
           content:
             application/problem+json:
               schema:

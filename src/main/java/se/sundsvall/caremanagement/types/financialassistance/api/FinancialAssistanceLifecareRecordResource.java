@@ -241,13 +241,13 @@ class FinancialAssistanceLifecareRecordResource {
 	@Operation(summary = "Read a document as a PDF file",
 		description = "One of the applicant's documents as a PDF, for sending on as an attachment. A written document or form is "
 			+ "printed by Lifecare with the configured print template, saving nothing in Lifecare; any other document is the "
-			+ "stored file, matched on title and date. 404 when the record is not in the applicant's Lifecare record or "
-			+ "Lifecare holds no PDF for it; 409 when several Lifecare documents share its title and date; 502 when Lifecare "
-			+ "refuses the print, for example because the template is not available for the document's owner.",
+			+ "file Lifecare stores for it. 404 when the record is not in the applicant's Lifecare record; 502 when Lifecare "
+			+ "refuses the print, for example because the template is not available for the document's owner, or answers "
+			+ "something that is not a PDF.",
 
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful Operation", content = @Content(mediaType = APPLICATION_PDF_VALUE, schema = @Schema(type = "string", format = "binary"))),
-			@ApiResponse(responseCode = "409", description = "Conflict - the document cannot be told apart from another in Lifecare", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
+			@ApiResponse(responseCode = "409", description = "Conflict - the errand has no applicant", content = @Content(mediaType = APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = Problem.class)))
 		})
 	ResponseEntity<byte[]> readDocumentPdf(
 		@ValidMunicipalityId @PathVariable final String municipalityId,

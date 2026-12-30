@@ -128,11 +128,18 @@ is deployed there.
 
 ## Deploy careM before lifecare-integrator's ownership checks
 
-lifecare-integrator's ownership checks make `GET /{municipalityId}/documents/{documentId}/content` require
-`?partyId=` and `POST /{municipalityId}/actualisations/{actualisationId}/attachments` require a `partyId` part. careM
-sends the applicant's partyId on both from this version on. An integrator without the checks ignores it.
+lifecare-integrator's ownership checks make `POST /{municipalityId}/actualisations/{actualisationId}/attachments`
+require a `partyId` part. careM sends the applicant's partyId on it. An integrator without the checks ignores it.
 
 Done when every environment runs this careM version before the integrator's ownership checks are deployed there.
+
+## lifecare-integrator's attached-file operation must be deployed first
+
+careM reads a stored document's PDF from lifecare-integrator's
+`GET /{municipalityId}/family-care/persons/{partyId}/documents/{id}/file`, and an integrator without it answers 404, so
+the PDF cannot be opened from the records tab.
+
+Done when every environment runs an integrator with the operation before this version is deployed there.
 
 ## careM calls Operaton's engine-rest before api-operaton drops its facade
 

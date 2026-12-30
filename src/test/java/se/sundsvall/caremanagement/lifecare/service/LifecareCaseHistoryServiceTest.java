@@ -5,7 +5,6 @@ import generated.se.sundsvall.lifecareintegrator.CalculationExpense;
 import generated.se.sundsvall.lifecareintegrator.CalculationIncome;
 import generated.se.sundsvall.lifecareintegrator.CalculationPerson;
 import generated.se.sundsvall.lifecareintegrator.Decision;
-import generated.se.sundsvall.lifecareintegrator.DocumentMetadata;
 import generated.se.sundsvall.lifecareintegrator.FamilyCareDecisionDetails;
 import generated.se.sundsvall.lifecareintegrator.RelatedPerson;
 import java.math.BigDecimal;
@@ -21,7 +20,6 @@ import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareInteg
 import static java.time.Month.JANUARY;
 import static java.time.Month.JUNE;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -87,26 +85,5 @@ class LifecareCaseHistoryServiceTest {
 			assertThat(decision.amount()).isEqualTo(BigDecimal.valueOf(8500.0));
 			assertThat(decision.persons()).singleElement().satisfies(person -> assertThat(person.coApplicant()).isTrue());
 		});
-	}
-
-	@Test
-	void listDocumentsMapsMetadata() {
-		final var dto = new DocumentMetadata().id("doc-1").title("Beslut").date(LocalDate.parse("2026-06-02")).documentType("Beslut").ownerType("Decision");
-		when(lifecareIntegratorIntegrationMock.getDocuments(MUNICIPALITY_ID, ERRAND_ID, PERSON_ID, LocalDate.parse("2026-01-01"), LocalDate.parse("2026-06-30")))
-			.thenReturn(List.of(dto));
-
-		assertThat(service.listDocuments(MUNICIPALITY_ID, ERRAND_ID, PERSON_ID, FROM, TO)).singleElement().satisfies(document -> {
-			assertThat(document.id()).isEqualTo("doc-1");
-			assertThat(document.title()).isEqualTo("Beslut");
-			assertThat(document.documentType()).isEqualTo("Beslut");
-		});
-	}
-
-	@Test
-	void documentContentForwards() {
-		when(lifecareIntegratorIntegrationMock.getDocumentContent(MUNICIPALITY_ID, ERRAND_ID, "party-1", "doc-1")).thenReturn("%PDF-1.4".getBytes());
-
-		assertThat(service.documentContent(MUNICIPALITY_ID, ERRAND_ID, "party-1", "doc-1")).isEqualTo("%PDF-1.4".getBytes());
-		verify(lifecareIntegratorIntegrationMock).getDocumentContent(MUNICIPALITY_ID, ERRAND_ID, "party-1", "doc-1");
 	}
 }

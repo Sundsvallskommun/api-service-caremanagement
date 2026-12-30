@@ -1,13 +1,10 @@
 package se.sundsvall.caremanagement.types.financialassistance.service.lifecare;
 
 import generated.se.sundsvall.lifecareintegrator.RecordSummary;
-import java.time.LocalDate;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
-import se.sundsvall.caremanagement.lifecare.service.LifecareCaseHistoryService;
-import se.sundsvall.caremanagement.lifecare.service.model.DocumentView;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.CreateLifecareDocumentRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.CreateLifecareJournalNoteRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareDocumentType;
@@ -19,7 +16,6 @@ import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.UpdateLifecareRecordRequest;
 import se.sundsvall.dept44.problem.Problem;
 
-import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.mapper.LifecareRecordMapper.DOCUMENT;
 import static se.sundsvall.caremanagement.types.financialassistance.service.lifecare.mapper.LifecareRecordMapper.JOURNAL_NOTE;
@@ -40,19 +36,15 @@ public class LifecareRecordService {
 	static final List<String> PRINTED_KINDS = List.of("Regular", "Form");
 
 	static final String NOT_THE_CLIENTS = "The record is not in the applicant's Lifecare record";
-	static final String NO_PDF = "Lifecare has no PDF for the document";
-	static final String AMBIGUOUS_PDF = "Lifecare has several documents with the same title and date, so the PDF cannot be picked safely";
 
 	private final LifecareIntegratorIntegration lifecareIntegratorIntegration;
 	private final LifecareErrandService errandService;
-	private final LifecareCaseHistoryService caseHistoryService;
 	private final List<String> areas;
 
 	LifecareRecordService(final LifecareIntegratorIntegration lifecareIntegratorIntegration, final LifecareErrandService errandService,
-		final LifecareCaseHistoryService caseHistoryService, @Value("${financial-assistance.lifecare.record-areas:EK}") final List<String> areas) {
+		@Value("${financial-assistance.lifecare.record-areas:EK}") final List<String> areas) {
 		this.lifecareIntegratorIntegration = lifecareIntegratorIntegration;
 		this.errandService = errandService;
-		this.caseHistoryService = caseHistoryService;
 		this.areas = areas.stream()
 			.map(String::strip)
 			.filter(area -> !area.isEmpty())
@@ -94,7 +86,7 @@ public class LifecareRecordService {
 		if (isPrinted(row)) {
 			return lifecareIntegratorIntegration.printDocument(municipalityId, errand.errandId(), id);
 		}
-		return storedDocumentPdf(municipalityId, errand, partyId, row);
+		return lifecareIntegratorIntegration.readAttachedFile(municipalityId, errand.errandId(), partyId, id, areas);
 	}
 
 	public LifecareRecordContent updateJournalNote(final String municipalityId, final String namespace, final String errandId, final int id,
@@ -137,28 +129,5 @@ public class LifecareRecordService {
 
 	private static boolean isPrinted(final RecordSummary row) {
 		return row.getDocumentKind() != null && PRINTED_KINDS.contains(row.getDocumentKind());
-	}
-
-	/** The FC API's documents carry ids of their own, so the row's document is matched by title and date. */
-	private byte[] storedDocumentPdf(final String municipalityId, final LifecareErrand errand, final String partyId, final RecordSummary row) {
-		final var title = row.getTitle();
-		final var date = row.getDateTime();
-		if (title == null || date == null) {
-			throw Problem.valueOf(NOT_FOUND, NO_PDF);
-		}
-		final var day = LocalDate.parse(date.substring(0, Math.min(date.length(), 10)));
-		final var matches = caseHistoryService.listDocuments(municipalityId, errand.errandId(), partyId, day, day).stream()
-			.filter(document -> title.equals(document.title()))
-			.filter(document -> document.date() != null && document.date().startsWith(day.toString()))
-			.map(DocumentView::id)
-			.distinct()
-			.toList();
-		if (matches.isEmpty()) {
-			throw Problem.valueOf(NOT_FOUND, NO_PDF);
-		}
-		if (matches.size() > 1) {
-			throw Problem.valueOf(CONFLICT, AMBIGUOUS_PDF);
-		}
-		return caseHistoryService.documentContent(municipalityId, errand.errandId(), partyId, matches.getFirst());
 	}
 }

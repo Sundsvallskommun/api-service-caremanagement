@@ -23,8 +23,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import se.sundsvall.caremanagement.lifecare.integration.integrator.LifecareIntegratorIntegration;
-import se.sundsvall.caremanagement.lifecare.service.LifecareCaseHistoryService;
-import se.sundsvall.caremanagement.lifecare.service.model.DocumentView;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.CreateLifecareDocumentRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.CreateLifecareJournalNoteRequest;
 import se.sundsvall.caremanagement.types.financialassistance.api.model.lifecare.LifecareRecord;
@@ -35,13 +33,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @ExtendWith(MockitoExtension.class)
@@ -58,8 +53,6 @@ class LifecareRecordServiceTest {
 	private LifecareIntegratorIntegration lifecareIntegratorIntegrationMock;
 	@Mock
 	private LifecareErrandService errandService;
-	@Mock
-	private LifecareCaseHistoryService caseHistoryService;
 
 	@Captor
 	private ArgumentCaptor<CreateJournalNoteRequest> noteCaptor;
@@ -68,7 +61,7 @@ class LifecareRecordServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new LifecareRecordService(lifecareIntegratorIntegrationMock, errandService, caseHistoryService, List.of(" EK ", ""));
+		service = new LifecareRecordService(lifecareIntegratorIntegrationMock, errandService, List.of(" EK ", ""));
 	}
 
 	private void givenErrand() {
@@ -190,11 +183,10 @@ class LifecareRecordServiceTest {
 	}
 
 	@Test
-	void readDocumentPdfReadsAFileFromFc() {
+	void readDocumentPdfReadsTheStoredFile() {
 		final var pdf = "%PDF-1.7".getBytes();
 		givenDocuments(new RecordSummary().id(4).title("Fil").dateTime("2026-09-23T10:00").documentKind("Pdf"));
-		givenFcDocuments(fcDocument("fc-1", "Fil", "2026-09-23T00:00:00"), fcDocument("fc-2", "Annat", "2026-09-23T00:00:00"));
-		when(caseHistoryService.documentContent(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, "fc-1")).thenReturn(pdf);
+		when(lifecareIntegratorIntegrationMock.readAttachedFile(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, 4, List.of("EK"))).thenReturn(pdf);
 
 		assertThat(service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 4)).isEqualTo(pdf);
 	}
@@ -208,16 +200,7 @@ class LifecareRecordServiceTest {
 
 		assertThat(service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 3)).isEqualTo(pdf);
 		assertThat(service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 5)).isEqualTo(pdf);
-		verifyNoInteractions(caseHistoryService);
-	}
-
-	@Test
-	void readDocumentPdfReadsARowWithoutKindFromFc() {
-		givenDocuments(new RecordSummary().id(8).title("Fil").dateTime("2026-09-23"));
-
-		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 8), NOT_FOUND, LifecareRecordService.NO_PDF);
-		verify(lifecareIntegratorIntegrationMock, never()).printDocument(any(), any(), any(Integer.class));
-		verify(caseHistoryService).listDocuments(eq(MUNICIPALITY_ID), eq(ERRAND_ID), eq(PARTY_ID), eq(LocalDate.of(2026, Month.SEPTEMBER, 23)), eq(LocalDate.of(2026, Month.SEPTEMBER, 23)));
+		verify(lifecareIntegratorIntegrationMock, never()).readAttachedFile(any(), any(), any(), any(Integer.class), any());
 	}
 
 	@Test
@@ -225,42 +208,6 @@ class LifecareRecordServiceTest {
 		givenDocuments(new RecordSummary().id(3).documentKind("Regular"));
 
 		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 1), NOT_FOUND, LifecareRecordService.NOT_THE_CLIENTS);
-		verifyNoInteractions(caseHistoryService);
-	}
-
-	@Test
-	void readDocumentPdfWhenLifecareHasNoMatchingDocument() {
-		givenDocuments(new RecordSummary().id(4).title("Fil").dateTime("2026-09-23T10:00").documentKind("Pdf"));
-		givenFcDocuments(fcDocument("fc-1", "Fil", "2026-09-22T00:00:00"));
-
-		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 4), NOT_FOUND, LifecareRecordService.NO_PDF);
-		verify(caseHistoryService, never()).documentContent(anyString(), any(), any(), anyString());
-	}
-
-	@Test
-	void readDocumentPdfRefusesToGuessBetweenTwins() {
-		givenDocuments(new RecordSummary().id(4).title("Fil").dateTime("2026-09-23T10:00").documentKind("Pdf"));
-		givenFcDocuments(fcDocument("fc-1", "Fil", "2026-09-23T00:00:00"), fcDocument("fc-2", "Fil", "2026-09-23T08:00:00"));
-
-		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 4), CONFLICT, LifecareRecordService.AMBIGUOUS_PDF);
-		verify(caseHistoryService, never()).documentContent(anyString(), any(), any(), anyString());
-	}
-
-	@Test
-	void readDocumentPdfOnARowWithoutDate() {
-		givenDocuments(new RecordSummary().id(7).title("Fil").documentKind("Pdf"));
-
-		assertRefused(() -> service.readDocumentPdf(MUNICIPALITY_ID, NAMESPACE, ERRAND_ID, 7), NOT_FOUND, LifecareRecordService.NO_PDF);
-		verifyNoInteractions(caseHistoryService);
-	}
-
-	private void givenFcDocuments(final DocumentView... documents) {
-		final var day = LocalDate.of(2026, Month.SEPTEMBER, 23);
-		when(caseHistoryService.listDocuments(MUNICIPALITY_ID, ERRAND_ID, PARTY_ID, day, day)).thenReturn(List.of(documents));
-	}
-
-	private static DocumentView fcDocument(final String id, final String title, final String date) {
-		return new DocumentView(id, title, date, "Inkommande handling", "owner", "person");
 	}
 
 	private static void assertRefused(final ThrowingCallable call, final HttpStatus status, final String detail) {

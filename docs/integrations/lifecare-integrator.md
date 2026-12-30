@@ -13,7 +13,7 @@ family-care operations, with `integration.lifecare-integrator.url`, the
   |           Service            |                                         Calls                                          |                                 Used for                                 |
   |------------------------------|----------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
   | `LifecareCaseService`        | `getPerson`, `getActualisations`, `getDecisions`, `getCalculations`                    | Eligibility, the protected-identity gate, renewal prefill, the household |
-  | `LifecareCaseHistoryService` | `getCalculations`, `getDecisions`, `getDocuments`, `getDocumentContent`                | Decision proposal, proposal basis, Lifecare records, calculation sync    |
+  | `LifecareCaseHistoryService` | `getCalculations`, `getDecisions`                                                      | Decision proposal, proposal basis, calculation sync                      |
   | `ActualisationService`       | `getActualisationProposal`, `getActualisations`, `postActualisationAttachment`         | The EB insats lookup, the actualisations list and the archive uploads    |
   | `CalculationService`         | `getCalculationProposal`, `createCalculation`                                          | Writing the calculation (normberäkning) back                             |
   | `PaymentStatusService`       | `getPayments`                                                                          | Payment status of an errand                                              |
@@ -36,14 +36,13 @@ family-care operations, with `integration.lifecare-integrator.url`, the
 
 FamilyCare, all under `/{municipalityId}`:
 
-|                                      Call                                       |      Stands in for FamilyCare's      |
-|---------------------------------------------------------------------------------|--------------------------------------|
-| `GET /person`                                                                   | `Persons`                            |
-| `GET /actualisations`, `/calculations`, `/decisions`, `/payments`, `/documents` | The period reads                     |
-| `GET /documents/{documentId}/content?partyId=`                                  | `DocumentContent`                    |
-| `GET /actualisations/proposal`, `GET /calculations/proposal`                    | The two proposals                    |
-| `POST /calculations`                                                            | The create, answering the created id |
-| `POST /actualisations/{actualisationId}/attachments`                            | The attachment upload                |
+|                               Call                                |      Stands in for FamilyCare's      |
+|-------------------------------------------------------------------|--------------------------------------|
+| `GET /person`                                                     | `Persons`                            |
+| `GET /actualisations`, `/calculations`, `/decisions`, `/payments` | The period reads                     |
+| `GET /actualisations/proposal`, `GET /calculations/proposal`      | The two proposals                    |
+| `POST /calculations`                                              | The create, answering the created id |
+| `POST /actualisations/{actualisationId}/attachments`              | The attachment upload                |
 
 Family care, typed, under `/{municipalityId}/family-care`:
 
@@ -78,6 +77,7 @@ Family care, typed, under `/{municipalityId}/family-care`:
 | `GET /persons/{partyId}/documents/contents?areas=`           | The bodies of those documents that have one                                                           |
 | `GET`, `PUT /persons/{partyId}/journal-notes/{id}?areas=`    | Reads or changes one of those journal notes                                                           |
 | `GET`, `PUT /persons/{partyId}/documents/{id}?areas=`        | Reads or changes one of those documents                                                               |
+| `GET /persons/{partyId}/documents/{id}/file?areas=`          | The PDF Lifecare stores for one of those documents of kind Pdf, as `application/pdf`                  |
 | `GET /services/{serviceId}/journal-note-types`               | The note types a new journal note on the insats can have                                              |
 | `GET /services/{serviceId}/document-types`                   | The document types a new document on the insats can have, blanketter left out                         |
 | `POST /services/{serviceId}/journal-notes`, `/documents`     | Writes a journal note or a document on the insats, answering its id when Lifecare gives one           |
@@ -179,9 +179,9 @@ one of careM's Lifecare accesses, and careM does not read it, see
   record read or changed by id outside them, so an errand reaches neither another person's record nor another
   unit's. It refuses with 422 a note or document type Lifecare does not offer, and with 409 a change to a
   write-protected or locked record. A create answers only the new id, or nothing; careM then answers without a `Location`.
-- **A stored document's PDF comes from FamilyCare.** A written document or a blankett is printed through
-  `GET /documents/{id}/pdf`. Any other document is read from FamilyCare's documents, picked by the row's title and date: none
-  answers 404, several 409.
+- **A document PDF is read by the row's id.** A written document or a blankett is printed through
+  `GET /documents/{id}/pdf`. Any other document is the file Lifecare stores for it, through
+  `GET /persons/{partyId}/documents/{id}/file`, which answers 404 when the row is not one of the person's Pdf documents.
 - **Nothing is logged.** Feign logging is pinned to `NONE`, and the `/**/family-care/**` paths are also excluded
   from logbook in `application.yml`.
 
